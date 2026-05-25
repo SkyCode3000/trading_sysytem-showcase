@@ -15,3 +15,4 @@ pub mod ops;
 pub mod profile;
 pub(crate) mod syminfo;
 pub mod telegram;
+pub mod telegram_signal_cards;

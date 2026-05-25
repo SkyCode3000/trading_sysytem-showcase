@@ -73,6 +73,17 @@ impl TelegramDeliveryClient {
         chat_id: &str,
         text: &str,
     ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        self.send_message_with_markup(bot_token, chat_id, text, None)
+            .await
+    }
+
+    pub async fn send_message_with_markup(
+        &self,
+        bot_token: Option<&str>,
+        chat_id: &str,
+        text: &str,
+        reply_markup: Option<&Value>,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
         let started_at = Instant::now();
         let Some(bot_token) = bot_token else {
             return Err(TelegramSendError {
@@ -87,14 +98,18 @@ impl TelegramDeliveryClient {
             self.config.api_base_url.trim_end_matches('/'),
             bot_token
         );
+        let mut payload = json!({
+            "chat_id": chat_id,
+            "text": text,
+            "disable_web_page_preview": true,
+        });
+        if let Some(reply_markup) = reply_markup {
+            payload["reply_markup"] = reply_markup.clone();
+        }
         let response = self
             .client
             .post(url)
-            .json(&json!({
-                "chat_id": chat_id,
-                "text": text,
-                "disable_web_page_preview": true,
-            }))
+            .json(&payload)
             .send()
             .await
             .map_err(|err| TelegramSendError {
@@ -142,6 +157,19 @@ impl TelegramDeliveryClient {
         filename: &str,
         caption: &str,
     ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        self.send_photo_bytes_with_markup(bot_token, chat_id, photo_bytes, filename, caption, None)
+            .await
+    }
+
+    pub async fn send_photo_bytes_with_markup(
+        &self,
+        bot_token: Option<&str>,
+        chat_id: &str,
+        photo_bytes: Vec<u8>,
+        filename: &str,
+        caption: &str,
+        reply_markup: Option<&Value>,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
         let started_at = Instant::now();
         let Some(bot_token) = bot_token else {
             return Err(TelegramSendError {
@@ -158,10 +186,13 @@ impl TelegramDeliveryClient {
         );
         let photo_part =
             reqwest::multipart::Part::bytes(photo_bytes).file_name(filename.to_string());
-        let form = reqwest::multipart::Form::new()
+        let mut form = reqwest::multipart::Form::new()
             .text("chat_id", chat_id.to_string())
             .text("caption", caption.to_string())
             .part("photo", photo_part);
+        if let Some(reply_markup) = reply_markup {
+            form = form.text("reply_markup", reply_markup.to_string());
+        }
         let response = self
             .client
             .post(url)

@@ -72,7 +72,26 @@ impl DeliveryDestination {
 
 #[derive(Debug, Clone)]
 pub enum DeliveryPayload {
-    Text { text: String },
+    Text {
+        text: String,
+    },
+    TelegramCard {
+        text: String,
+        buttons: Vec<DeliveryButton>,
+        photo: Option<DeliveryPhoto>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeliveryButton {
+    pub label: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeliveryPhoto {
+    pub bytes_base64: String,
+    pub filename: String,
 }
 
 impl DeliveryPayload {
@@ -80,11 +99,39 @@ impl DeliveryPayload {
         Self::Text { text: text.into() }
     }
 
+    pub fn telegram_card(
+        text: impl Into<String>,
+        buttons: Vec<DeliveryButton>,
+        photo: Option<DeliveryPhoto>,
+    ) -> Self {
+        Self::TelegramCard {
+            text: text.into(),
+            buttons,
+            photo,
+        }
+    }
+
     pub fn preview(&self) -> Value {
         match self {
             Self::Text { text } => json!({
                 "kind": "text",
                 "text": truncate_preview(text, 512),
+            }),
+            Self::TelegramCard {
+                text,
+                buttons,
+                photo,
+            } => json!({
+                "kind": "telegram_card",
+                "text": truncate_preview(text, 512),
+                "buttons": buttons
+                    .iter()
+                    .map(|button| json!({
+                        "label": button.label,
+                        "url": button.url,
+                    }))
+                    .collect::<Vec<_>>(),
+                "has_photo": photo.is_some(),
             }),
         }
     }
@@ -95,12 +142,56 @@ impl DeliveryPayload {
                 "kind": "text",
                 "text": text,
             }),
+            Self::TelegramCard {
+                text,
+                buttons,
+                photo,
+            } => json!({
+                "kind": "telegram_card",
+                "text": text,
+                "buttons": buttons
+                    .iter()
+                    .map(|button| json!({
+                        "label": button.label,
+                        "url": button.url,
+                    }))
+                    .collect::<Vec<_>>(),
+                "photo": photo.as_ref().map(|photo| json!({
+                    "bytes_base64": photo.bytes_base64,
+                    "filename": photo.filename,
+                })),
+            }),
         }
     }
 
     pub fn from_json(value: &Value) -> Option<Self> {
         match value.get("kind").and_then(Value::as_str) {
             Some("text") => value.get("text").and_then(Value::as_str).map(Self::text),
+            Some("telegram_card") => {
+                let text = value.get("text").and_then(Value::as_str)?.to_string();
+                let buttons = value
+                    .get("buttons")
+                    .and_then(Value::as_array)
+                    .map(|values| {
+                        values
+                            .iter()
+                            .filter_map(|value| {
+                                Some(DeliveryButton {
+                                    label: value.get("label")?.as_str()?.to_string(),
+                                    url: value.get("url")?.as_str()?.to_string(),
+                                })
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
+                let photo = value.get("photo").and_then(|value| {
+                    Some(DeliveryPhoto {
+                        bytes_base64: value.get("bytes_base64")?.as_str()?.to_string(),
+                        filename: value.get("filename")?.as_str()?.to_string(),
+                    })
+                });
+                Some(Self::telegram_card(text, buttons, photo))
+            }
             _ => None,
         }
     }
@@ -112,6 +203,23 @@ impl DeliveryPayload {
                 hasher.update(b"text:");
                 hasher.update(text.as_bytes());
             }
+            Self::TelegramCard {
+                text,
+                buttons,
+                photo,
+            } => {
+                hasher.update(b"telegram_card:");
+                hasher.update(text.as_bytes());
+                for button in buttons {
+                    hasher.update(button.label.as_bytes());
+                    hasher.update(b":");
+                    hasher.update(button.url.as_bytes());
+                }
+                if let Some(photo) = photo {
+                    hasher.update(photo.filename.as_bytes());
+                    hasher.update(photo.bytes_base64.as_bytes());
+                }
+            }
         }
         hex::encode(hasher.finalize())
     }
@@ -119,6 +227,21 @@ impl DeliveryPayload {
     pub fn as_text(&self) -> Option<&str> {
         match self {
             Self::Text { text } => Some(text),
+            Self::TelegramCard { text, .. } => Some(text),
+        }
+    }
+
+    pub fn buttons(&self) -> &[DeliveryButton] {
+        match self {
+            Self::Text { .. } => &[],
+            Self::TelegramCard { buttons, .. } => buttons,
+        }
+    }
+
+    pub fn photo(&self) -> Option<&DeliveryPhoto> {
+        match self {
+            Self::Text { .. } => None,
+            Self::TelegramCard { photo, .. } => photo.as_ref(),
         }
     }
 }
@@ -326,5 +449,26 @@ mod tests {
                 .and_then(|value| { value.as_text().map(ToOwned::to_owned) }),
             Some("hello retry".to_string())
         );
+    }
+
+    #[test]
+    fn telegram_card_payload_round_trips_for_retry_queue() {
+        let payload = DeliveryPayload::telegram_card(
+            "BTCUSDT / 15m\nSignal: LONG",
+            vec![DeliveryButton {
+                label: "Open Chart".to_string(),
+                url: "https://example.test/chart".to_string(),
+            }],
+            Some(DeliveryPhoto {
+                bytes_base64: "aGVsbG8=".to_string(),
+                filename: "chart.png".to_string(),
+            }),
+        );
+        let restored = DeliveryPayload::from_json(&payload.to_json()).expect("card payload");
+
+        assert_eq!(restored.as_text(), Some("BTCUSDT / 15m\nSignal: LONG"));
+        assert_eq!(restored.buttons().len(), 1);
+        assert!(restored.photo().is_some());
+        assert_eq!(restored.preview()["has_photo"], true);
     }
 }

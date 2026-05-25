@@ -8,8 +8,9 @@ use uuid::Uuid;
 
 use crate::config::TelegramConfig;
 use crate::delivery::{
-    DeliveryAuditContext, DeliveryDestinationKind, DeliveryService, TelegramBotProfile,
-    TelegramChatProfile, TelegramSendError, TelegramSendOutcome,
+    DeliveryAuditContext, DeliveryDestinationKind, DeliveryPayload, DeliveryRequest,
+    DeliveryService, TelegramBotProfile, TelegramChatProfile, TelegramSendError,
+    TelegramSendOutcome,
 };
 use crate::events::{AppEvent, AppEventPayload};
 use crate::notification_types::{
@@ -249,6 +250,38 @@ impl NotificationService {
                     source_id: None,
                     correlation_id: None,
                     idempotency_key: None,
+                },
+            )
+            .await
+    }
+
+    pub(crate) async fn send_telegram_payload_destination(
+        &self,
+        pool: &PgPool,
+        settings: &Value,
+        user_id: Uuid,
+        destination_type: &str,
+        destination_ref: &str,
+        payload: DeliveryPayload,
+        ctx: DeliveryAuditContext<'_>,
+    ) -> Result<crate::delivery::DeliveryResult, String> {
+        self.delivery
+            .deliver(
+                pool,
+                settings,
+                DeliveryRequest {
+                    user_id,
+                    channel: crate::delivery::DeliveryChannel::Telegram,
+                    destination: crate::delivery::DeliveryDestination::telegram(
+                        destination_kind_for_type(destination_type),
+                        destination_ref,
+                    ),
+                    payload,
+                    event_kind: ctx.event_kind.to_string(),
+                    source_kind: ctx.source_kind.map(ToOwned::to_owned),
+                    source_id: ctx.source_id.map(ToOwned::to_owned),
+                    correlation_id: ctx.correlation_id.map(ToOwned::to_owned),
+                    idempotency_key: ctx.idempotency_key.map(ToOwned::to_owned),
                 },
             )
             .await

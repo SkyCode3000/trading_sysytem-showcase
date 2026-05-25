@@ -4,6 +4,8 @@ use sqlx::postgres::PgPool;
 use tracing::warn;
 use uuid::Uuid;
 
+use base64::Engine;
+
 use crate::config::TelegramConfig;
 use crate::repositories::outbound_delivery_repo::{
     CompleteOutboundDeliveryEventParams, CreateOutboundDeliveryEventParams,
@@ -20,8 +22,8 @@ pub(crate) use providers::telegram::{
 };
 #[allow(unused_imports)]
 pub use types::{
-    DeliveryAudit, DeliveryChannel, DeliveryDestination, DeliveryDestinationKind, DeliveryPayload,
-    DeliveryRequest, DeliveryResult, DeliveryStatus,
+    DeliveryAudit, DeliveryButton, DeliveryChannel, DeliveryDestination, DeliveryDestinationKind,
+    DeliveryPayload, DeliveryPhoto, DeliveryRequest, DeliveryResult, DeliveryStatus,
 };
 
 #[derive(Clone)]
@@ -348,8 +350,40 @@ impl DeliveryService {
             });
         };
         let bot_token = self.resolve_telegram_bot_token(settings);
+        let reply_markup = telegram_reply_markup(request.payload.buttons());
+        if let Some(photo) = request.payload.photo() {
+            let photo_bytes = match base64::engine::general_purpose::STANDARD
+                .decode(photo.bytes_base64.as_bytes())
+            {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    return Err(TelegramSendError {
+                        message: format!("Telegram card photo is not valid base64: {error}"),
+                        provider_status: None,
+                        provider_response: Value::Null,
+                        latency_ms: 0,
+                    });
+                }
+            };
+            return self
+                .telegram
+                .send_photo_bytes_with_markup(
+                    bot_token.as_deref(),
+                    &request.destination.reference,
+                    photo_bytes,
+                    &photo.filename,
+                    text,
+                    reply_markup.as_ref(),
+                )
+                .await;
+        }
         self.telegram
-            .send_message(bot_token.as_deref(), &request.destination.reference, text)
+            .send_message_with_markup(
+                bot_token.as_deref(),
+                &request.destination.reference,
+                text,
+                reply_markup.as_ref(),
+            )
             .await
     }
 
@@ -447,6 +481,28 @@ fn retry_delay_seconds(attempt_count: i32) -> i64 {
     (BASE_RETRY_DELAY_SECONDS * 2_i64.pow(exponent)).min(MAX_RETRY_DELAY_SECONDS)
 }
 
+fn telegram_reply_markup(buttons: &[DeliveryButton]) -> Option<Value> {
+    let rows = buttons
+        .iter()
+        .filter(|button| is_telegram_url(&button.url))
+        .map(|button| {
+            serde_json::json!([{
+                "text": button.label,
+                "url": button.url,
+            }])
+        })
+        .collect::<Vec<_>>();
+    if rows.is_empty() {
+        None
+    } else {
+        Some(serde_json::json!({ "inline_keyboard": rows }))
+    }
+}
+
+fn is_telegram_url(value: &str) -> bool {
+    value.starts_with("https://") || value.starts_with("http://")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -487,6 +543,31 @@ mod tests {
         assert_eq!(retry_delay_seconds(2), 60);
         assert_eq!(retry_delay_seconds(3), 120);
         assert_eq!(retry_delay_seconds(99), MAX_RETRY_DELAY_SECONDS);
+    }
+
+    #[test]
+    fn telegram_reply_markup_uses_url_buttons_only() {
+        let markup = telegram_reply_markup(&[
+            DeliveryButton {
+                label: "Open Chart".to_string(),
+                url: "https://example.test/chart".to_string(),
+            },
+            DeliveryButton {
+                label: "Relative".to_string(),
+                url: "/chart".to_string(),
+            },
+        ])
+        .expect("reply markup");
+
+        assert_eq!(
+            markup,
+            json!({
+                "inline_keyboard": [[{
+                    "text": "Open Chart",
+                    "url": "https://example.test/chart"
+                }]]
+            })
+        );
     }
 }
 
