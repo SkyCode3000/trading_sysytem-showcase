@@ -150,11 +150,9 @@ export default function TelegramTemplateEditor({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onInsertMacro(macro.key)}
               title={`{{${macro.key}}} -> ${macro.sample}`}
-              className="inline-flex items-center gap-2 rounded-lg border border-primary/20 bg-[hsl(var(--primary)/0.08)] px-2.5 py-1.5 text-xs text-foreground transition hover:border-primary/35 hover:bg-[hsl(var(--primary)/0.13)]"
+              className="inline-flex items-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.42)] px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-[hsl(var(--tv-green)/0.45)] hover:bg-[hsl(var(--tv-green)/0.10)]"
             >
-              <Braces size={12} className="text-[hsl(var(--primary))]" />
-              <span className="font-semibold">{macro.label}</span>
-              <span className="font-mono text-[11px] text-muted-foreground">{`{{${macro.key}}}`}</span>
+              {macro.label}
             </button>
           ))}
         </div>
@@ -299,7 +297,7 @@ function renderHighlightedToken(token: string, parseMode: ParseMode, key: string
     return (
       <span
         key={key}
-        className="rounded-[3px] bg-[hsl(var(--primary)/0.10)] text-[hsl(var(--primary))] shadow-[0_0_0_1px_hsl(var(--primary)/0.14)]"
+        className="rounded-[3px] bg-[hsl(var(--surface-soft)/0.52)] text-[hsl(var(--tv-green))] shadow-[0_0_0_1px_hsl(var(--tv-green)/0.18)]"
       >
         {token}
       </span>
@@ -319,8 +317,8 @@ function macroKeyFromToken(token: string) {
 }
 
 function highlightClass(token: string, parseMode: ParseMode) {
-  if (token.startsWith('{{')) return 'text-[hsl(var(--primary))]'
-  if (parseMode === 'html') return 'text-cyan-300'
+  if (token.startsWith('{{')) return 'text-[hsl(var(--tv-green))]'
+  if (parseMode === 'html') return 'text-[hsl(var(--tv-green))]'
   if (token.startsWith('[')) return 'text-[hsl(var(--tv-green))]'
-  return 'text-[hsl(var(--primary))]'
+  return 'text-[hsl(var(--tv-green))]'
 }
