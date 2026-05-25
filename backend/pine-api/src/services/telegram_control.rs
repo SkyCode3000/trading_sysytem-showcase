@@ -13,6 +13,10 @@ use crate::services::ai::intent::{
     AiContextScope, AiGatewayRequest, AiIntentMode, AiIntentResult, AiSourceRef, AiSurface,
 };
 use crate::services::ai::{self as ai_service, OpenRouterChatCompletionRequest};
+use crate::services::speech_transcription::{
+    transcribe_audio, SpeechAudioSource, SpeechTranscriptionError, SpeechTranscriptionInput,
+    SpeechTranscriptionResult,
+};
 use crate::state::AppState;
 
 const DEFAULT_AI_MAX_TOKENS: u32 = 700;
@@ -130,12 +134,16 @@ pub enum TelegramControlInboundKind {
     Ignored,
 }
 
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Debug, Serialize, PartialEq)]
 pub struct TelegramControlVoicePreview {
     pub file_id: String,
     pub duration_seconds: Option<u64>,
     pub mime_type: Option<String>,
     pub file_size: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transcription: Option<SpeechTranscriptionResult>,
     pub next_step: &'static str,
 }
 
@@ -285,19 +293,77 @@ async fn preview_inbound_message(
     }
 
     if let Some(voice) = message.voice {
+        let downloaded = state
+            .notification_service()
+            .download_telegram_file(
+                &load_user_settings(state, user_id).await?,
+                None,
+                &voice.file_id,
+            )
+            .await
+            .map_err(map_telegram_download_error)?;
+        let transcript = transcribe_audio(
+            state.speech_config(),
+            SpeechTranscriptionInput {
+                file_name: telegram_file_name(&downloaded.file_path),
+                bytes: downloaded.bytes,
+                duration_seconds: voice.duration,
+                mime_type: voice
+                    .mime_type
+                    .clone()
+                    .or_else(|| telegram_voice_mime_type(&downloaded.file_path)),
+                language: None,
+                source: SpeechAudioSource::TelegramVoice,
+            },
+        )
+        .await
+        .map_err(map_speech_error)?;
+        let ai_text = transcript.text.clone();
+        let ai = preview_ai(
+            state,
+            user_id,
+            TelegramControlAiPreviewRequest {
+                text: ai_text.clone(),
+                mode: Some("route".to_string()),
+                context_scope: Some("public_safe".to_string()),
+                conversation_id: None,
+                request_id: Some(format!("telegram-update-{update_id}-voice")),
+                source_refs: source_refs_for_message(&chat_id, message.message_id),
+                safe_context: Some(json!({
+                    "telegram": {
+                        "update_id": update_id,
+                        "chat_id": chat_id,
+                        "message_id": message.message_id,
+                        "chat_type": message.chat.kind,
+                        "voice_file_id": &voice.file_id,
+                        "voice_file_unique_id": &voice.file_unique_id,
+                    },
+                    "speech": {
+                        "provider": &transcript.provider,
+                        "model": &transcript.model,
+                        "language": &transcript.language,
+                        "duration_seconds": transcript.duration_seconds,
+                    }
+                })),
+            },
+        )
+        .await?;
+
         return Ok(TelegramControlInboundPreviewResponse {
             update_id,
             chat_id: Some(chat_id),
             message_id: Some(message.message_id),
             kind: TelegramControlInboundKind::Voice,
-            text: None,
-            ai: None,
+            text: Some(ai_text),
+            ai: Some(ai),
             voice: Some(TelegramControlVoicePreview {
                 file_id: voice.file_id,
                 duration_seconds: voice.duration,
                 mime_type: voice.mime_type,
-                file_size: voice.file_size,
-                next_step: "download_and_transcribe",
+                file_size: voice.file_size.or(downloaded.file_size),
+                file_path: Some(downloaded.file_path),
+                transcription: Some(transcript),
+                next_step: "ai_preview",
             }),
         });
     }
@@ -361,6 +427,78 @@ fn gateway_request_context(request: &AiGatewayRequest) -> Value {
         "source_refs": request.source_refs,
         "provided": request.safe_context,
     })
+}
+
+async fn load_user_settings(state: &AppState, user_id: Uuid) -> Result<Value, ApiError> {
+    let profile = state
+        .user_repo()
+        .get_profile(user_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(profile
+        .map(|profile| profile.settings)
+        .unwrap_or_else(|| Value::Object(Default::default())))
+}
+
+fn telegram_file_name(file_path: &str) -> String {
+    file_path
+        .rsplit('/')
+        .next()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("telegram-voice.ogg")
+        .to_string()
+}
+
+fn telegram_voice_mime_type(file_path: &str) -> Option<String> {
+    match file_path
+        .rsplit('.')
+        .next()
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("ogg") | Some("oga") => Some("audio/ogg".to_string()),
+        Some("mp3") => Some("audio/mpeg".to_string()),
+        Some("m4a") => Some("audio/mp4".to_string()),
+        Some("wav") => Some("audio/wav".to_string()),
+        _ => None,
+    }
+}
+
+fn map_telegram_download_error(error: crate::delivery::TelegramSendError) -> ApiError {
+    if error.provider_status.is_none()
+        && error
+            .message
+            .to_ascii_lowercase()
+            .contains("bot token is not configured")
+    {
+        return ApiError::invalid_request(error.message);
+    }
+
+    ApiError::new(
+        StatusCode::BAD_GATEWAY,
+        ErrorCode::ApiDataProvider,
+        format!("Telegram voice download failed: {}", error.message),
+        ErrorMetadata::default(),
+    )
+}
+
+fn map_speech_error(error: SpeechTranscriptionError) -> ApiError {
+    match error {
+        SpeechTranscriptionError::Disabled
+        | SpeechTranscriptionError::TooLarge { .. }
+        | SpeechTranscriptionError::TooLong { .. }
+        | SpeechTranscriptionError::UnsupportedProvider { .. } => {
+            ApiError::invalid_request(error.to_string())
+        }
+        SpeechTranscriptionError::ProviderRequest(_)
+        | SpeechTranscriptionError::InvalidResponse(_) => ApiError::new(
+            StatusCode::BAD_GATEWAY,
+            ErrorCode::ApiDataProvider,
+            error.to_string(),
+            ErrorMetadata::default(),
+        ),
+    }
 }
 
 fn parse_mode(value: Option<&str>) -> Result<AiIntentMode, ApiError> {
@@ -482,5 +620,27 @@ mod tests {
         assert_eq!(refs[0].id, "123");
         assert_eq!(refs[1].kind, "telegram_message");
         assert_eq!(refs[1].id, "7");
+    }
+
+    #[test]
+    fn telegram_voice_file_name_uses_path_basename() {
+        assert_eq!(
+            telegram_file_name("voice/file_123.oga"),
+            "file_123.oga".to_string()
+        );
+        assert_eq!(telegram_file_name(""), "telegram-voice.ogg".to_string());
+    }
+
+    #[test]
+    fn telegram_voice_mime_type_infers_common_audio_extensions() {
+        assert_eq!(
+            telegram_voice_mime_type("voice/file_123.oga").as_deref(),
+            Some("audio/ogg")
+        );
+        assert_eq!(
+            telegram_voice_mime_type("voice/file_123.MP3").as_deref(),
+            Some("audio/mpeg")
+        );
+        assert_eq!(telegram_voice_mime_type("voice/file_123.bin"), None);
     }
 }

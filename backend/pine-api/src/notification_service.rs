@@ -9,8 +9,8 @@ use uuid::Uuid;
 use crate::config::TelegramConfig;
 use crate::delivery::{
     DeliveryAuditContext, DeliveryDestinationKind, DeliveryPayload, DeliveryRequest,
-    DeliveryService, TelegramBotProfile, TelegramChatProfile, TelegramSendError,
-    TelegramSendOutcome,
+    DeliveryService, TelegramBotProfile, TelegramChatProfile, TelegramDownloadedFile,
+    TelegramSendError, TelegramSendOutcome,
 };
 use crate::events::{AppEvent, AppEventPayload};
 use crate::notification_types::{
@@ -262,6 +262,17 @@ impl NotificationService {
     ) -> Result<Vec<crate::delivery::TelegramBotUpdate>, crate::delivery::TelegramSendError> {
         self.delivery
             .poll_telegram_updates(settings, bot_token_override)
+            .await
+    }
+
+    pub(crate) async fn download_telegram_file(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+        file_id: &str,
+    ) -> Result<TelegramDownloadedFile, TelegramSendError> {
+        self.delivery
+            .download_telegram_file(settings, bot_token_override, file_id)
             .await
     }
 

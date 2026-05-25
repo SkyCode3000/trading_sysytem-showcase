@@ -54,6 +54,14 @@ pub(crate) struct TelegramBotUpdate {
     pub text: Option<String>,
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct TelegramDownloadedFile {
+    pub file_id: String,
+    pub file_path: String,
+    pub file_size: Option<u64>,
+    pub bytes: Vec<u8>,
+}
+
 impl TelegramDeliveryClient {
     pub fn new(config: TelegramConfig) -> Self {
         let client = Client::builder()
@@ -362,6 +370,44 @@ impl TelegramDeliveryClient {
         Ok(updates)
     }
 
+    pub async fn download_file(
+        &self,
+        bot_token: Option<&str>,
+        file_id: &str,
+    ) -> Result<TelegramDownloadedFile, TelegramSendError> {
+        let body = self
+            .call_json(bot_token, "getFile", json!({ "file_id": file_id }))
+            .await?;
+        let result = body.get("result").unwrap_or(&Value::Null);
+        let file_path =
+            optional_string(result.get("file_path")).ok_or_else(|| TelegramSendError {
+                message: "Telegram getFile response did not include file_path.".to_string(),
+                provider_status: None,
+                provider_response: body.clone(),
+                latency_ms: 0,
+            })?;
+        let file_size = result.get("file_size").and_then(Value::as_u64);
+        let bytes = self
+            .download_file_path(bot_token, &file_path)
+            .await
+            .map_err(|mut error| {
+                if error.provider_response.is_null() {
+                    error.provider_response = json!({
+                        "file_id": file_id,
+                        "file_path": file_path,
+                    });
+                }
+                error
+            })?;
+
+        Ok(TelegramDownloadedFile {
+            file_id: file_id.to_string(),
+            file_path,
+            file_size,
+            bytes,
+        })
+    }
+
     async fn call_json(
         &self,
         bot_token: Option<&str>,
@@ -472,6 +518,60 @@ impl TelegramDeliveryClient {
             });
         }
         Ok(body)
+    }
+
+    async fn download_file_path(
+        &self,
+        bot_token: Option<&str>,
+        file_path: &str,
+    ) -> Result<Vec<u8>, TelegramSendError> {
+        let started_at = Instant::now();
+        let Some(bot_token) = bot_token else {
+            return Err(TelegramSendError {
+                message: "Telegram bot token is not configured.".to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: 0,
+            });
+        };
+        let url = format!(
+            "{}/file/bot{}/{}",
+            self.config.api_base_url.trim_end_matches('/'),
+            bot_token,
+            file_path.trim_start_matches('/')
+        );
+        let response = self
+            .client
+            .get(url)
+            .send()
+            .await
+            .map_err(|err| TelegramSendError {
+                message: err.to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: started_at.elapsed().as_millis() as i64,
+            })?;
+        let status = response.status();
+        let provider_status = Some(status.as_u16() as i32);
+        if !status.is_success() {
+            let body = response.text().await.unwrap_or_default();
+            return Err(TelegramSendError {
+                message: format!("Telegram file download failed: {body}"),
+                provider_status,
+                provider_response: json!({ "body": body }),
+                latency_ms: started_at.elapsed().as_millis() as i64,
+            });
+        }
+        response
+            .bytes()
+            .await
+            .map(|bytes| bytes.to_vec())
+            .map_err(|err| TelegramSendError {
+                message: err.to_string(),
+                provider_status,
+                provider_response: Value::Null,
+                latency_ms: started_at.elapsed().as_millis() as i64,
+            })
     }
 }
 

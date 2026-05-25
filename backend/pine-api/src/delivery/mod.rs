@@ -18,8 +18,8 @@ mod types;
 
 use providers::telegram::TelegramDeliveryClient;
 pub(crate) use providers::telegram::{
-    TelegramBotProfile, TelegramBotUpdate, TelegramChatProfile, TelegramSendError,
-    TelegramSendOutcome,
+    TelegramBotProfile, TelegramBotUpdate, TelegramChatProfile, TelegramDownloadedFile,
+    TelegramSendError, TelegramSendOutcome,
 };
 #[allow(unused_imports)]
 pub use types::{
@@ -97,6 +97,18 @@ impl DeliveryService {
     ) -> Result<Vec<TelegramBotUpdate>, TelegramSendError> {
         let bot_token = self.resolve_telegram_bot_token_override(settings, bot_token_override);
         self.telegram.get_updates(bot_token.as_deref()).await
+    }
+
+    pub(crate) async fn download_telegram_file(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+        file_id: &str,
+    ) -> Result<TelegramDownloadedFile, TelegramSendError> {
+        let bot_token = self.resolve_telegram_bot_token_override(settings, bot_token_override);
+        self.telegram
+            .download_file(bot_token.as_deref(), file_id)
+            .await
     }
 
     pub(crate) async fn send_telegram_setup_text_test(
