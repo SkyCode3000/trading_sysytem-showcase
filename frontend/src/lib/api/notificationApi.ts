@@ -140,6 +140,19 @@ export const notificationApi = {
     return res.data
   },
 
+  async renderChartPreview(payload: {
+    payload: Record<string, unknown>
+    width?: number
+    height?: number
+    device_scale?: number
+    wait_ms?: number
+  }): Promise<Blob> {
+    const res = await client.post<Blob>('/v1/render/chart', payload, {
+      responseType: 'blob',
+    })
+    return res.data
+  },
+
   async listDeliveryEvents(query: DeliveryEventsQuery = {}): Promise<DeliveryEventsResponse> {
     const params = new URLSearchParams()
     if (query.limit) params.set('limit', String(query.limit))

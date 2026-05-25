@@ -1,5 +1,6 @@
 import { Eye, Image, Plus, Save, Send, Trash2, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { shallow } from 'zustand/shallow'
 import { useI18n } from '../../../i18n'
 import {
   api,
@@ -8,6 +9,13 @@ import {
   type TelegramRenderedMessagePreview,
   type TelegramTemplateMacro,
 } from '../../../lib/api'
+import { loadScripts, toScriptListItems } from '../../../lib/scriptCatalog'
+import { runStrategyPreview, type StrategyPreviewRunState } from '../../../lib/strategyPreviewRunner'
+import {
+  buildWorkspacePreviewContext,
+  type WorkspacePreviewContext,
+} from '../../../lib/workspacePreviewContext'
+import { useAppStore, type SavedScript } from '../../../store/appStore'
 import { useNotificationsStore } from '../../../store/notificationsStore'
 import Button from '../../ui/Button'
 import Input from '../../ui/Input'
@@ -56,10 +64,32 @@ const emptyDraft = (): Draft => ({
 export default function TelegramTemplateStudio() {
   const { t } = useI18n()
   const storeTelegramChatId = useNotificationsStore((state) => state.settings?.channels.telegram_chat_id ?? null)
+  const studioPreviewState = useAppStore(
+    (state) => ({
+      currentScript: state.currentScript,
+      scriptMetadata: state.scriptMetadata,
+      symbol: state.symbol,
+      timeframe: state.timeframe,
+      bars: state.bars,
+      result: state.result,
+      chartViewRange: state.chartViewRange,
+      plotStyles: state.plotStyles,
+      styleSettings: state.styleSettings,
+      scripts: state.scripts,
+    }),
+    shallow,
+  )
   const [templates, setTemplates] = useState<TelegramMessageTemplate[]>([])
   const [presets, setPresets] = useState<TelegramMessageTemplate[]>([])
   const [macros, setMacros] = useState<TelegramTemplateMacro[]>([])
   const [draft, setDraft] = useState<Draft>(emptyDraft)
+  const [selectedStrategyId, setSelectedStrategyId] = useState('auto')
+  const [strategyCatalog, setStrategyCatalog] = useState<SavedScript[]>([])
+  const [previewRunState, setPreviewRunState] = useState<StrategyPreviewRunState | null>(null)
+  const [previewRunLoading, setPreviewRunLoading] = useState(false)
+  const [previewRunError, setPreviewRunError] = useState<string | null>(null)
+  const [chartPreviewUrl, setChartPreviewUrl] = useState<string | null>(null)
+  const [chartPreviewLoading, setChartPreviewLoading] = useState(false)
   const [serverPreview, setServerPreview] = useState<{
     key: string
     preview: TelegramRenderedMessagePreview
@@ -72,6 +102,21 @@ export default function TelegramTemplateStudio() {
   const [telegramChatIdFallback, setTelegramChatIdFallback] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const telegramChatId = storeTelegramChatId ?? telegramChatIdFallback
+  const selectedStrategy = useMemo(
+    () =>
+      selectedStrategyId === 'auto'
+        ? studioPreviewState.currentScript
+        : strategyCatalog.find((script) => script.id === selectedStrategyId) ?? null,
+    [selectedStrategyId, strategyCatalog, studioPreviewState.currentScript],
+  )
+  const needsPreviewRun =
+    selectedStrategyId !== 'auto' && selectedStrategyId !== studioPreviewState.currentScript?.id
+  const previewRunReady = !needsPreviewRun || Boolean(previewRunState)
+  const effectivePreviewState = previewRunState ?? studioPreviewState
+  const workspacePreview = useMemo<WorkspacePreviewContext>(
+    () => buildWorkspacePreviewContext(effectivePreviewState, 'studio', selectedStrategy),
+    [effectivePreviewState, selectedStrategy],
+  )
 
   const loadTemplates = useCallback(async () => {
     setLoading(true)
@@ -98,6 +143,66 @@ export default function TelegramTemplateStudio() {
       .then((settings) => setTelegramChatIdFallback(settings.channels.telegram_chat_id ?? null))
       .catch(() => undefined)
   }, [loadTemplates])
+
+  useEffect(() => {
+    let disposed = false
+    const localScripts = mergeScripts([
+      ...(studioPreviewState.currentScript ? [studioPreviewState.currentScript] : []),
+      ...studioPreviewState.scripts.filter((script) => (script.kind ?? 'strategy') === 'strategy'),
+    ])
+    if (localScripts.length > 0) {
+      setStrategyCatalog(localScripts)
+    }
+    loadScripts({ kind: 'strategy', scope: 'visible', maxAgeMs: 60_000, limit: 200 })
+      .then((scripts) => {
+        if (disposed) return
+        setStrategyCatalog(mergeScripts([...localScripts, ...toScriptListItems(scripts)]))
+      })
+      .catch(() => undefined)
+    return () => {
+      disposed = true
+    }
+  }, [studioPreviewState.currentScript, studioPreviewState.scripts])
+
+  useEffect(() => {
+    if (selectedStrategyId === 'auto' || selectedStrategyId === studioPreviewState.currentScript?.id) {
+      setPreviewRunState(null)
+      setPreviewRunLoading(false)
+      setPreviewRunError(null)
+      return
+    }
+
+    const controller = new AbortController()
+    setPreviewRunState(null)
+    setPreviewRunLoading(true)
+    setPreviewRunError(null)
+    runStrategyPreview({
+      scriptId: selectedStrategyId,
+      symbol: studioPreviewState.symbol,
+      timeframe: studioPreviewState.timeframe,
+      signal: controller.signal,
+    })
+      .then((state) => {
+        setPreviewRunState(state)
+      })
+      .catch((nextError) => {
+        if (isAbortLike(nextError)) return
+        setPreviewRunState(null)
+        setPreviewRunError(
+          nextError instanceof Error ? nextError.message : 'Failed to render selected strategy preview.',
+        )
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPreviewRunLoading(false)
+      })
+
+    return () => controller.abort()
+  }, [
+    selectedStrategyId,
+    studioPreviewState.currentScript?.id,
+    studioPreviewState.symbol,
+    studioPreviewState.timeframe,
+  ])
 
   const options = useMemo(
     () => [
@@ -130,8 +235,14 @@ export default function TelegramTemplateStudio() {
     () => (hasDraftButtonIssues(draft.buttons) ? t('settings.telegram.templates.buttonDraftWarning') : null),
     [draft.buttons, t],
   )
-  const draftPreviewKey = useMemo(() => telegramDraftPreviewKey(draft), [draft])
-  const localPreview = useMemo(() => renderLocalTelegramPreview(draft), [draft])
+  const draftPreviewKey = useMemo(
+    () => telegramDraftPreviewKey(draft, workspacePreview.key),
+    [draft, workspacePreview.key],
+  )
+  const localPreview = useMemo(
+    () => renderLocalTelegramPreview(draft, workspacePreview.sampleData),
+    [draft, workspacePreview.sampleData],
+  )
   const preview = serverPreview?.key === draftPreviewKey ? serverPreview.preview : localPreview
 
   const refreshPreview = useCallback(async () => {
@@ -145,13 +256,14 @@ export default function TelegramTemplateStudio() {
         parse_mode: draft.parseMode,
         buttons: normalizedButtons(draft.buttons),
         settings: templateSettings(draft),
+        sample_data: workspacePreview.sampleData,
       })
       setServerPreview({ key: requestKey, preview: response.preview })
       if (response.macros.length > 0) setMacros(response.macros)
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : t('settings.telegram.templates.previewError'))
     }
-  }, [draft, draftPreviewKey, t])
+  }, [draft, draftPreviewKey, t, workspacePreview.sampleData])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -159,6 +271,57 @@ export default function TelegramTemplateStudio() {
     }, 250)
     return () => window.clearTimeout(timer)
   }, [refreshPreview])
+
+  useEffect(() => {
+    if (!draft.includeChart || !workspacePreview.chartRenderPayload) {
+      setChartPreviewLoading(false)
+      setChartPreviewUrl((current) => {
+        if (current) URL.revokeObjectURL(current)
+        return null
+      })
+      return
+    }
+
+    let disposed = false
+    let nextUrl: string | null = null
+    const payload = workspacePreview.chartRenderPayload
+    setChartPreviewLoading(true)
+    const timer = window.setTimeout(() => {
+      api
+        .renderChartPreview({
+          payload,
+          width: 720,
+          height: 405,
+          device_scale: 1,
+          wait_ms: 80,
+        })
+        .then((blob) => {
+          if (disposed) return
+          nextUrl = URL.createObjectURL(blob)
+          setChartPreviewUrl((current) => {
+            if (current) URL.revokeObjectURL(current)
+            return nextUrl
+          })
+        })
+        .catch(() => {
+          if (!disposed) {
+            setChartPreviewUrl((current) => {
+              if (current) URL.revokeObjectURL(current)
+              return null
+            })
+          }
+        })
+        .finally(() => {
+          if (!disposed) setChartPreviewLoading(false)
+        })
+    }, 350)
+
+    return () => {
+      disposed = true
+      window.clearTimeout(timer)
+      if (nextUrl) URL.revokeObjectURL(nextUrl)
+    }
+  }, [draft.includeChart, workspacePreview.key, workspacePreview.chartRenderPayload])
 
   const handleSelect = (key: string) => {
     const next = options.find((option) => option.key === key)?.template
@@ -203,13 +366,15 @@ export default function TelegramTemplateStudio() {
       setError('Telegram chat_id is not configured. Link a bot chat first.')
       return
     }
+    if (!previewRunReady) {
+      setError('Selected strategy preview is still rendering. Try again in a moment.')
+      return
+    }
     setSendingTest(true)
     setError(null)
     setNotice(null)
     try {
-      const chartRenderPayload = draft.includeChart
-        ? buildTelegramPreviewChartRenderPayload(TELEGRAM_PREVIEW_SAMPLE)
-        : null
+      const chartRenderPayload = draft.includeChart ? workspacePreview.chartRenderPayload : null
       await api.sendTelegramMessageTemplateTest({
         template_id: draft.id ?? undefined,
         preset_key: draft.presetKey ?? undefined,
@@ -219,6 +384,7 @@ export default function TelegramTemplateStudio() {
         parse_mode: draft.parseMode,
         buttons: normalizedButtons(draft.buttons),
         settings: templateSettings(draft),
+        sample_data: workspacePreview.sampleData,
         chat_id: telegramChatId,
         chart_render_payload: chartRenderPayload ?? undefined,
         chart_snapshot_filename: chartRenderPayload ? 'pine-telegram-preview.png' : undefined,
@@ -349,7 +515,7 @@ export default function TelegramTemplateStudio() {
                 {templateStateLabel}
               </span>
             </div>
-            <div className="grid gap-3 lg:grid-cols-[minmax(260px,1fr)_180px]">
+            <div className="grid gap-3 lg:grid-cols-[minmax(260px,1fr)_180px_minmax(240px,0.55fr)]">
               <Field label={t('settings.telegram.templates.name')}>
                 <Input
                   value={draft.name}
@@ -367,8 +533,26 @@ export default function TelegramTemplateStudio() {
                   <option value="html">HTML</option>
                 </Select>
               </Field>
+              <Field label="Preview strategy">
+                <Select
+                  value={selectedStrategyId}
+                  onChange={(event) => setSelectedStrategyId(event.target.value)}
+                >
+                  <option value="auto">
+                    Auto: {studioPreviewState.currentScript?.name || 'current Studio strategy'}
+                  </option>
+                  {strategyCatalog.map((script) => (
+                    <option key={script.id} value={script.id}>
+                      {script.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
             </div>
-            <div className="mt-2 text-xs leading-5 text-muted-foreground">{templateStateCopy}</div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground">
+              <span>{templateStateCopy}</span>
+              <span>{previewRunLoading ? 'Rendering selected strategy...' : workspacePreview.detail}</span>
+            </div>
           </div>
 
           <Field label={t('settings.telegram.templates.description')}>
@@ -459,6 +643,12 @@ export default function TelegramTemplateStudio() {
             </div>
           ) : null}
 
+          {previewRunError ? (
+            <div className="rounded-[14px] border border-[hsl(var(--tv-amber)/0.28)] bg-[hsl(var(--tv-amber)/0.08)] px-3 py-2 text-xs leading-5 text-foreground">
+              {previewRunError}
+            </div>
+          ) : null}
+
           {error ? (
             <div className="rounded-[14px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
               {error}
@@ -486,7 +676,13 @@ export default function TelegramTemplateStudio() {
         </section>
 
         <aside className="w-full space-y-3 p-4 xl:max-h-[calc(100vh-104px)] xl:overflow-y-auto">
-          <TelegramPreview preview={preview} showChart={draft.includeChart} />
+          <TelegramPreview
+            preview={preview}
+            showChart={draft.includeChart}
+            chartImageUrl={chartPreviewUrl}
+            chartLoading={chartPreviewLoading || previewRunLoading}
+            sourceLabel={workspacePreview.label}
+          />
           <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 text-xs leading-5 text-muted-foreground">
@@ -496,7 +692,7 @@ export default function TelegramTemplateStudio() {
                 variant="primary"
                 size="sm"
                 onClick={() => void handleSendTestPreview()}
-                disabled={sendingTest || !telegramChatId}
+                disabled={sendingTest || !telegramChatId || !previewRunReady}
               >
                 <Send size={14} />
                 {sendingTest ? 'Sending...' : 'Send to Telegram'}
@@ -549,9 +745,15 @@ function TemplateListButton({
 const TelegramPreview = memo(function TelegramPreview({
   preview,
   showChart,
+  chartImageUrl,
+  chartLoading,
+  sourceLabel,
 }: {
   preview: TelegramRenderedMessagePreview | null
   showChart: boolean
+  chartImageUrl: string | null
+  chartLoading: boolean
+  sourceLabel: string
 }) {
   const { t } = useI18n()
   const shouldShowChart = showChart || Boolean(preview?.has_photo)
@@ -563,6 +765,7 @@ const TelegramPreview = memo(function TelegramPreview({
           <div className="mt-1 text-xs text-muted-foreground">
             {preview ? `${preview.character_count}/4096` : t('common.loading')}
           </div>
+          <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{sourceLabel}</div>
         </div>
         <div className="rounded-full border border-primary/20 bg-[hsl(var(--primary)/0.12)] px-2.5 py-1 text-[10px] font-semibold uppercase text-[hsl(var(--primary))]">
           Telegram
@@ -574,7 +777,9 @@ const TelegramPreview = memo(function TelegramPreview({
           <div className="border-b border-border/45 px-4 py-2 text-xs font-semibold text-[hsl(var(--primary))]">
             Bot
           </div>
-          {shouldShowChart ? <TelegramChartSnapshotPreview /> : null}
+          {shouldShowChart ? (
+            <TelegramChartSnapshotPreview imageUrl={chartImageUrl} loading={chartLoading} />
+          ) : null}
           <div className="px-3 py-2.5">
             <div className="whitespace-pre-wrap">
               {preview ? renderTelegramPreviewText(preview.text, preview.parse_mode) : '...'}
@@ -610,7 +815,13 @@ const TelegramPreview = memo(function TelegramPreview({
   )
 })
 
-const TelegramChartSnapshotPreview = memo(function TelegramChartSnapshotPreview() {
+const TelegramChartSnapshotPreview = memo(function TelegramChartSnapshotPreview({
+  imageUrl,
+  loading,
+}: {
+  imageUrl: string | null
+  loading: boolean
+}) {
   const candles = [
     { x: 42, open: 130, close: 112, high: 142, low: 104 },
     { x: 64, open: 116, close: 126, high: 134, low: 108 },
@@ -630,6 +841,20 @@ const TelegramChartSnapshotPreview = memo(function TelegramChartSnapshotPreview(
 
   return (
     <div className="relative aspect-[16/9] overflow-hidden bg-[#0b1220]">
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+          draggable={false}
+        />
+      ) : null}
+      {loading ? (
+        <div className="absolute inset-0 z-10 grid place-items-center bg-black/20 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">
+          Rendering
+        </div>
+      ) : null}
+      {imageUrl ? null : (
       <svg className="absolute inset-0 h-full w-full" viewBox="0 0 360 202" preserveAspectRatio="none">
         <defs>
           <linearGradient id="telegramChartBg" x1="0" x2="0" y1="0" y2="1">
@@ -735,6 +960,7 @@ const TelegramChartSnapshotPreview = memo(function TelegramChartSnapshotPreview(
           EMA + RSI
         </text>
       </svg>
+      )}
     </div>
   )
 })
@@ -760,71 +986,24 @@ function templateToDraft(template: TelegramMessageTemplate): Draft {
   }
 }
 
-function buildTelegramPreviewChartRenderPayload(sample: Record<string, string>): Record<string, unknown> {
-  return {
-    symbol: sample.symbol,
-    timeframe: sample.timeframe,
-    showVolume: true,
-    hideLabels: false,
-    backgroundTopColor: '#101827',
-    backgroundBottomColor: '#071018',
-    gridColor: 'rgba(148, 163, 184, 0.16)',
-    bars: sampleSignalBars(),
-    result: null,
-    scriptMetadata: { overlay: true },
-    viewRange: {
-      fromIndex: 6,
-      toIndex: 25,
-      rightOffset: 2,
-      barSpacing: 26,
-    },
-    priceScaleMargins: {
-      top: 0.08,
-      bottom: 0.22,
-    },
-  }
-}
-
-function sampleSignalBars() {
-  return [
-    [1710000000000, 67640, 67780, 67510, 67690, 1280],
-    [1710000900000, 67690, 67820, 67580, 67760, 1320],
-    [1710001800000, 67760, 67840, 67490, 67540, 1550],
-    [1710002700000, 67540, 67620, 67290, 67330, 1840],
-    [1710003600000, 67330, 67580, 67220, 67510, 1680],
-    [1710004500000, 67510, 67690, 67380, 67420, 1420],
-    [1710005400000, 67420, 67610, 67310, 67590, 1610],
-    [1710006300000, 67590, 67920, 67520, 67880, 2120],
-    [1710007200000, 67880, 68140, 67820, 68090, 2380],
-    [1710008100000, 68090, 68240, 67940, 68020, 1960],
-    [1710009000000, 68020, 68320, 67990, 68280, 2520],
-    [1710009900000, 68280, 68460, 68130, 68340, 2190],
-    [1710010800000, 68340, 68510, 68220, 68280, 2050],
-    [1710011700000, 68280, 68660, 68230, 68590, 2780],
-    [1710012600000, 68590, 68720, 68420, 68680, 2620],
-    [1710013500000, 68680, 68890, 68580, 68740, 2410],
-    [1710014400000, 68740, 68980, 68660, 68910, 2920],
-    [1710015300000, 68910, 69060, 68720, 68800, 2330],
-    [1710016200000, 68800, 69180, 68760, 69120, 3150],
-    [1710017100000, 69120, 69290, 69010, 69220, 2860],
-    [1710018000000, 69220, 69380, 69060, 69110, 2570],
-    [1710018900000, 69110, 69430, 69090, 69370, 3010],
-    [1710019800000, 69370, 69520, 69200, 69460, 2740],
-    [1710020700000, 69460, 69640, 69360, 69570, 2960],
-    [1710021600000, 69570, 69840, 69510, 69790, 3440],
-    [1710022500000, 69790, 69920, 69660, 69830, 3180],
-  ].map(([time, open, high, low, close, volume]) => ({
-    time,
-    open,
-    high,
-    low,
-    close,
-    volume,
-  }))
-}
-
 function optionKey(template: TelegramMessageTemplate) {
   return template.id ? `custom:${template.id}` : `preset:${template.preset_key}`
+}
+
+function mergeScripts(scripts: SavedScript[]) {
+  const seen = new Set<string>()
+  const merged: SavedScript[] = []
+  for (const script of scripts) {
+    if (!script.id || seen.has(script.id)) continue
+    seen.add(script.id)
+    merged.push(script)
+  }
+  return merged.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+function isAbortLike(error: unknown) {
+  if (!(error instanceof Error)) return false
+  return error.name === 'AbortError' || error.name === 'CanceledError'
 }
 
 function normalizedButtons(buttons: TelegramMessageTemplateButton[]) {
@@ -857,39 +1036,23 @@ function isAbsoluteUrl(value: string) {
   return value.startsWith('https://') || value.startsWith('http://')
 }
 
-const TELEGRAM_PREVIEW_SAMPLE: Record<string, string> = {
-  bot_name: 'BTC Trend Bot',
-  bot_status: 'running',
-  symbol: 'BTCUSDT',
-  timeframe: '15m',
-  signal: 'LONG',
-  strategy_name: 'Breakout v12',
-  price: '68120.5',
-  signal_time: '2026-05-25 10:40 UTC',
-  mode: 'paper',
-  confidence: '0.82',
-  confidence_percent: '82.0%',
-  notes: 'Momentum confirmed',
-  signal_id: 'sig_01J',
-  optimizer_status: 'completed',
-  best_score: '1.42',
-  run_id: 'opt_01J',
-  delivery_notice: 'Signal delivered, not trade executed.',
-}
-
-function telegramDraftPreviewKey(draft: Draft) {
+function telegramDraftPreviewKey(draft: Draft, contextKey: string) {
   return JSON.stringify({
     template_kind: draft.templateKind,
     body: draft.body,
     parse_mode: draft.parseMode,
     buttons: normalizedButtons(draft.buttons),
     settings: templateSettings(draft),
+    context: contextKey,
   })
 }
 
-function renderLocalTelegramPreview(draft: Draft): TelegramRenderedMessagePreview {
+function renderLocalTelegramPreview(
+  draft: Draft,
+  sampleData: Record<string, string>,
+): TelegramRenderedMessagePreview {
   const unknown = new Set<string>()
-  const text = renderLocalTemplateBody(draft.body, unknown)
+  const text = renderLocalTemplateBody(draft.body, unknown, sampleData)
   const warnings = Array.from(unknown).map((key) => `Unknown macro: ${key}`)
   if (text.includes('Trade executed')) {
     warnings.push('Message says trade executed; keep Telegram signal delivery separate from execution.')
@@ -912,10 +1075,14 @@ function renderLocalTelegramPreview(draft: Draft): TelegramRenderedMessagePrevie
   }
 }
 
-function renderLocalTemplateBody(body: string, unknown: Set<string>) {
+function renderLocalTemplateBody(
+  body: string,
+  unknown: Set<string>,
+  sampleData: Record<string, string>,
+) {
   return body.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (match, rawKey) => {
     const key = String(rawKey).trim()
-    const value = TELEGRAM_PREVIEW_SAMPLE[key]
+    const value = sampleData[key]
     if (value === undefined) {
       unknown.add(key)
       return match
