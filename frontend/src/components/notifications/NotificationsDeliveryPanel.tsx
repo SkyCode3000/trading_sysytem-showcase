@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type { NotificationSettingsResponse } from '../../lib/api'
 import type { SettingsTab } from '../SettingsModal'
+import DeliveryMonitorPanel from './DeliveryMonitorPanel'
 import NotificationChannelsSection from './NotificationChannelsSection'
 import NotificationDeliveryFooter from './NotificationDeliveryFooter'
 import NotificationDeliverySummary from './NotificationDeliverySummary'
@@ -51,6 +52,7 @@ export default function NotificationsDeliveryPanel({
         onOpenSettings={onOpenSettings}
         onSendTest={onSendTest}
       />
+      <DeliveryMonitorPanel />
       <NotificationEventGroupsSection draft={draft} setDraft={setDraft} />
       <NotificationDeliveryFooter
         enabledEventCount={enabledEventCount}

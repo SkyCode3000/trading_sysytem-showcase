@@ -123,7 +123,10 @@ pub fn delivery_event_summary(record: OutboundDeliveryEventRecord) -> DeliveryEv
         max_attempts: record.max_attempts,
         provider_status: record.provider_status,
         provider_message_id: record.provider_message_id,
-        provider_response: record.provider_response,
+        provider_response: record
+            .provider_response
+            .as_ref()
+            .map(sanitize_sensitive_json),
         error_message: record.error_message,
         latency_ms: record.latency_ms,
         next_attempt_at: record.next_attempt_at.map(|value| value.timestamp_millis()),
@@ -138,6 +141,34 @@ pub fn delivery_event_summary(record: OutboundDeliveryEventRecord) -> DeliveryEv
 
 fn delivery_evidence_url(event_id: Uuid) -> String {
     format!("/v1/delivery/events/{event_id}")
+}
+
+fn sanitize_sensitive_json(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, value)| {
+                    let sanitized = if is_sensitive_key(key) {
+                        Value::String("[redacted]".to_string())
+                    } else {
+                        sanitize_sensitive_json(value)
+                    };
+                    (key.clone(), sanitized)
+                })
+                .collect(),
+        ),
+        Value::Array(values) => Value::Array(values.iter().map(sanitize_sensitive_json).collect()),
+        _ => value.clone(),
+    }
+}
+
+fn is_sensitive_key(key: &str) -> bool {
+    let normalized = key.to_ascii_lowercase();
+    normalized.contains("token")
+        || normalized.contains("secret")
+        || normalized.contains("password")
+        || normalized.contains("authorization")
+        || normalized.contains("api_key")
 }
 
 fn optional_filter(value: Option<&str>) -> Option<String> {
@@ -170,6 +201,34 @@ mod tests {
         assert_eq!(summary.created_at, 0);
         assert_eq!(summary.sent_at, Some(0));
         assert_eq!(summary.provider_message_id.as_deref(), Some("42"));
+    }
+
+    #[test]
+    fn delivery_event_summary_redacts_provider_response_secrets() {
+        let summary = delivery_event_summary(OutboundDeliveryEventRecord {
+            provider_response: Some(json!({
+                "ok": true,
+                "bot_token": "123:secret",
+                "nested": {
+                    "authorization": "Bearer secret",
+                    "message_id": 42
+                }
+            })),
+            ..record(Uuid::nil())
+        });
+
+        assert_eq!(
+            summary.provider_response.as_ref().unwrap()["bot_token"],
+            "[redacted]"
+        );
+        assert_eq!(
+            summary.provider_response.as_ref().unwrap()["nested"]["authorization"],
+            "[redacted]"
+        );
+        assert_eq!(
+            summary.provider_response.as_ref().unwrap()["nested"]["message_id"],
+            42
+        );
     }
 
     fn record(id: Uuid) -> OutboundDeliveryEventRecord {

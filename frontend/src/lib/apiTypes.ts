@@ -1,4 +1,7 @@
 export type {
+  DeliveryEventsQuery,
+  DeliveryEventsResponse,
+  DeliveryEventSummary,
   NotificationChannelSettings,
   NotificationEventSettings,
   NotificationGroupSettings,

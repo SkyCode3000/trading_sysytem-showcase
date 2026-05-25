@@ -1,6 +1,8 @@
 import { client } from '../apiClient'
 import type {
   NotificationsResponse,
+  DeliveryEventsQuery,
+  DeliveryEventsResponse,
   NotificationSettingsResponse,
   NotificationSettingsUpdateRequest,
   TelegramSettingsResponse,
@@ -51,6 +53,20 @@ export const notificationApi = {
     bot_token?: string
   }): Promise<TelegramSettingsResponse> {
     const res = await client.put<TelegramSettingsResponse>('/v1/telegram/settings', payload)
+    return res.data
+  },
+
+  async listDeliveryEvents(query: DeliveryEventsQuery = {}): Promise<DeliveryEventsResponse> {
+    const params = new URLSearchParams()
+    if (query.limit) params.set('limit', String(query.limit))
+    if (query.channel) params.set('channel', query.channel)
+    if (query.status) params.set('status', query.status)
+    if (query.source_kind) params.set('source_kind', query.source_kind)
+    if (query.source_id) params.set('source_id', query.source_id)
+    const suffix = params.toString()
+    const res = await client.get<DeliveryEventsResponse>(
+      suffix ? `/v1/delivery/events?${suffix}` : '/v1/delivery/events',
+    )
     return res.data
   },
 }
