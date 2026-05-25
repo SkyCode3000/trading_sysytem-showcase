@@ -1170,14 +1170,6 @@ function markdownPreviewPatterns(): PreviewPattern[] {
 function htmlPreviewPatterns(): PreviewPattern[] {
   return [
     {
-      regex: /<tg-emoji\s+[^>]*emoji-id=["']\d+["'][^>]*>([\s\S]*?)<\/tg-emoji>/gi,
-      render: (_match, children, key) => (
-        <span key={key} className="align-[-0.08em] text-[1.08em]">
-          {children}
-        </span>
-      ),
-    },
-    {
       regex: /<pre(?:\s[^>]*)?>([\s\S]*?)<\/pre>/gi,
       render: (match, _children, key) => (
         <code

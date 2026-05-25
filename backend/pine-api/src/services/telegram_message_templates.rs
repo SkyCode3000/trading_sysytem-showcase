@@ -21,6 +21,7 @@ const DEFAULT_PARSE_MODE: &str = "plain";
 const DELIVERY_NOTICE: &str = "Signal delivered, not trade executed.";
 const MAX_TEMPLATE_BODY_CHARS: usize = 3200;
 const MAX_RENDERED_CHARS: usize = 4096;
+const MAX_PHOTO_CAPTION_CHARS: usize = 1024;
 const MAX_BUTTONS: usize = 100;
 
 #[derive(Debug, Deserialize, Default)]
@@ -524,6 +525,12 @@ fn render_template(
             "Rendered Telegram message is longer than {MAX_RENDERED_CHARS} characters."
         )));
     }
+    let has_photo = template_has_chart_snapshot(template);
+    if has_photo && text.chars().count() > MAX_PHOTO_CAPTION_CHARS {
+        return Err(ApiError::invalid_request(format!(
+            "Rendered Telegram photo caption is longer than {MAX_PHOTO_CAPTION_CHARS} characters. Disable chart snapshot or shorten the template."
+        )));
+    }
 
     let mut warnings = unknown
         .into_iter()
@@ -541,12 +548,12 @@ fn render_template(
         text,
         parse_mode: template.parse_mode.clone(),
         buttons: template.buttons.clone(),
-        has_photo: template_has_chart_snapshot(template),
+        has_photo,
         warnings,
         telegram_limits: json!({
             "message_text": MAX_RENDERED_CHARS,
             "buttons": MAX_BUTTONS,
-            "photo_caption": 1024,
+            "photo_caption": MAX_PHOTO_CAPTION_CHARS,
             "parse_modes": ["plain", "markdown", "html"],
         }),
     })
@@ -975,25 +982,6 @@ mod tests {
     }
 
     #[test]
-    fn html_template_keeps_telegram_custom_emoji_markup() {
-        let mut template = draft_definition_for_signal(
-            r#"<tg-emoji emoji-id="5368324170671202286">🔥</tg-emoji> {{symbol}}"#,
-            vec![],
-            json!({}),
-        )
-        .expect("template");
-        template.parse_mode = "html".to_string();
-        let preview =
-            render_template(&template, &sample_data(DEFAULT_TEMPLATE_KIND)).expect("preview");
-
-        assert_eq!(
-            preview.text,
-            r#"<tg-emoji emoji-id="5368324170671202286">🔥</tg-emoji> BTCUSDT"#
-        );
-        assert_eq!(preview.parse_mode, "html");
-    }
-
-    #[test]
     fn builtin_signal_presets_use_visible_html_formatting() {
         for preset in builtin_presets() {
             assert_eq!(preset.parse_mode, "html");
@@ -1037,5 +1025,24 @@ mod tests {
 
         assert_eq!(preview.text, "Draft BTCUSDT");
         assert!(!preview.has_photo);
+    }
+
+    #[test]
+    fn chart_caption_templates_enforce_telegram_photo_caption_limit() {
+        let body = format!("{{{{symbol}}}}\n{}", "x".repeat(MAX_PHOTO_CAPTION_CHARS + 1));
+        let template = draft_definition_for_signal(
+            &body,
+            vec![],
+            json!({"include_chart_snapshot": true}),
+        )
+        .expect("template");
+        let error = render_template(&template, &sample_data(DEFAULT_TEMPLATE_KIND))
+            .expect_err("caption should be rejected before provider send");
+
+        assert!(
+            error
+                .message
+                .contains("photo caption is longer than 1024 characters")
+        );
     }
 }
