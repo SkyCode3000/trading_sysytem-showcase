@@ -528,19 +528,20 @@ fn builtin_presets() -> Vec<TemplateDefinition> {
         TemplateDefinition {
             preset_key: Some("signal_compact"),
             name: "Signal compact".to_string(),
-            description: "Formatted signal caption for chart-first Telegram posts.".to_string(),
+            description: "HTML formatted signal caption for chart-first Telegram posts."
+                .to_string(),
             template_kind: DEFAULT_TEMPLATE_KIND.to_string(),
             body: [
-                "*{{symbol}} / {{timeframe}}*",
-                "*Signal:* `{{signal}}`",
-                "*Strategy:* {{strategy_name}}",
-                "*Price:* `{{price}}`",
-                "*Signal ID:* `{{signal_id}}`",
+                "<b>{{symbol}} / {{timeframe}}</b>",
+                "<b>Signal:</b> <code>{{signal}}</code>",
+                "<b>Strategy:</b> {{strategy_name}}",
+                "<b>Price:</b> <code>{{price}}</code>",
+                "<b>Signal ID:</b> <code>{{signal_id}}</code>",
                 "",
                 "{{delivery_notice}}",
             ]
             .join("\n"),
-            parse_mode: "markdown".to_string(),
+            parse_mode: "html".to_string(),
             buttons: vec![],
             settings: json!({"preset": true, "include_chart_snapshot": true}),
             is_default: true,
@@ -550,24 +551,24 @@ fn builtin_presets() -> Vec<TemplateDefinition> {
         TemplateDefinition {
             preset_key: Some("signal_detailed"),
             name: "Signal detailed".to_string(),
-            description: "Formatted channel post with strategy context, mode and notes."
+            description: "HTML formatted channel post with strategy context, mode and notes."
                 .to_string(),
             template_kind: DEFAULT_TEMPLATE_KIND.to_string(),
             body: [
-                "*{{symbol}} / {{timeframe}}*",
-                "*Signal:* `{{signal}}`",
-                "*Strategy:* {{strategy_name}}",
-                "*Price:* `{{price}}`",
-                "*Time:* {{signal_time}}",
-                "*Mode:* {{mode}}",
-                "*Confidence:* {{confidence_percent}}",
-                "*Notes:* {{notes}}",
-                "*Signal ID:* `{{signal_id}}`",
+                "<b>{{symbol}} / {{timeframe}}</b>",
+                "<b>Signal:</b> <code>{{signal}}</code>",
+                "<b>Strategy:</b> {{strategy_name}}",
+                "<b>Price:</b> <code>{{price}}</code>",
+                "<b>Time:</b> {{signal_time}}",
+                "<b>Mode:</b> <i>{{mode}}</i>",
+                "<b>Confidence:</b> <code>{{confidence_percent}}</code>",
+                "<b>Notes:</b> <i>{{notes}}</i>",
+                "<b>Signal ID:</b> <code>{{signal_id}}</code>",
                 "",
                 "{{delivery_notice}}",
             ]
             .join("\n"),
-            parse_mode: "markdown".to_string(),
+            parse_mode: "html".to_string(),
             buttons: vec![],
             settings: json!({"preset": true, "include_chart_snapshot": true}),
             is_default: false,
@@ -577,20 +578,21 @@ fn builtin_presets() -> Vec<TemplateDefinition> {
         TemplateDefinition {
             preset_key: Some("signal_urgent"),
             name: "Signal urgent".to_string(),
-            description: "Formatted high visibility card for critical destinations.".to_string(),
+            description: "HTML formatted high visibility card for critical destinations."
+                .to_string(),
             template_kind: DEFAULT_TEMPLATE_KIND.to_string(),
             body: [
-                "*URGENT SIGNAL*",
-                "*{{symbol}} / {{timeframe}}*",
-                "*Signal:* `{{signal}}`",
-                "*Strategy:* {{strategy_name}}",
-                "*Price:* `{{price}}`",
-                "*Time:* {{signal_time}}",
+                "<b>URGENT SIGNAL</b>",
+                "<b>{{symbol}} / {{timeframe}}</b>",
+                "<b>Signal:</b> <code>{{signal}}</code>",
+                "<b>Strategy:</b> {{strategy_name}}",
+                "<b>Price:</b> <code>{{price}}</code>",
+                "<b>Time:</b> {{signal_time}}",
                 "",
                 "{{delivery_notice}}",
             ]
             .join("\n"),
-            parse_mode: "markdown".to_string(),
+            parse_mode: "html".to_string(),
             buttons: vec![],
             settings: json!({"preset": true, "severity": "critical", "include_chart_snapshot": true}),
             is_default: false,
@@ -840,6 +842,18 @@ mod tests {
             render_template(&template, &sample_data(DEFAULT_TEMPLATE_KIND)).expect("preview");
 
         assert!(preview.has_photo);
+    }
+
+    #[test]
+    fn builtin_signal_presets_use_visible_html_formatting() {
+        for preset in builtin_presets() {
+            assert_eq!(preset.parse_mode, "html");
+            assert!(
+                preset.body.contains("<b>") && preset.body.contains("</b>"),
+                "preset {} should expose bold Telegram tags in the editor",
+                preset.name
+            );
+        }
     }
 
     #[test]
