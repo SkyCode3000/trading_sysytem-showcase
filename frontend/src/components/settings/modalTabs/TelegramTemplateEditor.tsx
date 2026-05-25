@@ -13,7 +13,6 @@ import { useMemo, useState, type RefObject } from 'react'
 import { useI18n, type TranslationKey } from '../../../i18n'
 import type { TelegramTemplateMacro } from '../../../lib/api'
 import Button from '../../ui/Button'
-import Textarea from '../../ui/Textarea'
 import { Field } from '../SettingsModalLayout'
 
 type ParseMode = 'plain' | 'markdown' | 'html'
@@ -105,22 +104,24 @@ export default function TelegramTemplateEditor({
         <div className="relative overflow-hidden bg-[hsl(var(--surface)/0.86)]">
           <pre
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-[2] m-0 whitespace-pre-wrap break-words px-3 py-2 font-mono text-[13px] leading-5 text-foreground"
+            className="pointer-events-none absolute inset-0 z-[1] m-0 whitespace-pre-wrap break-words px-3 py-2 font-mono text-[13px] leading-5 text-foreground"
             style={{ transform: `translateY(-${scrollTop}px)` }}
           >
             {highlighted.length ? highlighted : <span className="text-muted-foreground">...</span>}
           </pre>
-          <Textarea
+          <textarea
             ref={textareaRef}
             value={value}
             rows={12}
             spellCheck={false}
             onChange={(event) => onValueChange(event.target.value)}
             onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-            className="relative z-[1] resize-y border-0 bg-transparent font-mono text-[13px] leading-5 text-transparent caret-[hsl(var(--foreground))] shadow-none outline-none selection:bg-primary/35 focus:bg-transparent focus:text-transparent focus:shadow-none"
+            className="relative z-[2] block w-full resize-y border-0 bg-transparent px-3 py-2 font-mono text-[13px] leading-5 text-transparent caret-[hsl(var(--foreground))] opacity-100 outline-none selection:bg-[hsl(var(--primary)/0.28)]"
             style={{
+              backgroundColor: 'transparent',
               color: 'transparent',
               WebkitTextFillColor: 'transparent',
+              opacity: 1,
             }}
           />
         </div>
