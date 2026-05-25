@@ -1,5 +1,5 @@
 import { Eye, Image, Plus, Save, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../../../i18n'
 import {
   api,
@@ -399,7 +399,9 @@ function TelegramPreview({
         <div className="ml-auto max-w-[92%] overflow-hidden rounded-[18px] rounded-br-[6px] bg-[#2b5278] text-sm leading-5 text-white shadow-[0_12px_24px_rgb(0_0_0/0.18)]">
           {shouldShowChart ? <TelegramChartSnapshotPreview /> : null}
           <div className="px-4 py-3">
-            <div className="whitespace-pre-wrap">{preview?.text ?? '...'}</div>
+            <div className="whitespace-pre-wrap">
+              {preview ? renderTelegramPreviewText(preview.text, preview.parse_mode) : '...'}
+            </div>
             <div className="mt-2 text-right text-[11px] text-white/55">10:40</div>
           </div>
         </div>
@@ -523,4 +525,115 @@ function settingBool(settings: Record<string, unknown>, key: string, fallback: b
 
 function isAbsoluteUrl(value: string) {
   return value.startsWith('https://') || value.startsWith('http://')
+}
+
+type PreviewPattern = {
+  regex: RegExp
+  render: (match: RegExpExecArray, children: ReactNode[], key: string) => ReactNode
+}
+
+function renderTelegramPreviewText(text: string, parseMode: string) {
+  if (parseMode === 'html') return renderPreviewPatterns(text, htmlPreviewPatterns(), 'html')
+  if (parseMode === 'markdown') return renderPreviewPatterns(text, markdownPreviewPatterns(), 'markdown')
+  return text
+}
+
+function renderPreviewPatterns(text: string, patterns: PreviewPattern[], keyPrefix: string): ReactNode[] {
+  if (!patterns.length || !text) return text ? [text] : []
+
+  const [pattern, ...rest] = patterns
+  const nodes: ReactNode[] = []
+  let lastIndex = 0
+  let match: RegExpExecArray | null
+  pattern.regex.lastIndex = 0
+
+  while ((match = pattern.regex.exec(text))) {
+    if (match.index > lastIndex) {
+      nodes.push(...renderPreviewPatterns(text.slice(lastIndex, match.index), rest, `${keyPrefix}-${lastIndex}`))
+    }
+    const children = renderPreviewPatterns(match[1] ?? '', rest, `${keyPrefix}-${match.index}-child`)
+    nodes.push(pattern.render(match, children, `${keyPrefix}-${match.index}`))
+    lastIndex = match.index + match[0].length
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(...renderPreviewPatterns(text.slice(lastIndex), rest, `${keyPrefix}-${lastIndex}`))
+  }
+
+  return nodes
+}
+
+function markdownPreviewPatterns(): PreviewPattern[] {
+  return [
+    {
+      regex: /```(?:\w+)?\n?([\s\S]*?)```/g,
+      render: (match, _children, key) => (
+        <code key={key} className="my-1 block rounded-md bg-black/22 px-2 py-1 font-mono text-[12px] text-white/90">
+          {match[1]}
+        </code>
+      ),
+    },
+    {
+      regex: /`([^`\n]+)`/g,
+      render: (match, _children, key) => (
+        <code key={key} className="rounded bg-black/22 px-1 py-0.5 font-mono text-[12px] text-white/90">
+          {match[1]}
+        </code>
+      ),
+    },
+    {
+      regex: /\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g,
+      render: (match, children, key) => (
+        <span key={key} className="font-semibold text-[#8fd3ff] underline decoration-[#8fd3ff]/50">
+          {children.length ? children : match[1]}
+        </span>
+      ),
+    },
+    { regex: /\|\|([\s\S]+?)\|\|/g, render: (_match, children, key) => <Spoiler key={key}>{children}</Spoiler> },
+    { regex: /__([\s\S]+?)__/g, render: (_match, children, key) => <u key={key}>{children}</u> },
+    { regex: /\*([^*\n]+)\*/g, render: (_match, children, key) => <strong key={key}>{children}</strong> },
+    { regex: /~([^~\n]+)~/g, render: (_match, children, key) => <s key={key}>{children}</s> },
+    { regex: /_([^_\n]+)_/g, render: (_match, children, key) => <em key={key}>{children}</em> },
+  ]
+}
+
+function htmlPreviewPatterns(): PreviewPattern[] {
+  return [
+    {
+      regex: /<pre(?:\s[^>]*)?>([\s\S]*?)<\/pre>/gi,
+      render: (match, _children, key) => (
+        <code key={key} className="my-1 block rounded-md bg-black/22 px-2 py-1 font-mono text-[12px] text-white/90">
+          {match[1]}
+        </code>
+      ),
+    },
+    {
+      regex: /<code(?:\s[^>]*)?>([\s\S]*?)<\/code>/gi,
+      render: (match, _children, key) => (
+        <code key={key} className="rounded bg-black/22 px-1 py-0.5 font-mono text-[12px] text-white/90">
+          {match[1]}
+        </code>
+      ),
+    },
+    {
+      regex: /<a\s+[^>]*href=["'](https?:\/\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
+      render: (match, _children, key) => (
+        <span key={key} className="font-semibold text-[#8fd3ff] underline decoration-[#8fd3ff]/50">
+          {match[2]}
+        </span>
+      ),
+    },
+    {
+      regex: /<span\s+[^>]*class=["'][^"']*\btg-spoiler\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi,
+      render: (_match, children, key) => <Spoiler key={key}>{children}</Spoiler>,
+    },
+    { regex: /<(?:b|strong)(?:\s[^>]*)?>([\s\S]*?)<\/(?:b|strong)>/gi, render: (_match, children, key) => <strong key={key}>{children}</strong> },
+    { regex: /<(?:i|em)(?:\s[^>]*)?>([\s\S]*?)<\/(?:i|em)>/gi, render: (_match, children, key) => <em key={key}>{children}</em> },
+    { regex: /<u(?:\s[^>]*)?>([\s\S]*?)<\/u>/gi, render: (_match, children, key) => <u key={key}>{children}</u> },
+    { regex: /<(?:s|strike|del)(?:\s[^>]*)?>([\s\S]*?)<\/(?:s|strike|del)>/gi, render: (_match, children, key) => <s key={key}>{children}</s> },
+  ]
+}
+
+function Spoiler({ children }: { children: ReactNode }) {
+  return <span className="rounded bg-white/18 px-1 text-white/75">{children}</span>
 }
