@@ -32,6 +32,7 @@ pub(crate) fn build_router(state: AppState, max_body_bytes: usize) -> Router {
         .merge(tradingview_routes())
         .merge(optimizer_routes())
         .merge(ai_routes())
+        .merge(speech_routes())
         .merge(sandbox_routes())
         .layer(RequestBodyLimitLayer::new(max_body_bytes))
         .layer(CompressionLayer::new())
@@ -494,6 +495,10 @@ fn ai_routes() -> Router<AppState> {
             get(handlers::list_messages).post(handlers::add_message),
         )
         .route("/v1/ai/chat", post(handlers::ai_chat))
+}
+
+fn speech_routes() -> Router<AppState> {
+    Router::new().route("/v1/speech/transcribe", post(handlers::transcribe_speech))
 }
 
 fn sandbox_routes() -> Router<AppState> {

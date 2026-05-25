@@ -26,6 +26,7 @@ use crate::compile_jobs::ScriptCompileJobs;
 use crate::compiler_cache::compile_cached;
 use crate::config::{
     AppConfig, CacheConfig, CompilerConfig as ApiCompilerConfig, OAuthConfig, RealtimeConfig,
+    SpeechTranscriptionConfig,
 };
 use crate::data::{normalize_binance_symbol, DataError, DataProvider, MarketTick};
 use crate::db::Database;
@@ -224,6 +225,8 @@ struct AppStateInner {
     compiler_config: ApiCompilerConfig,
     /// Realtime configuration
     realtime_config: RealtimeConfig,
+    /// Shared speech transcription configuration for Telegram, web microphone, and uploads
+    speech_config: SpeechTranscriptionConfig,
     /// OAuth configuration
     oauth_config: OAuthConfig,
     /// Optimizer queue

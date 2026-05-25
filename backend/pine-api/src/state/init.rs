@@ -113,6 +113,7 @@ impl AppState {
                 paper_trade: PaperTradeService::with_config(paper_trade_config),
                 compiler_config: config.compiler.clone(),
                 realtime_config: config.realtime.clone(),
+                speech_config: config.speech.clone(),
                 oauth_config: config.oauth.clone(),
                 optimizer_queue,
                 event_tx,

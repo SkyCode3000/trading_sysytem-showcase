@@ -124,6 +124,11 @@ impl AppState {
         &self.inner.realtime_config
     }
 
+    /// Shared speech transcription configuration
+    pub fn speech_config(&self) -> &SpeechTranscriptionConfig {
+        &self.inner.speech_config
+    }
+
     /// Isolated realtime worker manager
     pub(crate) fn realtime_workers(&self) -> &RealtimeWorkerManager {
         &self.inner.realtime_workers
