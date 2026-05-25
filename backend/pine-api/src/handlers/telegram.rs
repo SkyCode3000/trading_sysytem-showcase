@@ -8,12 +8,16 @@ use uuid::Uuid;
 use crate::auth::AuthUser;
 use crate::handlers::common::{error_response, ErrorResponse};
 use crate::services::telegram as telegram_service;
+use crate::services::telegram_control as telegram_control_service;
 use crate::services::telegram_message_templates as telegram_message_template_service;
 use crate::services::telegram_signal_cards as telegram_signal_card_service;
 use crate::services::telegram_signal_lifecycle as telegram_signal_lifecycle_service;
 use crate::state::AppState;
 
 pub use crate::telegram_settings::TelegramSettingsResponse;
+pub use telegram_control_service::{
+    TelegramControlAiPreviewRequest, TelegramControlAiPreviewResponse,
+};
 pub use telegram_message_template_service::{
     CreateTelegramMessageTemplateRequest, TelegramMessageTemplateMutationResponse,
     TelegramMessageTemplatePreviewRequest, TelegramMessageTemplatePreviewResponse,
@@ -90,6 +94,17 @@ pub async fn complete_telegram_bot_link(
     Json(req): Json<TelegramBotLinkRequest>,
 ) -> Result<Json<TelegramBotLinkResponse>, (StatusCode, Json<ErrorResponse>)> {
     telegram_service::complete_bot_link(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn preview_telegram_control_ai(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<TelegramControlAiPreviewRequest>,
+) -> Result<Json<TelegramControlAiPreviewResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_control_service::preview_ai(&state, auth.id, req)
         .await
         .map(Json)
         .map_err(error_response)

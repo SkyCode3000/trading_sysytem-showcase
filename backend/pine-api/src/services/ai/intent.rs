@@ -85,6 +85,8 @@ pub struct AiGatewayRequest {
     pub request_id: Option<String>,
     #[serde(default)]
     pub source_refs: Vec<AiSourceRef>,
+    #[serde(default)]
+    pub safe_context: Option<Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

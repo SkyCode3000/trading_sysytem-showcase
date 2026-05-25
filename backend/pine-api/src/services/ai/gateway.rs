@@ -188,6 +188,7 @@ mod tests {
                 id: "123".to_string(),
                 label: None,
             }],
+            safe_context: None,
         }
     }
 
