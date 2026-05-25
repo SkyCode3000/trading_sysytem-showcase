@@ -129,6 +129,11 @@ impl AppState {
         &self.inner.speech_config
     }
 
+    /// Telegram integration configuration
+    pub fn telegram_config(&self) -> &TelegramConfig {
+        &self.inner.telegram_config
+    }
+
     /// Isolated realtime worker manager
     pub(crate) fn realtime_workers(&self) -> &RealtimeWorkerManager {
         &self.inner.realtime_workers

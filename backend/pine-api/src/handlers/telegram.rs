@@ -1,5 +1,6 @@
 use axum::{
     extract::{Path, Query, State},
+    http::HeaderMap,
     http::StatusCode,
     Json,
 };
@@ -18,6 +19,7 @@ pub use crate::telegram_settings::TelegramSettingsResponse;
 pub use telegram_control_service::{
     TelegramControlAiPreviewRequest, TelegramControlAiPreviewResponse,
     TelegramControlInboundPreviewRequest, TelegramControlInboundPreviewResponse,
+    TelegramControlUpdate, TelegramControlWebhookResponse,
 };
 pub use telegram_message_template_service::{
     CreateTelegramMessageTemplateRequest, TelegramMessageTemplateMutationResponse,
@@ -117,6 +119,20 @@ pub async fn preview_telegram_control_inbound(
     Json(req): Json<TelegramControlInboundPreviewRequest>,
 ) -> Result<Json<TelegramControlInboundPreviewResponse>, (StatusCode, Json<ErrorResponse>)> {
     telegram_control_service::preview_inbound_update(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn telegram_control_webhook(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(update): Json<TelegramControlUpdate>,
+) -> Result<Json<TelegramControlWebhookResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let secret = headers
+        .get("x-telegram-bot-api-secret-token")
+        .and_then(|value| value.to_str().ok());
+    telegram_control_service::handle_webhook_update(&state, secret, update)
         .await
         .map(Json)
         .map_err(error_response)

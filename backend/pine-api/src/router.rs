@@ -110,6 +110,10 @@ fn notification_routes() -> Router<AppState> {
             post(handlers::preview_telegram_control_inbound),
         )
         .route(
+            "/v1/telegram/control/webhook",
+            post(handlers::telegram_control_webhook),
+        )
+        .route(
             "/v1/telegram/message-templates",
             get(handlers::list_telegram_message_templates)
                 .post(handlers::create_telegram_message_template),

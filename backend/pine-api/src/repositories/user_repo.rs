@@ -122,6 +122,27 @@ impl UserRepository {
         Ok(row.map(row_to_profile).transpose()?)
     }
 
+    pub async fn find_profile_by_telegram_chat_id(
+        &self,
+        chat_id: &str,
+    ) -> Result<Option<UserProfileRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT user_id, display_name, locale, timezone, theme_id, settings
+            FROM user_profiles
+            WHERE settings #>> '{notifications,channels,telegram_chat_id}' = $1
+               OR settings #>> '{notifications,telegram_chat_id}' = $1
+            ORDER BY updated_at DESC
+            LIMIT 1
+            "#,
+        )
+        .bind(chat_id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(row_to_profile).transpose()?)
+    }
+
     pub async fn update_profile(
         &self,
         id: Uuid,

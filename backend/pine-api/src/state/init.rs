@@ -114,6 +114,7 @@ impl AppState {
                 compiler_config: config.compiler.clone(),
                 realtime_config: config.realtime.clone(),
                 speech_config: config.speech.clone(),
+                telegram_config: config.telegram.clone(),
                 oauth_config: config.oauth.clone(),
                 optimizer_queue,
                 event_tx,

@@ -18,6 +18,9 @@ use crate::services::speech_transcription::{
     SpeechTranscriptionResult,
 };
 use crate::state::AppState;
+use crate::{
+    notification_types::parse_notification_preferences, repositories::user_repo::UserProfileRecord,
+};
 
 const DEFAULT_AI_MAX_TOKENS: u32 = 700;
 
@@ -123,6 +126,17 @@ pub struct TelegramControlInboundPreviewResponse {
     pub text: Option<String>,
     pub ai: Option<TelegramControlAiPreviewResponse>,
     pub voice: Option<TelegramControlVoicePreview>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TelegramControlWebhookResponse {
+    pub accepted: bool,
+    pub status: &'static str,
+    pub update_id: i64,
+    pub chat_id: Option<String>,
+    pub user_id: Option<Uuid>,
+    pub preview: Option<TelegramControlInboundPreviewResponse>,
+    pub message: Option<String>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -242,6 +256,78 @@ pub async fn preview_inbound_update(
         text: None,
         ai: None,
         voice: None,
+    })
+}
+
+pub async fn handle_webhook_update(
+    state: &AppState,
+    provided_secret: Option<&str>,
+    update: TelegramControlUpdate,
+) -> Result<TelegramControlWebhookResponse, ApiError> {
+    validate_webhook_secret(
+        state.telegram_config().control_webhook_secret.as_deref(),
+        provided_secret,
+    )?;
+
+    let update_id = update.update_id;
+    let chat_id = chat_id_for_update(&update);
+    let Some(chat_id) = chat_id else {
+        return Ok(TelegramControlWebhookResponse {
+            accepted: true,
+            status: "ignored",
+            update_id,
+            chat_id: None,
+            user_id: None,
+            preview: None,
+            message: Some("Telegram update does not include a supported chat context.".to_string()),
+        });
+    };
+
+    let Some(profile) = state
+        .user_repo()
+        .find_profile_by_telegram_chat_id(&chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Ok(TelegramControlWebhookResponse {
+            accepted: true,
+            status: "unlinked_chat",
+            update_id,
+            chat_id: Some(chat_id),
+            user_id: None,
+            preview: None,
+            message: Some("Telegram chat is not linked to a Stratix user.".to_string()),
+        });
+    };
+
+    if !telegram_control_allowed_for_profile(&profile, &chat_id) {
+        return Ok(TelegramControlWebhookResponse {
+            accepted: true,
+            status: "disabled",
+            update_id,
+            chat_id: Some(chat_id),
+            user_id: Some(profile.user_id),
+            preview: None,
+            message: Some("Telegram control is disabled for this linked chat.".to_string()),
+        });
+    }
+
+    let user_id = profile.user_id;
+    let preview = preview_inbound_update(
+        state,
+        user_id,
+        TelegramControlInboundPreviewRequest { update },
+    )
+    .await?;
+
+    Ok(TelegramControlWebhookResponse {
+        accepted: true,
+        status: "processed",
+        update_id,
+        chat_id: Some(chat_id),
+        user_id: Some(user_id),
+        preview: Some(preview),
+        message: None,
     })
 }
 
@@ -418,6 +504,65 @@ fn normalize_chat_id(value: &Value) -> String {
         .map(|id| id.to_string())
         .or_else(|| value.as_str().map(ToOwned::to_owned))
         .unwrap_or_else(|| value.to_string())
+}
+
+fn chat_id_for_update(update: &TelegramControlUpdate) -> Option<String> {
+    update
+        .message
+        .as_ref()
+        .map(|message| normalize_chat_id(&message.chat.id))
+        .or_else(|| {
+            update.callback_query.as_ref().and_then(|callback| {
+                callback
+                    .message
+                    .as_ref()
+                    .map(|message| normalize_chat_id(&message.chat.id))
+            })
+        })
+}
+
+fn telegram_control_allowed_for_profile(profile: &UserProfileRecord, chat_id: &str) -> bool {
+    let preferences = parse_notification_preferences(&profile.settings);
+    preferences.telegram_enabled && preferences.telegram_chat_id.as_deref() == Some(chat_id)
+}
+
+fn validate_webhook_secret(
+    configured_secret: Option<&str>,
+    provided_secret: Option<&str>,
+) -> Result<(), ApiError> {
+    let Some(expected) = configured_secret
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    else {
+        return Err(ApiError::invalid_request(
+            "Telegram control webhook secret is not configured.",
+        ));
+    };
+    let Some(provided) = provided_secret
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    else {
+        return Err(ApiError::unauthorized(
+            "Telegram control webhook secret is required.",
+        ));
+    };
+    if !constant_time_eq(expected.as_bytes(), provided.as_bytes()) {
+        return Err(ApiError::unauthorized(
+            "Telegram control webhook secret is invalid.",
+        ));
+    }
+    Ok(())
+}
+
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    let mut diff = left.len() ^ right.len();
+    let max_len = left.len().max(right.len());
+    for index in 0..max_len {
+        let left_byte = left.get(index).copied().unwrap_or(0);
+        let right_byte = right.get(index).copied().unwrap_or(0);
+        diff |= (left_byte ^ right_byte) as usize;
+    }
+    diff == 0
 }
 
 fn gateway_request_context(request: &AiGatewayRequest) -> Value {
@@ -620,6 +765,56 @@ mod tests {
         assert_eq!(refs[0].id, "123");
         assert_eq!(refs[1].kind, "telegram_message");
         assert_eq!(refs[1].id, "7");
+    }
+
+    #[test]
+    fn webhook_secret_accepts_matching_value() {
+        validate_webhook_secret(Some("secret"), Some("secret")).unwrap();
+    }
+
+    #[test]
+    fn webhook_secret_rejects_missing_or_mismatched_value() {
+        assert!(validate_webhook_secret(Some("secret"), None)
+            .unwrap_err()
+            .message
+            .contains("required"));
+        assert!(validate_webhook_secret(Some("secret"), Some("wrong"))
+            .unwrap_err()
+            .message
+            .contains("invalid"));
+    }
+
+    #[test]
+    fn chat_id_for_update_reads_message_and_callback_message() {
+        let message_update = TelegramControlUpdate {
+            update_id: 1,
+            message: Some(TelegramControlMessage {
+                message_id: 2,
+                chat: TelegramControlChat {
+                    id: json!(123),
+                    kind: "private".to_string(),
+                    title: None,
+                    username: None,
+                },
+                from: None,
+                text: Some("/bots".to_string()),
+                voice: None,
+            }),
+            callback_query: None,
+        };
+        assert_eq!(chat_id_for_update(&message_update).as_deref(), Some("123"));
+
+        let callback_update = TelegramControlUpdate {
+            update_id: 1,
+            message: None,
+            callback_query: Some(TelegramControlCallbackQuery {
+                id: "callback-1".to_string(),
+                from: None,
+                data: Some("confirm".to_string()),
+                message: message_update.message,
+            }),
+        };
+        assert_eq!(chat_id_for_update(&callback_update).as_deref(), Some("123"));
     }
 
     #[test]
