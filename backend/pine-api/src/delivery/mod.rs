@@ -13,7 +13,10 @@ use crate::telegram_settings::parse_telegram_settings;
 mod providers;
 mod types;
 
-use providers::telegram::{TelegramDeliveryClient, TelegramSendError, TelegramSendOutcome};
+use providers::telegram::TelegramDeliveryClient;
+pub(crate) use providers::telegram::{
+    TelegramBotProfile, TelegramChatProfile, TelegramSendError, TelegramSendOutcome,
+};
 #[allow(unused_imports)]
 pub use types::{
     DeliveryAudit, DeliveryChannel, DeliveryDestination, DeliveryDestinationKind, DeliveryPayload,
@@ -57,6 +60,59 @@ impl DeliveryService {
         } else {
             "not_configured".to_string()
         }
+    }
+
+    pub(crate) async fn verify_telegram_bot(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+    ) -> Result<TelegramBotProfile, TelegramSendError> {
+        let bot_token = self.resolve_telegram_bot_token_override(settings, bot_token_override);
+        self.telegram.get_me(bot_token.as_deref()).await
+    }
+
+    pub(crate) async fn inspect_telegram_chat(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+        chat_id: &str,
+    ) -> Result<TelegramChatProfile, TelegramSendError> {
+        let bot_token = self.resolve_telegram_bot_token_override(settings, bot_token_override);
+        self.telegram.get_chat(bot_token.as_deref(), chat_id).await
+    }
+
+    pub(crate) async fn send_telegram_setup_text_test(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+        chat_id: &str,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let bot_token = self.resolve_telegram_bot_token_override(settings, bot_token_override);
+        self.telegram
+            .send_message(
+                bot_token.as_deref(),
+                chat_id,
+                "Stratix Telegram setup test.\nDelivery only. This is not a trading signal.",
+            )
+            .await
+    }
+
+    pub(crate) async fn send_telegram_setup_photo_test(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+        chat_id: &str,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let bot_token = self.resolve_telegram_bot_token_override(settings, bot_token_override);
+        self.telegram
+            .send_photo_bytes(
+                bot_token.as_deref(),
+                chat_id,
+                ONE_PIXEL_PNG.to_vec(),
+                "stratix-telegram-photo-test.png",
+                "Stratix Telegram photo permission test. Not a trading signal.",
+            )
+            .await
     }
 
     pub async fn send_telegram_message_with_audit(
@@ -192,9 +248,29 @@ impl DeliveryService {
     }
 
     fn resolve_telegram_bot_token(&self, settings: &Value) -> Option<String> {
+        self.resolve_telegram_bot_token_override(settings, None)
+    }
+
+    fn resolve_telegram_bot_token_override(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+    ) -> Option<String> {
+        if let Some(token) = bot_token_override
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            return Some(token.to_string());
+        }
         parse_telegram_settings(settings)
             .bot_token
             .or_else(|| self.telegram.default_bot_token())
             .filter(|value| !value.trim().is_empty())
     }
 }
+
+const ONE_PIXEL_PNG: &[u8] = &[
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0,
+    0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 255, 255, 63, 0, 5,
+    254, 2, 254, 167, 53, 129, 132, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+];

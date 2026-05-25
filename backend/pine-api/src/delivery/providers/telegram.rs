@@ -14,18 +14,36 @@ pub(in crate::delivery) struct TelegramDeliveryClient {
 }
 
 #[derive(Debug)]
-pub(in crate::delivery) struct TelegramSendOutcome {
+pub(crate) struct TelegramSendOutcome {
     pub provider_status: Option<i32>,
     pub provider_response: Value,
     pub latency_ms: i64,
 }
 
 #[derive(Debug)]
-pub(in crate::delivery) struct TelegramSendError {
+pub(crate) struct TelegramSendError {
     pub message: String,
     pub provider_status: Option<i32>,
     pub provider_response: Value,
     pub latency_ms: i64,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct TelegramBotProfile {
+    pub id: i64,
+    pub username: Option<String>,
+    pub first_name: String,
+    pub can_join_groups: Option<bool>,
+    pub can_read_all_group_messages: Option<bool>,
+    pub supports_inline_queries: Option<bool>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct TelegramChatProfile {
+    pub id: String,
+    pub kind: String,
+    pub title: Option<String>,
+    pub username: Option<String>,
 }
 
 impl TelegramDeliveryClient {
@@ -115,4 +133,177 @@ impl TelegramDeliveryClient {
             latency_ms,
         })
     }
+
+    pub async fn send_photo_bytes(
+        &self,
+        bot_token: Option<&str>,
+        chat_id: &str,
+        photo_bytes: Vec<u8>,
+        filename: &str,
+        caption: &str,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let started_at = Instant::now();
+        let Some(bot_token) = bot_token else {
+            return Err(TelegramSendError {
+                message: "Telegram bot token is not configured.".to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: 0,
+            });
+        };
+        let url = format!(
+            "{}/bot{}/sendPhoto",
+            self.config.api_base_url.trim_end_matches('/'),
+            bot_token
+        );
+        let photo_part =
+            reqwest::multipart::Part::bytes(photo_bytes).file_name(filename.to_string());
+        let form = reqwest::multipart::Form::new()
+            .text("chat_id", chat_id.to_string())
+            .text("caption", caption.to_string())
+            .part("photo", photo_part);
+        let response = self
+            .client
+            .post(url)
+            .multipart(form)
+            .send()
+            .await
+            .map_err(|err| TelegramSendError {
+                message: err.to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: started_at.elapsed().as_millis() as i64,
+            })?;
+
+        let provider_status = Some(response.status().as_u16() as i32);
+        let body = self.parse_telegram_response(response, started_at).await?;
+        Ok(TelegramSendOutcome {
+            provider_status,
+            provider_response: body,
+            latency_ms: started_at.elapsed().as_millis() as i64,
+        })
+    }
+
+    pub async fn get_me(
+        &self,
+        bot_token: Option<&str>,
+    ) -> Result<TelegramBotProfile, TelegramSendError> {
+        let body = self.call_json(bot_token, "getMe", json!({})).await?;
+        let result = body.get("result").unwrap_or(&Value::Null);
+        Ok(TelegramBotProfile {
+            id: result.get("id").and_then(Value::as_i64).unwrap_or_default(),
+            username: optional_string(result.get("username")),
+            first_name: optional_string(result.get("first_name")).unwrap_or_default(),
+            can_join_groups: result.get("can_join_groups").and_then(Value::as_bool),
+            can_read_all_group_messages: result
+                .get("can_read_all_group_messages")
+                .and_then(Value::as_bool),
+            supports_inline_queries: result
+                .get("supports_inline_queries")
+                .and_then(Value::as_bool),
+        })
+    }
+
+    pub async fn get_chat(
+        &self,
+        bot_token: Option<&str>,
+        chat_id: &str,
+    ) -> Result<TelegramChatProfile, TelegramSendError> {
+        let body = self
+            .call_json(bot_token, "getChat", json!({ "chat_id": chat_id }))
+            .await?;
+        let result = body.get("result").unwrap_or(&Value::Null);
+        Ok(TelegramChatProfile {
+            id: result
+                .get("id")
+                .map(compact_json_value)
+                .unwrap_or_else(|| chat_id.to_string()),
+            kind: optional_string(result.get("type")).unwrap_or_else(|| "unknown".to_string()),
+            title: optional_string(result.get("title")),
+            username: optional_string(result.get("username")),
+        })
+    }
+
+    async fn call_json(
+        &self,
+        bot_token: Option<&str>,
+        method: &str,
+        payload: Value,
+    ) -> Result<Value, TelegramSendError> {
+        let started_at = Instant::now();
+        let Some(bot_token) = bot_token else {
+            return Err(TelegramSendError {
+                message: "Telegram bot token is not configured.".to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: 0,
+            });
+        };
+        let url = format!(
+            "{}/bot{}/{}",
+            self.config.api_base_url.trim_end_matches('/'),
+            bot_token,
+            method
+        );
+        let response = self
+            .client
+            .post(url)
+            .json(&payload)
+            .send()
+            .await
+            .map_err(|err| TelegramSendError {
+                message: err.to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: started_at.elapsed().as_millis() as i64,
+            })?;
+
+        self.parse_telegram_response(response, started_at).await
+    }
+
+    async fn parse_telegram_response(
+        &self,
+        response: reqwest::Response,
+        started_at: Instant,
+    ) -> Result<Value, TelegramSendError> {
+        let status = response.status();
+        let provider_status = Some(status.as_u16() as i32);
+        let body: Value = response.json().await.map_err(|err| TelegramSendError {
+            message: err.to_string(),
+            provider_status,
+            provider_response: Value::Null,
+            latency_ms: started_at.elapsed().as_millis() as i64,
+        })?;
+        let latency_ms = started_at.elapsed().as_millis() as i64;
+        let ok = body.get("ok").and_then(Value::as_bool).unwrap_or(false);
+        if !status.is_success() || !ok {
+            let message = body
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or("Telegram API request failed.")
+                .to_string();
+            return Err(TelegramSendError {
+                message,
+                provider_status,
+                provider_response: body,
+                latency_ms,
+            });
+        }
+        Ok(body)
+    }
+}
+
+fn compact_json_value(value: &Value) -> String {
+    value
+        .as_str()
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| value.to_string())
+}
+
+fn optional_string(value: Option<&Value>) -> Option<String> {
+    value
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
 }

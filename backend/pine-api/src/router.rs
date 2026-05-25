@@ -92,6 +92,10 @@ fn notification_routes() -> Router<AppState> {
             "/v1/telegram/settings",
             get(handlers::get_telegram_settings).put(handlers::update_telegram_settings),
         )
+        .route(
+            "/v1/telegram/setup",
+            get(handlers::get_telegram_setup_status).post(handlers::check_telegram_setup),
+        )
 }
 
 fn delivery_routes() -> Router<AppState> {

@@ -23,12 +23,28 @@ impl TelegramSettingsResponse {
             .map(|value| !value.trim().is_empty())
             .unwrap_or(false);
         Self {
-            bot_token: settings.bot_token,
+            bot_token: redact_secret(settings.bot_token.as_deref()),
             personal_bot_configured,
             default_bot_available,
             delivery_available: personal_bot_configured || default_bot_available,
         }
     }
+}
+
+pub fn redact_secret(value: Option<&str>) -> Option<String> {
+    let value = value?.trim();
+    if value.is_empty() {
+        return None;
+    }
+    let suffix = value
+        .chars()
+        .rev()
+        .take(4)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect::<String>();
+    Some(format!("***{suffix}"))
 }
 
 fn trimmed_string(value: Option<&Value>) -> Option<String> {
@@ -59,4 +75,23 @@ pub fn merge_telegram_settings(settings: &Value, telegram: &TelegramSettings) ->
         }),
     );
     Value::Object(root)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn redact_secret_hides_token_body() {
+        assert_eq!(
+            redact_secret(Some("123456:abcdef")),
+            Some("***cdef".to_string())
+        );
+    }
+
+    #[test]
+    fn redact_secret_ignores_empty_values() {
+        assert_eq!(redact_secret(Some("   ")), None);
+        assert_eq!(redact_secret(None), None);
+    }
 }

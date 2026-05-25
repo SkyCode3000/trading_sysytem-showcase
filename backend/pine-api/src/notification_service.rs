@@ -7,7 +7,10 @@ use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::config::TelegramConfig;
-use crate::delivery::{DeliveryAuditContext, DeliveryService};
+use crate::delivery::{
+    DeliveryAuditContext, DeliveryService, TelegramBotProfile, TelegramChatProfile,
+    TelegramSendError, TelegramSendOutcome,
+};
 use crate::events::{AppEvent, AppEventPayload};
 use crate::notification_types::{
     parse_notification_preferences, NotificationPreferences, UserNotification,
@@ -87,6 +90,49 @@ impl NotificationService {
 
     pub fn telegram_source_for_settings(&self, settings: &Value) -> String {
         self.delivery.telegram_source_for_settings(settings)
+    }
+
+    pub(crate) async fn verify_telegram_bot(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+    ) -> Result<TelegramBotProfile, TelegramSendError> {
+        self.delivery
+            .verify_telegram_bot(settings, bot_token_override)
+            .await
+    }
+
+    pub(crate) async fn inspect_telegram_chat(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+        chat_id: &str,
+    ) -> Result<TelegramChatProfile, TelegramSendError> {
+        self.delivery
+            .inspect_telegram_chat(settings, bot_token_override, chat_id)
+            .await
+    }
+
+    pub(crate) async fn send_telegram_setup_text_test(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+        chat_id: &str,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        self.delivery
+            .send_telegram_setup_text_test(settings, bot_token_override, chat_id)
+            .await
+    }
+
+    pub(crate) async fn send_telegram_setup_photo_test(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+        chat_id: &str,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        self.delivery
+            .send_telegram_setup_photo_test(settings, bot_token_override, chat_id)
+            .await
     }
 
     pub fn should_process(&self, event: &AppEvent) -> bool {

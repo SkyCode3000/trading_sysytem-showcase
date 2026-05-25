@@ -1,16 +1,74 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::ApiError;
+use crate::notification_types::parse_notification_preferences;
 use crate::repositories::user_repo::{UserProfileRecord, UserRepository};
 use crate::state::AppState;
 use crate::telegram_settings::{
-    merge_telegram_settings, parse_telegram_settings, TelegramSettingsResponse,
+    merge_telegram_settings, parse_telegram_settings, redact_secret, TelegramSettingsResponse,
 };
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateTelegramSettingsRequest {
     pub bot_token: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct TelegramSetupCheckRequest {
+    pub bot_token: Option<String>,
+    pub chat_id: Option<String>,
+    pub send_test_message: Option<bool>,
+    pub send_photo_test: Option<bool>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TelegramSetupResponse {
+    pub ready: bool,
+    pub token_source: String,
+    pub bot_token: Option<String>,
+    pub chat_id: Option<String>,
+    pub bot: Option<TelegramSetupBot>,
+    pub chat: Option<TelegramSetupChat>,
+    pub steps: Vec<TelegramSetupStep>,
+    pub presets: Vec<TelegramSetupPreset>,
+    pub instructions: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TelegramSetupBot {
+    pub id: i64,
+    pub username: Option<String>,
+    pub first_name: String,
+    pub can_join_groups: Option<bool>,
+    pub can_read_all_group_messages: Option<bool>,
+    pub supports_inline_queries: Option<bool>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TelegramSetupChat {
+    pub id: String,
+    pub kind: String,
+    pub title: Option<String>,
+    pub username: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TelegramSetupStep {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub status: &'static str,
+    pub code: Option<String>,
+    pub message: String,
+    pub hint: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TelegramSetupPreset {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub description: &'static str,
+    pub telegram_enabled: bool,
 }
 
 pub async fn get_settings(
@@ -28,6 +86,277 @@ pub async fn get_settings(
         parse_telegram_settings(&profile.settings),
         state.notification_service().telegram_available(),
     ))
+}
+
+pub async fn setup_status(
+    state: &AppState,
+    user_id: Uuid,
+) -> Result<TelegramSetupResponse, ApiError> {
+    check_setup(state, user_id, TelegramSetupCheckRequest::default()).await
+}
+
+pub async fn check_setup(
+    state: &AppState,
+    user_id: Uuid,
+    req: TelegramSetupCheckRequest,
+) -> Result<TelegramSetupResponse, ApiError> {
+    let profile = load_profile_or_empty(state, user_id).await?;
+    let telegram = parse_telegram_settings(&profile.settings);
+    let preferences = parse_notification_preferences(&profile.settings);
+    let token = resolve_setup_token(
+        req.bot_token.as_deref(),
+        telegram.bot_token.as_deref(),
+        state.notification_service().telegram_available(),
+    );
+    let chat_id = req
+        .chat_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+        .or(preferences.telegram_chat_id);
+    let mut steps = Vec::new();
+    let mut bot = None;
+    let mut chat = None;
+
+    if !token.available {
+        steps.push(step(
+            "bot_token",
+            "Bot token",
+            "error",
+            Some("missing_token"),
+            "Telegram bot token is not configured.",
+            Some("Create a bot with BotFather and paste the token, or configure a workspace default token."),
+        ));
+        steps.push(pending_step(
+            "chat",
+            "Chat destination",
+            "Add a token before checking chat access.",
+        ));
+        steps.push(pending_step(
+            "text_permission",
+            "Text permission",
+            "Check chat access before sending a test message.",
+        ));
+        steps.push(pending_step(
+            "photo_permission",
+            "Photo permission",
+            "Photo check is available after token and chat are valid.",
+        ));
+        return Ok(setup_response(false, token, chat_id, bot, chat, steps));
+    }
+
+    match state
+        .notification_service()
+        .verify_telegram_bot(&profile.settings, token.override_token.as_deref())
+        .await
+    {
+        Ok(profile) => {
+            steps.push(step(
+                "bot_token",
+                "Bot token",
+                "ok",
+                None,
+                "Bot token is valid.",
+                None,
+            ));
+            bot = Some(TelegramSetupBot {
+                id: profile.id,
+                username: profile.username,
+                first_name: profile.first_name,
+                can_join_groups: profile.can_join_groups,
+                can_read_all_group_messages: profile.can_read_all_group_messages,
+                supports_inline_queries: profile.supports_inline_queries,
+            });
+        }
+        Err(error) => {
+            let classified = classify_telegram_error(&error.message, error.provider_status);
+            steps.push(step(
+                "bot_token",
+                "Bot token",
+                "error",
+                Some(&classified.code),
+                classified.message,
+                Some(&classified.hint),
+            ));
+            steps.push(pending_step(
+                "chat",
+                "Chat destination",
+                "Fix the token before checking chat access.",
+            ));
+            steps.push(pending_step(
+                "text_permission",
+                "Text permission",
+                "Fix the token before sending a test message.",
+            ));
+            steps.push(pending_step(
+                "photo_permission",
+                "Photo permission",
+                "Fix the token before checking photo permission.",
+            ));
+            return Ok(setup_response(false, token, chat_id, bot, chat, steps));
+        }
+    }
+
+    let Some(chat_id_value) = chat_id.as_deref() else {
+        steps.push(step(
+            "chat",
+            "Chat destination",
+            "pending",
+            Some("missing_chat_id"),
+            "Telegram chat_id is not configured.",
+            Some("Send a message to the bot, add it to a group/channel, then provide the numeric chat_id or @channel username."),
+        ));
+        steps.push(pending_step(
+            "text_permission",
+            "Text permission",
+            "Provide chat_id before sending a test message.",
+        ));
+        steps.push(pending_step(
+            "photo_permission",
+            "Photo permission",
+            "Provide chat_id before checking photo permission.",
+        ));
+        return Ok(setup_response(false, token, chat_id, bot, chat, steps));
+    };
+
+    match state
+        .notification_service()
+        .inspect_telegram_chat(
+            &profile.settings,
+            token.override_token.as_deref(),
+            chat_id_value,
+        )
+        .await
+    {
+        Ok(profile) => {
+            steps.push(step(
+                "chat",
+                "Chat destination",
+                "ok",
+                None,
+                "Chat destination is reachable.",
+                None,
+            ));
+            chat = Some(TelegramSetupChat {
+                id: profile.id,
+                kind: profile.kind,
+                title: profile.title,
+                username: profile.username,
+            });
+        }
+        Err(error) => {
+            let classified = classify_telegram_error(&error.message, error.provider_status);
+            steps.push(step(
+                "chat",
+                "Chat destination",
+                "error",
+                Some(&classified.code),
+                classified.message,
+                Some(&classified.hint),
+            ));
+            steps.push(pending_step(
+                "text_permission",
+                "Text permission",
+                "Fix chat access before sending a test message.",
+            ));
+            steps.push(pending_step(
+                "photo_permission",
+                "Photo permission",
+                "Fix chat access before checking photo permission.",
+            ));
+            return Ok(setup_response(false, token, chat_id, bot, chat, steps));
+        }
+    }
+
+    let text_ok = if req.send_test_message.unwrap_or(false) {
+        match state
+            .notification_service()
+            .send_telegram_setup_text_test(
+                &profile.settings,
+                token.override_token.as_deref(),
+                chat_id_value,
+            )
+            .await
+        {
+            Ok(_) => {
+                steps.push(step(
+                    "text_permission",
+                    "Text permission",
+                    "ok",
+                    None,
+                    "Text test message was delivered.",
+                    None,
+                ));
+                true
+            }
+            Err(error) => {
+                let classified = classify_telegram_error(&error.message, error.provider_status);
+                steps.push(step(
+                    "text_permission",
+                    "Text permission",
+                    "error",
+                    Some(&classified.code),
+                    classified.message,
+                    Some(&classified.hint),
+                ));
+                false
+            }
+        }
+    } else {
+        steps.push(step(
+            "text_permission",
+            "Text permission",
+            "pending",
+            Some("test_not_sent"),
+            "Text delivery has not been tested yet.",
+            Some("Run setup check with send_test_message=true. The message is clearly marked as a setup test, not a trading signal."),
+        ));
+        false
+    };
+
+    if req.send_photo_test.unwrap_or(false) {
+        match state
+            .notification_service()
+            .send_telegram_setup_photo_test(
+                &profile.settings,
+                token.override_token.as_deref(),
+                chat_id_value,
+            )
+            .await
+        {
+            Ok(_) => steps.push(step(
+                "photo_permission",
+                "Photo permission",
+                "ok",
+                None,
+                "Photo test message was delivered.",
+                None,
+            )),
+            Err(error) => {
+                let classified = classify_telegram_error(&error.message, error.provider_status);
+                steps.push(step(
+                    "photo_permission",
+                    "Photo permission",
+                    "error",
+                    Some(&classified.code),
+                    classified.message,
+                    Some(&classified.hint),
+                ));
+            }
+        }
+    } else {
+        steps.push(step(
+            "photo_permission",
+            "Photo permission",
+            "skipped",
+            Some("photo_test_not_requested"),
+            "Photo delivery was not tested.",
+            Some("Run setup check with send_photo_test=true when Signal Cards or chart snapshots are enabled."),
+        ));
+    }
+
+    Ok(setup_response(text_ok, token, chat_id, bot, chat, steps))
 }
 
 pub async fn update_settings(
@@ -75,5 +404,218 @@ fn empty_profile(user_id: Uuid) -> UserProfileRecord {
         timezone: None,
         theme_id: None,
         settings: serde_json::Value::Object(Default::default()),
+    }
+}
+
+async fn load_profile_or_empty(
+    state: &AppState,
+    user_id: Uuid,
+) -> Result<UserProfileRecord, ApiError> {
+    let repo = UserRepository::new(state.db().pool().clone());
+    Ok(repo
+        .get_profile(user_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .unwrap_or_else(|| empty_profile(user_id)))
+}
+
+#[derive(Debug)]
+struct ResolvedSetupToken {
+    available: bool,
+    source: String,
+    redacted: Option<String>,
+    override_token: Option<String>,
+}
+
+fn resolve_setup_token(
+    request_token: Option<&str>,
+    personal_token: Option<&str>,
+    workspace_default_available: bool,
+) -> ResolvedSetupToken {
+    if let Some(token) = request_token
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        return ResolvedSetupToken {
+            available: true,
+            source: "request_override".to_string(),
+            redacted: redact_secret(Some(token)),
+            override_token: Some(token.to_string()),
+        };
+    }
+    if let Some(token) = personal_token
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        return ResolvedSetupToken {
+            available: true,
+            source: "personal_bot".to_string(),
+            redacted: redact_secret(Some(token)),
+            override_token: None,
+        };
+    }
+    ResolvedSetupToken {
+        available: workspace_default_available,
+        source: if workspace_default_available {
+            "workspace_default".to_string()
+        } else {
+            "not_configured".to_string()
+        },
+        redacted: None,
+        override_token: None,
+    }
+}
+
+fn setup_response(
+    ready: bool,
+    token: ResolvedSetupToken,
+    chat_id: Option<String>,
+    bot: Option<TelegramSetupBot>,
+    chat: Option<TelegramSetupChat>,
+    steps: Vec<TelegramSetupStep>,
+) -> TelegramSetupResponse {
+    TelegramSetupResponse {
+        ready,
+        token_source: token.source,
+        bot_token: token.redacted,
+        chat_id,
+        bot,
+        chat,
+        steps,
+        presets: setup_presets(),
+        instructions: setup_instructions(),
+    }
+}
+
+fn step(
+    id: &'static str,
+    label: &'static str,
+    status: &'static str,
+    code: Option<&str>,
+    message: impl Into<String>,
+    hint: Option<&str>,
+) -> TelegramSetupStep {
+    TelegramSetupStep {
+        id,
+        label,
+        status,
+        code: code.map(ToOwned::to_owned),
+        message: message.into(),
+        hint: hint.map(ToOwned::to_owned),
+    }
+}
+
+fn pending_step(id: &'static str, label: &'static str, message: &'static str) -> TelegramSetupStep {
+    step(id, label, "pending", None, message, None)
+}
+
+struct ClassifiedTelegramError {
+    code: String,
+    message: String,
+    hint: String,
+}
+
+fn classify_telegram_error(message: &str, status: Option<i32>) -> ClassifiedTelegramError {
+    let normalized = message.to_ascii_lowercase();
+    let (code, hint) = if status == Some(401) || normalized.contains("unauthorized") {
+        (
+            "invalid_token",
+            "Check that the token was copied from BotFather without extra spaces.",
+        )
+    } else if normalized.contains("chat not found") || normalized.contains("not found") {
+        (
+            "chat_not_found",
+            "Open the chat, send a message to the bot, or add the bot to the group/channel before checking again.",
+        )
+    } else if status == Some(403) || normalized.contains("forbidden") {
+        (
+            "bot_not_allowed",
+            "Add the bot to the destination and grant permission to post messages.",
+        )
+    } else if normalized.contains("not enough rights") || normalized.contains("permission") {
+        (
+            "missing_permissions",
+            "Grant the bot permission to send messages in this chat or channel.",
+        )
+    } else {
+        (
+            "telegram_api_error",
+            "Check the Telegram token, chat_id, network, and Telegram API availability.",
+        )
+    };
+    ClassifiedTelegramError {
+        code: code.to_string(),
+        message: message.to_string(),
+        hint: hint.to_string(),
+    }
+}
+
+fn setup_presets() -> Vec<TelegramSetupPreset> {
+    vec![
+        TelegramSetupPreset {
+            id: "owner_chat",
+            label: "Owner chat",
+            description: "Direct operational notifications for the account owner.",
+            telegram_enabled: true,
+        },
+        TelegramSetupPreset {
+            id: "sandbox",
+            label: "Sandbox",
+            description: "Test-only destination for setup checks and dry-run signals.",
+            telegram_enabled: true,
+        },
+        TelegramSetupPreset {
+            id: "critical_only",
+            label: "Critical only",
+            description:
+                "Use Telegram only for failures, bot errors, and urgent operational events.",
+            telegram_enabled: true,
+        },
+    ]
+}
+
+fn setup_instructions() -> Vec<String> {
+    vec![
+        "Create a bot with BotFather and paste the token into Telegram settings.".to_string(),
+        "For a private chat, send any message to the bot before running the setup check.".to_string(),
+        "For a group or channel, add the bot and grant permission to post messages.".to_string(),
+        "Use a sandbox chat first; setup test messages are marked as delivery checks, not trading signals.".to_string(),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn request_token_takes_priority_over_personal_and_workspace_tokens() {
+        let token = resolve_setup_token(Some(" request-token "), Some("personal-token"), true);
+
+        assert!(token.available);
+        assert_eq!(token.source, "request_override");
+        assert_eq!(token.redacted.as_deref(), Some("***oken"));
+        assert_eq!(token.override_token.as_deref(), Some("request-token"));
+    }
+
+    #[test]
+    fn personal_token_takes_priority_over_workspace_default() {
+        let token = resolve_setup_token(None, Some("personal-token"), true);
+
+        assert!(token.available);
+        assert_eq!(token.source, "personal_bot");
+        assert_eq!(token.redacted.as_deref(), Some("***oken"));
+        assert!(token.override_token.is_none());
+    }
+
+    #[test]
+    fn telegram_errors_are_classified_for_setup_ui() {
+        let invalid = classify_telegram_error("Unauthorized", Some(401));
+        assert_eq!(invalid.code, "invalid_token");
+
+        let forbidden = classify_telegram_error("Forbidden: bot was kicked", Some(403));
+        assert_eq!(forbidden.code, "bot_not_allowed");
+
+        let missing_chat = classify_telegram_error("Bad Request: chat not found", Some(400));
+        assert_eq!(missing_chat.code, "chat_not_found");
     }
 }
