@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::{future::Future, pin::Pin};
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -13,6 +14,30 @@ use crate::repositories::outbound_delivery_repo::{
     ListOutboundDeliveryEventsParams, OutboundDeliveryEventRecord, OutboundDeliveryRepository,
 };
 use crate::state::AppState;
+
+type OpsExecutorFuture<'a> = Pin<Box<dyn Future<Output = Result<Value, ApiError>> + Send + 'a>>;
+type OpsExecutorFn = for<'a> fn(&'a AppState, Uuid, &'a Value) -> OpsExecutorFuture<'a>;
+
+#[derive(Clone, Copy)]
+struct OpsExecutor {
+    capability_id: &'static str,
+    execute: OpsExecutorFn,
+}
+
+const EXECUTORS: &[OpsExecutor] = &[
+    OpsExecutor {
+        capability_id: "strategy.status",
+        execute: strategy_status_executor,
+    },
+    OpsExecutor {
+        capability_id: "bot.list",
+        execute: bot_list_executor,
+    },
+    OpsExecutor {
+        capability_id: "delivery.latest_events",
+        execute: delivery_latest_events_executor,
+    },
+];
 
 #[derive(Debug, Serialize)]
 pub struct OpsCapabilitiesResponse {
@@ -82,17 +107,11 @@ pub async fn execute(
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
 
-    let result = match capability.id {
-        "strategy.status" => execute_strategy_status(state, user_id, &request.params)
+    let result = match executor_for(capability.id) {
+        Some(executor) => (executor.execute)(state, user_id, &request.params)
             .await
             .map_err(|error| error.message),
-        "bot.list" => execute_bot_list(state, user_id, &request.params)
-            .await
-            .map_err(|error| error.message),
-        "delivery.latest_events" => execute_delivery_latest_events(state, user_id, &request.params)
-            .await
-            .map_err(|error| error.message),
-        _ => Err(format!(
+        None => Err(format!(
             "Ops capability '{}' has no executor registered.",
             capability.id
         )),
@@ -129,6 +148,37 @@ pub async fn execute(
             Err(ApiError::execution_error(message))
         }
     }
+}
+
+fn executor_for(capability_id: &str) -> Option<OpsExecutor> {
+    EXECUTORS
+        .iter()
+        .copied()
+        .find(|executor| executor.capability_id == capability_id)
+}
+
+fn strategy_status_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_status(state, user_id, params))
+}
+
+fn bot_list_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_bot_list(state, user_id, params))
+}
+
+fn delivery_latest_events_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_delivery_latest_events(state, user_id, params))
 }
 
 async fn execute_strategy_status(
@@ -313,4 +363,45 @@ fn preview_value(value: &Value) -> Value {
         "truncated": true,
         "preview": format!("{preview}..."),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn implemented_capabilities_have_registered_executors() {
+        let executor_ids = EXECUTORS
+            .iter()
+            .map(|executor| executor.capability_id)
+            .collect::<HashSet<_>>();
+
+        for capability in capability_catalog()
+            .into_iter()
+            .filter(|capability| capability.implemented)
+        {
+            assert!(
+                executor_ids.contains(capability.id),
+                "implemented ops capability has no executor: {}",
+                capability.id
+            );
+        }
+    }
+
+    #[test]
+    fn registered_executors_have_capabilities() {
+        let capability_ids = capability_catalog()
+            .into_iter()
+            .map(|capability| capability.id)
+            .collect::<HashSet<_>>();
+
+        for executor in EXECUTORS {
+            assert!(
+                capability_ids.contains(executor.capability_id),
+                "ops executor has no catalog capability: {}",
+                executor.capability_id
+            );
+        }
+    }
 }
