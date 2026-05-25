@@ -69,6 +69,46 @@ export interface TelegramSettingsResponse {
   delivery_available: boolean
 }
 
+export interface TelegramSetupCheckRequest {
+  bot_token?: string | null
+  chat_id?: string | null
+  send_test_message?: boolean
+  send_photo_test?: boolean
+}
+
+export interface TelegramSetupStep {
+  id: string
+  label: string
+  status: string
+  code?: string | null
+  message: string
+  hint?: string | null
+}
+
+export interface TelegramSetupBot {
+  id: number
+  username?: string | null
+  first_name: string
+  can_join_groups?: boolean | null
+  can_read_all_group_messages?: boolean | null
+  supports_inline_queries?: boolean | null
+}
+
+export interface TelegramSetupResponse {
+  ready: boolean
+  token_source: string
+  bot_token?: string | null
+  chat_id?: string | null
+  bot?: TelegramSetupBot | null
+  chat?: {
+    id: string
+    kind: string
+    title?: string | null
+    username?: string | null
+  } | null
+  steps: TelegramSetupStep[]
+}
+
 export interface TelegramMessageTemplateButton {
   label: string
   url: string

@@ -19,6 +19,10 @@ export type {
   NotificationSettingsUpdateRequest,
   NotificationsResponse,
   TelegramSettingsResponse,
+  TelegramSetupBot,
+  TelegramSetupCheckRequest,
+  TelegramSetupResponse,
+  TelegramSetupStep,
   UserNotification,
 } from './apiTypes/notificationTypes'
 export type {

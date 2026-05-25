@@ -21,12 +21,16 @@ export function TelegramSettingsTab() {
     showToken,
     setShowToken,
     saving,
+    testingBot,
     saved,
     error,
+    botTestMessage,
     personalReady,
     fallbackReady,
     deliveryReady,
+    canTestBot,
     handleSave,
+    handleTestBot,
   } = useTelegramSettingsController()
 
   return (
@@ -61,7 +65,7 @@ export function TelegramSettingsTab() {
             <div className="mt-2 text-xs leading-5 text-muted-foreground">
               {t('settings.telegram.personalBotCopy')}
             </div>
-            <div className="mt-3 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+            <div className="mt-3 text-[11px] font-medium uppercase text-muted-foreground">
               {personalReady
                 ? t('settings.telegram.configured')
                 : t('settings.telegram.notConfigured')}
@@ -76,7 +80,7 @@ export function TelegramSettingsTab() {
             <div className="mt-2 text-xs leading-5 text-muted-foreground">
               {t('settings.telegram.workspaceFallbackCopy')}
             </div>
-            <div className="mt-3 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+            <div className="mt-3 text-[11px] font-medium uppercase text-muted-foreground">
               {fallbackReady ? t('settings.telegram.available') : t('settings.telegram.unavailable')}
             </div>
           </div>
@@ -119,9 +123,26 @@ export function TelegramSettingsTab() {
               {error}
             </p>
           ) : null}
+
+          {botTestMessage ? (
+            <p className="rounded-[14px] border border-primary/20 bg-primary/10 px-3 py-2 text-xs text-primary">
+              {botTestMessage}
+            </p>
+          ) : null}
         </div>
 
         <SettingsActionBar note={t('settings.telegram.note')}>
+          <Button
+            type="button"
+            onClick={() => void handleTestBot()}
+            disabled={testingBot || saving || !canTestBot}
+            variant="secondary"
+            size="md"
+            className="min-w-[124px] justify-center"
+          >
+            <Send size={14} />
+            {testingBot ? 'Testing...' : 'Test bot'}
+          </Button>
           <Button
             type="button"
             onClick={() => void handleSave()}

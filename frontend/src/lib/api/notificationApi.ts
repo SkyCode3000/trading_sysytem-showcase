@@ -12,6 +12,8 @@ import type {
   TelegramMessageTemplateUpdateRequest,
   TelegramMessageTemplateUpsertRequest,
   TelegramSettingsResponse,
+  TelegramSetupCheckRequest,
+  TelegramSetupResponse,
 } from '../apiTypes'
 
 export const notificationApi = {
@@ -59,6 +61,13 @@ export const notificationApi = {
     bot_token?: string
   }): Promise<TelegramSettingsResponse> {
     const res = await client.put<TelegramSettingsResponse>('/v1/telegram/settings', payload)
+    return res.data
+  },
+
+  async checkTelegramSetup(
+    payload: TelegramSetupCheckRequest = {},
+  ): Promise<TelegramSetupResponse> {
+    const res = await client.post<TelegramSetupResponse>('/v1/telegram/setup', payload)
     return res.data
   },
 

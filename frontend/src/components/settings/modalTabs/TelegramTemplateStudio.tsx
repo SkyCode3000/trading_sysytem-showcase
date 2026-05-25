@@ -412,7 +412,7 @@ function TelegramPreview({
       <div className="min-h-[420px] rounded-[16px] border border-border/45 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.34),hsl(var(--surface-muted)/0.18))] p-4">
         <div className="mr-auto max-w-[86%] overflow-hidden rounded-[18px] rounded-tl-[6px] border border-border/55 bg-[hsl(var(--surface)/0.94)] text-sm leading-5 text-foreground shadow-[0_18px_32px_hsl(var(--shadow)/0.18)]">
           <div className="border-b border-border/45 px-4 py-2 text-xs font-semibold text-[hsl(var(--primary))]">
-            Pine Signals | Channel
+            Bot
           </div>
           {shouldShowChart ? <TelegramChartSnapshotPreview /> : null}
           <div className="px-4 py-3">
