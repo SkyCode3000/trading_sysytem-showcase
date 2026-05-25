@@ -13,6 +13,7 @@ use crate::repositories::telegram_message_template_repo::{
     TelegramMessageTemplateRepository, UpdateTelegramMessageTemplateParams,
 };
 use crate::repositories::user_repo::UserRepository;
+use crate::services::chart_snapshots;
 use crate::state::AppState;
 
 const DEFAULT_TEMPLATE_KIND: &str = "signal_card";
@@ -72,6 +73,7 @@ pub struct TelegramMessageTemplateTestSendRequest {
     pub chat_id: Option<String>,
     pub chart_snapshot_base64: Option<String>,
     pub chart_snapshot_filename: Option<String>,
+    pub chart_render_payload: Option<Value>,
 }
 
 #[derive(Debug, Serialize)]
@@ -311,6 +313,12 @@ pub async fn send_test_preview(
     let chart_snapshot_base64 = optional_trim(req.chart_snapshot_base64.as_deref());
     let chart_snapshot_filename = optional_trim(req.chart_snapshot_filename.as_deref())
         .unwrap_or_else(|| "pine-telegram-preview.png".to_string());
+    let chart_render_payload = req.chart_render_payload.clone();
+    let chart_sample = req
+        .preview
+        .sample_data
+        .clone()
+        .unwrap_or_else(|| sample_data(DEFAULT_TEMPLATE_KIND));
     let rendered = preview(state, user_id, req.preview).await?.preview;
 
     let profile = UserRepository::new(state.db().pool().clone())
@@ -323,10 +331,14 @@ pub async fn send_test_preview(
         .or(preferences.telegram_chat_id)
         .ok_or_else(|| ApiError::invalid_request("Telegram chat_id is not configured."))?;
 
-    let photo = chart_snapshot_base64.map(|bytes_base64| DeliveryPhoto {
-        bytes_base64,
-        filename: chart_snapshot_filename,
-    });
+    let photo = resolve_test_photo(
+        chart_snapshot_base64,
+        chart_render_payload,
+        rendered.has_photo,
+        &chart_snapshot_filename,
+        &chart_sample,
+    )
+    .await?;
     let buttons = rendered
         .buttons
         .iter()
@@ -366,6 +378,33 @@ pub async fn send_test_preview(
         delivered: true,
         preview: rendered,
     })
+}
+
+async fn resolve_test_photo(
+    chart_snapshot_base64: Option<String>,
+    chart_render_payload: Option<Value>,
+    should_include_photo: bool,
+    filename: &str,
+    chart_sample: &Value,
+) -> Result<Option<DeliveryPhoto>, ApiError> {
+    if let Some(bytes_base64) = chart_snapshot_base64 {
+        return Ok(Some(DeliveryPhoto {
+            bytes_base64,
+            filename: filename.to_string(),
+        }));
+    }
+    if !should_include_photo {
+        return Ok(None);
+    }
+
+    let bytes_base64 = match chart_render_payload {
+        Some(payload) => chart_snapshots::render_chart_payload_base64(payload).await?,
+        None => chart_snapshots::render_sample_signal_chart_base64(chart_sample).await?,
+    };
+    Ok(Some(DeliveryPhoto {
+        bytes_base64,
+        filename: filename.to_string(),
+    }))
 }
 
 pub fn render_template_preview_for_signal(

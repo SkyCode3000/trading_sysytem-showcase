@@ -1,13 +1,17 @@
 //! Shared chart snapshot rendering service.
 
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 use std::sync::Arc;
+use std::time::Duration;
 
 use once_cell::sync::{Lazy, OnceCell};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::process::Child;
 use tokio::process::Command;
-use tokio::sync::Semaphore;
+use tokio::sync::{Mutex, Semaphore};
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -39,11 +43,38 @@ struct RendererPaths {
     channel: Option<String>,
 }
 
+#[derive(Debug)]
+struct RenderWorker {
+    url: String,
+    child: Child,
+}
+
+#[derive(Debug, Deserialize)]
+struct WorkerReady {
+    ready: bool,
+    url: String,
+}
+
+#[derive(Debug, Serialize)]
+struct WorkerRenderRequest<'a> {
+    payload: &'a serde_json::Value,
+    output: String,
+    width: Option<u32>,
+    height: Option<u32>,
+    device_scale: Option<f64>,
+    timeout_ms: Option<u64>,
+    wait_ms: Option<u64>,
+}
+
 pub struct ChartRenderService {
     paths: OnceCell<RendererPaths>,
+    worker_script: OnceCell<PathBuf>,
     node_cmd: String,
+    worker_client: reqwest::Client,
     cache_dir: PathBuf,
     cache_enabled: bool,
+    worker_enabled: bool,
+    worker: Mutex<Option<RenderWorker>>,
     permits: Arc<Semaphore>,
 }
 
@@ -57,9 +88,13 @@ impl ChartRenderService {
 
         Self {
             paths: OnceCell::new(),
+            worker_script: OnceCell::new(),
             node_cmd: std::env::var("PINE_RENDER_NODE").unwrap_or_else(|_| "node".to_string()),
+            worker_client: reqwest::Client::new(),
             cache_dir: resolve_cache_dir(),
             cache_enabled: !env_flag_enabled("PINE_RENDER_CACHE_DISABLED"),
+            worker_enabled: !env_flag_enabled("PINE_RENDER_WORKER_DISABLED"),
+            worker: Mutex::new(None),
             permits: Arc::new(Semaphore::new(concurrency)),
         }
     }
@@ -94,7 +129,21 @@ impl ChartRenderService {
             }
         }
 
-        self.render_uncached_to_file(req, output_path).await?;
+        if self.worker_enabled {
+            match self.render_with_worker(req, output_path).await {
+                Ok(()) => {}
+                Err(err) => {
+                    tracing::warn!(
+                        error = ?err,
+                        "persistent chart renderer failed; falling back to one-shot renderer"
+                    );
+                    self.stop_worker().await;
+                    self.render_uncached_to_file(req, output_path).await?;
+                }
+            }
+        } else {
+            self.render_uncached_to_file(req, output_path).await?;
+        }
 
         if let Some(path) = cache_path.as_deref() {
             write_cache_copy(output_path, path).await?;
@@ -111,6 +160,132 @@ impl ChartRenderService {
             .map_err(|err| ApiError::internal(err.to_string()))?;
         let _ = tokio::fs::remove_file(&output_path).await;
         Ok(bytes)
+    }
+
+    async fn render_with_worker(
+        &self,
+        req: &RenderChartRequest,
+        output_path: &Path,
+    ) -> Result<(), ApiError> {
+        let mut worker = self.worker.lock().await;
+
+        let restart = match worker.as_mut() {
+            Some(active) => match active.child.try_wait() {
+                Ok(Some(status)) => {
+                    tracing::warn!(%status, "persistent chart renderer exited");
+                    true
+                }
+                Ok(None) => false,
+                Err(err) => {
+                    tracing::warn!(error = %err, "failed to inspect chart renderer worker");
+                    true
+                }
+            },
+            None => true,
+        };
+
+        if restart {
+            if let Some(mut active) = worker.take() {
+                let _ = active.child.kill().await;
+            }
+            *worker = Some(self.start_worker().await?);
+        }
+
+        let active = worker
+            .as_mut()
+            .ok_or_else(|| ApiError::internal("Chart renderer worker did not start"))?;
+        let request_timeout =
+            Duration::from_millis(req.timeout_ms.unwrap_or(20_000).saturating_add(5_000));
+        let response = self
+            .worker_client
+            .post(format!("{}/render", active.url.trim_end_matches('/')))
+            .timeout(request_timeout)
+            .json(&WorkerRenderRequest {
+                payload: &req.payload,
+                output: output_path.to_string_lossy().to_string(),
+                width: req.width,
+                height: req.height,
+                device_scale: req.device_scale,
+                timeout_ms: req.timeout_ms,
+                wait_ms: req.wait_ms,
+            })
+            .send()
+            .await
+            .map_err(|err| ApiError::internal(err.to_string()))?;
+
+        if !response.status().is_success() {
+            let status = response.status();
+            let body = response
+                .text()
+                .await
+                .unwrap_or_else(|_| "failed to read renderer response".to_string());
+            return Err(ApiError::internal(format!(
+                "Chart renderer worker failed: {status} {body}"
+            )));
+        }
+
+        Ok(())
+    }
+
+    async fn start_worker(&self) -> Result<RenderWorker, ApiError> {
+        let paths = self.paths()?;
+        let mut cmd = Command::new(&self.node_cmd);
+        cmd.arg(self.worker_script()?);
+
+        if let Some(dist) = paths.dist.as_deref() {
+            cmd.arg("--dist").arg(dist);
+        }
+        if let Some(url) = paths.url.as_deref() {
+            cmd.arg("--url").arg(url);
+        }
+        if let Some(channel) = paths.channel.as_deref() {
+            cmd.arg("--channel").arg(channel);
+        }
+
+        let mut child = cmd
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .kill_on_drop(true)
+            .spawn()
+            .map_err(|err| ApiError::internal(err.to_string()))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| ApiError::internal("Chart renderer worker stdout was not piped"))?;
+        let mut reader = BufReader::new(stdout);
+        let mut line = String::new();
+
+        let bytes = tokio::time::timeout(Duration::from_secs(20), reader.read_line(&mut line))
+            .await
+            .map_err(|_| ApiError::internal("Timed out waiting for chart renderer worker"))?
+            .map_err(|err| ApiError::internal(err.to_string()))?;
+
+        if bytes == 0 {
+            let _ = child.kill().await;
+            return Err(ApiError::internal(
+                "Chart renderer worker exited before reporting readiness",
+            ));
+        }
+
+        let ready: WorkerReady =
+            serde_json::from_str(&line).map_err(|err| ApiError::internal(err.to_string()))?;
+        if !ready.ready || ready.url.trim().is_empty() {
+            let _ = child.kill().await;
+            return Err(ApiError::internal(
+                "Chart renderer worker returned invalid readiness payload",
+            ));
+        }
+
+        Ok(RenderWorker {
+            url: ready.url,
+            child,
+        })
+    }
+
+    async fn stop_worker(&self) {
+        if let Some(mut active) = self.worker.lock().await.take() {
+            let _ = active.child.kill().await;
+        }
     }
 
     async fn render_uncached_to_file(
@@ -181,6 +356,12 @@ impl ChartRenderService {
         self.paths
             .get_or_try_init(resolve_renderer_paths)
             .map(Clone::clone)
+            .map_err(ApiError::internal)
+    }
+
+    fn worker_script(&self) -> Result<&PathBuf, ApiError> {
+        self.worker_script
+            .get_or_try_init(resolve_renderer_worker_script)
             .map_err(ApiError::internal)
     }
 
@@ -279,6 +460,29 @@ fn resolve_renderer_script() -> Result<PathBuf, String> {
     }
     Err(format!(
         "Renderer script not found at {}",
+        candidate.display()
+    ))
+}
+
+fn resolve_renderer_worker_script() -> Result<PathBuf, String> {
+    if let Ok(value) = std::env::var("PINE_RENDER_WORKER_SCRIPT") {
+        let path = PathBuf::from(value);
+        if path.is_file() {
+            return Ok(path);
+        }
+        return Err(format!(
+            "Renderer worker script not found at {}",
+            path.display()
+        ));
+    }
+
+    let root = locate_repo_root().ok_or_else(|| "Failed to locate repo root".to_string())?;
+    let candidate = root.join("tools").join("render_chart_worker.mjs");
+    if candidate.is_file() {
+        return Ok(candidate);
+    }
+    Err(format!(
+        "Renderer worker script not found at {}",
         candidate.display()
     ))
 }

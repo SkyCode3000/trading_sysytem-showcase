@@ -217,6 +217,7 @@ export interface TelegramMessageTemplateTestSendRequest extends TelegramMessageT
   chat_id?: string | null
   chart_snapshot_base64?: string | null
   chart_snapshot_filename?: string | null
+  chart_render_payload?: Record<string, unknown> | null
 }
 
 export interface TelegramMessageTemplateTestSendResponse {

@@ -7,6 +7,7 @@ use crate::error::ApiError;
 use crate::notification_types::parse_notification_preferences;
 use crate::repositories::outbound_delivery_repo::OutboundDeliveryRepository;
 use crate::repositories::user_repo::UserRepository;
+use crate::services::chart_snapshots;
 use crate::services::delivery_audit::{delivery_event_summary, DeliveryEventSummary};
 use crate::services::delivery_routes::{
     resolve_telegram_destinations_for_event, route_idempotency_key,
@@ -35,6 +36,7 @@ pub struct TelegramSignalCardRequest {
     pub bot_id: Option<String>,
     pub chart_snapshot_base64: Option<String>,
     pub chart_snapshot_filename: Option<String>,
+    pub chart_render_payload: Option<Value>,
 }
 
 #[derive(Debug, Serialize)]
@@ -98,7 +100,17 @@ pub async fn send_signal_card(
     user_id: Uuid,
     req: TelegramSignalCardRequest,
 ) -> Result<TelegramSignalCardSendResponse, ApiError> {
-    let card = build_signal_card(req)?;
+    let mut card = build_signal_card(req.clone())?;
+    if card.photo.is_none() {
+        if let Some(payload) = req.chart_render_payload {
+            let filename = optional_trim(req.chart_snapshot_filename.as_deref())
+                .unwrap_or_else(|| "stratix-signal-chart.png".to_string());
+            card.photo = Some(DeliveryPhoto {
+                bytes_base64: chart_snapshots::render_chart_payload_base64(payload).await?,
+                filename,
+            });
+        }
+    }
     let repo = UserRepository::new(state.db().pool().clone());
     let profile = repo
         .get_profile(user_id)
@@ -451,6 +463,7 @@ mod tests {
             bot_id: None,
             chart_snapshot_base64: None,
             chart_snapshot_filename: None,
+            chart_render_payload: None,
         }
     }
 }

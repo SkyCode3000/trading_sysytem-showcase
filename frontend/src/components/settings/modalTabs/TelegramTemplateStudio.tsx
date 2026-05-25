@@ -207,7 +207,9 @@ export default function TelegramTemplateStudio() {
     setError(null)
     setNotice(null)
     try {
-      const chartSnapshotBase64 = draft.includeChart ? buildTelegramPreviewChartPngBase64() : null
+      const chartRenderPayload = draft.includeChart
+        ? buildTelegramPreviewChartRenderPayload(TELEGRAM_PREVIEW_SAMPLE)
+        : null
       await api.sendTelegramMessageTemplateTest({
         template_id: draft.id ?? undefined,
         preset_key: draft.presetKey ?? undefined,
@@ -218,8 +220,8 @@ export default function TelegramTemplateStudio() {
         buttons: normalizedButtons(draft.buttons),
         settings: templateSettings(draft),
         chat_id: telegramChatId,
-        chart_snapshot_base64: chartSnapshotBase64 ?? undefined,
-        chart_snapshot_filename: chartSnapshotBase64 ? 'pine-telegram-preview.png' : undefined,
+        chart_render_payload: chartRenderPayload ?? undefined,
+        chart_snapshot_filename: chartRenderPayload ? 'pine-telegram-preview.png' : undefined,
       })
       setNotice('Telegram preview test message sent.')
     } catch (nextError) {
@@ -737,108 +739,6 @@ const TelegramChartSnapshotPreview = memo(function TelegramChartSnapshotPreview(
   )
 })
 
-function buildTelegramPreviewChartPngBase64() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 720
-  canvas.height = 405
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-
-  const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height)
-  gradient.addColorStop(0, '#111827')
-  gradient.addColorStop(0.58, '#0b1220')
-  gradient.addColorStop(1, '#061017')
-  ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-
-  ctx.strokeStyle = 'rgba(148,163,184,0.16)'
-  ctx.lineWidth = 1
-  for (let y = 44; y < canvas.height; y += 80) {
-    ctx.beginPath()
-    ctx.moveTo(0, y)
-    ctx.lineTo(canvas.width, y)
-    ctx.stroke()
-  }
-  ctx.strokeStyle = 'rgba(148,163,184,0.12)'
-  for (let x = 80; x < canvas.width; x += 80) {
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.lineTo(x, canvas.height)
-    ctx.stroke()
-  }
-
-  const scaleX = canvas.width / 360
-  const scaleY = canvas.height / 202
-  const candles = [
-    { x: 42, open: 130, close: 112, high: 142, low: 104 },
-    { x: 64, open: 116, close: 126, high: 134, low: 108 },
-    { x: 86, open: 128, close: 108, high: 138, low: 102 },
-    { x: 108, open: 105, close: 82, high: 112, low: 76 },
-    { x: 130, open: 80, close: 94, high: 101, low: 74 },
-    { x: 152, open: 96, close: 68, high: 103, low: 61 },
-    { x: 174, open: 70, close: 54, high: 77, low: 49 },
-    { x: 196, open: 57, close: 76, high: 83, low: 50 },
-    { x: 218, open: 78, close: 48, high: 86, low: 43 },
-    { x: 240, open: 45, close: 36, high: 53, low: 31 },
-    { x: 262, open: 38, close: 62, high: 70, low: 34 },
-    { x: 284, open: 64, close: 44, high: 72, low: 39 },
-    { x: 306, open: 42, close: 28, high: 48, low: 22 },
-  ]
-  const volumes = [30, 22, 36, 52, 42, 64, 72, 38, 86, 75, 44, 58, 68]
-
-  const path = (points: Array<[number, number]>, color: string, width: number, dashed = false) => {
-    ctx.save()
-    ctx.strokeStyle = color
-    ctx.lineWidth = width
-    ctx.lineCap = 'round'
-    if (dashed) ctx.setLineDash([10, 10])
-    ctx.beginPath()
-    points.forEach(([x, y], index) => {
-      const px = x * scaleX
-      const py = y * scaleY
-      if (index === 0) ctx.moveTo(px, py)
-      else ctx.lineTo(px, py)
-    })
-    ctx.stroke()
-    ctx.restore()
-  }
-
-  path([[28, 124], [98, 103], [166, 80], [238, 54], [326, 28]], '#60a5fa', 4)
-  path([[28, 146], [116, 122], [198, 94], [326, 58]], '#f59e0b', 3)
-  path([[30, 96], [146, 84], [260, 58], [332, 26]], 'rgba(168,85,247,0.8)', 2, true)
-
-  volumes.forEach((height, index) => {
-    ctx.fillStyle = index % 3 === 2 ? 'rgba(239,68,68,0.45)' : 'rgba(45,212,191,0.42)'
-    const x = (34 + index * 22) * scaleX
-    const h = height * 0.38 * scaleY
-    ctx.fillRect(x, canvas.height - 36 - h, 18, h)
-  })
-
-  candles.forEach((candle) => {
-    const up = candle.close < candle.open
-    const color = up ? '#2dd4bf' : '#ef4444'
-    const x = candle.x * scaleX
-    const top = Math.min(candle.open, candle.close) * scaleY
-    const h = Math.max(Math.abs(candle.open - candle.close) * scaleY, 8)
-    ctx.strokeStyle = color
-    ctx.lineWidth = 4
-    ctx.beginPath()
-    ctx.moveTo(x, candle.high * scaleY)
-    ctx.lineTo(x, candle.low * scaleY)
-    ctx.stroke()
-    ctx.fillStyle = color
-    ctx.fillRect(x - 10, top, 20, h)
-  })
-
-  ctx.fillStyle = 'rgba(0,0,0,0.48)'
-  ctx.fillRect(24, 20, 184, 48)
-  ctx.fillStyle = '#ffffff'
-  ctx.font = '700 22px Inter, Arial, sans-serif'
-  ctx.fillText('BTCUSDT 15m', 44, 52)
-
-  return canvas.toDataURL('image/png').split(',')[1] ?? null
-}
-
 function templateToDraft(template: TelegramMessageTemplate): Draft {
   return {
     id: template.id ?? null,
@@ -858,6 +758,69 @@ function templateToDraft(template: TelegramMessageTemplate): Draft {
     isEnabled: template.is_enabled,
     isBuiltin: template.is_builtin,
   }
+}
+
+function buildTelegramPreviewChartRenderPayload(sample: Record<string, string>): Record<string, unknown> {
+  return {
+    symbol: sample.symbol,
+    timeframe: sample.timeframe,
+    showVolume: true,
+    hideLabels: false,
+    backgroundTopColor: '#101827',
+    backgroundBottomColor: '#071018',
+    gridColor: 'rgba(148, 163, 184, 0.16)',
+    bars: sampleSignalBars(),
+    result: null,
+    scriptMetadata: { overlay: true },
+    viewRange: {
+      fromIndex: 6,
+      toIndex: 25,
+      rightOffset: 2,
+      barSpacing: 26,
+    },
+    priceScaleMargins: {
+      top: 0.08,
+      bottom: 0.22,
+    },
+  }
+}
+
+function sampleSignalBars() {
+  return [
+    [1710000000000, 67640, 67780, 67510, 67690, 1280],
+    [1710000900000, 67690, 67820, 67580, 67760, 1320],
+    [1710001800000, 67760, 67840, 67490, 67540, 1550],
+    [1710002700000, 67540, 67620, 67290, 67330, 1840],
+    [1710003600000, 67330, 67580, 67220, 67510, 1680],
+    [1710004500000, 67510, 67690, 67380, 67420, 1420],
+    [1710005400000, 67420, 67610, 67310, 67590, 1610],
+    [1710006300000, 67590, 67920, 67520, 67880, 2120],
+    [1710007200000, 67880, 68140, 67820, 68090, 2380],
+    [1710008100000, 68090, 68240, 67940, 68020, 1960],
+    [1710009000000, 68020, 68320, 67990, 68280, 2520],
+    [1710009900000, 68280, 68460, 68130, 68340, 2190],
+    [1710010800000, 68340, 68510, 68220, 68280, 2050],
+    [1710011700000, 68280, 68660, 68230, 68590, 2780],
+    [1710012600000, 68590, 68720, 68420, 68680, 2620],
+    [1710013500000, 68680, 68890, 68580, 68740, 2410],
+    [1710014400000, 68740, 68980, 68660, 68910, 2920],
+    [1710015300000, 68910, 69060, 68720, 68800, 2330],
+    [1710016200000, 68800, 69180, 68760, 69120, 3150],
+    [1710017100000, 69120, 69290, 69010, 69220, 2860],
+    [1710018000000, 69220, 69380, 69060, 69110, 2570],
+    [1710018900000, 69110, 69430, 69090, 69370, 3010],
+    [1710019800000, 69370, 69520, 69200, 69460, 2740],
+    [1710020700000, 69460, 69640, 69360, 69570, 2960],
+    [1710021600000, 69570, 69840, 69510, 69790, 3440],
+    [1710022500000, 69790, 69920, 69660, 69830, 3180],
+  ].map(([time, open, high, low, close, volume]) => ({
+    time,
+    open,
+    high,
+    low,
+    close,
+    volume,
+  }))
 }
 
 function optionKey(template: TelegramMessageTemplate) {
