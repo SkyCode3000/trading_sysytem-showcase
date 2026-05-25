@@ -291,7 +291,7 @@ export default function TelegramTemplateStudio() {
           </div>
       </div>
 
-      <div className="grid items-start gap-4 px-4 py-4 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.86fr)]">
+      <div className="grid items-start gap-4 px-4 py-4 xl:grid-cols-[minmax(520px,0.78fr)_minmax(360px,440px)] 2xl:grid-cols-[minmax(620px,0.74fr)_minmax(380px,460px)]">
         <div className="space-y-4">
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
             <Field label={t('settings.telegram.templates.name')}>
@@ -430,7 +430,7 @@ export default function TelegramTemplateStudio() {
           </SettingsActionBar>
         </div>
 
-        <div className="sticky top-[72px] space-y-3">
+        <div className="sticky top-[72px] max-w-[460px] space-y-3 justify-self-stretch">
           <TelegramPreview preview={preview} showChart={draft.includeChart} />
           <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -464,7 +464,7 @@ function TelegramPreview({
   const { t } = useI18n()
   const shouldShowChart = showChart || Boolean(preview?.has_photo)
   return (
-    <div className="rounded-[18px] border border-border/60 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.42),hsl(var(--surface)/0.92))] p-4 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.04)]">
+    <div className="rounded-[18px] border border-border/60 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.42),hsl(var(--surface)/0.92))] p-3 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.04)]">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
           <div className="text-sm font-semibold text-foreground">{t('settings.telegram.templates.telegramPreview')}</div>
@@ -477,13 +477,13 @@ function TelegramPreview({
         </div>
       </div>
 
-      <div className="min-h-[420px] rounded-[16px] border border-border/45 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.34),hsl(var(--surface-muted)/0.18))] p-4">
-        <div className="mr-auto max-w-[86%] overflow-hidden rounded-[18px] rounded-tl-[6px] border border-border/55 bg-[hsl(var(--surface)/0.94)] text-sm leading-5 text-foreground shadow-[0_18px_32px_hsl(var(--shadow)/0.18)]">
+      <div className="min-h-[360px] rounded-[16px] border border-border/45 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.34),hsl(var(--surface-muted)/0.18))] p-3">
+        <div className="mr-auto max-w-[92%] overflow-hidden rounded-[16px] rounded-tl-[6px] border border-border/55 bg-[hsl(var(--surface)/0.94)] text-xs leading-5 text-foreground shadow-[0_14px_24px_hsl(var(--shadow)/0.16)]">
           <div className="border-b border-border/45 px-4 py-2 text-xs font-semibold text-[hsl(var(--primary))]">
             Bot
           </div>
           {shouldShowChart ? <TelegramChartSnapshotPreview /> : null}
-          <div className="px-4 py-3">
+          <div className="px-3 py-2.5">
             <div className="whitespace-pre-wrap">
               {preview ? renderTelegramPreviewText(preview.text, preview.parse_mode) : '...'}
             </div>
@@ -496,7 +496,7 @@ function TelegramPreview({
         </div>
 
         {preview?.buttons.length ? (
-          <div className="mr-auto mt-2 grid max-w-[86%] gap-1.5">
+          <div className="mr-auto mt-2 grid max-w-[92%] gap-1.5">
             {preview.buttons.map((button) => (
               <div
                 key={`${button.label}:${button.url}`}
