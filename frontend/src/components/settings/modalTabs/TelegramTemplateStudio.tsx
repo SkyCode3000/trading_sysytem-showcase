@@ -297,7 +297,7 @@ export default function TelegramTemplateStudio() {
 
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <div className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+              <div className="text-xs font-semibold uppercase text-muted-foreground">
                 {t('settings.telegram.templates.buttons')}
               </div>
               <Button variant="secondary" size="sm" onClick={addButton}>
@@ -397,24 +397,31 @@ function TelegramPreview({
             {preview ? `${preview.character_count}/4096` : t('common.loading')}
           </div>
         </div>
-        <div className="rounded-full border border-primary/20 bg-[hsl(var(--primary)/0.12)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--primary))]">
+        <div className="rounded-full border border-primary/20 bg-[hsl(var(--primary)/0.12)] px-2.5 py-1 text-[10px] font-semibold uppercase text-[hsl(var(--primary))]">
           Telegram
         </div>
       </div>
 
-      <div className="min-h-[420px] rounded-[16px] border border-border/45 bg-[hsl(var(--surface-soft)/0.28)] p-4">
-        <div className="ml-auto max-w-[92%] overflow-hidden rounded-[18px] rounded-br-[6px] bg-[linear-gradient(135deg,hsl(var(--primary)/0.9),hsl(var(--tv-blue)/0.82))] text-sm leading-5 text-primary-foreground shadow-[0_18px_32px_hsl(var(--shadow)/0.22)]">
+      <div className="min-h-[420px] rounded-[16px] border border-border/45 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.34),hsl(var(--surface-muted)/0.18))] p-4">
+        <div className="mr-auto max-w-[86%] overflow-hidden rounded-[18px] rounded-tl-[6px] border border-border/55 bg-[hsl(var(--surface)/0.94)] text-sm leading-5 text-foreground shadow-[0_18px_32px_hsl(var(--shadow)/0.18)]">
+          <div className="border-b border-border/45 px-4 py-2 text-xs font-semibold text-[hsl(var(--primary))]">
+            Pine Signals | Channel
+          </div>
           {shouldShowChart ? <TelegramChartSnapshotPreview /> : null}
           <div className="px-4 py-3">
             <div className="whitespace-pre-wrap">
               {preview ? renderTelegramPreviewText(preview.text, preview.parse_mode) : '...'}
             </div>
-            <div className="mt-2 text-right text-[11px] text-primary-foreground/65">10:40</div>
+            <div className="mt-2 flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground">
+              <Eye size={12} />
+              <span>4206</span>
+              <span>10:40</span>
+            </div>
           </div>
         </div>
 
         {preview?.buttons.length ? (
-          <div className="ml-auto mt-2 grid max-w-[92%] gap-1.5">
+          <div className="mr-auto mt-2 grid max-w-[86%] gap-1.5">
             {preview.buttons.map((button) => (
               <div
                 key={`${button.label}:${button.url}`}
@@ -728,7 +735,10 @@ function markdownPreviewPatterns(): PreviewPattern[] {
     {
       regex: /```(?:\w+)?\n?([\s\S]*?)```/g,
       render: (match, _children, key) => (
-        <code key={key} className="my-1 block rounded-md bg-black/22 px-2 py-1 font-mono text-[12px] text-white/90">
+        <code
+          key={key}
+          className="my-1 block rounded-md border border-border/45 bg-[hsl(var(--surface-soft)/0.86)] px-2 py-1 font-mono text-[12px] text-foreground"
+        >
           {match[1]}
         </code>
       ),
@@ -736,7 +746,10 @@ function markdownPreviewPatterns(): PreviewPattern[] {
     {
       regex: /`([^`\n]+)`/g,
       render: (match, _children, key) => (
-        <code key={key} className="rounded bg-black/22 px-1 py-0.5 font-mono text-[12px] text-white/90">
+        <code
+          key={key}
+          className="rounded border border-border/45 bg-[hsl(var(--surface-soft)/0.86)] px-1 py-0.5 font-mono text-[12px] text-foreground"
+        >
           {match[1]}
         </code>
       ),
@@ -762,7 +775,10 @@ function htmlPreviewPatterns(): PreviewPattern[] {
     {
       regex: /<pre(?:\s[^>]*)?>([\s\S]*?)<\/pre>/gi,
       render: (match, _children, key) => (
-        <code key={key} className="my-1 block rounded-md bg-black/22 px-2 py-1 font-mono text-[12px] text-white/90">
+        <code
+          key={key}
+          className="my-1 block rounded-md border border-border/45 bg-[hsl(var(--surface-soft)/0.86)] px-2 py-1 font-mono text-[12px] text-foreground"
+        >
           {match[1]}
         </code>
       ),
@@ -770,7 +786,10 @@ function htmlPreviewPatterns(): PreviewPattern[] {
     {
       regex: /<code(?:\s[^>]*)?>([\s\S]*?)<\/code>/gi,
       render: (match, _children, key) => (
-        <code key={key} className="rounded bg-black/22 px-1 py-0.5 font-mono text-[12px] text-white/90">
+        <code
+          key={key}
+          className="rounded border border-border/45 bg-[hsl(var(--surface-soft)/0.86)] px-1 py-0.5 font-mono text-[12px] text-foreground"
+        >
           {match[1]}
         </code>
       ),
