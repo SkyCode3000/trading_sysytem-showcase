@@ -17,6 +17,7 @@ impl NotificationService {
                 }
                 Some(NotificationDraft {
                     category: "script_compile",
+                    routing_kind: "health",
                     severity: "info",
                     title: format!("Compile queued: {}", ctx.script_name),
                     message: ctx.message.map(str::to_string).unwrap_or_else(|| {
@@ -40,6 +41,7 @@ impl NotificationService {
                 }
                 Some(NotificationDraft {
                     category: "script_compile",
+                    routing_kind: "health",
                     severity: "info",
                     title: format!("Compile started: {}", ctx.script_name),
                     message: ctx.message.map(str::to_string).unwrap_or_else(|| {
@@ -69,6 +71,7 @@ impl NotificationService {
                 };
                 Some(NotificationDraft {
                     category: "script_compile",
+                    routing_kind: "health",
                     severity: "success",
                     title: format!("Compiled: {}", ctx.script_name),
                     message: format!(
@@ -94,6 +97,7 @@ impl NotificationService {
                 }
                 Some(NotificationDraft {
                     category: "script_compile",
+                    routing_kind: "health",
                     severity: "error",
                     title: format!("Compile failed: {}", ctx.script_name),
                     message: ctx

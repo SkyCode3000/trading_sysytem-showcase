@@ -9,7 +9,7 @@ use crate::notification_types::{
 };
 use crate::repositories::notification_repo::{NotificationRecord, NotificationRepository};
 use crate::repositories::user_repo::UserRepository;
-use crate::services::delivery_destinations::active_telegram_destinations_for_event;
+use crate::services::delivery_routes::resolve_telegram_destinations_for_event;
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize, Default)]
@@ -152,8 +152,14 @@ pub async fn send_test_telegram(
     user_id: Uuid,
 ) -> Result<TelegramTestResponse, ApiError> {
     let (preferences, settings) = load_preferences(state, user_id).await?;
-    let destinations =
-        active_telegram_destinations_for_event(state, user_id, &preferences, "info").await?;
+    let destinations = resolve_telegram_destinations_for_event(
+        state,
+        user_id,
+        &preferences,
+        "manual_test",
+        "info",
+    )
+    .await?;
     if destinations.is_empty() {
         return Err(ApiError::invalid_request(
             "Telegram delivery destination is not configured.",

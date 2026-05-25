@@ -136,6 +136,58 @@ impl OutboundDeliveryRepository {
         row_to_outbound_delivery(row)
     }
 
+    pub async fn find_latest_by_idempotency(
+        &self,
+        user_id: Uuid,
+        channel: &str,
+        destination_ref: &str,
+        idempotency_key: &str,
+    ) -> Result<Option<OutboundDeliveryEventRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT
+                id,
+                user_id,
+                channel,
+                destination_kind,
+                destination_ref,
+                event_kind,
+                source_kind,
+                source_id,
+                correlation_id,
+                idempotency_key,
+                payload_hash,
+                payload_preview,
+                status,
+                attempt_count,
+                provider_status,
+                provider_response,
+                error_message,
+                latency_ms,
+                created_at,
+                updated_at,
+                sent_at,
+                failed_at
+            FROM outbound_delivery_events
+            WHERE user_id = $1
+              AND channel = $2
+              AND destination_ref = $3
+              AND idempotency_key = $4
+              AND status IN ('queued', 'sent')
+            ORDER BY created_at DESC
+            LIMIT 1
+            "#,
+        )
+        .bind(user_id)
+        .bind(channel)
+        .bind(destination_ref)
+        .bind(idempotency_key)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        row.map(row_to_outbound_delivery).transpose()
+    }
+
     pub async fn complete(
         &self,
         params: CompleteOutboundDeliveryEventParams<'_>,

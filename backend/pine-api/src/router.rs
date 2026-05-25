@@ -109,6 +109,18 @@ fn delivery_routes() -> Router<AppState> {
             patch(handlers::update_delivery_destination)
                 .delete(handlers::delete_delivery_destination),
         )
+        .route(
+            "/v1/delivery/routes",
+            get(handlers::list_delivery_routes).post(handlers::create_delivery_route),
+        )
+        .route(
+            "/v1/delivery/routes/preview",
+            post(handlers::preview_delivery_route),
+        )
+        .route(
+            "/v1/delivery/routes/:id",
+            patch(handlers::update_delivery_route).delete(handlers::delete_delivery_route),
+        )
         .route("/v1/delivery/events", get(handlers::list_delivery_events))
         .route("/v1/delivery/events/:id", get(handlers::get_delivery_event))
 }

@@ -181,6 +181,28 @@ impl DeliveryService {
         request: DeliveryRequest,
     ) -> Result<DeliveryResult, String> {
         let repo = OutboundDeliveryRepository::new(pool.clone());
+        if let Some(idempotency_key) = request.idempotency_key.as_deref() {
+            if let Some(existing) = repo
+                .find_latest_by_idempotency(
+                    request.user_id,
+                    request.channel.as_str(),
+                    &request.destination.reference,
+                    idempotency_key,
+                )
+                .await
+                .map_err(|error| error.to_string())?
+            {
+                return Ok(DeliveryResult {
+                    event_id: existing.id,
+                    status: DeliveryStatus::from_str(&existing.status),
+                    attempt_count: existing.attempt_count,
+                    provider_status: existing.provider_status,
+                    provider_response: existing.provider_response.unwrap_or(Value::Null),
+                    error_message: existing.error_message,
+                    latency_ms: existing.latency_ms,
+                });
+            }
+        }
         let payload_preview = request.payload.preview();
         let payload_hash = request.payload.hash();
         let record = repo

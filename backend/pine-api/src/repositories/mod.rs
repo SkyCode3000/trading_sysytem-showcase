@@ -2,6 +2,7 @@ pub mod ai_repo;
 pub mod bot_repo;
 pub mod compiled_ir_repo;
 pub mod delivery_destination_repo;
+pub mod delivery_route_repo;
 pub mod exchange_calibration_repo;
 pub mod notification_repo;
 pub mod oauth_repo;

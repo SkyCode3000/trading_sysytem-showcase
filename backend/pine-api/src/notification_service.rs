@@ -18,7 +18,9 @@ use crate::notification_types::{
 use crate::repositories::bot_repo::BotRepository;
 use crate::repositories::notification_repo::{CreateNotificationParams, NotificationRepository};
 use crate::repositories::user_repo::UserRepository;
-use crate::services::delivery_destinations::active_telegram_destinations_for_event;
+use crate::services::delivery_routes::{
+    resolve_telegram_destinations_for_event, route_idempotency_key,
+};
 use crate::state::AppState;
 
 mod bot_drafts;
@@ -38,6 +40,7 @@ pub struct NotificationService {
 
 struct NotificationDraft {
     category: &'static str,
+    routing_kind: &'static str,
     severity: &'static str,
     title: String,
     message: String,
@@ -369,25 +372,24 @@ impl NotificationService {
         }
 
         if preferences.telegram_enabled {
-            let destinations = active_telegram_destinations_for_event(
+            let destinations = resolve_telegram_destinations_for_event(
                 &state,
                 event.user_id,
                 &preferences,
+                draft.routing_kind,
                 draft.severity,
             )
             .await
             .unwrap_or_default();
             let text = format!("{}\n{}", draft.title, draft.message);
             for destination in destinations {
-                let idempotency_key = draft.dedupe_key.as_ref().map(|key| {
-                    format!(
-                        "{}:{}",
-                        key,
-                        destination
-                            .id
-                            .map_or_else(|| "legacy".to_string(), |value| value.to_string())
-                    )
-                });
+                let idempotency_key = route_idempotency_key(
+                    draft.routing_kind,
+                    draft.source_kind.as_deref(),
+                    draft.source_id.as_deref(),
+                    draft.dedupe_key.as_deref(),
+                    &destination,
+                );
                 let _ = self
                     .delivery
                     .send_telegram_destination_message_with_audit(
@@ -398,7 +400,7 @@ impl NotificationService {
                         &destination.destination_ref,
                         &text,
                         DeliveryAuditContext {
-                            event_kind: draft.category,
+                            event_kind: draft.routing_kind,
                             source_kind: draft.source_kind.as_deref(),
                             source_id: draft.source_id.as_deref(),
                             correlation_id: draft.dedupe_key.as_deref(),

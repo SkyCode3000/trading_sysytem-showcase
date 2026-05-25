@@ -39,6 +39,7 @@ impl NotificationService {
                 }
                 Some(NotificationDraft {
                     category: "bot_status",
+                    routing_kind: "bot_lifecycle",
                     severity: "info",
                     title: format!("Bot started: {label}"),
                     message: "Bot loop is active and monitoring the market.".to_string(),
@@ -59,6 +60,7 @@ impl NotificationService {
                 }
                 Some(NotificationDraft {
                     category: "bot_status",
+                    routing_kind: "bot_lifecycle",
                     severity: "warning",
                     title: format!("Bot stopped: {label}"),
                     message: format!("Trades: {trades}. Net PnL: {net_pnl:.2}."),
@@ -79,6 +81,7 @@ impl NotificationService {
                 }
                 Some(NotificationDraft {
                     category: "bot_status",
+                    routing_kind: "bot_error",
                     severity: "error",
                     title: format!("Bot error: {label}"),
                     message: "Bot switched to error state. Open bot logs to inspect the failure."

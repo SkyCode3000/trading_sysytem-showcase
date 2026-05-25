@@ -22,6 +22,7 @@ impl NotificationService {
                 }
                 Some(NotificationDraft {
                     category: "optimizer",
+                    routing_kind: "optimizer",
                     severity: "info",
                     title: format!("{source_label} queued"),
                     message: if let Some(position) = ctx.queue_position {
@@ -47,6 +48,7 @@ impl NotificationService {
                 }
                 Some(NotificationDraft {
                     category: "optimizer",
+                    routing_kind: "optimizer",
                     severity: "info",
                     title: format!("{source_label} started"),
                     message: ctx
@@ -70,6 +72,7 @@ impl NotificationService {
                 }
                 Some(NotificationDraft {
                     category: "optimizer",
+                    routing_kind: "optimizer",
                     severity: "warning",
                     title: format!("{source_label} canceling"),
                     message: ctx.message.map(str::to_string).unwrap_or_else(|| {
@@ -92,6 +95,7 @@ impl NotificationService {
                 }
                 Some(NotificationDraft {
                     category: "optimizer",
+                    routing_kind: "optimizer",
                     severity: "success",
                     title: format!("{source_label} completed"),
                     message: format!(
@@ -121,6 +125,7 @@ impl NotificationService {
                 }
                 Some(NotificationDraft {
                     category: "optimizer",
+                    routing_kind: "optimizer",
                     severity: "error",
                     title: format!("{source_label} failed"),
                     message: ctx
@@ -146,6 +151,7 @@ impl NotificationService {
                 }
                 Some(NotificationDraft {
                     category: "optimizer",
+                    routing_kind: "optimizer",
                     severity: "warning",
                     title: format!("{source_label} canceled"),
                     message: ctx

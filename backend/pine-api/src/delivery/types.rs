@@ -162,6 +162,13 @@ impl DeliveryStatus {
             Self::Failed => "failed",
         }
     }
+
+    pub fn from_str(value: &str) -> Self {
+        match value {
+            "sent" => Self::Sent,
+            _ => Self::Failed,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

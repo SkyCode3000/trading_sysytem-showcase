@@ -16,6 +16,12 @@ pub use crate::services::delivery_destinations::{
     CreateDeliveryDestinationRequest, DeliveryDestinationMutationResponse,
     DeliveryDestinationsQuery, DeliveryDestinationsResponse, UpdateDeliveryDestinationRequest,
 };
+use crate::services::delivery_routes as delivery_routes_service;
+pub use crate::services::delivery_routes::{
+    CreateDeliveryRouteRequest, DeliveryRouteMutationResponse, DeliveryRoutePreviewRequest,
+    DeliveryRoutePreviewResponse, DeliveryRoutesQuery, DeliveryRoutesResponse,
+    UpdateDeliveryRouteRequest,
+};
 use crate::state::AppState;
 
 pub async fn list_delivery_events(
@@ -82,5 +88,61 @@ pub async fn delete_delivery_destination(
     delivery_destinations_service::delete(&state, auth.id, destination_id)
         .await
         .map(|_| StatusCode::NO_CONTENT)
+        .map_err(error_response)
+}
+
+pub async fn list_delivery_routes(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(query): Query<DeliveryRoutesQuery>,
+) -> Result<Json<DeliveryRoutesResponse>, (StatusCode, Json<ErrorResponse>)> {
+    delivery_routes_service::list(&state, auth.id, query)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn create_delivery_route(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<CreateDeliveryRouteRequest>,
+) -> Result<Json<DeliveryRouteMutationResponse>, (StatusCode, Json<ErrorResponse>)> {
+    delivery_routes_service::create(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn update_delivery_route(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(route_id): Path<Uuid>,
+    Json(req): Json<UpdateDeliveryRouteRequest>,
+) -> Result<Json<DeliveryRouteMutationResponse>, (StatusCode, Json<ErrorResponse>)> {
+    delivery_routes_service::update(&state, auth.id, route_id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn delete_delivery_route(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(route_id): Path<Uuid>,
+) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+    delivery_routes_service::delete(&state, auth.id, route_id)
+        .await
+        .map(|_| StatusCode::NO_CONTENT)
+        .map_err(error_response)
+}
+
+pub async fn preview_delivery_route(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<DeliveryRoutePreviewRequest>,
+) -> Result<Json<DeliveryRoutePreviewResponse>, (StatusCode, Json<ErrorResponse>)> {
+    delivery_routes_service::preview(&state, auth.id, req)
+        .await
+        .map(Json)
         .map_err(error_response)
 }
