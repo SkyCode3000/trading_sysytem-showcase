@@ -9,6 +9,17 @@ pub enum OpsCapabilityKind {
     Workflow,
 }
 
+impl OpsCapabilityKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Command => "command",
+            Self::Query => "query",
+            Self::Delivery => "delivery",
+            Self::Workflow => "workflow",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum OpsSurface {
@@ -19,6 +30,18 @@ pub enum OpsSurface {
     Scheduler,
 }
 
+impl OpsSurface {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Api => "api",
+            Self::Ui => "ui",
+            Self::Telegram => "telegram",
+            Self::Webhook => "webhook",
+            Self::Scheduler => "scheduler",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum OpsRiskLevel {
@@ -26,6 +49,17 @@ pub enum OpsRiskLevel {
     Low,
     Medium,
     High,
+}
+
+impl OpsRiskLevel {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::ReadOnly => "read_only",
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -64,7 +98,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             "Delivery latest events",
             "Read recent outbound delivery attempts across Telegram and future providers.",
             vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
-            false,
+            true,
         ),
         command(
             "strategy.compile",

@@ -94,7 +94,9 @@ fn notification_routes() -> Router<AppState> {
 }
 
 fn ops_routes() -> Router<AppState> {
-    Router::new().route("/v1/ops/capabilities", get(handlers::ops_capabilities))
+    Router::new()
+        .route("/v1/ops/capabilities", get(handlers::ops_capabilities))
+        .route("/v1/ops/execute", post(handlers::ops_execute))
 }
 
 fn control_routes() -> Router<AppState> {

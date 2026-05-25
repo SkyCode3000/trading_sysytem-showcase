@@ -1,0 +1,158 @@
+use chrono::{DateTime, Utc};
+use serde_json::Value;
+use sqlx::{postgres::PgPool, Row};
+use uuid::Uuid;
+
+#[derive(Debug, Clone)]
+pub struct OpsExecutionRecord {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub capability_id: String,
+    pub capability_kind: String,
+    pub surface: String,
+    pub risk_level: String,
+    pub request_id: Option<String>,
+    pub status: String,
+    pub params_preview: Value,
+    pub result_preview: Option<Value>,
+    pub error_message: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+}
+
+pub struct OpsExecutionRepository {
+    pool: PgPool,
+}
+
+pub struct CreateOpsExecutionParams<'a> {
+    pub user_id: Uuid,
+    pub capability_id: &'a str,
+    pub capability_kind: &'a str,
+    pub surface: &'a str,
+    pub risk_level: &'a str,
+    pub request_id: Option<&'a str>,
+    pub params_preview: &'a Value,
+}
+
+pub struct CompleteOpsExecutionParams<'a> {
+    pub id: Uuid,
+    pub status: &'a str,
+    pub result_preview: Option<&'a Value>,
+    pub error_message: Option<&'a str>,
+}
+
+impl OpsExecutionRepository {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+
+    pub async fn create_started(
+        &self,
+        params: CreateOpsExecutionParams<'_>,
+    ) -> Result<OpsExecutionRecord, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            INSERT INTO ops_executions (
+                id,
+                user_id,
+                capability_id,
+                capability_kind,
+                surface,
+                risk_level,
+                request_id,
+                status,
+                params_preview
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, 'started', $8)
+            RETURNING
+                id,
+                user_id,
+                capability_id,
+                capability_kind,
+                surface,
+                risk_level,
+                request_id,
+                status,
+                params_preview,
+                result_preview,
+                error_message,
+                created_at,
+                updated_at,
+                finished_at
+            "#,
+        )
+        .bind(Uuid::new_v4())
+        .bind(params.user_id)
+        .bind(params.capability_id)
+        .bind(params.capability_kind)
+        .bind(params.surface)
+        .bind(params.risk_level)
+        .bind(params.request_id)
+        .bind(params.params_preview)
+        .fetch_one(&self.pool)
+        .await?;
+
+        row_to_ops_execution(row)
+    }
+
+    pub async fn complete(
+        &self,
+        params: CompleteOpsExecutionParams<'_>,
+    ) -> Result<OpsExecutionRecord, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            UPDATE ops_executions
+            SET
+                status = $2,
+                result_preview = $3,
+                error_message = $4,
+                updated_at = now(),
+                finished_at = now()
+            WHERE id = $1
+            RETURNING
+                id,
+                user_id,
+                capability_id,
+                capability_kind,
+                surface,
+                risk_level,
+                request_id,
+                status,
+                params_preview,
+                result_preview,
+                error_message,
+                created_at,
+                updated_at,
+                finished_at
+            "#,
+        )
+        .bind(params.id)
+        .bind(params.status)
+        .bind(params.result_preview)
+        .bind(params.error_message)
+        .fetch_one(&self.pool)
+        .await?;
+
+        row_to_ops_execution(row)
+    }
+}
+
+fn row_to_ops_execution(row: sqlx::postgres::PgRow) -> Result<OpsExecutionRecord, sqlx::Error> {
+    Ok(OpsExecutionRecord {
+        id: row.get("id"),
+        user_id: row.get("user_id"),
+        capability_id: row.get("capability_id"),
+        capability_kind: row.get("capability_kind"),
+        surface: row.get("surface"),
+        risk_level: row.get("risk_level"),
+        request_id: row.get("request_id"),
+        status: row.get("status"),
+        params_preview: row.get("params_preview"),
+        result_preview: row.get("result_preview"),
+        error_message: row.get("error_message"),
+        created_at: row.get("created_at"),
+        updated_at: row.get("updated_at"),
+        finished_at: row.get("finished_at"),
+    })
+}

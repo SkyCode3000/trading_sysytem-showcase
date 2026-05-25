@@ -57,6 +57,13 @@ pub struct CompleteOutboundDeliveryEventParams<'a> {
     pub latency_ms: Option<i64>,
 }
 
+pub struct ListOutboundDeliveryEventsParams<'a> {
+    pub user_id: Uuid,
+    pub limit: i64,
+    pub channel: Option<&'a str>,
+    pub status: Option<&'a str>,
+}
+
 impl OutboundDeliveryRepository {
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
@@ -181,6 +188,53 @@ impl OutboundDeliveryRepository {
         .await?;
 
         row_to_outbound_delivery(row)
+    }
+
+    pub async fn list_for_user(
+        &self,
+        params: ListOutboundDeliveryEventsParams<'_>,
+    ) -> Result<Vec<OutboundDeliveryEventRecord>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT
+                id,
+                user_id,
+                channel,
+                destination_kind,
+                destination_ref,
+                event_kind,
+                source_kind,
+                source_id,
+                correlation_id,
+                idempotency_key,
+                payload_hash,
+                payload_preview,
+                status,
+                attempt_count,
+                provider_status,
+                provider_response,
+                error_message,
+                latency_ms,
+                created_at,
+                updated_at,
+                sent_at,
+                failed_at
+            FROM outbound_delivery_events
+            WHERE user_id = $1
+                AND ($2::TEXT IS NULL OR channel = $2)
+                AND ($3::TEXT IS NULL OR status = $3)
+            ORDER BY created_at DESC
+            LIMIT $4
+            "#,
+        )
+        .bind(params.user_id)
+        .bind(params.channel)
+        .bind(params.status)
+        .bind(params.limit.clamp(1, 200))
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_outbound_delivery).collect()
     }
 }
 
