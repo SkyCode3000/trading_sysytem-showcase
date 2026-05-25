@@ -9,6 +9,7 @@ use crate::notification_types::{
 };
 use crate::repositories::notification_repo::{NotificationRecord, NotificationRepository};
 use crate::repositories::user_repo::UserRepository;
+use crate::services::delivery_destinations::active_telegram_destinations_for_event;
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize, Default)]
@@ -151,15 +152,27 @@ pub async fn send_test_telegram(
     user_id: Uuid,
 ) -> Result<TelegramTestResponse, ApiError> {
     let (preferences, settings) = load_preferences(state, user_id).await?;
-    let chat_id = preferences
-        .telegram_chat_id
-        .ok_or_else(|| ApiError::invalid_request("Telegram chat id is not configured."))?;
+    let destinations =
+        active_telegram_destinations_for_event(state, user_id, &preferences, "info").await?;
+    if destinations.is_empty() {
+        return Err(ApiError::invalid_request(
+            "Telegram delivery destination is not configured.",
+        ));
+    }
 
-    state
-        .notification_service()
-        .send_test_telegram(state.db().pool(), &settings, &chat_id, user_id)
-        .await
-        .map_err(ApiError::invalid_request)?;
+    for destination in destinations {
+        state
+            .notification_service()
+            .send_test_telegram_destination(
+                state.db().pool(),
+                &settings,
+                &destination.destination_type,
+                &destination.destination_ref,
+                user_id,
+            )
+            .await
+            .map_err(ApiError::invalid_request)?;
+    }
 
     Ok(TelegramTestResponse { delivered: true })
 }

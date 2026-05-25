@@ -41,11 +41,15 @@ pub struct DeliveryDestination {
 }
 
 impl DeliveryDestination {
-    pub fn telegram_chat(chat_id: impl Into<String>) -> Self {
+    pub fn telegram(kind: DeliveryDestinationKind, reference: impl Into<String>) -> Self {
         Self {
-            kind: DeliveryDestinationKind::Chat,
-            reference: chat_id.into(),
+            kind,
+            reference: reference.into(),
         }
+    }
+
+    pub fn telegram_chat(chat_id: impl Into<String>) -> Self {
+        Self::telegram(DeliveryDestinationKind::Chat, chat_id)
     }
 }
 
@@ -106,10 +110,26 @@ impl DeliveryRequest {
         text: impl Into<String>,
         audit: DeliveryAudit,
     ) -> Self {
+        Self::telegram_text_to_destination(
+            user_id,
+            DeliveryDestinationKind::Chat,
+            chat_id,
+            text,
+            audit,
+        )
+    }
+
+    pub fn telegram_text_to_destination(
+        user_id: Uuid,
+        destination_kind: DeliveryDestinationKind,
+        destination_ref: impl Into<String>,
+        text: impl Into<String>,
+        audit: DeliveryAudit,
+    ) -> Self {
         Self {
             user_id,
             channel: DeliveryChannel::Telegram,
-            destination: DeliveryDestination::telegram_chat(chat_id),
+            destination: DeliveryDestination::telegram(destination_kind, destination_ref),
             payload: DeliveryPayload::text(text),
             event_kind: audit.event_kind,
             source_kind: audit.source_kind,
@@ -222,5 +242,26 @@ mod tests {
         assert_eq!(request.payload.as_text(), Some("hello"));
         assert_eq!(request.correlation_id.as_deref(), Some("corr-1"));
         assert_eq!(request.idempotency_key.as_deref(), Some("idem-1"));
+    }
+
+    #[test]
+    fn telegram_text_request_can_target_channel_destination() {
+        let user_id = Uuid::nil();
+        let request = DeliveryRequest::telegram_text_to_destination(
+            user_id,
+            DeliveryDestinationKind::Channel,
+            "@signals",
+            "hello",
+            DeliveryAudit {
+                event_kind: "manual_test".to_string(),
+                source_kind: None,
+                source_id: None,
+                correlation_id: None,
+                idempotency_key: None,
+            },
+        );
+
+        assert_eq!(request.destination.kind.as_str(), "channel");
+        assert_eq!(request.destination.reference, "@signals");
     }
 }

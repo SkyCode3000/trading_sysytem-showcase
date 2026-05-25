@@ -6,6 +6,7 @@ pub mod auth;
 pub mod compile;
 pub mod data;
 pub mod delivery_audit;
+pub mod delivery_destinations;
 pub(crate) mod input_schema;
 pub mod notifications;
 pub mod ops;

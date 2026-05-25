@@ -124,13 +124,36 @@ impl DeliveryService {
         text: &str,
         ctx: DeliveryAuditContext<'_>,
     ) -> Result<(), String> {
+        self.send_telegram_destination_message_with_audit(
+            pool,
+            settings,
+            user_id,
+            DeliveryDestinationKind::Chat,
+            chat_id,
+            text,
+            ctx,
+        )
+        .await
+    }
+
+    pub async fn send_telegram_destination_message_with_audit(
+        &self,
+        pool: &PgPool,
+        settings: &Value,
+        user_id: Uuid,
+        destination_kind: DeliveryDestinationKind,
+        destination_ref: &str,
+        text: &str,
+        ctx: DeliveryAuditContext<'_>,
+    ) -> Result<(), String> {
         let result = self
             .deliver(
                 pool,
                 settings,
-                DeliveryRequest::telegram_text(
+                DeliveryRequest::telegram_text_to_destination(
                     user_id,
-                    chat_id,
+                    destination_kind,
+                    destination_ref,
                     text,
                     DeliveryAudit {
                         event_kind: ctx.event_kind.to_string(),

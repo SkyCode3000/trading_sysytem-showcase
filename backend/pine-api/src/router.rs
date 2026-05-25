@@ -100,6 +100,15 @@ fn notification_routes() -> Router<AppState> {
 
 fn delivery_routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/v1/delivery/destinations",
+            get(handlers::list_delivery_destinations).post(handlers::create_delivery_destination),
+        )
+        .route(
+            "/v1/delivery/destinations/:id",
+            patch(handlers::update_delivery_destination)
+                .delete(handlers::delete_delivery_destination),
+        )
         .route("/v1/delivery/events", get(handlers::list_delivery_events))
         .route("/v1/delivery/events/:id", get(handlers::get_delivery_event))
 }

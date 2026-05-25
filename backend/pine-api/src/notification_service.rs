@@ -8,8 +8,8 @@ use uuid::Uuid;
 
 use crate::config::TelegramConfig;
 use crate::delivery::{
-    DeliveryAuditContext, DeliveryService, TelegramBotProfile, TelegramChatProfile,
-    TelegramSendError, TelegramSendOutcome,
+    DeliveryAuditContext, DeliveryDestinationKind, DeliveryService, TelegramBotProfile,
+    TelegramChatProfile, TelegramSendError, TelegramSendOutcome,
 };
 use crate::events::{AppEvent, AppEventPayload};
 use crate::notification_types::{
@@ -18,6 +18,7 @@ use crate::notification_types::{
 use crate::repositories::bot_repo::BotRepository;
 use crate::repositories::notification_repo::{CreateNotificationParams, NotificationRepository};
 use crate::repositories::user_repo::UserRepository;
+use crate::services::delivery_destinations::active_telegram_destinations_for_event;
 use crate::state::AppState;
 
 mod bot_drafts;
@@ -218,6 +219,37 @@ impl NotificationService {
             .await
     }
 
+    pub async fn send_test_telegram_destination(
+        &self,
+        pool: &PgPool,
+        settings: &Value,
+        destination_type: &str,
+        destination_ref: &str,
+        user_id: Uuid,
+    ) -> Result<(), String> {
+        let message = format!(
+            "Strategy Lab test notification\nUser: {user_id}\nTime: {}",
+            chrono::Utc::now().to_rfc3339()
+        );
+        self.delivery
+            .send_telegram_destination_message_with_audit(
+                pool,
+                settings,
+                user_id,
+                destination_kind_for_type(destination_type),
+                destination_ref,
+                &message,
+                DeliveryAuditContext {
+                    event_kind: "manual_test",
+                    source_kind: Some("notification_settings"),
+                    source_id: None,
+                    correlation_id: None,
+                    idempotency_key: None,
+                },
+            )
+            .await
+    }
+
     async fn process_app_event(&self, state: AppState, event: AppEvent) {
         let user_repo = UserRepository::new(state.db().pool().clone());
         let profile = match user_repo.get_profile(event.user_id).await {
@@ -337,26 +369,53 @@ impl NotificationService {
         }
 
         if preferences.telegram_enabled {
-            if let Some(chat_id) = preferences.telegram_chat_id.as_deref() {
-                let text = format!("{}\n{}", draft.title, draft.message);
+            let destinations = active_telegram_destinations_for_event(
+                &state,
+                event.user_id,
+                &preferences,
+                draft.severity,
+            )
+            .await
+            .unwrap_or_default();
+            let text = format!("{}\n{}", draft.title, draft.message);
+            for destination in destinations {
+                let idempotency_key = draft.dedupe_key.as_ref().map(|key| {
+                    format!(
+                        "{}:{}",
+                        key,
+                        destination
+                            .id
+                            .map_or_else(|| "legacy".to_string(), |value| value.to_string())
+                    )
+                });
                 let _ = self
                     .delivery
-                    .send_telegram_message_with_audit(
+                    .send_telegram_destination_message_with_audit(
                         state.db().pool(),
                         &profile.settings,
                         event.user_id,
-                        chat_id,
+                        destination_kind_for_type(&destination.destination_type),
+                        &destination.destination_ref,
                         &text,
                         DeliveryAuditContext {
                             event_kind: draft.category,
                             source_kind: draft.source_kind.as_deref(),
                             source_id: draft.source_id.as_deref(),
                             correlation_id: draft.dedupe_key.as_deref(),
-                            idempotency_key: draft.dedupe_key.as_deref(),
+                            idempotency_key: idempotency_key.as_deref(),
                         },
                     )
                     .await;
             }
         }
+    }
+}
+
+fn destination_kind_for_type(destination_type: &str) -> DeliveryDestinationKind {
+    match destination_type {
+        "channel" => DeliveryDestinationKind::Channel,
+        "private_group" | "vip_room" => DeliveryDestinationKind::Group,
+        "webhook" => DeliveryDestinationKind::Webhook,
+        _ => DeliveryDestinationKind::Chat,
     }
 }
