@@ -62,6 +62,8 @@ pub struct ListOutboundDeliveryEventsParams<'a> {
     pub limit: i64,
     pub channel: Option<&'a str>,
     pub status: Option<&'a str>,
+    pub source_kind: Option<&'a str>,
+    pub source_id: Option<&'a str>,
 }
 
 impl OutboundDeliveryRepository {
@@ -223,18 +225,66 @@ impl OutboundDeliveryRepository {
             WHERE user_id = $1
                 AND ($2::TEXT IS NULL OR channel = $2)
                 AND ($3::TEXT IS NULL OR status = $3)
+                AND ($4::TEXT IS NULL OR source_kind = $4)
+                AND ($5::TEXT IS NULL OR source_id = $5)
             ORDER BY created_at DESC
-            LIMIT $4
+            LIMIT $6
             "#,
         )
         .bind(params.user_id)
         .bind(params.channel)
         .bind(params.status)
+        .bind(params.source_kind)
+        .bind(params.source_id)
         .bind(params.limit.clamp(1, 200))
         .fetch_all(&self.pool)
         .await?;
 
         rows.into_iter().map(row_to_outbound_delivery).collect()
+    }
+
+    pub async fn get_for_user(
+        &self,
+        user_id: Uuid,
+        event_id: Uuid,
+    ) -> Result<Option<OutboundDeliveryEventRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT
+                id,
+                user_id,
+                channel,
+                destination_kind,
+                destination_ref,
+                event_kind,
+                source_kind,
+                source_id,
+                correlation_id,
+                idempotency_key,
+                payload_hash,
+                payload_preview,
+                status,
+                attempt_count,
+                provider_status,
+                provider_response,
+                error_message,
+                latency_ms,
+                created_at,
+                updated_at,
+                sent_at,
+                failed_at
+            FROM outbound_delivery_events
+            WHERE user_id = $1
+              AND id = $2
+            LIMIT 1
+            "#,
+        )
+        .bind(user_id)
+        .bind(event_id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        row.map(row_to_outbound_delivery).transpose()
     }
 }
 

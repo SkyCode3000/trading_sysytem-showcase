@@ -5,6 +5,7 @@ pub(crate) mod ai_context_budget;
 pub mod auth;
 pub mod compile;
 pub mod data;
+pub mod delivery_audit;
 pub(crate) mod input_schema;
 pub mod notifications;
 pub mod ops;

@@ -21,6 +21,7 @@ pub(crate) fn build_router(state: AppState, max_body_bytes: usize) -> Router {
         .merge(auth_routes())
         .merge(profile_routes())
         .merge(notification_routes())
+        .merge(delivery_routes())
         .merge(ops_routes())
         .merge(control_routes())
         .merge(backtest_and_realtime_routes())
@@ -91,6 +92,12 @@ fn notification_routes() -> Router<AppState> {
             "/v1/telegram/settings",
             get(handlers::get_telegram_settings).put(handlers::update_telegram_settings),
         )
+}
+
+fn delivery_routes() -> Router<AppState> {
+    Router::new()
+        .route("/v1/delivery/events", get(handlers::list_delivery_events))
+        .route("/v1/delivery/events/:id", get(handlers::get_delivery_event))
 }
 
 fn ops_routes() -> Router<AppState> {

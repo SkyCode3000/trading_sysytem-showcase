@@ -17,9 +17,7 @@ use crate::repositories::ops_execution_repo::{
     CompleteOpsExecutionParams, CreateOpsExecutionParams, OpsExecutionRecord,
     OpsExecutionRepository,
 };
-use crate::repositories::outbound_delivery_repo::{
-    ListOutboundDeliveryEventsParams, OutboundDeliveryEventRecord, OutboundDeliveryRepository,
-};
+use crate::services::delivery_audit::{self, DeliveryEventsQuery};
 use crate::state::AppState;
 
 type OpsExecutorFuture<'a> = Pin<Box<dyn Future<Output = Result<Value, ApiError>> + Send + 'a>>;
@@ -535,46 +533,25 @@ async fn execute_delivery_latest_events(
         .clamp(1, 100);
     let channel = optional_param(params, "channel");
     let status = optional_param(params, "status");
+    let source_kind = optional_param(params, "source_kind");
+    let source_id = optional_param(params, "source_id");
 
-    let repo = OutboundDeliveryRepository::new(state.db().pool().clone());
-    let events = repo
-        .list_for_user(ListOutboundDeliveryEventsParams {
-            user_id,
-            limit,
-            channel: channel.as_deref(),
-            status: status.as_deref(),
-        })
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let response = delivery_audit::list_events(
+        state,
+        user_id,
+        DeliveryEventsQuery {
+            limit: Some(limit),
+            channel,
+            status,
+            source_kind,
+            source_id,
+        },
+    )
+    .await
+    .map_err(|error| ApiError::internal(error.message))?;
 
-    Ok(json!({
-        "events": events.into_iter().map(delivery_event_json).collect::<Vec<_>>(),
-    }))
-}
-
-fn delivery_event_json(record: OutboundDeliveryEventRecord) -> Value {
-    json!({
-        "id": record.id.to_string(),
-        "channel": record.channel,
-        "destination_kind": record.destination_kind,
-        "destination_ref": record.destination_ref,
-        "event_kind": record.event_kind,
-        "source_kind": record.source_kind,
-        "source_id": record.source_id,
-        "correlation_id": record.correlation_id,
-        "idempotency_key": record.idempotency_key,
-        "payload_hash": record.payload_hash,
-        "payload_preview": record.payload_preview,
-        "status": record.status,
-        "attempt_count": record.attempt_count,
-        "provider_status": record.provider_status,
-        "provider_response": record.provider_response,
-        "error_message": record.error_message,
-        "latency_ms": record.latency_ms,
-        "created_at": record.created_at.timestamp_millis(),
-        "updated_at": record.updated_at.timestamp_millis(),
-        "sent_at": record.sent_at.map(|value| value.timestamp_millis()),
-        "failed_at": record.failed_at.map(|value| value.timestamp_millis()),
+    serde_json::to_value(response).map_err(|error| {
+        ApiError::internal(format!("Failed to serialize delivery events: {error}"))
     })
 }
 
