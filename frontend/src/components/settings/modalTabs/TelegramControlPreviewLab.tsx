@@ -1,5 +1,7 @@
 import { History, PlayCircle, RefreshCw, Sparkles, TerminalSquare } from 'lucide-react'
 import Button from '../../ui/Button'
+import Input from '../../ui/Input'
+import Select from '../../ui/Select'
 import Textarea from '../../ui/Textarea'
 import { StatusPill } from '../SettingsModalLayout'
 import type { TelegramSettingsController } from './telegramSettingsController'
@@ -134,6 +136,38 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
         {controller.inboundEventsError ? (
           <ErrorBox message={controller.inboundEventsError} />
         ) : null}
+
+        <div className="mt-3 grid gap-2 md:grid-cols-[1fr_1fr_minmax(0,1.4fr)]">
+          <Select
+            value={controller.inboundEventStatusFilter}
+            onChange={(event) => controller.setInboundEventStatusFilter(event.target.value)}
+            aria-label="Inbound status filter"
+          >
+            <option value="all">All statuses</option>
+            <option value="processed">Processed</option>
+            <option value="failed">Failed</option>
+            <option value="rate_limited">Rate limited</option>
+            <option value="disabled">Disabled</option>
+            <option value="unlinked">Unlinked</option>
+          </Select>
+          <Select
+            value={controller.inboundEventKindFilter}
+            onChange={(event) => controller.setInboundEventKindFilter(event.target.value)}
+            aria-label="Inbound kind filter"
+          >
+            <option value="all">All kinds</option>
+            <option value="text">Text</option>
+            <option value="voice">Voice</option>
+            <option value="callback">Callback</option>
+            <option value="ignored">Ignored</option>
+          </Select>
+          <Input
+            value={controller.inboundEventChatFilter}
+            onChange={(event) => controller.setInboundEventChatFilter(event.target.value)}
+            placeholder="Chat id"
+            aria-label="Inbound chat filter"
+          />
+        </div>
 
         <div className="mt-3 space-y-2">
           {controller.inboundEvents.length === 0 && !controller.loadingInboundEvents ? (

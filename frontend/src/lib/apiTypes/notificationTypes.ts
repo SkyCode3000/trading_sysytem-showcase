@@ -166,6 +166,45 @@ export interface TelegramControlAiPreviewResponse {
   }
 }
 
+export interface TelegramControlSettings {
+  enabled: boolean
+  voice_enabled: boolean
+  ai_enabled: boolean
+  context_ttl_hours: number
+  group_chats_read_only: boolean
+  allowed_command_groups: string[]
+  allowed_ai_modes: string[]
+}
+
+export interface TelegramControlCommandGroup {
+  id: string
+  label: string
+  capabilities: string[]
+}
+
+export interface SpeechTranscriptionHealth {
+  enabled: boolean
+  provider: string
+  model: string
+  sidecar_url?: string | null
+  max_duration_seconds: number
+  max_bytes: number
+  timeout_seconds: number
+  temp_dir: string
+  temp_dir_ready: boolean
+  ffmpeg_available?: boolean | null
+  ready: boolean
+  message: string
+}
+
+export interface TelegramControlSettingsResponse {
+  settings: TelegramControlSettings
+  command_groups: TelegramControlCommandGroup[]
+  speech: SpeechTranscriptionHealth
+}
+
+export type TelegramControlSettingsUpdateRequest = Partial<TelegramControlSettings>
+
 export interface TelegramControlChatPreview {
   id: string | number
   type: string

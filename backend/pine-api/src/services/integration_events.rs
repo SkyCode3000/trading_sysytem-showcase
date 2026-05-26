@@ -61,6 +61,21 @@ pub struct InboundIntegrationEvent {
     pub has_callback: bool,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct IntegrationReplyTarget {
+    pub surface: IntegrationSurface,
+    pub provider_chat_id: String,
+    pub provider_thread_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct IntegrationReply {
+    pub target: IntegrationReplyTarget,
+    pub text: String,
+    pub parse_mode: Option<String>,
+    pub correlation_id: Option<String>,
+}
+
 impl InboundIntegrationEvent {
     pub fn payload_preview(&self) -> Value {
         json!({
@@ -74,6 +89,16 @@ impl InboundIntegrationEvent {
             "has_voice": self.has_voice,
             "has_callback": self.has_callback,
         })
+    }
+
+    pub fn reply_target(&self) -> Option<IntegrationReplyTarget> {
+        self.provider_chat_id
+            .as_ref()
+            .map(|provider_chat_id| IntegrationReplyTarget {
+                surface: self.surface,
+                provider_chat_id: provider_chat_id.clone(),
+                provider_thread_id: None,
+            })
     }
 }
 
@@ -163,5 +188,9 @@ mod tests {
         assert_eq!(event.actor_provider_id.as_deref(), Some("55"));
         assert_eq!(event.chat_kind.as_deref(), Some("private"));
         assert_eq!(event.payload_preview()["surface"], "telegram");
+        assert_eq!(
+            event.reply_target().map(|target| target.provider_chat_id),
+            Some("100".to_string())
+        );
     }
 }

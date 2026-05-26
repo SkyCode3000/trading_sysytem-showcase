@@ -18,6 +18,8 @@ import type {
   TelegramControlInboundEventsResponse,
   TelegramControlInboundPreviewRequest,
   TelegramControlInboundPreviewResponse,
+  TelegramControlSettingsResponse,
+  TelegramControlSettingsUpdateRequest,
   TelegramSettingsResponse,
   TelegramBotLinkResponse,
   TelegramSetupCheckRequest,
@@ -91,6 +93,21 @@ export const notificationApi = {
     return res.data
   },
 
+  async getTelegramControlSettings(): Promise<TelegramControlSettingsResponse> {
+    const res = await client.get<TelegramControlSettingsResponse>('/v1/telegram/control/settings')
+    return res.data
+  },
+
+  async updateTelegramControlSettings(
+    payload: TelegramControlSettingsUpdateRequest,
+  ): Promise<TelegramControlSettingsResponse> {
+    const res = await client.put<TelegramControlSettingsResponse>(
+      '/v1/telegram/control/settings',
+      payload,
+    )
+    return res.data
+  },
+
   async previewTelegramControlAi(
     payload: TelegramControlAiPreviewRequest,
   ): Promise<TelegramControlAiPreviewResponse> {
@@ -111,9 +128,16 @@ export const notificationApi = {
     return res.data
   },
 
-  async listTelegramControlInboundEvents(limit = 20): Promise<TelegramControlInboundEventsResponse> {
+  async listTelegramControlInboundEvents(
+    limit = 20,
+    filters: { status?: string; event_kind?: string; chat_id?: string } = {},
+  ): Promise<TelegramControlInboundEventsResponse> {
+    const params = new URLSearchParams({ limit: String(limit) })
+    if (filters.status) params.set('status', filters.status)
+    if (filters.event_kind) params.set('event_kind', filters.event_kind)
+    if (filters.chat_id) params.set('chat_id', filters.chat_id)
     const res = await client.get<TelegramControlInboundEventsResponse>(
-      `/v1/telegram/control/inbound/events?limit=${limit}`,
+      `/v1/telegram/control/inbound/events?${params.toString()}`,
     )
     return res.data
   },

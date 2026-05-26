@@ -31,7 +31,7 @@ use super::auth::{
 };
 use super::delivery::deliver_webhook_reply;
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
-use super::settings::parse_telegram_control_settings;
+use super::settings::{ai_mode_allowed, parse_telegram_control_settings, TelegramControlSettings};
 use super::types::{
     TelegramControlInboundKind, TelegramControlInboundPreviewRequest,
     TelegramControlInboundPreviewResponse, TelegramControlMessage, TelegramControlUpdate,
@@ -306,6 +306,19 @@ async fn preview_inbound_message(
     let chat_id = normalize_chat_id(&message.chat.id);
     let user_settings = load_user_settings(state, user_id).await?;
     let control_settings = parse_telegram_control_settings(&user_settings);
+    if !control_settings.enabled {
+        return Ok(TelegramControlInboundPreviewResponse {
+            update_id,
+            chat_id: Some(chat_id),
+            message_id: Some(message.message_id),
+            kind: TelegramControlInboundKind::Ignored,
+            text: message.text.clone(),
+            reply_text: Some("Telegram Control is disabled for this workspace.".to_string()),
+            command: None,
+            ai: None,
+            voice: None,
+        });
+    }
 
     if let Some(text) = message
         .text
@@ -323,7 +336,7 @@ async fn preview_inbound_message(
             update_id,
             &chat_id,
             &message,
-            control_settings.ai_enabled,
+            &control_settings,
             decision,
         )
         .await;
@@ -416,7 +429,7 @@ async fn preview_inbound_message(
             &message,
             downloaded.file_size,
             transcript_preview,
-            control_settings.ai_enabled,
+            &control_settings,
             decision,
         )
         .await;
@@ -557,7 +570,7 @@ async fn resolve_text_decision(
     update_id: i64,
     chat_id: &str,
     message: &TelegramControlMessage,
-    ai_enabled: bool,
+    control_settings: &TelegramControlSettings,
     decision: ControlInputDecision<
         crate::services::telegram_control_commands::TelegramParsedCommand,
     >,
@@ -588,7 +601,7 @@ async fn resolve_text_decision(
             })
         }
         ControlInputDecision::Ai { text, request } => {
-            if !ai_enabled {
+            if !control_settings.ai_enabled || !ai_mode_allowed(control_settings, "route") {
                 return Ok(TelegramControlInboundPreviewResponse {
                     update_id,
                     chat_id: Some(chat_id.to_string()),
@@ -596,7 +609,7 @@ async fn resolve_text_decision(
                     kind: TelegramControlInboundKind::Text,
                     text: Some(text),
                     reply_text: Some(
-                        "Telegram AI is disabled for this workspace. Use /help for deterministic commands."
+                        "Telegram AI routing is disabled for this workspace. Use /help for deterministic commands."
                             .to_string(),
                     ),
                     command: None,
@@ -631,7 +644,7 @@ async fn resolve_voice_decision(
     message: &TelegramControlMessage,
     downloaded_file_size: Option<u64>,
     transcript: crate::services::speech_transcription::SpeechTranscriptionResult,
-    ai_enabled: bool,
+    control_settings: &TelegramControlSettings,
     decision: ControlInputDecision<
         crate::services::telegram_control_commands::TelegramParsedCommand,
     >,
@@ -668,7 +681,7 @@ async fn resolve_voice_decision(
             })
         }
         ControlInputDecision::Ai { text, request } => {
-            if !ai_enabled {
+            if !control_settings.ai_enabled || !ai_mode_allowed(control_settings, "route") {
                 return Ok(TelegramControlInboundPreviewResponse {
                     update_id,
                     chat_id: Some(chat_id.to_string()),
@@ -676,7 +689,7 @@ async fn resolve_voice_decision(
                     kind: TelegramControlInboundKind::Voice,
                     text: Some(text),
                     reply_text: Some(
-                        "Telegram AI is disabled for this workspace. Use a deterministic command."
+                        "Telegram AI routing is disabled for this workspace. Use a deterministic command."
                             .to_string(),
                     ),
                     command: None,

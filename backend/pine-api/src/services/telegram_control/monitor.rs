@@ -13,6 +13,12 @@ use crate::state::AppState;
 pub struct TelegramControlInboundEventsQuery {
     #[serde(default)]
     pub limit: Option<i64>,
+    #[serde(default)]
+    pub status: Option<String>,
+    #[serde(default)]
+    pub event_kind: Option<String>,
+    #[serde(default)]
+    pub chat_id: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -44,8 +50,17 @@ pub async fn list_inbound_events(
     query: TelegramControlInboundEventsQuery,
 ) -> Result<TelegramControlInboundEventsResponse, ApiError> {
     let repo = TelegramControlInboundRepository::new(state.db().pool().clone());
+    let status = clean_filter(query.status);
+    let event_kind = clean_filter(query.event_kind);
+    let chat_id = clean_plain_filter(query.chat_id);
     let events = repo
-        .list_recent_for_user(user_id, query.limit.unwrap_or(20))
+        .list_recent_for_user(
+            user_id,
+            query.limit.unwrap_or(20),
+            status.as_deref(),
+            event_kind.as_deref(),
+            chat_id.as_deref(),
+        )
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?
         .into_iter()
@@ -53,6 +68,18 @@ pub async fn list_inbound_events(
         .collect();
 
     Ok(TelegramControlInboundEventsResponse { events })
+}
+
+fn clean_filter(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| !value.is_empty() && value != "all")
+}
+
+fn clean_plain_filter(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty() && value != "all")
 }
 
 fn summary_from_record(

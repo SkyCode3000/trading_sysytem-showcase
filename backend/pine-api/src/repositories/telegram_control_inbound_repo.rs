@@ -157,6 +157,9 @@ impl TelegramControlInboundRepository {
         &self,
         user_id: Uuid,
         limit: i64,
+        status: Option<&str>,
+        event_kind: Option<&str>,
+        chat_id: Option<&str>,
     ) -> Result<Vec<TelegramControlInboundEventRecord>, sqlx::Error> {
         let rows = sqlx::query(
             r#"
@@ -166,12 +169,18 @@ impl TelegramControlInboundRepository {
                 error_message, created_at, updated_at, finished_at
             FROM telegram_control_inbound_events
             WHERE user_id = $1
+              AND ($3::text IS NULL OR status = $3)
+              AND ($4::text IS NULL OR event_kind = $4)
+              AND ($5::text IS NULL OR chat_id = $5)
             ORDER BY created_at DESC
             LIMIT $2
             "#,
         )
         .bind(user_id)
         .bind(limit.clamp(1, 100))
+        .bind(status)
+        .bind(event_kind)
+        .bind(chat_id)
         .fetch_all(&self.pool)
         .await?;
 

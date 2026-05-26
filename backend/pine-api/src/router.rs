@@ -106,6 +106,11 @@ fn notification_routes() -> Router<AppState> {
             post(handlers::preview_telegram_control_ai),
         )
         .route(
+            "/v1/telegram/control/settings",
+            get(handlers::get_telegram_control_settings)
+                .put(handlers::update_telegram_control_settings),
+        )
+        .route(
             "/v1/telegram/control/inbound/preview",
             post(handlers::preview_telegram_control_inbound),
         )

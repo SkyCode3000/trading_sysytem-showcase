@@ -4,6 +4,8 @@ import type {
   TelegramControlInboundEventSummary,
   TelegramControlInboundPreviewResponse,
   TelegramControlAiPreviewResponse,
+  TelegramControlSettingsResponse,
+  TelegramControlSettingsUpdateRequest,
   TelegramSettingsResponse,
 } from '../../../lib/api'
 import { api } from '../../../lib/api'
@@ -36,6 +38,12 @@ export function useTelegramSettingsController() {
   const [inboundEvents, setInboundEvents] = useState<TelegramControlInboundEventSummary[]>([])
   const [loadingInboundEvents, setLoadingInboundEvents] = useState(false)
   const [inboundEventsError, setInboundEventsError] = useState<string | null>(null)
+  const [inboundEventStatusFilter, setInboundEventStatusFilter] = useState('all')
+  const [inboundEventKindFilter, setInboundEventKindFilter] = useState('all')
+  const [inboundEventChatFilter, setInboundEventChatFilter] = useState('')
+  const [controlSettings, setControlSettings] = useState<TelegramControlSettingsResponse | null>(null)
+  const [savingControlSettings, setSavingControlSettings] = useState(false)
+  const [controlSettingsError, setControlSettingsError] = useState<string | null>(null)
   const [settings, setSettings] = useState<TelegramSettingsResponse | null>(null)
 
   const applyBotLink = useCallback((link: TelegramBotLinkResponse) => {
@@ -66,6 +74,18 @@ export function useTelegramSettingsController() {
       })
       .catch(() => {
         if (!cancelled) setError('Failed to load Telegram settings')
+      })
+    api
+      .getTelegramControlSettings()
+      .then((response) => {
+        if (!cancelled) setControlSettings(response)
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setControlSettingsError(
+            error instanceof Error ? error.message : 'Failed to load Telegram Control settings',
+          )
+        }
       })
     return () => {
       cancelled = true
@@ -223,7 +243,11 @@ export function useTelegramSettingsController() {
     setLoadingInboundEvents(true)
     setInboundEventsError(null)
     try {
-      const response = await api.listTelegramControlInboundEvents(20)
+      const response = await api.listTelegramControlInboundEvents(20, {
+        status: inboundEventStatusFilter,
+        event_kind: inboundEventKindFilter,
+        chat_id: inboundEventChatFilter.trim(),
+      })
       setInboundEvents(response.events)
     } catch (error) {
       setInboundEventsError(
@@ -232,7 +256,47 @@ export function useTelegramSettingsController() {
     } finally {
       setLoadingInboundEvents(false)
     }
-  }, [])
+  }, [inboundEventChatFilter, inboundEventKindFilter, inboundEventStatusFilter])
+
+  const updateControlSettings = useCallback(
+    async (patch: TelegramControlSettingsUpdateRequest) => {
+      setSavingControlSettings(true)
+      setControlSettingsError(null)
+      try {
+        const response = await api.updateTelegramControlSettings(patch)
+        setControlSettings(response)
+      } catch (error) {
+        setControlSettingsError(
+          error instanceof Error ? error.message : 'Failed to save Telegram Control settings',
+        )
+      } finally {
+        setSavingControlSettings(false)
+      }
+    },
+    [],
+  )
+
+  const toggleCommandGroup = useCallback(
+    (groupId: string, enabled: boolean) => {
+      const current = controlSettings?.settings.allowed_command_groups ?? []
+      const next = enabled
+        ? Array.from(new Set([...current.filter((item) => item !== '*'), groupId]))
+        : current.filter((item) => item !== groupId && item !== '*')
+      void updateControlSettings({ allowed_command_groups: next })
+    },
+    [controlSettings?.settings.allowed_command_groups, updateControlSettings],
+  )
+
+  const toggleAiMode = useCallback(
+    (mode: string, enabled: boolean) => {
+      const current = controlSettings?.settings.allowed_ai_modes ?? []
+      const next = enabled
+        ? Array.from(new Set([...current, mode]))
+        : current.filter((item) => item !== mode && item !== '*')
+      void updateControlSettings({ allowed_ai_modes: next })
+    },
+    [controlSettings?.settings.allowed_ai_modes, updateControlSettings],
+  )
 
   const canTestBot = Boolean(
     token.trim() || settings?.personal_bot_configured || settings?.default_bot_available,
@@ -270,6 +334,15 @@ export function useTelegramSettingsController() {
     inboundEvents,
     loadingInboundEvents,
     inboundEventsError,
+    inboundEventStatusFilter,
+    setInboundEventStatusFilter,
+    inboundEventKindFilter,
+    setInboundEventKindFilter,
+    inboundEventChatFilter,
+    setInboundEventChatFilter,
+    controlSettings,
+    savingControlSettings,
+    controlSettingsError,
     personalReady: settings?.personal_bot_configured ?? false,
     fallbackReady: settings?.default_bot_available ?? false,
     deliveryReady: settings?.delivery_available ?? false,
@@ -283,6 +356,9 @@ export function useTelegramSettingsController() {
     handlePreviewTelegramAi,
     handlePreviewTelegramInbound,
     refreshInboundEvents,
+    updateControlSettings,
+    toggleCommandGroup,
+    toggleAiMode,
   }
 }
 

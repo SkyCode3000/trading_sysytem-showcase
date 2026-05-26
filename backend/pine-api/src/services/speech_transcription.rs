@@ -1,3 +1,4 @@
+use std::process::Command;
 use std::time::Duration;
 
 use reqwest::multipart;
@@ -53,6 +54,12 @@ pub struct SpeechTranscriptionHealth {
     pub provider: String,
     pub model: String,
     pub sidecar_url: Option<String>,
+    pub max_duration_seconds: u64,
+    pub max_bytes: u64,
+    pub timeout_seconds: u64,
+    pub temp_dir: String,
+    pub temp_dir_ready: bool,
+    pub ffmpeg_available: Option<bool>,
     pub ready: bool,
     pub message: String,
 }
@@ -118,6 +125,12 @@ pub async fn check_transcription_health(
             provider: config.provider.as_str().to_string(),
             model: config.model.clone(),
             sidecar_url: None,
+            max_duration_seconds: config.max_duration_seconds,
+            max_bytes: config.max_bytes,
+            timeout_seconds: config.timeout_seconds,
+            temp_dir: config.temp_dir.to_string_lossy().to_string(),
+            temp_dir_ready: temp_dir_ready(config),
+            ffmpeg_available: None,
             ready: false,
             message: "speech transcription is disabled".to_string(),
         };
@@ -129,6 +142,12 @@ pub async fn check_transcription_health(
             provider: config.provider.as_str().to_string(),
             model: config.model.clone(),
             sidecar_url: None,
+            max_duration_seconds: config.max_duration_seconds,
+            max_bytes: config.max_bytes,
+            timeout_seconds: config.timeout_seconds,
+            temp_dir: config.temp_dir.to_string_lossy().to_string(),
+            temp_dir_ready: temp_dir_ready(config),
+            ffmpeg_available: None,
             ready: true,
             message: "mock speech transcription is ready".to_string(),
         },
@@ -139,6 +158,12 @@ pub async fn check_transcription_health(
                 provider: config.provider.as_str().to_string(),
                 model: config.model.clone(),
                 sidecar_url: None,
+                max_duration_seconds: config.max_duration_seconds,
+                max_bytes: config.max_bytes,
+                timeout_seconds: config.timeout_seconds,
+                temp_dir: config.temp_dir.to_string_lossy().to_string(),
+                temp_dir_ready: temp_dir_ready(config),
+                ffmpeg_available: Some(ffmpeg_available()),
                 ready: false,
                 message: "speech transcription provider is not implemented".to_string(),
             }
@@ -256,6 +281,12 @@ async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTrans
             provider: config.provider.as_str().to_string(),
             model: config.model.clone(),
             sidecar_url: Some(config.sidecar_url.clone()),
+            max_duration_seconds: config.max_duration_seconds,
+            max_bytes: config.max_bytes,
+            timeout_seconds: config.timeout_seconds,
+            temp_dir: config.temp_dir.to_string_lossy().to_string(),
+            temp_dir_ready: temp_dir_ready(config),
+            ffmpeg_available: Some(ffmpeg_available()),
             ready: true,
             message: "local faster-whisper sidecar is ready".to_string(),
         },
@@ -264,6 +295,12 @@ async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTrans
             provider: config.provider.as_str().to_string(),
             model: config.model.clone(),
             sidecar_url: Some(config.sidecar_url.clone()),
+            max_duration_seconds: config.max_duration_seconds,
+            max_bytes: config.max_bytes,
+            timeout_seconds: config.timeout_seconds,
+            temp_dir: config.temp_dir.to_string_lossy().to_string(),
+            temp_dir_ready: temp_dir_ready(config),
+            ffmpeg_available: Some(ffmpeg_available()),
             ready: false,
             message: format!("sidecar health check returned {}", response.status()),
         },
@@ -272,10 +309,28 @@ async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTrans
             provider: config.provider.as_str().to_string(),
             model: config.model.clone(),
             sidecar_url: Some(config.sidecar_url.clone()),
+            max_duration_seconds: config.max_duration_seconds,
+            max_bytes: config.max_bytes,
+            timeout_seconds: config.timeout_seconds,
+            temp_dir: config.temp_dir.to_string_lossy().to_string(),
+            temp_dir_ready: temp_dir_ready(config),
+            ffmpeg_available: Some(ffmpeg_available()),
             ready: false,
             message: format!("sidecar health check failed: {error}"),
         },
     }
+}
+
+fn temp_dir_ready(config: &SpeechTranscriptionConfig) -> bool {
+    std::fs::create_dir_all(&config.temp_dir).is_ok()
+}
+
+fn ffmpeg_available() -> bool {
+    Command::new("ffmpeg")
+        .arg("-version")
+        .output()
+        .map(|output| output.status.success())
+        .unwrap_or(false)
 }
 
 fn normalize_sidecar_response(

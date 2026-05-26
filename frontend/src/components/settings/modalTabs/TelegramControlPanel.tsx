@@ -1,5 +1,8 @@
-import { Bot, Clock3, Link2, Mic2, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
+import { Bot, Clock3, Link2, Mic2, RefreshCw, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react'
 import Button from '../../ui/Button'
+import Checkbox from '../../ui/Checkbox'
+import Input from '../../ui/Input'
+import Switch from '../../ui/Switch'
 import { SettingsActionBar, SettingsCard, StatusPill } from '../SettingsModalLayout'
 import TelegramControlPreviewLab from './TelegramControlPreviewLab'
 import type { TelegramSettingsController } from './telegramSettingsController'
@@ -34,6 +37,14 @@ const CAPABILITIES = [
     label: 'AI routing',
     detail: 'Allowed capabilities',
   },
+]
+
+const AI_MODES = [
+  { id: 'answer', label: 'Answer' },
+  { id: 'summarize', label: 'Summarize' },
+  { id: 'explain', label: 'Explain' },
+  { id: 'route', label: 'Route' },
+  { id: 'draft', label: 'Draft' },
 ]
 
 export default function TelegramControlPanel({ controller }: TelegramControlPanelProps) {
@@ -153,6 +164,124 @@ export default function TelegramControlPanel({ controller }: TelegramControlPane
           </div>
 
           <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.14)] p-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <SlidersHorizontal size={15} className="text-primary" />
+                Control policy
+              </div>
+              <StatusPill
+                active={controller.controlSettings?.settings.enabled ?? false}
+                activeLabel="Enabled"
+                inactiveLabel="Disabled"
+              />
+            </div>
+
+            {controller.controlSettingsError ? (
+              <div className="mt-3 rounded-[12px] border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                {controller.controlSettingsError}
+              </div>
+            ) : null}
+
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <PolicySwitch
+                label="Telegram Control"
+                checked={controller.controlSettings?.settings.enabled ?? true}
+                disabled={controller.savingControlSettings}
+                onChange={(enabled) => void controller.updateControlSettings({ enabled })}
+              />
+              <PolicySwitch
+                label="Telegram AI"
+                checked={controller.controlSettings?.settings.ai_enabled ?? true}
+                disabled={controller.savingControlSettings}
+                onChange={(ai_enabled) => void controller.updateControlSettings({ ai_enabled })}
+              />
+              <PolicySwitch
+                label="Voice commands"
+                checked={controller.controlSettings?.settings.voice_enabled ?? false}
+                disabled={controller.savingControlSettings}
+                onChange={(voice_enabled) => void controller.updateControlSettings({ voice_enabled })}
+              />
+              <PolicySwitch
+                label="Group chats read-only"
+                checked={controller.controlSettings?.settings.group_chats_read_only ?? true}
+                disabled={controller.savingControlSettings}
+                onChange={(group_chats_read_only) =>
+                  void controller.updateControlSettings({ group_chats_read_only })
+                }
+              />
+            </div>
+
+            <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_160px]">
+              <div className="rounded-[12px] border border-border/60 bg-background/25 px-3 py-2">
+                <div className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                  AI modes
+                </div>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  {AI_MODES.map((mode) => (
+                    <Checkbox
+                      key={mode.id}
+                      checked={Boolean(
+                        controller.controlSettings?.settings.allowed_ai_modes.includes(mode.id),
+                      )}
+                      disabled={controller.savingControlSettings}
+                      onChange={(checked) => controller.toggleAiMode(mode.id, checked)}
+                      label={mode.label}
+                      labelClassName="text-xs"
+                    />
+                  ))}
+                </div>
+              </div>
+              <label className="block rounded-[12px] border border-border/60 bg-background/25 px-3 py-2">
+                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                  Context TTL
+                </span>
+                <Input
+                  className="mt-2 h-9"
+                  type="number"
+                  min={1}
+                  max={720}
+                  value={controller.controlSettings?.settings.context_ttl_hours ?? 24}
+                  disabled={controller.savingControlSettings}
+                  onChange={(event) => {
+                    const context_ttl_hours = Number(event.target.value)
+                    if (Number.isFinite(context_ttl_hours)) {
+                      void controller.updateControlSettings({ context_ttl_hours })
+                    }
+                  }}
+                />
+              </label>
+            </div>
+
+            <div className="mt-3 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2">
+              <div className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                Command groups
+              </div>
+              <div className="mt-2 grid gap-2 md:grid-cols-2">
+                {(controller.controlSettings?.command_groups ?? []).map((group) => (
+                  <Checkbox
+                    key={group.id}
+                    checked={Boolean(
+                      controller.controlSettings?.settings.allowed_command_groups.includes('*') ||
+                        controller.controlSettings?.settings.allowed_command_groups.includes(group.id),
+                    )}
+                    disabled={controller.savingControlSettings}
+                    onChange={(checked) => controller.toggleCommandGroup(group.id, checked)}
+                    label={`${group.label} (${group.capabilities.length})`}
+                    labelClassName="text-xs"
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-3 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs leading-5 text-muted-foreground">
+              Speech: <span className="font-mono text-foreground">{controller.controlSettings?.speech.provider ?? 'unknown'}</span>
+              {' · '}
+              {controller.controlSettings?.speech.message ?? 'health not loaded'}
+              {controller.controlSettings?.speech.ffmpeg_available === false ? ' · ffmpeg missing' : ''}
+            </div>
+          </div>
+
+          <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.14)] p-3">
             <div className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
               MVP command set
             </div>
@@ -177,6 +306,25 @@ export default function TelegramControlPanel({ controller }: TelegramControlPane
         className="m-4 mt-0"
       />
     </SettingsCard>
+  )
+}
+
+function PolicySwitch({
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2">
+      <span className="text-xs font-medium text-foreground">{label}</span>
+      <Switch checked={checked} disabled={disabled} onChange={onChange} />
+    </div>
   )
 }
 

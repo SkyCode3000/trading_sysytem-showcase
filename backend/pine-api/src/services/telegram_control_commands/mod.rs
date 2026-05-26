@@ -268,7 +268,10 @@ pub(crate) async fn execute_ai_intent_command(
             "This Telegram Control command group is disabled for this workspace.".to_string(),
         )));
     }
-    if is_group_chat_kind(&message.chat.kind) && is_write_capability(capability_id) {
+    if settings.group_chats_read_only
+        && is_group_chat_kind(&message.chat.kind)
+        && is_write_capability(capability_id)
+    {
         return Ok(Some(render_static_command(
             command,
             "group_read_only",
@@ -615,10 +618,10 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::Bots { .. } => Some("bot.list"),
         TelegramParsedCommand::BotStatus { .. } => Some("bot.status"),
         TelegramParsedCommand::ScanStatus { .. } => Some("scan.status"),
-        TelegramParsedCommand::Stats => Some("stats.summary"),
+        TelegramParsedCommand::Stats => Some("workspace.stats"),
         TelegramParsedCommand::Jobs { .. } => Some("ops.jobs"),
         TelegramParsedCommand::JobStatus { .. } => Some("ops.job_status"),
-        TelegramParsedCommand::DeliveryEvents { .. } => Some("delivery.events"),
+        TelegramParsedCommand::DeliveryEvents { .. } => Some("delivery.latest_events"),
         TelegramParsedCommand::Strategies { .. } => Some("strategy.list"),
         TelegramParsedCommand::StrategyStatus { .. } => Some("strategy.status"),
         TelegramParsedCommand::ProposedWrite { capability_id, .. } => Some(*capability_id),

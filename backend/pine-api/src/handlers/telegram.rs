@@ -20,7 +20,8 @@ pub use telegram_control_service::{
     TelegramControlAiPreviewRequest, TelegramControlAiPreviewResponse,
     TelegramControlInboundEventsQuery, TelegramControlInboundEventsResponse,
     TelegramControlInboundPreviewRequest, TelegramControlInboundPreviewResponse,
-    TelegramControlUpdate, TelegramControlWebhookResponse,
+    TelegramControlSettingsResponse, TelegramControlUpdate, TelegramControlWebhookResponse,
+    UpdateTelegramControlSettingsRequest,
 };
 pub use telegram_message_template_service::{
     CreateTelegramMessageTemplateRequest, TelegramMessageTemplateMutationResponse,
@@ -109,6 +110,27 @@ pub async fn preview_telegram_control_ai(
     Json(req): Json<TelegramControlAiPreviewRequest>,
 ) -> Result<Json<TelegramControlAiPreviewResponse>, (StatusCode, Json<ErrorResponse>)> {
     telegram_control_service::preview_ai(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn get_telegram_control_settings(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> Result<Json<TelegramControlSettingsResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_control_service::get_control_settings(&state, auth.id)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn update_telegram_control_settings(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<UpdateTelegramControlSettingsRequest>,
+) -> Result<Json<TelegramControlSettingsResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_control_service::update_control_settings(&state, auth.id, req)
         .await
         .map(Json)
         .map_err(error_response)
