@@ -7,6 +7,7 @@ pub struct SpeechTranscriptionConfig {
     pub max_duration_seconds: u64,
     pub max_bytes: u64,
     pub timeout_seconds: u64,
+    pub max_concurrent: usize,
     pub temp_dir: PathBuf,
     pub sidecar_url: String,
     pub model: String,
@@ -29,6 +30,7 @@ impl Default for SpeechTranscriptionConfig {
             max_duration_seconds: 60,
             max_bytes: 10 * 1024 * 1024,
             timeout_seconds: 90,
+            max_concurrent: 2,
             temp_dir: PathBuf::from(".tmp/speech_transcription"),
             sidecar_url: "http://127.0.0.1:5555".to_string(),
             model: "small".to_string(),
@@ -78,6 +80,15 @@ impl SpeechTranscriptionConfig {
             ],
         ) {
             config.timeout_seconds = parse_u64(&value, config.timeout_seconds);
+        }
+        if let Some(value) = first_env(
+            &get,
+            &[
+                "SPEECH_TRANSCRIPTION_MAX_CONCURRENT",
+                "TELEGRAM_VOICE_MAX_CONCURRENT",
+            ],
+        ) {
+            config.max_concurrent = parse_usize(&value, config.max_concurrent);
         }
         if let Some(value) = first_env(
             &get,
@@ -150,6 +161,15 @@ fn parse_u64(value: &str, fallback: u64) -> u64 {
         .unwrap_or(fallback)
 }
 
+fn parse_usize(value: &str, fallback: usize) -> usize {
+    value
+        .trim()
+        .parse::<usize>()
+        .ok()
+        .filter(|value| *value > 0)
+        .unwrap_or(fallback)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,6 +185,7 @@ mod tests {
         );
         assert_eq!(config.max_duration_seconds, 60);
         assert_eq!(config.max_bytes, 10 * 1024 * 1024);
+        assert_eq!(config.max_concurrent, 2);
         assert_eq!(config.sidecar_url, "http://127.0.0.1:5555");
     }
 
@@ -176,6 +197,7 @@ mod tests {
             "SPEECH_TRANSCRIPTION_MAX_DURATION_SECONDS" => Some("45".to_string()),
             "SPEECH_TRANSCRIPTION_MAX_BYTES" => Some("1234".to_string()),
             "SPEECH_TRANSCRIPTION_TIMEOUT_SECONDS" => Some("30".to_string()),
+            "SPEECH_TRANSCRIPTION_MAX_CONCURRENT" => Some("3".to_string()),
             "SPEECH_TRANSCRIPTION_TEMP_DIR" => Some("tmp/speech".to_string()),
             "SPEECH_TRANSCRIPTION_SIDECAR_URL" => Some("http://127.0.0.1:7777".to_string()),
             "SPEECH_TRANSCRIPTION_MODEL" => Some("base".to_string()),
@@ -187,6 +209,7 @@ mod tests {
         assert_eq!(config.max_duration_seconds, 45);
         assert_eq!(config.max_bytes, 1234);
         assert_eq!(config.timeout_seconds, 30);
+        assert_eq!(config.max_concurrent, 3);
         assert_eq!(config.temp_dir, PathBuf::from("tmp/speech"));
         assert_eq!(config.sidecar_url, "http://127.0.0.1:7777");
         assert_eq!(config.model, "base");

@@ -190,6 +190,7 @@ export interface SpeechTranscriptionHealth {
   max_duration_seconds: number
   max_bytes: number
   timeout_seconds: number
+  max_concurrent: number
   temp_dir: string
   temp_dir_ready: boolean
   ffmpeg_available?: boolean | null

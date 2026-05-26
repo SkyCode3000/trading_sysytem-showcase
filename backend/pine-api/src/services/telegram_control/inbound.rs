@@ -514,6 +514,34 @@ async fn preview_inbound_message(
             .download_telegram_file(&user_settings, None, &voice.file_id)
             .await
             .map_err(map_telegram_download_error)?;
+        let permit = match state.speech_transcription_semaphore().try_acquire_owned() {
+            Ok(permit) => permit,
+            Err(_) => {
+                let error = crate::services::speech_transcription::SpeechTranscriptionError::Busy {
+                    max_concurrent: state.speech_config().max_concurrent,
+                };
+                return Ok(TelegramControlInboundPreviewResponse {
+                    update_id,
+                    chat_id: Some(chat_id),
+                    message_id: Some(message.message_id),
+                    kind: TelegramControlInboundKind::Voice,
+                    text: None,
+                    reply_text: Some(speech_error_reply_text(&error)),
+                    command: None,
+                    ai: None,
+                    voice: Some(TelegramControlVoicePreview {
+                        file_id: voice.file_id.clone(),
+                        duration_seconds: voice.duration,
+                        mime_type: voice.mime_type.clone(),
+                        file_size: voice.file_size.or(downloaded.file_size),
+                        file_path: None,
+                        transcription: None,
+                        error: Some(error.to_string()),
+                        next_step: "transcription_busy",
+                    }),
+                });
+            }
+        };
         let transcript = match transcribe_audio(
             state.speech_config(),
             SpeechTranscriptionInput {
@@ -554,6 +582,7 @@ async fn preview_inbound_message(
                 });
             }
         };
+        drop(permit);
         let transcript_preview = transcript.clone();
         let decision = resolve_speech_command_input(
             SpeechCommandInput {

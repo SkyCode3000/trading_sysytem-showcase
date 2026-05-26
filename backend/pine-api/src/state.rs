@@ -231,6 +231,8 @@ struct AppStateInner {
     realtime_config: RealtimeConfig,
     /// Shared speech transcription configuration for Telegram, web microphone, and uploads
     speech_config: SpeechTranscriptionConfig,
+    /// Shared speech transcription concurrency guard
+    speech_transcription_semaphore: Arc<Semaphore>,
     /// Telegram integration configuration
     telegram_config: TelegramConfig,
     /// OAuth configuration

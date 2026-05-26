@@ -134,6 +134,11 @@ impl AppState {
         &self.inner.speech_config
     }
 
+    /// Shared speech transcription concurrency guard
+    pub(crate) fn speech_transcription_semaphore(&self) -> Arc<Semaphore> {
+        self.inner.speech_transcription_semaphore.clone()
+    }
+
     /// Telegram integration configuration
     pub fn telegram_config(&self) -> &TelegramConfig {
         &self.inner.telegram_config

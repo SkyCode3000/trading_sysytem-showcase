@@ -57,6 +57,7 @@ pub struct SpeechTranscriptionHealth {
     pub max_duration_seconds: u64,
     pub max_bytes: u64,
     pub timeout_seconds: u64,
+    pub max_concurrent: usize,
     pub temp_dir: String,
     pub temp_dir_ready: bool,
     pub ffmpeg_available: Option<bool>,
@@ -77,6 +78,10 @@ pub enum SpeechTranscriptionError {
     },
     #[error("Speech transcription provider is not implemented: {provider}")]
     UnsupportedProvider { provider: &'static str },
+    #[error(
+        "Speech transcription is busy: {max_concurrent} concurrent request(s) are already running"
+    )]
+    Busy { max_concurrent: usize },
     #[error("Speech transcription provider request failed: {0}")]
     ProviderRequest(String),
     #[error("Speech transcription provider returned invalid transcript: {0}")]
@@ -128,6 +133,7 @@ pub async fn check_transcription_health(
             max_duration_seconds: config.max_duration_seconds,
             max_bytes: config.max_bytes,
             timeout_seconds: config.timeout_seconds,
+            max_concurrent: config.max_concurrent,
             temp_dir: config.temp_dir.to_string_lossy().to_string(),
             temp_dir_ready: temp_dir_ready(config),
             ffmpeg_available: None,
@@ -145,6 +151,7 @@ pub async fn check_transcription_health(
             max_duration_seconds: config.max_duration_seconds,
             max_bytes: config.max_bytes,
             timeout_seconds: config.timeout_seconds,
+            max_concurrent: config.max_concurrent,
             temp_dir: config.temp_dir.to_string_lossy().to_string(),
             temp_dir_ready: temp_dir_ready(config),
             ffmpeg_available: None,
@@ -161,6 +168,7 @@ pub async fn check_transcription_health(
                 max_duration_seconds: config.max_duration_seconds,
                 max_bytes: config.max_bytes,
                 timeout_seconds: config.timeout_seconds,
+                max_concurrent: config.max_concurrent,
                 temp_dir: config.temp_dir.to_string_lossy().to_string(),
                 temp_dir_ready: temp_dir_ready(config),
                 ffmpeg_available: Some(ffmpeg_available()),
@@ -284,6 +292,7 @@ async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTrans
             max_duration_seconds: config.max_duration_seconds,
             max_bytes: config.max_bytes,
             timeout_seconds: config.timeout_seconds,
+            max_concurrent: config.max_concurrent,
             temp_dir: config.temp_dir.to_string_lossy().to_string(),
             temp_dir_ready: temp_dir_ready(config),
             ffmpeg_available: Some(ffmpeg_available()),
@@ -298,6 +307,7 @@ async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTrans
             max_duration_seconds: config.max_duration_seconds,
             max_bytes: config.max_bytes,
             timeout_seconds: config.timeout_seconds,
+            max_concurrent: config.max_concurrent,
             temp_dir: config.temp_dir.to_string_lossy().to_string(),
             temp_dir_ready: temp_dir_ready(config),
             ffmpeg_available: Some(ffmpeg_available()),
@@ -312,6 +322,7 @@ async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTrans
             max_duration_seconds: config.max_duration_seconds,
             max_bytes: config.max_bytes,
             timeout_seconds: config.timeout_seconds,
+            max_concurrent: config.max_concurrent,
             temp_dir: config.temp_dir.to_string_lossy().to_string(),
             temp_dir_ready: temp_dir_ready(config),
             ffmpeg_available: Some(ffmpeg_available()),
@@ -379,6 +390,7 @@ mod tests {
             max_duration_seconds: 60,
             max_bytes: 8,
             timeout_seconds: 5,
+            max_concurrent: 2,
             temp_dir: ".tmp/speech_transcription".into(),
             sidecar_url: "http://127.0.0.1:5555".to_string(),
             model: "small".to_string(),

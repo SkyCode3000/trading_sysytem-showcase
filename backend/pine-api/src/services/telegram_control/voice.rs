@@ -53,6 +53,7 @@ pub(super) fn map_speech_error(error: SpeechTranscriptionError) -> ApiError {
         SpeechTranscriptionError::Disabled
         | SpeechTranscriptionError::TooLarge { .. }
         | SpeechTranscriptionError::TooLong { .. }
+        | SpeechTranscriptionError::Busy { .. }
         | SpeechTranscriptionError::UnsupportedProvider { .. } => {
             ApiError::invalid_request(error.to_string())
         }
@@ -78,6 +79,10 @@ pub(super) fn speech_error_reply_text(error: &SpeechTranscriptionError) -> Strin
         }
         SpeechTranscriptionError::TooLong { .. } => {
             "Voice message is too long to transcribe. Please send a shorter voice message or a text command."
+                .to_string()
+        }
+        SpeechTranscriptionError::Busy { .. } => {
+            "Voice transcription is busy. Please retry in a moment or send the command as text."
                 .to_string()
         }
         SpeechTranscriptionError::UnsupportedProvider { .. }

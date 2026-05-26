@@ -118,6 +118,9 @@ impl AppState {
                 compiler_config: config.compiler.clone(),
                 realtime_config: config.realtime.clone(),
                 speech_config: config.speech.clone(),
+                speech_transcription_semaphore: Arc::new(Semaphore::new(
+                    config.speech.max_concurrent.max(1),
+                )),
                 telegram_config: config.telegram.clone(),
                 oauth_config: config.oauth.clone(),
                 optimizer_queue,

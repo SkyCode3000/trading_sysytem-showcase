@@ -43,6 +43,15 @@ pub async fn transcribe_speech(
         source: payload.source,
     };
 
+    let _permit = state
+        .speech_transcription_semaphore()
+        .try_acquire_owned()
+        .map_err(|_| {
+            error_response(map_speech_error(SpeechTranscriptionError::Busy {
+                max_concurrent: state.speech_config().max_concurrent,
+            }))
+        })?;
+
     let transcript = transcribe_audio(state.speech_config(), input)
         .await
         .map_err(|error| error_response(map_speech_error(error)))?;
@@ -151,6 +160,7 @@ fn map_speech_error(error: SpeechTranscriptionError) -> ApiError {
         SpeechTranscriptionError::Disabled
         | SpeechTranscriptionError::TooLarge { .. }
         | SpeechTranscriptionError::TooLong { .. }
+        | SpeechTranscriptionError::Busy { .. }
         | SpeechTranscriptionError::UnsupportedProvider { .. } => {
             ApiError::invalid_request(error.to_string())
         }
