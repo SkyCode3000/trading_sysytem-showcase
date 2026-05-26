@@ -40,6 +40,7 @@ use crate::paths::server_data_dir;
 use crate::performance::RuntimePerformanceResponse;
 use crate::realtime_support::TickAggregator;
 use crate::realtime_worker::RealtimeWorkerManager;
+use crate::repositories::ai_gateway_run_repo::AiGatewayRunRepository;
 use crate::repositories::compiled_ir_repo::CompiledIrRepository;
 use crate::repositories::optimizer_grid_preset_repo::OptimizerGridPresetRepository;
 use crate::repositories::optimizer_repo::OptimizerRepository;
@@ -195,6 +196,8 @@ struct AppStateInner {
     passwords: PasswordService,
     /// User repository
     user_repo: UserRepository,
+    /// Persistent AI gateway audit ledger
+    ai_gateway_run_repo: AiGatewayRunRepository,
     /// Session repository
     session_repo: SessionRepository,
     /// Database

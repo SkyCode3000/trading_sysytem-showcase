@@ -1,5 +1,6 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
+use std::time::Instant;
 
 use axum::http::StatusCode;
 use serde_json::{json, Value};
@@ -8,6 +9,7 @@ use uuid::Uuid;
 use pine_ir::{ErrorCode, ErrorMetadata};
 
 use crate::error::ApiError;
+use crate::repositories::ai_gateway_run_repo::CreateAiGatewayRunParams;
 use crate::services::ai::gateway::{
     build_intent_messages, local_intent_fallback, parse_intent_result, validate_intent_result,
 };
@@ -40,22 +42,64 @@ pub async fn preview_ai(
         .map(|profile| parse_telegram_control_settings(&profile.settings))
         .unwrap_or_default();
     if !control_settings.enabled {
-        return Ok(ai_policy_refusal(
+        let response = ai_policy_refusal(
             &gateway_request,
             "Telegram Control is disabled for this workspace.",
-        ));
+        );
+        record_ai_gateway_intent(
+            state,
+            user_id,
+            &gateway_request,
+            "policy",
+            None,
+            response.source,
+            "refused",
+            &response.intent,
+            None,
+            None,
+        )
+        .await?;
+        return Ok(response);
     }
     if !control_settings.ai_enabled {
-        return Ok(ai_policy_refusal(
+        let response = ai_policy_refusal(
             &gateway_request,
             "Telegram AI is disabled for this workspace. Use deterministic commands from /help.",
-        ));
+        );
+        record_ai_gateway_intent(
+            state,
+            user_id,
+            &gateway_request,
+            "policy",
+            None,
+            response.source,
+            "refused",
+            &response.intent,
+            None,
+            None,
+        )
+        .await?;
+        return Ok(response);
     }
     if !ai_mode_allowed(&control_settings, gateway_request.mode.as_str()) {
-        return Ok(ai_policy_refusal(
+        let response = ai_policy_refusal(
             &gateway_request,
             "This Telegram AI task is disabled by workspace policy.",
-        ));
+        );
+        record_ai_gateway_intent(
+            state,
+            user_id,
+            &gateway_request,
+            "policy",
+            None,
+            response.source,
+            "refused",
+            &response.intent,
+            None,
+            None,
+        )
+        .await?;
+        return Ok(response);
     }
     preview_ai_gateway_request(state, user_id, gateway_request).await
 }
@@ -69,56 +113,164 @@ pub(super) async fn preview_ai_gateway_request(
         validate_intent_result(AiSurface::Telegram, &intent)
             .map_err(|error| ApiError::invalid_request(error.to_string()))?;
         let audit = ai_audit_metadata(&gateway_request);
-        return Ok(TelegramControlAiPreviewResponse {
+        let response = TelegramControlAiPreviewResponse {
             source: "local_fallback",
             intent,
             audit,
-        });
+        };
+        record_ai_gateway_intent(
+            state,
+            user_id,
+            &gateway_request,
+            "local_rule_engine",
+            None,
+            response.source,
+            "succeeded",
+            &response.intent,
+            None,
+            None,
+        )
+        .await?;
+        return Ok(response);
     }
 
     let settings = ai_service::get_settings(state, user_id).await?;
-    let token = settings.openrouter_token.ok_or_else(|| {
-        ApiError::new(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            ErrorCode::ApiInvalidRequest,
-            "AI is not configured. Set OpenRouter token in AI settings, or use deterministic Telegram commands.",
-            ErrorMetadata::default(),
-        )
-    })?;
-    let model = settings
-        .selected_model
-        .filter(|value| !value.trim().is_empty())
-        .ok_or_else(|| {
-            ApiError::new(
+    let token = match settings.openrouter_token {
+        Some(token) => token,
+        None => {
+            let message = "AI is not configured. Set OpenRouter token in AI settings, or use deterministic Telegram commands.";
+            record_ai_gateway_error(
+                state,
+                user_id,
+                &gateway_request,
+                "openrouter",
+                None,
+                "ai_gateway",
+                None,
+                message,
+            )
+            .await?;
+            return Err(ApiError::new(
                 StatusCode::UNPROCESSABLE_ENTITY,
                 ErrorCode::ApiInvalidRequest,
-                "AI model is not selected. Choose a model in AI settings before using Telegram AI.",
+                message,
                 ErrorMetadata::default(),
+            ));
+        }
+    };
+    let model = match settings
+        .selected_model
+        .filter(|value| !value.trim().is_empty())
+    {
+        Some(model) => model,
+        None => {
+            let message =
+                "AI model is not selected. Choose a model in AI settings before using Telegram AI.";
+            record_ai_gateway_error(
+                state,
+                user_id,
+                &gateway_request,
+                "openrouter",
+                None,
+                "ai_gateway",
+                None,
+                message,
             )
-        })?;
+            .await?;
+            return Err(ApiError::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                ErrorCode::ApiInvalidRequest,
+                message,
+                ErrorMetadata::default(),
+            ));
+        }
+    };
 
     let context = gateway_request_context(&gateway_request);
     let messages = build_intent_messages(&gateway_request, context);
-    let completion = ai_service::complete_chat(
+    let started_at = Instant::now();
+    let completion = match ai_service::complete_chat(
         &token,
         OpenRouterChatCompletionRequest {
-            model,
+            model: model.clone(),
             messages,
             tools: None,
             max_tokens: Some(DEFAULT_AI_MAX_TOKENS),
         },
     )
-    .await?;
-    let intent = parse_intent_result(&completion.content)
-        .map_err(|error| ApiError::invalid_request(format!("Invalid AI intent JSON: {error}")))?;
-    validate_intent_result(AiSurface::Telegram, &intent)
-        .map_err(|error| ApiError::invalid_request(error.to_string()))?;
+    .await
+    {
+        Ok(completion) => completion,
+        Err(error) => {
+            let message = error.message.clone();
+            record_ai_gateway_error(
+                state,
+                user_id,
+                &gateway_request,
+                "openrouter",
+                Some(&model),
+                "ai_gateway",
+                Some(started_at.elapsed().as_millis() as i64),
+                &message,
+            )
+            .await?;
+            return Err(error);
+        }
+    };
+    let intent = match parse_intent_result(&completion.content) {
+        Ok(intent) => intent,
+        Err(error) => {
+            let message = format!("Invalid AI intent JSON: {error}");
+            record_ai_gateway_error(
+                state,
+                user_id,
+                &gateway_request,
+                "openrouter",
+                Some(&model),
+                "ai_gateway",
+                Some(started_at.elapsed().as_millis() as i64),
+                &message,
+            )
+            .await?;
+            return Err(ApiError::invalid_request(message));
+        }
+    };
+    if let Err(error) = validate_intent_result(AiSurface::Telegram, &intent) {
+        let message = error.to_string();
+        record_ai_gateway_error(
+            state,
+            user_id,
+            &gateway_request,
+            "openrouter",
+            Some(&model),
+            "ai_gateway",
+            Some(started_at.elapsed().as_millis() as i64),
+            &message,
+        )
+        .await?;
+        return Err(ApiError::invalid_request(message));
+    }
 
-    Ok(TelegramControlAiPreviewResponse {
+    let response = TelegramControlAiPreviewResponse {
         source: "ai_gateway",
         intent,
         audit: ai_audit_metadata(&gateway_request),
-    })
+    };
+    record_ai_gateway_intent(
+        state,
+        user_id,
+        &gateway_request,
+        "openrouter",
+        Some(&model),
+        response.source,
+        "succeeded",
+        &response.intent,
+        completion.usage.as_ref(),
+        Some(started_at.elapsed().as_millis() as i64),
+    )
+    .await?;
+
+    Ok(response)
 }
 
 fn ai_audit_metadata(request: &AiGatewayRequest) -> TelegramControlAiAuditMetadata {
@@ -157,6 +309,91 @@ fn stable_value_hash(value: &Value) -> String {
     let mut hasher = DefaultHasher::new();
     value.to_string().hash(&mut hasher);
     format!("{:016x}", hasher.finish())
+}
+
+async fn record_ai_gateway_intent(
+    state: &AppState,
+    user_id: Uuid,
+    request: &AiGatewayRequest,
+    provider: &str,
+    model: Option<&str>,
+    source: &str,
+    status: &str,
+    intent: &AiIntentResult,
+    usage: Option<&Value>,
+    latency_ms: Option<i64>,
+) -> Result<(), ApiError> {
+    let context_hash = request.safe_context.as_ref().map(stable_value_hash);
+    let safety_flags = json!(intent.safety_flags);
+    state
+        .ai_gateway_run_repo()
+        .create(CreateAiGatewayRunParams {
+            user_id,
+            surface: request.surface.as_str(),
+            task: request.mode.as_str(),
+            provider,
+            model,
+            request_id: request.request_id.as_deref(),
+            conversation_id: request.conversation_id,
+            context_hash: context_hash.as_deref(),
+            source,
+            status,
+            intent_mode: Some(intent.mode.as_str()),
+            proposed_capability_id: intent.proposed_capability_id.as_deref(),
+            requires_confirmation: intent.requires_confirmation,
+            safety_flags: &safety_flags,
+            usage,
+            latency_ms,
+            error: None,
+            redacted_preview: Some(intent.redacted_preview.as_str()),
+        })
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(())
+}
+
+async fn record_ai_gateway_error(
+    state: &AppState,
+    user_id: Uuid,
+    request: &AiGatewayRequest,
+    provider: &str,
+    model: Option<&str>,
+    source: &str,
+    latency_ms: Option<i64>,
+    error: &str,
+) -> Result<(), ApiError> {
+    let context_hash = request.safe_context.as_ref().map(stable_value_hash);
+    let safety_flags = json!([]);
+    let preview = truncate_preview(error, 500);
+    state
+        .ai_gateway_run_repo()
+        .create(CreateAiGatewayRunParams {
+            user_id,
+            surface: request.surface.as_str(),
+            task: request.mode.as_str(),
+            provider,
+            model,
+            request_id: request.request_id.as_deref(),
+            conversation_id: request.conversation_id,
+            context_hash: context_hash.as_deref(),
+            source,
+            status: "failed",
+            intent_mode: None,
+            proposed_capability_id: None,
+            requires_confirmation: false,
+            safety_flags: &safety_flags,
+            usage: None,
+            latency_ms,
+            error: Some(error),
+            redacted_preview: Some(preview.as_str()),
+        })
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(())
+}
+
+fn truncate_preview(value: &str, max_chars: usize) -> String {
+    value.chars().take(max_chars).collect()
 }
 
 pub(super) fn request_to_gateway(

@@ -29,6 +29,7 @@ impl AppState {
         let optimizer_repo = OptimizerRepository::new(pool.clone());
         let compiled_ir_repo = CompiledIrRepository::new(pool.clone());
         let user_repo = UserRepository::new(pool.clone());
+        let ai_gateway_run_repo = AiGatewayRunRepository::new(pool.clone());
         let session_repo = SessionRepository::new(pool.clone());
         let auth = AuthService::new(&config.auth);
         let passwords = PasswordService::default();
@@ -98,6 +99,7 @@ impl AppState {
                 auth,
                 passwords,
                 user_repo,
+                ai_gateway_run_repo,
                 session_repo,
                 db,
                 script_repo,

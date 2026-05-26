@@ -36,6 +36,11 @@ impl AppState {
         &self.inner.user_repo
     }
 
+    /// Persistent AI gateway audit ledger
+    pub fn ai_gateway_run_repo(&self) -> &AiGatewayRunRepository {
+        &self.inner.ai_gateway_run_repo
+    }
+
     /// Session repository
     pub fn session_repo(&self) -> &SessionRepository {
         &self.inner.session_repo
