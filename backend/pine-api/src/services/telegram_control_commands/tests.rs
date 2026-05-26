@@ -156,6 +156,21 @@ fn renders_write_confirmation_with_confirm_command() {
 }
 
 #[test]
+fn voice_origin_cannot_execute_confirmation_tokens() {
+    assert!(TelegramCommandOrigin::Text.allows_confirmation_execution());
+    assert!(TelegramCommandOrigin::Callback.allows_confirmation_execution());
+    assert!(!TelegramCommandOrigin::Voice.allows_confirmation_execution());
+
+    let blocked = render_confirmation_origin_blocked(TelegramCommandOrigin::Voice);
+
+    assert_eq!(blocked.command, "confirm");
+    assert_eq!(blocked.status, "confirmation_blocked");
+    assert_eq!(blocked.params["origin"], "voice");
+    assert!(blocked.ops.is_none());
+    assert!(blocked.reply_text.contains("Confirmation was not executed"));
+}
+
+#[test]
 fn ai_request_ids_use_safe_capability_segments() {
     assert_eq!(
         request_key_part("delivery.latest_events"),

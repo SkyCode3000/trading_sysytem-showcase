@@ -28,7 +28,7 @@ use renderers::{
     telegram_help_commands, telegram_session_params,
 };
 pub use types::TelegramControlCommandPreview;
-pub(crate) use types::TelegramParsedCommand;
+pub(crate) use types::{TelegramCommandOrigin, TelegramParsedCommand};
 
 pub(crate) async fn execute_telegram_command(
     state: &AppState,
@@ -36,6 +36,27 @@ pub(crate) async fn execute_telegram_command(
     update_id: i64,
     chat_id: &str,
     message: &TelegramControlMessage,
+    command: TelegramParsedCommand,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    execute_telegram_command_from_origin(
+        state,
+        user_id,
+        update_id,
+        chat_id,
+        message,
+        TelegramCommandOrigin::Text,
+        command,
+    )
+    .await
+}
+
+pub(crate) async fn execute_telegram_command_from_origin(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message: &TelegramControlMessage,
+    origin: TelegramCommandOrigin,
     command: TelegramParsedCommand,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     match command {
@@ -177,6 +198,9 @@ pub(crate) async fn execute_telegram_command(
             .await
         }
         TelegramParsedCommand::Confirm { token } => {
+            if !origin.allows_confirmation_execution() {
+                return Ok(render_confirmation_origin_blocked(origin));
+            }
             execute_confirmation_token(state, user_id, &token).await
         }
         TelegramParsedCommand::Unsupported { command } => Ok(render_static_command(
@@ -534,6 +558,22 @@ fn render_static_command(
         buttons: Vec::new(),
         ops: None,
     }
+}
+
+fn render_confirmation_origin_blocked(
+    origin: TelegramCommandOrigin,
+) -> TelegramControlCommandPreview {
+    render_static_command(
+        "confirm",
+        "confirmation_blocked",
+        None,
+        json!({
+            "origin": origin.as_str(),
+            "reason": "typed_or_callback_confirmation_required"
+        }),
+        "Confirmation was not executed. For safety, confirmations must use the Confirm button or a typed /confirm command."
+            .to_string(),
+    )
 }
 
 #[cfg(test)]

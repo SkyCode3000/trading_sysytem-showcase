@@ -4,15 +4,15 @@ use uuid::Uuid;
 use crate::error::ApiError;
 use crate::services::ai::intent::{AiContextScope, AiIntentMode, AiIntentResult, AiSurface};
 use crate::services::control_input::{
-    ai_intent_reply_text, control_next_step, resolve_control_input, resolve_speech_command_input,
+    ai_intent_reply_text, resolve_control_input, resolve_speech_command_input,
     ControlInputDecision, ControlInputRequest, SpeechCommandInput,
 };
 use crate::services::speech_transcription::{
     transcribe_audio, SpeechAudioSource, SpeechTranscriptionInput,
 };
 use crate::services::telegram_control_commands::{
-    execute_ai_intent_command, execute_telegram_command, parse_telegram_callback,
-    parse_telegram_command, TelegramControlCommandPreview,
+    execute_ai_intent_command, execute_telegram_command_from_origin, parse_telegram_callback,
+    parse_telegram_command, TelegramCommandOrigin, TelegramControlCommandPreview,
 };
 use crate::state::AppState;
 
@@ -48,9 +48,16 @@ pub async fn preview_inbound_update(
         if let (Some(data), Some(message)) = (data.as_deref(), callback.message.as_ref()) {
             if let Some(command) = parse_telegram_callback(data) {
                 let chat_id = normalize_chat_id(&message.chat.id);
-                let command =
-                    execute_telegram_command(state, user_id, update_id, &chat_id, message, command)
-                        .await?;
+                let command = execute_telegram_command_from_origin(
+                    state,
+                    user_id,
+                    update_id,
+                    &chat_id,
+                    message,
+                    TelegramCommandOrigin::Callback,
+                    command,
+                )
+                .await?;
                 let reply_text = command.reply_text.clone();
                 return Ok(TelegramControlInboundPreviewResponse {
                     update_id,
@@ -295,9 +302,16 @@ async fn resolve_text_decision(
 ) -> Result<TelegramControlInboundPreviewResponse, ApiError> {
     match decision {
         ControlInputDecision::Command { text, command } => {
-            let command =
-                execute_telegram_command(state, user_id, update_id, chat_id, message, command)
-                    .await?;
+            let command = execute_telegram_command_from_origin(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message,
+                TelegramCommandOrigin::Text,
+                command,
+            )
+            .await?;
             let reply_text = command.reply_text.clone();
             Ok(TelegramControlInboundPreviewResponse {
                 update_id,
@@ -343,13 +357,20 @@ async fn resolve_voice_decision(
         crate::services::telegram_control_commands::TelegramParsedCommand,
     >,
 ) -> Result<TelegramControlInboundPreviewResponse, ApiError> {
-    let next_step = control_next_step(&decision);
     match decision {
         ControlInputDecision::Command { text, command } => {
-            let command =
-                execute_telegram_command(state, user_id, update_id, chat_id, message, command)
-                    .await?;
+            let command = execute_telegram_command_from_origin(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message,
+                TelegramCommandOrigin::Voice,
+                command,
+            )
+            .await?;
             let reply_text = command.reply_text.clone();
+            let next_step = voice_next_step_for_command(&command, "command");
             Ok(TelegramControlInboundPreviewResponse {
                 update_id,
                 chat_id: Some(chat_id.to_string()),
@@ -372,6 +393,10 @@ async fn resolve_voice_decision(
             let ai = preview_ai_gateway_request(state, user_id, request).await?;
             let (reply_text, command) =
                 resolve_ai_reply(state, user_id, update_id, message.message_id, &ai.intent).await?;
+            let next_step = command
+                .as_ref()
+                .map(|command| voice_next_step_for_command(command, "ai_preview"))
+                .unwrap_or("ai_preview");
             Ok(TelegramControlInboundPreviewResponse {
                 update_id,
                 chat_id: Some(chat_id.to_string()),
@@ -472,6 +497,17 @@ fn voice_preview(
         transcription: Some(transcript),
         error: None,
         next_step,
+    }
+}
+
+fn voice_next_step_for_command(
+    command: &TelegramControlCommandPreview,
+    default_step: &'static str,
+) -> &'static str {
+    match command.status.as_str() {
+        "confirmation_required" => "confirmation_required",
+        "confirmation_blocked" => "confirmation_blocked",
+        _ => default_step,
     }
 }
 

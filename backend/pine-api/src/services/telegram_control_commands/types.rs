@@ -16,6 +16,27 @@ pub struct TelegramControlCommandPreview {
     pub ops: Option<OpsExecuteResponse>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TelegramCommandOrigin {
+    Text,
+    Callback,
+    Voice,
+}
+
+impl TelegramCommandOrigin {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Callback => "callback",
+            Self::Voice => "voice",
+        }
+    }
+
+    pub(crate) fn allows_confirmation_execution(self) -> bool {
+        matches!(self, Self::Text | Self::Callback)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TelegramParsedCommand {
     Help,
