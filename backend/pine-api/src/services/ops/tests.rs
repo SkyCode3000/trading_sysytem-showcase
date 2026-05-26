@@ -1,0 +1,137 @@
+use chrono::{Duration, Utc};
+use serde_json::{json, Value};
+use std::collections::HashSet;
+use uuid::Uuid;
+
+use crate::ops::capability_catalog;
+use crate::repositories::ops_confirmation_repo::OpsConfirmationRecord;
+use crate::repositories::ops_execution_repo::OpsExecutionRecord;
+
+use super::confirmation::{confirmation_response, response_from_existing_execution};
+use super::registry::EXECUTORS;
+
+#[test]
+fn implemented_capabilities_have_registered_executors() {
+    let executor_ids = EXECUTORS
+        .iter()
+        .map(|executor| executor.capability_id)
+        .collect::<HashSet<_>>();
+
+    for capability in capability_catalog()
+        .into_iter()
+        .filter(|capability| capability.implemented)
+    {
+        assert!(
+            executor_ids.contains(capability.id),
+            "implemented ops capability has no executor: {}",
+            capability.id
+        );
+    }
+}
+
+#[test]
+fn registered_executors_have_capabilities() {
+    let capability_ids = capability_catalog()
+        .into_iter()
+        .map(|capability| capability.id)
+        .collect::<HashSet<_>>();
+
+    for executor in EXECUTORS {
+        assert!(
+            capability_ids.contains(executor.capability_id),
+            "ops executor has no catalog capability: {}",
+            executor.capability_id
+        );
+    }
+}
+
+#[test]
+fn existing_success_reuses_full_result() {
+    let capability = capability_catalog()
+        .into_iter()
+        .find(|capability| capability.id == "bot.list")
+        .expect("bot.list capability");
+    let response = response_from_existing_execution(
+        &capability,
+        "api",
+        execution_record("succeeded", Some(json!({"bots": [{"id": "bot-1"}]})), None),
+    )
+    .expect("existing succeeded execution should be reusable");
+
+    assert_eq!(response.execution_id, Uuid::nil().to_string());
+    assert_eq!(response.capability_id, "bot.list");
+    assert_eq!(response.status, "succeeded");
+    assert_eq!(response.result, json!({"bots": [{"id": "bot-1"}]}));
+}
+
+#[test]
+fn confirmation_response_exposes_token_without_executing() {
+    let capability = capability_catalog()
+        .into_iter()
+        .find(|capability| capability.id == "bot.start")
+        .expect("bot.start capability");
+    let expires_at = Utc::now() + Duration::minutes(10);
+    let response = confirmation_response(
+        &capability,
+        "telegram",
+        confirmation_record("bot.start", "telegram", expires_at),
+    )
+    .expect("confirmation response");
+
+    assert_eq!(response.status, "confirmation_required");
+    assert_eq!(response.capability_id, "bot.start");
+    assert_eq!(response.result["confirmation_token"], "token-1");
+    assert_eq!(response.result["request_id"], "request-1");
+    assert_eq!(response.result["surface"], "telegram");
+    assert_eq!(
+        response.result["expires_at"],
+        json!(expires_at.timestamp_millis())
+    );
+}
+
+fn execution_record(
+    status: &str,
+    result: Option<Value>,
+    error_message: Option<String>,
+) -> OpsExecutionRecord {
+    let now = Utc::now();
+    OpsExecutionRecord {
+        id: Uuid::nil(),
+        user_id: Uuid::nil(),
+        capability_id: "bot.list".to_string(),
+        capability_kind: "query".to_string(),
+        surface: "api".to_string(),
+        risk_level: "read_only".to_string(),
+        request_id: Some("request-1".to_string()),
+        status: status.to_string(),
+        params_preview: json!({}),
+        result,
+        result_preview: Some(json!({"preview": true})),
+        error_message,
+        created_at: now,
+        updated_at: now,
+        finished_at: Some(now),
+    }
+}
+
+fn confirmation_record(
+    capability_id: &str,
+    surface: &str,
+    expires_at: chrono::DateTime<Utc>,
+) -> OpsConfirmationRecord {
+    let now = Utc::now();
+    OpsConfirmationRecord {
+        id: Uuid::nil(),
+        user_id: Uuid::nil(),
+        capability_id: capability_id.to_string(),
+        surface: surface.to_string(),
+        request_id: "request-1".to_string(),
+        token: "token-1".to_string(),
+        params_preview: json!({}),
+        status: "pending".to_string(),
+        expires_at,
+        consumed_at: None,
+        created_at: now,
+        updated_at: now,
+    }
+}

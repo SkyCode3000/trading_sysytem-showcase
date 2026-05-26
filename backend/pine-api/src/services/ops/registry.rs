@@ -1,0 +1,241 @@
+use serde_json::Value;
+use std::{future::Future, pin::Pin};
+use uuid::Uuid;
+
+use crate::error::ApiError;
+use crate::state::AppState;
+
+use super::executors::{
+    execute_bot_list, execute_bot_status, execute_delivery_latest_events, execute_ops_job_status,
+    execute_ops_jobs, execute_scan_status, execute_strategy_control_command, execute_strategy_list,
+    execute_strategy_status, execute_telegram_help, execute_telegram_session,
+    execute_workspace_stats,
+};
+
+pub(super) type OpsExecutorFuture<'a> =
+    Pin<Box<dyn Future<Output = Result<Value, ApiError>> + Send + 'a>>;
+pub(super) type OpsExecutorFn = for<'a> fn(&'a AppState, Uuid, &'a Value) -> OpsExecutorFuture<'a>;
+
+#[derive(Clone, Copy)]
+pub(super) struct OpsExecutor {
+    pub(super) capability_id: &'static str,
+    pub(super) execute: OpsExecutorFn,
+}
+
+pub(super) const EXECUTORS: &[OpsExecutor] = &[
+    OpsExecutor {
+        capability_id: "strategy.compile",
+        execute: strategy_compile_executor,
+    },
+    OpsExecutor {
+        capability_id: "strategy.status",
+        execute: strategy_status_executor,
+    },
+    OpsExecutor {
+        capability_id: "strategy.list",
+        execute: strategy_list_executor,
+    },
+    OpsExecutor {
+        capability_id: "scan.status",
+        execute: scan_status_executor,
+    },
+    OpsExecutor {
+        capability_id: "workspace.stats",
+        execute: workspace_stats_executor,
+    },
+    OpsExecutor {
+        capability_id: "ops.jobs",
+        execute: ops_jobs_executor,
+    },
+    OpsExecutor {
+        capability_id: "ops.job_status",
+        execute: ops_job_status_executor,
+    },
+    OpsExecutor {
+        capability_id: "telegram.help",
+        execute: telegram_help_executor,
+    },
+    OpsExecutor {
+        capability_id: "telegram.session",
+        execute: telegram_session_executor,
+    },
+    OpsExecutor {
+        capability_id: "optimizer.run",
+        execute: optimizer_run_executor,
+    },
+    OpsExecutor {
+        capability_id: "optimizer.verify_exact",
+        execute: optimizer_verify_exact_executor,
+    },
+    OpsExecutor {
+        capability_id: "bot.list",
+        execute: bot_list_executor,
+    },
+    OpsExecutor {
+        capability_id: "bot.status",
+        execute: bot_status_executor,
+    },
+    OpsExecutor {
+        capability_id: "bot.start",
+        execute: bot_start_executor,
+    },
+    OpsExecutor {
+        capability_id: "bot.stop",
+        execute: bot_stop_executor,
+    },
+    OpsExecutor {
+        capability_id: "delivery.latest_events",
+        execute: delivery_latest_events_executor,
+    },
+];
+
+fn strategy_compile_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_control_command(
+        state, user_id, params, "compile",
+    ))
+}
+
+pub(super) fn executor_for(capability_id: &str) -> Option<OpsExecutor> {
+    EXECUTORS
+        .iter()
+        .copied()
+        .find(|executor| executor.capability_id == capability_id)
+}
+
+fn strategy_status_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_status(state, user_id, params))
+}
+
+fn strategy_list_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_list(state, user_id, params))
+}
+
+fn scan_status_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_scan_status(state, user_id, params))
+}
+
+fn workspace_stats_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_workspace_stats(state, user_id, params))
+}
+
+fn ops_jobs_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_ops_jobs(state, user_id, params))
+}
+
+fn ops_job_status_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_ops_job_status(state, user_id, params))
+}
+
+fn telegram_help_executor<'a>(
+    _state: &'a AppState,
+    _user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(async move { execute_telegram_help(params) })
+}
+
+fn telegram_session_executor<'a>(
+    _state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(async move { execute_telegram_session(user_id, params) })
+}
+
+fn optimizer_run_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_control_command(
+        state, user_id, params, "optimize",
+    ))
+}
+
+fn optimizer_verify_exact_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_control_command(
+        state,
+        user_id,
+        params,
+        "verify_exact",
+    ))
+}
+
+fn bot_list_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_bot_list(state, user_id, params))
+}
+
+fn bot_status_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_bot_status(state, user_id, params))
+}
+
+fn bot_start_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_control_command(
+        state,
+        user_id,
+        params,
+        "start_bot",
+    ))
+}
+
+fn bot_stop_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_control_command(
+        state, user_id, params, "stop_bot",
+    ))
+}
+
+fn delivery_latest_events_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_delivery_latest_events(state, user_id, params))
+}
