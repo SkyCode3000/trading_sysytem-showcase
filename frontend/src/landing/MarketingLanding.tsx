@@ -48,6 +48,7 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
     painPoints,
     plans,
     pricingBenchmarks,
+    productEvidenceRows,
     productPillars,
     proofPoints,
     reportSamples,
@@ -140,19 +141,20 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
 
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <a
-                href="#private-demo"
+                href="#workflow"
                 className="marketing-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition"
               >
-                {t('landing.cta.privateDemo')}
+                {t('landing.cta.validationFlow')}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </a>
-              <a
-                href="#workflow"
+              <button
+                type="button"
+                onClick={handleAuthAction}
                 className="marketing-secondary-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition"
               >
-                {t('landing.cta.validationFlow')}
-                <BarChart3 className="h-4 w-4" aria-hidden="true" />
-              </a>
+                {t('landing.cta.openWorkspace')}
+                <LockKeyhole className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
 
             <div className="mt-10 hidden max-w-2xl grid-cols-1 gap-3 sm:grid sm:grid-cols-3">
@@ -278,7 +280,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             ) : null}
           </div>
 
-          <ValidationPreview preview={validationPreview} />
+          <div className="product-visual-stack">
+            <ValidationPreview preview={validationPreview} />
+            <ProductEvidencePanel rows={productEvidenceRows} />
+          </div>
         </div>
       </section>
 
@@ -450,7 +455,7 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
               </p>
             </div>
             <a
-              href="#private-demo"
+              href="#start"
               className="marketing-secondary-cta inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition"
             >
               {t('landing.plans.cta')}
@@ -490,10 +495,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         </div>
       </section>
 
-      <section id="private-demo" className="marketing-section demo-band py-24">
+      <section id="start" className="marketing-section demo-band py-24">
         <div className="mx-auto grid w-full max-w-7xl items-start gap-12 px-5 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
           <div>
-            <SectionLabel>{t('landing.section.privateDemo')}</SectionLabel>
+            <SectionLabel>{t('landing.section.start')}</SectionLabel>
             <h2 className="marketing-section-title mt-4 font-semibold text-white">
               {t('landing.demo.title')}
             </h2>
@@ -501,21 +506,21 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
               {t('landing.demo.copy')}
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <a
-                href="mailto:hello@stratix.dev?subject=Stratix private demo request"
-                className="marketing-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition"
-              >
-                {t('landing.cta.privateDemo')}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </a>
               <button
                 type="button"
-                onClick={onOpenWorkspace}
-                className="marketing-secondary-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition"
+                onClick={handleAuthAction}
+                className="marketing-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition"
               >
-                {t('landing.nav.workspace')}
+                {t('landing.cta.openWorkspace')}
                 <LockKeyhole className="h-4 w-4" aria-hidden="true" />
               </button>
+              <a
+                href="#workflow"
+                className="marketing-secondary-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition"
+              >
+                {t('landing.cta.validationFlow')}
+                <BarChart3 className="h-4 w-4" aria-hidden="true" />
+              </a>
             </div>
             <div className="demo-flow-grid mt-10">
               {demoFlowSteps.map(([step, title, text]) => (
@@ -749,6 +754,44 @@ function ValidationPreview({ preview }: { preview: ValidationPreviewContent }) {
           <div key={label} className="rounded-lg border border-white/10 bg-white/5 p-3">
             <div className="text-xl font-semibold text-white">{value}</div>
             <div className="mt-1 text-xs text-white/48">{label}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ProductEvidencePanel({ rows }: { rows: string[][] }) {
+  const { t } = useI18n()
+
+  return (
+    <div className="product-evidence-panel">
+      <div className="border-b border-white/10 pb-4">
+        <div className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-100">
+          {t('landing.product.evidence.kicker')}
+        </div>
+        <h3 className="mt-3 text-xl font-semibold leading-tight text-white">
+          {t('landing.product.evidence.title')}
+        </h3>
+        <p className="mt-2 text-sm leading-6 text-white/56">
+          {t('landing.product.evidence.copy')}
+        </p>
+      </div>
+
+      <div className="product-evidence-list">
+        {rows.map(([label, title, text], index) => (
+          <div key={label} className="product-evidence-row">
+            <div className="product-evidence-marker" aria-hidden="true">
+              <span>{String(index + 1).padStart(2, '0')}</span>
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center justify-between gap-3">
+                <span className="product-evidence-label">{label}</span>
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-200" aria-hidden="true" />
+              </div>
+              <h4 className="mt-1 text-sm font-semibold text-white">{title}</h4>
+              <p className="mt-1 text-xs leading-5 text-white/50">{text}</p>
+            </div>
           </div>
         ))}
       </div>

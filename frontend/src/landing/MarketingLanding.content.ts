@@ -112,6 +112,33 @@ export const buildMarketingLandingContent = (t: Translate) => ({
       copy: t('landing.product.pillar.rescans.copy'),
     },
   ] satisfies IconCard[],
+  productEvidenceRows: [
+    [
+      t('landing.product.evidence.import.label'),
+      t('landing.product.evidence.import.title'),
+      t('landing.product.evidence.import.text'),
+    ],
+    [
+      t('landing.product.evidence.backtest.label'),
+      t('landing.product.evidence.backtest.title'),
+      t('landing.product.evidence.backtest.text'),
+    ],
+    [
+      t('landing.product.evidence.scan.label'),
+      t('landing.product.evidence.scan.title'),
+      t('landing.product.evidence.scan.text'),
+    ],
+    [
+      t('landing.product.evidence.verify.label'),
+      t('landing.product.evidence.verify.title'),
+      t('landing.product.evidence.verify.text'),
+    ],
+    [
+      t('landing.product.evidence.control.label'),
+      t('landing.product.evidence.control.title'),
+      t('landing.product.evidence.control.text'),
+    ],
+  ],
   architectureSteps: [
     {
       icon: Layers3,
