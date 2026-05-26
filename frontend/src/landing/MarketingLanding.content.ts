@@ -58,11 +58,6 @@ export const buildMarketingLandingContent = (t: Translate) => ({
     { label: t('landing.nav.reports'), href: '#reports' },
     { label: t('landing.nav.plans'), href: '#plans' },
   ],
-  proofPoints: [
-    { value: t('landing.proof.pine.value'), label: t('landing.proof.pine.label') },
-    { value: t('landing.proof.goNoGo.value'), label: t('landing.proof.goNoGo.label') },
-    { value: t('landing.proof.rescan.value'), label: t('landing.proof.rescan.label') },
-  ],
   demoProgress: [
     t('landing.hero.demoProgress.stableZone'),
     t('landing.hero.demoProgress.exactReplay'),

@@ -1524,12 +1524,6 @@ export const ru = {
   'landing.hero.demoProgress.stableZone': 'Устойчивая зона параметров',
   'landing.hero.demoProgress.exactReplay': 'Точная проверка',
   'landing.hero.demoProgress.guardrails': 'Защитные правила бота',
-  'landing.proof.pine.value': 'Pine-style',
-  'landing.proof.pine.label': 'импорт стратегии как первый шаг',
-  'landing.proof.goNoGo.value': 'Запуск / отказ',
-  'landing.proof.goNoGo.label': 'подтверждения для решения о запуске',
-  'landing.proof.rescan.value': 'Перескан + стоп',
-  'landing.proof.rescan.label': 'контур контроля дрейфа в работе',
   'landing.pain.oneSetting.title': 'Одна идеальная настройка не является доказательством',
   'landing.pain.oneSetting.copy':
     'Одна кривая капитала может скрывать узкий удачный набор параметров. Stratix смотрит на пространство вокруг него.',

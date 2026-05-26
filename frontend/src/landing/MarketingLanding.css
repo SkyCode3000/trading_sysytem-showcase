@@ -436,6 +436,11 @@
     linear-gradient(90deg, rgba(94, 230, 184, 0.12), transparent 58%, rgba(247, 201, 107, 0.06));
 }
 
+.mini-feature-wide {
+  align-items: flex-start;
+  padding: 18px;
+}
+
 .mini-feature-icon {
   display: flex;
   width: 40px;
@@ -447,6 +452,11 @@
   border-radius: 8px;
   background: rgba(94, 230, 184, 0.1);
   color: #c3f8e7;
+}
+
+.report-signal-list {
+  display: grid;
+  gap: 14px;
 }
 
 .marketing-section {

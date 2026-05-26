@@ -1522,12 +1522,6 @@ export const en = {
   'landing.hero.demoProgress.stableZone': 'Stable parameter zone',
   'landing.hero.demoProgress.exactReplay': 'Exact replay',
   'landing.hero.demoProgress.guardrails': 'Bot guardrails',
-  'landing.proof.pine.value': 'Pine-style',
-  'landing.proof.pine.label': 'strategy import first',
-  'landing.proof.goNoGo.value': 'Go / no-go',
-  'landing.proof.goNoGo.label': 'launch decision evidence',
-  'landing.proof.rescan.value': 'Rescan + stop',
-  'landing.proof.rescan.label': 'live drift control loop',
   'landing.pain.oneSetting.title': 'One perfect setting is not evidence',
   'landing.pain.oneSetting.copy':
     'A single equity curve can hide a narrow lucky parameter set. Stratix looks across the landscape around it.',

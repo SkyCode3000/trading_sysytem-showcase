@@ -50,7 +50,6 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
     pricingBenchmarks,
     productEvidenceRows,
     productPillars,
-    proofPoints,
     reportSamples,
     reportSignals,
     reportSourceRows,
@@ -139,32 +138,6 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
               {t('landing.hero.copy')}
             </p>
 
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <a
-                href="#workflow"
-                className="marketing-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition"
-              >
-                {t('landing.cta.validationFlow')}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </a>
-              <button
-                type="button"
-                onClick={handleAuthAction}
-                className="marketing-secondary-cta inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition"
-              >
-                {t('landing.cta.openWorkspace')}
-                <LockKeyhole className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="mt-10 hidden max-w-2xl grid-cols-1 gap-3 sm:grid sm:grid-cols-3">
-              {proofPoints.map((point) => (
-                <div key={point.label} className="border-l border-emerald-200/22 pl-4">
-                  <div className="text-base font-semibold text-white">{point.value}</div>
-                  <div className="mt-1 text-sm text-white/58">{point.label}</div>
-                </div>
-              ))}
-            </div>
           </div>
 
           <div className="marketing-hero-outcome hidden lg:block">
@@ -376,7 +349,7 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             ))}
           </div>
 
-          <div className="mt-12 grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
+          <div className="mt-12 grid gap-8 lg:grid-cols-[0.82fr_1.18fr] lg:items-center">
             <div>
               <SectionLabel>{t('landing.section.reports')}</SectionLabel>
               <h3 className="marketing-section-subtitle mt-4 font-semibold text-white">
@@ -390,9 +363,9 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
               </p>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="report-signal-list">
               {reportSignals.map((item) => (
-                <MiniFeature key={item.title} item={item} />
+                <MiniFeature key={item.title} item={item} variant="wide" />
               ))}
             </div>
           </div>
@@ -698,7 +671,13 @@ function FeatureCard({ item }: { item: IconCard }) {
   )
 }
 
-function MiniFeature({ item, variant = 'default' }: { item: IconCard; variant?: 'default' | 'compact' | 'highlight' }) {
+function MiniFeature({
+  item,
+  variant = 'default',
+}: {
+  item: IconCard
+  variant?: 'default' | 'compact' | 'highlight' | 'wide'
+}) {
   return (
     <div className={`mini-feature mini-feature-${variant}`}>
       <div className="mini-feature-icon">
