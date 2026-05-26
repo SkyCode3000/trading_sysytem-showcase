@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use pine_ir::{ErrorCode, ErrorMetadata};
 
+use crate::delivery::{DeliveryAuditContext, DeliveryPayload};
 use crate::error::ApiError;
 use crate::services::ai::gateway::{
     build_intent_messages, local_intent_fallback, parse_intent_result, validate_intent_result,
@@ -16,6 +17,9 @@ use crate::services::ai::{self as ai_service, OpenRouterChatCompletionRequest};
 use crate::services::speech_transcription::{
     transcribe_audio, SpeechAudioSource, SpeechTranscriptionError, SpeechTranscriptionInput,
     SpeechTranscriptionResult,
+};
+use crate::services::telegram_control_commands::{
+    execute_telegram_command, parse_telegram_command, TelegramControlCommandPreview,
 };
 use crate::state::AppState;
 use crate::{
@@ -124,6 +128,8 @@ pub struct TelegramControlInboundPreviewResponse {
     pub message_id: Option<i64>,
     pub kind: TelegramControlInboundKind,
     pub text: Option<String>,
+    pub reply_text: Option<String>,
+    pub command: Option<TelegramControlCommandPreview>,
     pub ai: Option<TelegramControlAiPreviewResponse>,
     pub voice: Option<TelegramControlVoicePreview>,
 }
@@ -243,6 +249,8 @@ pub async fn preview_inbound_update(
             message_id: callback.message.as_ref().map(|message| message.message_id),
             kind: TelegramControlInboundKind::Callback,
             text: callback.data,
+            reply_text: None,
+            command: None,
             ai: None,
             voice: None,
         });
@@ -254,6 +262,8 @@ pub async fn preview_inbound_update(
         message_id: None,
         kind: TelegramControlInboundKind::Ignored,
         text: None,
+        reply_text: None,
+        command: None,
         ai: None,
         voice: None,
     })
@@ -319,6 +329,15 @@ pub async fn handle_webhook_update(
         TelegramControlInboundPreviewRequest { update },
     )
     .await?;
+    deliver_webhook_reply(
+        state,
+        user_id,
+        &chat_id,
+        update_id,
+        &preview,
+        &profile.settings,
+    )
+    .await?;
 
     Ok(TelegramControlWebhookResponse {
         accepted: true,
@@ -345,6 +364,24 @@ async fn preview_inbound_message(
         .map(str::trim)
         .filter(|value| !value.is_empty())
     {
+        if let Some(command) = parse_telegram_command(text) {
+            let command =
+                execute_telegram_command(state, user_id, update_id, &chat_id, &message, command)
+                    .await?;
+            let reply_text = command.reply_text.clone();
+            return Ok(TelegramControlInboundPreviewResponse {
+                update_id,
+                chat_id: Some(chat_id),
+                message_id: Some(message.message_id),
+                kind: TelegramControlInboundKind::Text,
+                text: Some(text.to_string()),
+                reply_text: Some(reply_text),
+                command: Some(command),
+                ai: None,
+                voice: None,
+            });
+        }
+
         let ai = preview_ai(
             state,
             user_id,
@@ -373,12 +410,14 @@ async fn preview_inbound_message(
             message_id: Some(message.message_id),
             kind: TelegramControlInboundKind::Text,
             text: Some(text.to_string()),
+            reply_text: None,
+            command: None,
             ai: Some(ai),
             voice: None,
         });
     }
 
-    if let Some(voice) = message.voice {
+    if let Some(voice) = message.voice.as_ref() {
         let downloaded = state
             .notification_service()
             .download_telegram_file(
@@ -405,6 +444,31 @@ async fn preview_inbound_message(
         .await
         .map_err(map_speech_error)?;
         let ai_text = transcript.text.clone();
+        if let Some(command) = parse_telegram_command(&ai_text) {
+            let command =
+                execute_telegram_command(state, user_id, update_id, &chat_id, &message, command)
+                    .await?;
+            let reply_text = command.reply_text.clone();
+            return Ok(TelegramControlInboundPreviewResponse {
+                update_id,
+                chat_id: Some(chat_id),
+                message_id: Some(message.message_id),
+                kind: TelegramControlInboundKind::Voice,
+                text: Some(ai_text),
+                reply_text: Some(reply_text),
+                command: Some(command),
+                ai: None,
+                voice: Some(TelegramControlVoicePreview {
+                    file_id: voice.file_id.clone(),
+                    duration_seconds: voice.duration,
+                    mime_type: voice.mime_type.clone(),
+                    file_size: voice.file_size.or(downloaded.file_size),
+                    file_path: Some(downloaded.file_path),
+                    transcription: Some(transcript),
+                    next_step: "command",
+                }),
+            });
+        }
         let ai = preview_ai(
             state,
             user_id,
@@ -441,11 +505,13 @@ async fn preview_inbound_message(
             message_id: Some(message.message_id),
             kind: TelegramControlInboundKind::Voice,
             text: Some(ai_text),
+            reply_text: None,
+            command: None,
             ai: Some(ai),
             voice: Some(TelegramControlVoicePreview {
-                file_id: voice.file_id,
+                file_id: voice.file_id.clone(),
                 duration_seconds: voice.duration,
-                mime_type: voice.mime_type,
+                mime_type: voice.mime_type.clone(),
                 file_size: voice.file_size.or(downloaded.file_size),
                 file_path: Some(downloaded.file_path),
                 transcription: Some(transcript),
@@ -460,9 +526,61 @@ async fn preview_inbound_message(
         message_id: Some(message.message_id),
         kind: TelegramControlInboundKind::Ignored,
         text: None,
+        reply_text: None,
+        command: None,
         ai: None,
         voice: None,
     })
+}
+
+async fn deliver_webhook_reply(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    update_id: i64,
+    preview: &TelegramControlInboundPreviewResponse,
+    settings: &Value,
+) -> Result<(), ApiError> {
+    let Some(reply_text) = preview
+        .reply_text
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    else {
+        return Ok(());
+    };
+
+    let source_id = update_id.to_string();
+    let idempotency_key = format!(
+        "telegram-control-reply-{update_id}-{}",
+        preview.message_id.unwrap_or_default()
+    );
+    let delivery = state
+        .notification_service()
+        .send_telegram_payload_destination(
+            state.db().pool(),
+            settings,
+            user_id,
+            "chat",
+            chat_id,
+            DeliveryPayload::text(reply_text),
+            DeliveryAuditContext {
+                event_kind: "telegram_control_reply",
+                source_kind: Some("telegram_control"),
+                source_id: Some(&source_id),
+                correlation_id: Some(&source_id),
+                idempotency_key: Some(&idempotency_key),
+            },
+        )
+        .await
+        .map_err(ApiError::internal)?;
+    if delivery.is_sent() {
+        Ok(())
+    } else {
+        Err(ApiError::internal(delivery.error_message.unwrap_or_else(
+            || "Telegram control reply delivery failed.".to_string(),
+        )))
+    }
 }
 
 fn request_to_gateway(req: TelegramControlAiPreviewRequest) -> Result<AiGatewayRequest, ApiError> {
