@@ -5,6 +5,7 @@ use uuid::Uuid;
 use crate::delivery::DeliveryButton;
 use crate::error::ApiError;
 use crate::repositories::ops_confirmation_repo::OpsConfirmationRepository;
+use crate::services::ai::intent::{AiIntentMode, AiIntentResult};
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
 use crate::services::telegram_control::TelegramControlMessage;
 use crate::state::AppState;
@@ -144,6 +145,56 @@ pub(crate) async fn execute_telegram_command(
             format!("Unknown Telegram command '{command}'. Use /help for available commands."),
         )),
     }
+}
+
+pub(crate) async fn execute_ai_intent_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    intent: &AiIntentResult,
+) -> Result<Option<TelegramControlCommandPreview>, ApiError> {
+    if !matches!(intent.mode, AiIntentMode::Route | AiIntentMode::Draft) {
+        return Ok(None);
+    }
+    let Some(capability_id) = intent
+        .proposed_capability_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    else {
+        return Ok(None);
+    };
+
+    let params = intent.proposed_payload.clone().unwrap_or_else(|| json!({}));
+    let command = command_for_capability(capability_id);
+    let request_id = format!(
+        "telegram-ai-{update_id}-{message_id}-{}",
+        request_key_part(capability_id)
+    );
+    let ops = ops_service::execute(
+        state,
+        user_id,
+        OpsExecuteRequest {
+            capability_id: capability_id.to_string(),
+            surface: Some("telegram".to_string()),
+            request_id: Some(request_id),
+            confirmation_token: None,
+            params: params.clone(),
+        },
+    )
+    .await?;
+    let reply_text = render_capability_result(&ops, command, &params);
+    let buttons = confirmation_buttons(&ops);
+    Ok(Some(TelegramControlCommandPreview {
+        command: command.to_string(),
+        status: ops.status.clone(),
+        capability_id: Some(capability_id.to_string()),
+        params,
+        reply_text,
+        buttons,
+        ops: Some(ops),
+    }))
 }
 
 async fn execute_write_confirmation_command(
@@ -496,6 +547,22 @@ fn render_delivery_events_result(response: &OpsExecuteResponse) -> String {
     lines.join("\n")
 }
 
+fn render_capability_result(
+    response: &OpsExecuteResponse,
+    command: &str,
+    params: &Value,
+) -> String {
+    if response.status == "confirmation_required" {
+        return render_confirmation_required(response, command, params);
+    }
+    match response.capability_id.as_str() {
+        "bot.list" => render_bots_result(response),
+        "delivery.latest_events" => render_delivery_events_result(response),
+        "bot.start" | "bot.stop" => render_write_result(response, command),
+        _ => render_generic_result(response, command),
+    }
+}
+
 fn render_confirmation_required(
     response: &OpsExecuteResponse,
     command: &str,
@@ -511,6 +578,10 @@ fn render_confirmation_required(
     format!(
         "Confirmation required for {command} ({risk}).\nTarget: {target}\nNothing was changed yet.\nTo execute, send:\n/confirm {token}"
     )
+}
+
+fn render_generic_result(response: &OpsExecuteResponse, command: &str) -> String {
+    format!("{command}: {}", response.status)
 }
 
 fn confirmation_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
@@ -547,6 +618,13 @@ fn command_for_capability(capability_id: &str) -> &'static str {
 
 fn is_uuid(value: &str) -> bool {
     Uuid::parse_str(value.trim()).is_ok()
+}
+
+fn request_key_part(value: &str) -> String {
+    value
+        .chars()
+        .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
+        .collect()
 }
 
 fn str_value(value: Option<&Value>) -> Option<&str> {
@@ -647,6 +725,16 @@ mod tests {
                 .and_then(|button| button.callback_data.as_deref()),
             Some("ops_confirm:token-1")
         );
+    }
+
+    #[test]
+    fn ai_request_ids_use_safe_capability_segments() {
+        assert_eq!(
+            request_key_part("delivery.latest_events"),
+            "delivery-latest-events"
+        );
+        assert_eq!(command_for_capability("bot.start"), "bot_start");
+        assert_eq!(command_for_capability("bot.unknown"), "confirm");
     }
 
     #[test]

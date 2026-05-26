@@ -19,8 +19,8 @@ use crate::services::speech_transcription::{
     SpeechTranscriptionResult,
 };
 use crate::services::telegram_control_commands::{
-    execute_telegram_command, parse_telegram_callback, parse_telegram_command,
-    TelegramControlCommandPreview,
+    execute_ai_intent_command, execute_telegram_command, parse_telegram_callback,
+    parse_telegram_command, TelegramControlCommandPreview,
 };
 use crate::state::AppState;
 use crate::{
@@ -425,6 +425,8 @@ async fn preview_inbound_message(
             },
         )
         .await?;
+        let (reply_text, command) =
+            resolve_ai_reply(state, user_id, update_id, message.message_id, &ai.intent).await?;
 
         return Ok(TelegramControlInboundPreviewResponse {
             update_id,
@@ -432,8 +434,8 @@ async fn preview_inbound_message(
             message_id: Some(message.message_id),
             kind: TelegramControlInboundKind::Text,
             text: Some(text.to_string()),
-            reply_text: None,
-            command: None,
+            reply_text,
+            command,
             ai: Some(ai),
             voice: None,
         });
@@ -520,6 +522,8 @@ async fn preview_inbound_message(
             },
         )
         .await?;
+        let (reply_text, command) =
+            resolve_ai_reply(state, user_id, update_id, message.message_id, &ai.intent).await?;
 
         return Ok(TelegramControlInboundPreviewResponse {
             update_id,
@@ -527,8 +531,8 @@ async fn preview_inbound_message(
             message_id: Some(message.message_id),
             kind: TelegramControlInboundKind::Voice,
             text: Some(ai_text),
-            reply_text: None,
-            command: None,
+            reply_text,
+            command,
             ai: Some(ai),
             voice: Some(TelegramControlVoicePreview {
                 file_id: voice.file_id.clone(),
@@ -553,6 +557,38 @@ async fn preview_inbound_message(
         ai: None,
         voice: None,
     })
+}
+
+async fn resolve_ai_reply(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    intent: &AiIntentResult,
+) -> Result<(Option<String>, Option<TelegramControlCommandPreview>), ApiError> {
+    if let Some(command) =
+        execute_ai_intent_command(state, user_id, update_id, message_id, intent).await?
+    {
+        let reply_text = command.reply_text.clone();
+        return Ok((Some(reply_text), Some(command)));
+    }
+    Ok((ai_intent_reply_text(intent), None))
+}
+
+fn ai_intent_reply_text(intent: &AiIntentResult) -> Option<String> {
+    intent
+        .answer
+        .as_deref()
+        .or_else(|| {
+            matches!(
+                intent.mode,
+                AiIntentMode::Clarify | AiIntentMode::Refuse | AiIntentMode::Answer
+            )
+            .then_some(intent.redacted_preview.as_str())
+        })
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
 }
 
 async fn deliver_webhook_reply(
@@ -850,6 +886,21 @@ mod tests {
         assert_eq!(request.mode, AiIntentMode::Route);
         assert_eq!(request.context_scope, AiContextScope::PublicSafe);
         assert_eq!(request.text, "покажи ботов");
+    }
+
+    #[test]
+    fn ai_intent_reply_text_uses_answer_or_clarification_preview() {
+        let answer = AiIntentResult::answer("  Ready.  ", vec![]);
+        assert_eq!(ai_intent_reply_text(&answer).as_deref(), Some("Ready."));
+
+        let clarify = AiIntentResult::clarify("Which bot?");
+        assert_eq!(
+            ai_intent_reply_text(&clarify).as_deref(),
+            Some("Which bot?")
+        );
+
+        let route = AiIntentResult::route("bot.list", json!({}), 0.9, false, "bots");
+        assert_eq!(ai_intent_reply_text(&route), None);
     }
 
     #[test]
