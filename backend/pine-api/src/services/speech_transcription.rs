@@ -62,6 +62,9 @@ pub struct SpeechTranscriptionHealth {
     pub temp_dir: String,
     pub temp_dir_ready: bool,
     pub ffmpeg_available: Option<bool>,
+    pub default_model_loaded: Option<bool>,
+    pub default_model_cached: Option<bool>,
+    pub preload_model: Option<bool>,
     pub ready: bool,
     pub message: String,
 }
@@ -110,6 +113,12 @@ struct SpeechSidecarHealthResponse {
     ffmpeg_available: Option<bool>,
     #[serde(default)]
     faster_whisper_available: Option<bool>,
+    #[serde(default)]
+    default_model_loaded: Option<bool>,
+    #[serde(default)]
+    default_model_cached: Option<bool>,
+    #[serde(default)]
+    preload_model: Option<bool>,
 }
 
 pub async fn transcribe_audio(
@@ -149,6 +158,9 @@ pub async fn check_transcription_health(
             temp_dir: config.temp_dir.to_string_lossy().to_string(),
             temp_dir_ready: temp_dir_ready(config),
             ffmpeg_available: None,
+            default_model_loaded: None,
+            default_model_cached: None,
+            preload_model: None,
             ready: false,
             message: "speech transcription is disabled".to_string(),
         };
@@ -168,6 +180,9 @@ pub async fn check_transcription_health(
             temp_dir: config.temp_dir.to_string_lossy().to_string(),
             temp_dir_ready: temp_dir_ready(config),
             ffmpeg_available: None,
+            default_model_loaded: Some(true),
+            default_model_cached: Some(true),
+            preload_model: None,
             ready: true,
             message: "mock speech transcription is ready".to_string(),
         },
@@ -186,6 +201,9 @@ pub async fn check_transcription_health(
                 temp_dir: config.temp_dir.to_string_lossy().to_string(),
                 temp_dir_ready: temp_dir_ready(config),
                 ffmpeg_available: Some(ffmpeg_available()),
+                default_model_loaded: None,
+                default_model_cached: None,
+                preload_model: None,
                 ready: false,
                 message: "speech transcription provider is not implemented".to_string(),
             }
@@ -329,6 +347,15 @@ async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTrans
                 temp_dir: config.temp_dir.to_string_lossy().to_string(),
                 temp_dir_ready: temp_dir_ready(config),
                 ffmpeg_available: sidecar_ffmpeg,
+                default_model_loaded: sidecar_health
+                    .as_ref()
+                    .and_then(|health| health.default_model_loaded),
+                default_model_cached: sidecar_health
+                    .as_ref()
+                    .and_then(|health| health.default_model_cached),
+                preload_model: sidecar_health
+                    .as_ref()
+                    .and_then(|health| health.preload_model),
                 ready: sidecar_ready && faster_whisper_ready,
                 message: if sidecar_ready && faster_whisper_ready {
                     "local faster-whisper sidecar is ready".to_string()
@@ -350,6 +377,9 @@ async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTrans
             temp_dir: config.temp_dir.to_string_lossy().to_string(),
             temp_dir_ready: temp_dir_ready(config),
             ffmpeg_available: Some(ffmpeg_available()),
+            default_model_loaded: None,
+            default_model_cached: None,
+            preload_model: None,
             ready: false,
             message: format!("sidecar health check returned {}", response.status()),
         },
@@ -366,6 +396,9 @@ async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTrans
             temp_dir: config.temp_dir.to_string_lossy().to_string(),
             temp_dir_ready: temp_dir_ready(config),
             ffmpeg_available: Some(ffmpeg_available()),
+            default_model_loaded: None,
+            default_model_cached: None,
+            preload_model: None,
             ready: false,
             message: format!("sidecar health check failed: {error}"),
         },

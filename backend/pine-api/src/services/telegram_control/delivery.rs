@@ -80,3 +80,41 @@ pub(super) async fn send_voice_processing_action(
         );
     }
 }
+
+pub(super) async fn send_voice_model_download_notice(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    update_id: i64,
+    settings: &Value,
+    model: &str,
+) {
+    let message = format!(
+        "Готовлю распознавание голосового сообщения.\n\nМодель `{model}` ещё не найдена в локальном кеше, поэтому сейчас начнётся первая загрузка. Это одноразовая процедура: первый запуск может занять несколько минут, дальше ответы будут быстрее."
+    );
+    let source_id = update_id.to_string();
+    let idempotency_key = format!("telegram-control-voice-model-download-{update_id}");
+    let result = state
+        .notification_service()
+        .send_telegram_payload_destination(
+            state.db().pool(),
+            settings,
+            user_id,
+            "chat",
+            chat_id,
+            DeliveryPayload::text(&message),
+            DeliveryAuditContext {
+                event_kind: "telegram_control_voice_model_download_notice",
+                source_kind: Some("telegram_control"),
+                source_id: Some(&source_id),
+                correlation_id: Some(&source_id),
+                idempotency_key: Some(&idempotency_key),
+            },
+        )
+        .await;
+    if let Err(error) = result {
+        tracing::warn!(
+            "Failed to send Telegram voice model download notice for chat {chat_id}: {error}"
+        );
+    }
+}

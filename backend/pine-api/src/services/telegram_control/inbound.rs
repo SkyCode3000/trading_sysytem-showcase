@@ -19,8 +19,8 @@ use crate::services::control_input::{
 };
 use crate::services::integration_events::telegram_update_to_inbound_event;
 use crate::services::speech_transcription::{
-    transcribe_audio, transcription_audit_preview, SpeechAudioSource, SpeechTranscriptionInput,
-    SpeechTranscriptionResult,
+    check_transcription_health, transcribe_audio, transcription_audit_preview, SpeechAudioSource,
+    SpeechTranscriptionInput, SpeechTranscriptionResult,
 };
 use crate::services::telegram_control_commands::{
     execute_ai_intent_command, execute_telegram_command_from_origin, parse_telegram_callback,
@@ -32,7 +32,9 @@ use super::ai_preview::preview_ai_gateway_request;
 use super::auth::{
     load_user_settings, telegram_control_allowed_for_profile, validate_webhook_secret,
 };
-use super::delivery::{deliver_webhook_reply, send_voice_processing_action};
+use super::delivery::{
+    deliver_webhook_reply, send_voice_model_download_notice, send_voice_processing_action,
+};
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
 use super::settings::{ai_mode_allowed, parse_telegram_control_settings, TelegramControlSettings};
 use super::types::{
@@ -563,6 +565,8 @@ async fn preview_inbound_message(
             .download_telegram_file(&user_settings, None, &voice.file_id)
             .await
             .map_err(map_telegram_download_error)?;
+        maybe_send_voice_model_download_notice(state, user_id, update_id, &chat_id, &user_settings)
+            .await;
         let permit = match state.speech_transcription_semaphore().try_acquire_owned() {
             Ok(permit) => permit,
             Err(_) => {
@@ -665,6 +669,27 @@ async fn preview_inbound_message(
         ai: None,
         voice: None,
     })
+}
+
+async fn maybe_send_voice_model_download_notice(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    settings: &Value,
+) {
+    let config = state.speech_config();
+    if !config.enabled {
+        return;
+    }
+
+    let health = check_transcription_health(config).await;
+    if !health.ready || health.default_model_cached != Some(false) {
+        return;
+    }
+
+    send_voice_model_download_notice(state, user_id, chat_id, update_id, settings, &config.model)
+        .await;
 }
 
 fn synthetic_voice_result(
