@@ -34,6 +34,16 @@ pub(crate) enum TelegramParsedCommand {
     BotStatus {
         bot_id: Option<String>,
     },
+    ScanStatus {
+        script_id: Option<String>,
+    },
+    Stats,
+    Jobs {
+        limit: i64,
+    },
+    JobStatus {
+        job_id: Option<String>,
+    },
     DeliveryEvents {
         limit: i64,
     },
@@ -67,13 +77,18 @@ pub(crate) async fn execute_telegram_command(
     command: TelegramParsedCommand,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     match command {
-        TelegramParsedCommand::Help => Ok(render_static_command(
-            "help",
-            "rendered",
-            None,
-            json!({}),
-            telegram_help_text(),
-        )),
+        TelegramParsedCommand::Help => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "help",
+                "telegram.help",
+                json!({ "commands": telegram_help_commands() }),
+                command_request_id(update_id, message.message_id, "help"),
+                render_telegram_help_result,
+            )
+            .await
+        }
         TelegramParsedCommand::Start => Ok(render_static_command(
             "start",
             "rendered",
@@ -81,19 +96,18 @@ pub(crate) async fn execute_telegram_command(
             json!({}),
             "Telegram Control is connected. Use /help to see available commands.".to_string(),
         )),
-        TelegramParsedCommand::WhoAmI => Ok(render_static_command(
-            "whoami",
-            "rendered",
-            None,
-            json!({
-                "chat_id": chat_id,
-                "chat_type": message.chat.kind,
-                "telegram_user_id": message.from.as_ref().map(|user| user.id),
-                "telegram_username": message.from.as_ref().and_then(|user| user.username.clone()),
-                "stratix_user_id": user_id,
-            }),
-            render_whoami(user_id, chat_id, message),
-        )),
+        TelegramParsedCommand::WhoAmI => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "whoami",
+                "telegram.session",
+                telegram_session_params(user_id, chat_id, message),
+                command_request_id(update_id, message.message_id, "whoami"),
+                render_telegram_session_result,
+            )
+            .await
+        }
         TelegramParsedCommand::ClearContext => Ok(render_static_command(
             "clear",
             "not_implemented",
@@ -116,6 +130,37 @@ pub(crate) async fn execute_telegram_command(
         }
         TelegramParsedCommand::BotStatus { bot_id } => {
             execute_bot_status_command(state, user_id, update_id, message.message_id, bot_id).await
+        }
+        TelegramParsedCommand::ScanStatus { script_id } => {
+            execute_scan_status_command(state, user_id, update_id, message.message_id, script_id)
+                .await
+        }
+        TelegramParsedCommand::Stats => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "stats",
+                "workspace.stats",
+                json!({}),
+                command_request_id(update_id, message.message_id, "stats"),
+                render_workspace_stats_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::Jobs { limit } => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "jobs",
+                "ops.jobs",
+                json!({ "limit": limit, "surface": "telegram" }),
+                command_request_id(update_id, message.message_id, "jobs"),
+                render_jobs_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::JobStatus { job_id } => {
+            execute_job_status_command(state, user_id, update_id, message.message_id, job_id).await
         }
         TelegramParsedCommand::DeliveryEvents { limit } => {
             execute_read_only_command(
@@ -355,6 +400,63 @@ async fn execute_bot_status_command(
     .await
 }
 
+async fn execute_scan_status_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    script_id: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(script_id) = script_id.filter(|value| is_uuid(value)) else {
+        return Ok(render_static_command(
+            "scan_status",
+            "missing_params",
+            Some("scan.status"),
+            json!({}),
+            "Command 'scan_status' needs a strategy script_id. Use: /scan_status <script_id>"
+                .to_string(),
+        ));
+    };
+    execute_read_only_command(
+        state,
+        user_id,
+        "scan_status",
+        "scan.status",
+        json!({ "script_id": script_id }),
+        command_request_id(update_id, message_id, "scan_status"),
+        render_scan_status_result,
+    )
+    .await
+}
+
+async fn execute_job_status_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    job_id: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(job_id) = job_id.filter(|value| is_uuid(value)) else {
+        return Ok(render_static_command(
+            "job",
+            "missing_params",
+            Some("ops.job_status"),
+            json!({}),
+            "Command 'job' needs a job_id. Use: /job <job_id>".to_string(),
+        ));
+    };
+    execute_read_only_command(
+        state,
+        user_id,
+        "job",
+        "ops.job_status",
+        json!({ "job_id": job_id }),
+        command_request_id(update_id, message_id, "job"),
+        render_job_status_result,
+    )
+    .await
+}
+
 async fn execute_confirmation_token(
     state: &AppState,
     user_id: Uuid,
@@ -519,6 +621,19 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "bot" if is_bot_status_args(&args) => Some(TelegramParsedCommand::BotStatus {
             bot_id: args.get(1).map(|value| value.to_string()),
         }),
+        "scan_status" => Some(TelegramParsedCommand::ScanStatus {
+            script_id: args.first().map(|value| value.to_string()),
+        }),
+        "scan" if is_scan_status_args(&args) => Some(TelegramParsedCommand::ScanStatus {
+            script_id: args.get(1).map(|value| value.to_string()),
+        }),
+        "stats" => Some(TelegramParsedCommand::Stats),
+        "jobs" => Some(TelegramParsedCommand::Jobs {
+            limit: parse_limit(args.first().copied(), 10, 25),
+        }),
+        "job" => Some(TelegramParsedCommand::JobStatus {
+            job_id: args.first().map(|value| value.to_string()),
+        }),
         "events" | "delivery" => Some(TelegramParsedCommand::DeliveryEvents {
             limit: parse_limit(args.first().copied(), 5, 25),
         }),
@@ -576,6 +691,11 @@ fn is_bot_status_args(args: &[&str]) -> bool {
         .is_some_and(|value| matches!(*value, "status" | "st"))
 }
 
+fn is_scan_status_args(args: &[&str]) -> bool {
+    args.first()
+        .is_some_and(|value| matches!(*value, "status" | "st"))
+}
+
 fn is_strategy_list_args(args: &[&str]) -> bool {
     args.first()
         .is_some_and(|value| matches!(*value, "list" | "ls"))
@@ -609,13 +729,21 @@ fn command_request_id(update_id: i64, message_id: i64, command: &str) -> String 
 }
 
 fn telegram_help_text() -> String {
-    [
+    telegram_help_commands().join("\n")
+}
+
+fn telegram_help_commands() -> Vec<&'static str> {
+    vec![
         "Telegram Control commands:",
         "/help - show commands",
         "/whoami - show linked chat and user",
         "/strategies [limit] [query] - list saved strategies",
         "/bots [limit] - list bots",
         "/bot_status <bot_id> - read one bot status",
+        "/scan_status <script_id> - read latest scan status",
+        "/stats - workspace operations summary",
+        "/jobs [limit] - recent Telegram Ops jobs",
+        "/job <job_id> - read one Ops job",
         "/events [limit] - latest Telegram delivery events",
         "/status <script_id> - read strategy control status",
         "/bot_start <script_id> [bot_id] - request bot start confirmation",
@@ -623,23 +751,55 @@ fn telegram_help_text() -> String {
         "/confirm <token> - execute a pending confirmed command",
         "/clear - clear conversation context when context storage is enabled",
     ]
-    .join("\n")
 }
 
-fn render_whoami(user_id: Uuid, chat_id: &str, message: &TelegramControlMessage) -> String {
-    let telegram_user = message
-        .from
-        .as_ref()
-        .map(|user| {
-            user.username
-                .as_ref()
-                .map(|username| format!("{} (@{username})", user.id))
-                .unwrap_or_else(|| user.id.to_string())
+fn telegram_session_params(
+    user_id: Uuid,
+    chat_id: &str,
+    message: &TelegramControlMessage,
+) -> Value {
+    json!({
+        "chat_id": chat_id,
+        "chat_type": message.chat.kind,
+        "telegram_user_id": message.from.as_ref().map(|user| user.id),
+        "telegram_username": message.from.as_ref().and_then(|user| user.username.clone()),
+        "stratix_user_id": user_id,
+    })
+}
+
+fn render_telegram_help_result(response: &OpsExecuteResponse) -> String {
+    let commands = response
+        .result
+        .get("commands")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    if commands.is_empty() {
+        return telegram_help_text();
+    }
+    commands
+        .iter()
+        .filter_map(Value::as_str)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn render_telegram_session_result(response: &OpsExecuteResponse) -> String {
+    let result = &response.result;
+    let user_id = str_value(result.get("stratix_user_id")).unwrap_or("-");
+    let chat_id = str_value(result.get("chat_id")).unwrap_or("-");
+    let chat_type = str_value(result.get("chat_type")).unwrap_or("-");
+    let telegram_user = result
+        .get("telegram_user_id")
+        .and_then(Value::as_i64)
+        .map(|id| {
+            str_value(result.get("telegram_username"))
+                .map(|username| format!("{id} (@{username})"))
+                .unwrap_or_else(|| id.to_string())
         })
-        .unwrap_or_else(|| "unknown".to_string());
+        .unwrap_or_else(|| "-".to_string());
     format!(
-        "Linked Stratix user: {user_id}\nTelegram chat: {chat_id}\nTelegram user: {telegram_user}\nChat type: {}",
-        message.chat.kind
+        "Telegram Control session\nStratix user: {user_id}\nTelegram user: {telegram_user}\nChat: {chat_id} ({chat_type})"
     )
 }
 
@@ -697,6 +857,150 @@ fn render_bot_status_result(response: &OpsExecuteResponse) -> String {
         }
     } else {
         lines.push("Latest run: none".to_string());
+    }
+    lines.join("\n")
+}
+
+fn render_scan_status_result(response: &OpsExecuteResponse) -> String {
+    let script = response.result.get("script");
+    let script_name = script
+        .and_then(|value| str_value(value.get("name")))
+        .unwrap_or("-");
+    let script_id = script
+        .and_then(|value| str_value(value.get("id")))
+        .map(short_text)
+        .unwrap_or_else(|| "-".to_string());
+    let mut lines = vec![format!("Scan status for {script_name} ({script_id})")];
+
+    if let Some(job) = response
+        .result
+        .get("certification_job")
+        .filter(|value| !value.is_null())
+    {
+        let status = str_value(job.get("status")).unwrap_or("unknown");
+        let stage = str_value(job.get("stage_label"))
+            .or_else(|| str_value(job.get("stage")))
+            .unwrap_or("-");
+        let progress = job
+            .get("progress")
+            .and_then(Value::as_f64)
+            .map(|value| format!("{:.0}%", value * 100.0))
+            .unwrap_or_else(|| "-".to_string());
+        lines.push(format!(
+            "Certification: {status}/{stage}, progress={progress}"
+        ));
+        if let Some(message) = str_value(job.get("message")) {
+            lines.push(format!("Message: {}", truncate_text(message, 140)));
+        }
+    } else {
+        lines.push("Certification: none".to_string());
+    }
+
+    if let Some(run) = response
+        .result
+        .get("latest_optimizer_run")
+        .filter(|value| !value.is_null())
+    {
+        let status = str_value(run.get("status")).unwrap_or("unknown");
+        let source = str_value(run.get("trigger_source")).unwrap_or("-");
+        let progress = run
+            .get("progress")
+            .and_then(Value::as_f64)
+            .map(|value| format!("{:.0}%", value * 100.0))
+            .unwrap_or_else(|| "-".to_string());
+        lines.push(format!(
+            "Optimizer: {status}, source={source}, progress={progress}"
+        ));
+        if let Some(error) = str_value(run.get("error")) {
+            lines.push(format!("Error: {}", truncate_text(error, 140)));
+        }
+    } else {
+        lines.push("Optimizer: no runs yet".to_string());
+    }
+
+    if let Some(health) = response
+        .result
+        .get("latest_health")
+        .filter(|value| !value.is_null())
+    {
+        let state = str_value(health.get("monitor_state")).unwrap_or("unknown");
+        let score = health
+            .get("health_score")
+            .and_then(Value::as_f64)
+            .map(format_score)
+            .unwrap_or_else(|| "-".to_string());
+        lines.push(format!("Health: {state}, score={score}"));
+    }
+    if let Some(passport) = response
+        .result
+        .get("passport")
+        .filter(|value| !value.is_null())
+    {
+        let readiness = str_value(passport.get("readiness_label"))
+            .or_else(|| str_value(passport.get("readiness_state")))
+            .unwrap_or("unknown");
+        let next = str_value(passport.get("next_action_label"))
+            .or_else(|| str_value(passport.get("next_action")))
+            .unwrap_or("-");
+        lines.push(format!("Passport: {readiness}, next={next}"));
+    }
+    lines.join("\n")
+}
+
+fn render_workspace_stats_result(response: &OpsExecuteResponse) -> String {
+    let value = &response.result;
+    let strategies = value.get("strategies").and_then(Value::as_i64).unwrap_or(0);
+    let bots_total = value.get("bots_total").and_then(Value::as_i64).unwrap_or(0);
+    let bots_running = value
+        .get("bots_running")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let recent_ops = value
+        .get("recent_ops_24h")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    format!(
+        "Workspace stats\nStrategies: {strategies}\nBots: {bots_running}/{bots_total} running\nOps 24h: {recent_ops}"
+    )
+}
+
+fn render_jobs_result(response: &OpsExecuteResponse) -> String {
+    let jobs = response
+        .result
+        .get("jobs")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    if jobs.is_empty() {
+        return "Ops jobs: none found.".to_string();
+    }
+    let mut lines = vec![format!("Ops jobs: {}", jobs.len())];
+    for job in jobs.iter().take(10) {
+        let id = short_value(job.get("id"));
+        let capability = str_value(job.get("capability_id")).unwrap_or("-");
+        let status = str_value(job.get("status")).unwrap_or("unknown");
+        lines.push(format!("{id}: {status} {capability}"));
+    }
+    lines.push("Use /job <job_id> for details.".to_string());
+    lines.join("\n")
+}
+
+fn render_job_status_result(response: &OpsExecuteResponse) -> String {
+    let Some(job) = response.result.get("job") else {
+        return "Ops job: not found.".to_string();
+    };
+    let id = short_value(job.get("id"));
+    let capability = str_value(job.get("capability_id")).unwrap_or("-");
+    let status = str_value(job.get("status")).unwrap_or("unknown");
+    let surface = str_value(job.get("surface")).unwrap_or("-");
+    let risk = str_value(job.get("risk_level")).unwrap_or("-");
+    let mut lines = vec![
+        format!("Ops job {id}: {status}"),
+        format!("Capability: {capability}"),
+        format!("Surface: {surface}, risk={risk}"),
+    ];
+    if let Some(error) = str_value(job.get("error_message")) {
+        lines.push(format!("Error: {}", truncate_text(error, 160)));
     }
     lines.join("\n")
 }
@@ -838,6 +1142,12 @@ fn render_capability_result(
     match response.capability_id.as_str() {
         "strategy.status" => render_strategy_status_result(response),
         "strategy.list" => render_strategy_list_result(response),
+        "scan.status" => render_scan_status_result(response),
+        "workspace.stats" => render_workspace_stats_result(response),
+        "ops.jobs" => render_jobs_result(response),
+        "ops.job_status" => render_job_status_result(response),
+        "telegram.help" => render_telegram_help_result(response),
+        "telegram.session" => render_telegram_session_result(response),
         "bot.status" => render_bot_status_result(response),
         "bot.list" => render_bots_result(response),
         "delivery.latest_events" => render_delivery_events_result(response),
@@ -895,6 +1205,10 @@ fn command_for_capability(capability_id: &str) -> &'static str {
     match capability_id {
         "strategy.status" => "status",
         "strategy.list" => "strategies",
+        "scan.status" => "scan_status",
+        "workspace.stats" => "stats",
+        "ops.jobs" => "jobs",
+        "ops.job_status" => "job",
         "bot.status" => "bot_status",
         "bot.start" => "bot_start",
         "bot.stop" => "bot_stop",
@@ -989,6 +1303,26 @@ mod tests {
             parse_telegram_command("/bot status 12345678-1234-1234-1234-123456789abc"),
             Some(TelegramParsedCommand::BotStatus {
                 bot_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+            })
+        );
+        assert_eq!(
+            parse_telegram_command("/scan status 12345678-1234-1234-1234-123456789abc"),
+            Some(TelegramParsedCommand::ScanStatus {
+                script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+            })
+        );
+        assert_eq!(
+            parse_telegram_command("/stats"),
+            Some(TelegramParsedCommand::Stats)
+        );
+        assert_eq!(
+            parse_telegram_command("/jobs 4"),
+            Some(TelegramParsedCommand::Jobs { limit: 4 })
+        );
+        assert_eq!(
+            parse_telegram_command("/job 12345678-1234-1234-1234-123456789abc"),
+            Some(TelegramParsedCommand::JobStatus {
+                job_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
             })
         );
         assert_eq!(
@@ -1102,6 +1436,10 @@ mod tests {
         assert_eq!(command_for_capability("bot.start"), "bot_start");
         assert_eq!(command_for_capability("strategy.status"), "status");
         assert_eq!(command_for_capability("strategy.list"), "strategies");
+        assert_eq!(command_for_capability("scan.status"), "scan_status");
+        assert_eq!(command_for_capability("workspace.stats"), "stats");
+        assert_eq!(command_for_capability("ops.jobs"), "jobs");
+        assert_eq!(command_for_capability("ops.job_status"), "job");
         assert_eq!(command_for_capability("bot.status"), "bot_status");
         assert_eq!(command_for_capability("bot.unknown"), "confirm");
     }
@@ -1163,6 +1501,77 @@ mod tests {
         assert!(rendered.contains("Strategy: 87654321"));
         assert!(rendered.contains("Latest run: running"));
         assert!(rendered.contains("Stats: orders=2.00, trades=1.00, pnl=12.35"));
+    }
+
+    #[test]
+    fn renders_scan_status_result_for_telegram() {
+        let response = OpsExecuteResponse {
+            execution_id: "exec-1".to_string(),
+            capability_id: "scan.status".to_string(),
+            status: "succeeded".to_string(),
+            result: json!({
+                "script": {
+                    "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                    "name": "Mean Reversion"
+                },
+                "certification_job": {
+                    "status": "running",
+                    "stage_label": "Optimizer scan",
+                    "message": "Waiting for active optimizer run.",
+                    "progress": 0.25
+                },
+                "latest_optimizer_run": {
+                    "status": "running",
+                    "trigger_source": "certification",
+                    "progress": 0.5
+                },
+                "latest_health": {
+                    "monitor_state": "healthy",
+                    "health_score": 0.91
+                },
+                "passport": {
+                    "readiness_label": "Scanning",
+                    "next_action_label": "Wait"
+                }
+            }),
+        };
+
+        let rendered = render_scan_status_result(&response);
+
+        assert!(rendered.contains("Scan status for Mean Reversion (12345678)"));
+        assert!(rendered.contains("Certification: running/Optimizer scan, progress=25%"));
+        assert!(rendered.contains("Optimizer: running, source=certification, progress=50%"));
+        assert!(rendered.contains("Health: healthy, score=0.91"));
+    }
+
+    #[test]
+    fn renders_stats_and_jobs_for_telegram() {
+        let stats = OpsExecuteResponse {
+            execution_id: "exec-1".to_string(),
+            capability_id: "workspace.stats".to_string(),
+            status: "succeeded".to_string(),
+            result: json!({
+                "strategies": 3,
+                "bots_total": 2,
+                "bots_running": 1,
+                "recent_ops_24h": 9
+            }),
+        };
+        assert!(render_workspace_stats_result(&stats).contains("Bots: 1/2 running"));
+
+        let jobs = OpsExecuteResponse {
+            execution_id: "exec-1".to_string(),
+            capability_id: "ops.jobs".to_string(),
+            status: "succeeded".to_string(),
+            result: json!({
+                "jobs": [{
+                    "id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                    "status": "succeeded",
+                    "capability_id": "bot.list"
+                }]
+            }),
+        };
+        assert!(render_jobs_result(&jobs).contains("aaaaaaaa: succeeded bot.list"));
     }
 
     #[test]

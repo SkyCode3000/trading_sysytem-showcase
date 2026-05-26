@@ -18,6 +18,9 @@ use crate::repositories::ops_execution_repo::{
     OpsExecutionRepository,
 };
 use crate::repositories::script_repo::SavedScriptSummary;
+use crate::repositories::strategy_certification_job_repo::{
+    StrategyCertificationJobRecord, StrategyCertificationJobRepository,
+};
 use crate::services::delivery_audit::{self, DeliveryEventsQuery};
 use crate::state::AppState;
 
@@ -42,6 +45,30 @@ const EXECUTORS: &[OpsExecutor] = &[
     OpsExecutor {
         capability_id: "strategy.list",
         execute: strategy_list_executor,
+    },
+    OpsExecutor {
+        capability_id: "scan.status",
+        execute: scan_status_executor,
+    },
+    OpsExecutor {
+        capability_id: "workspace.stats",
+        execute: workspace_stats_executor,
+    },
+    OpsExecutor {
+        capability_id: "ops.jobs",
+        execute: ops_jobs_executor,
+    },
+    OpsExecutor {
+        capability_id: "ops.job_status",
+        execute: ops_job_status_executor,
+    },
+    OpsExecutor {
+        capability_id: "telegram.help",
+        execute: telegram_help_executor,
+    },
+    OpsExecutor {
+        capability_id: "telegram.session",
+        execute: telegram_session_executor,
     },
     OpsExecutor {
         capability_id: "optimizer.run",
@@ -387,6 +414,54 @@ fn strategy_list_executor<'a>(
     Box::pin(execute_strategy_list(state, user_id, params))
 }
 
+fn scan_status_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_scan_status(state, user_id, params))
+}
+
+fn workspace_stats_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_workspace_stats(state, user_id, params))
+}
+
+fn ops_jobs_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_ops_jobs(state, user_id, params))
+}
+
+fn ops_job_status_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_ops_job_status(state, user_id, params))
+}
+
+fn telegram_help_executor<'a>(
+    _state: &'a AppState,
+    _user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(async move { execute_telegram_help(params) })
+}
+
+fn telegram_session_executor<'a>(
+    _state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(async move { execute_telegram_session(user_id, params) })
+}
+
 fn optimizer_run_executor<'a>(
     state: &'a AppState,
     user_id: Uuid,
@@ -518,6 +593,140 @@ async fn execute_strategy_list(
         "offset": offset,
         "query": query,
         "scope": "owned",
+    }))
+}
+
+async fn execute_scan_status(
+    state: &AppState,
+    user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let script_id = required_uuid_param(params, "script_id")?;
+    let snapshot = load_strategy_control_snapshot(state, user_id, &script_id.to_string())
+        .await
+        .map_err(|(_status, axum::Json(error))| ApiError::invalid_request(error.message))?;
+    let snapshot = serde_json::to_value(snapshot)
+        .map_err(|error| ApiError::internal(format!("Failed to serialize scan status: {error}")))?;
+
+    let certification_job = StrategyCertificationJobRepository::new(state.db().pool().clone())
+        .latest_for_script(user_id, script_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .map(certification_job_json);
+
+    Ok(json!({
+        "script": snapshot.get("script").cloned().unwrap_or(Value::Null),
+        "latest_optimizer_run": snapshot.get("latest_optimizer_run").cloned().unwrap_or(Value::Null),
+        "latest_health": snapshot.get("latest_health").cloned().unwrap_or(Value::Null),
+        "passport": snapshot.get("passport").map(compact_passport_json).unwrap_or(Value::Null),
+        "certification_job": certification_job,
+        "updated_at": snapshot.get("updated_at").cloned().unwrap_or(Value::Null),
+    }))
+}
+
+async fn execute_workspace_stats(
+    state: &AppState,
+    user_id: Uuid,
+    _params: &Value,
+) -> Result<Value, ApiError> {
+    let pool = state.db().pool();
+    let strategies: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM scripts WHERE owner_id = $1 AND deleted_at IS NULL AND kind = 'strategy'",
+    )
+    .bind(user_id)
+    .fetch_one(pool)
+    .await
+    .map_err(|error| ApiError::internal(error.to_string()))?;
+    let bots_total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM bots WHERE owner_id = $1")
+        .bind(user_id)
+        .fetch_one(pool)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let bots_running: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM bots WHERE owner_id = $1 AND status = 'running'")
+            .bind(user_id)
+            .fetch_one(pool)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?;
+    let recent_ops: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM ops_executions WHERE user_id = $1 AND created_at > now() - interval '24 hours'",
+    )
+    .bind(user_id)
+    .fetch_one(pool)
+    .await
+    .map_err(|error| ApiError::internal(error.to_string()))?;
+
+    Ok(json!({
+        "strategies": strategies,
+        "bots_total": bots_total,
+        "bots_running": bots_running,
+        "recent_ops_24h": recent_ops,
+    }))
+}
+
+async fn execute_ops_jobs(
+    state: &AppState,
+    user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let limit = params
+        .get("limit")
+        .and_then(Value::as_i64)
+        .unwrap_or(10)
+        .clamp(1, 50);
+    let surface = optional_param(params, "surface");
+    let repo = OpsExecutionRepository::new(state.db().pool().clone());
+    let jobs = repo
+        .list_recent(user_id, limit, surface.as_deref())
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .into_iter()
+        .map(ops_execution_json)
+        .collect::<Vec<_>>();
+
+    Ok(json!({
+        "jobs": jobs,
+        "limit": limit,
+        "surface": surface,
+    }))
+}
+
+async fn execute_ops_job_status(
+    state: &AppState,
+    user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let job_id = required_uuid_param(params, "job_id")?;
+    let repo = OpsExecutionRepository::new(state.db().pool().clone());
+    let Some(job) = repo
+        .get_owned(user_id, job_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Err(ApiError::not_found("Ops job not found."));
+    };
+
+    Ok(json!({
+        "job": ops_execution_json(job),
+    }))
+}
+
+fn execute_telegram_help(params: &Value) -> Result<Value, ApiError> {
+    let commands = params
+        .get("commands")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    Ok(json!({ "commands": commands }))
+}
+
+fn execute_telegram_session(user_id: Uuid, params: &Value) -> Result<Value, ApiError> {
+    Ok(json!({
+        "stratix_user_id": user_id.to_string(),
+        "chat_id": optional_param(params, "chat_id"),
+        "chat_type": optional_param(params, "chat_type"),
+        "telegram_user_id": params.get("telegram_user_id").and_then(Value::as_i64),
+        "telegram_username": optional_param(params, "telegram_username"),
     }))
 }
 
@@ -692,6 +901,55 @@ fn strategy_summary_json(strategy: SavedScriptSummary) -> Value {
         "version": strategy.version,
         "created_at": strategy.script.created_at.timestamp_millis(),
         "updated_at": strategy.script.updated_at.timestamp_millis(),
+    })
+}
+
+fn compact_passport_json(passport: &Value) -> Value {
+    json!({
+        "readiness_state": passport.get("readiness_state").and_then(Value::as_str),
+        "readiness_label": passport.get("readiness_label").and_then(Value::as_str),
+        "risk_level": passport.get("risk_level").and_then(Value::as_str),
+        "next_action": passport.get("next_action").and_then(Value::as_str),
+        "next_action_label": passport.get("next_action_label").and_then(Value::as_str),
+        "reason": passport.get("reason").and_then(Value::as_str),
+    })
+}
+
+fn certification_job_json(job: StrategyCertificationJobRecord) -> Value {
+    json!({
+        "id": job.id.to_string(),
+        "script_id": job.script_id.to_string(),
+        "status": job.status,
+        "stage": job.stage,
+        "stage_label": job.stage_label,
+        "message": job.message,
+        "detail": job.detail,
+        "progress": job.progress,
+        "stage_progress": job.stage_progress,
+        "current_optimizer_run_id": job.current_optimizer_run_id.map(|value| value.to_string()),
+        "compile_job_id": job.compile_job_id,
+        "error": job.error,
+        "created_at": job.created_at.timestamp_millis(),
+        "updated_at": job.updated_at.timestamp_millis(),
+        "finished_at": job.finished_at.map(|value| value.timestamp_millis()),
+    })
+}
+
+fn ops_execution_json(record: OpsExecutionRecord) -> Value {
+    json!({
+        "id": record.id.to_string(),
+        "capability_id": record.capability_id,
+        "capability_kind": record.capability_kind,
+        "surface": record.surface,
+        "risk_level": record.risk_level,
+        "request_id": record.request_id,
+        "status": record.status,
+        "params_preview": record.params_preview,
+        "result_preview": record.result_preview.or(record.result),
+        "error_message": record.error_message,
+        "created_at": record.created_at.timestamp_millis(),
+        "updated_at": record.updated_at.timestamp_millis(),
+        "finished_at": record.finished_at.map(|value| value.timestamp_millis()),
     })
 }
 

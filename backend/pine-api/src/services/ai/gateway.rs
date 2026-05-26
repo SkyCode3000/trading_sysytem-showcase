@@ -80,6 +80,38 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
         }
     }
 
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_scan_status(&text) {
+        if let Some(script_id) = extract_uuid(&text) {
+            return Some(AiIntentResult::route(
+                "scan.status",
+                json!({ "script_id": script_id }),
+                0.85,
+                false,
+                "Show latest scan status",
+            ));
+        }
+    }
+
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_workspace_stats(&text) {
+        return Some(AiIntentResult::route(
+            "workspace.stats",
+            json!({}),
+            0.84,
+            false,
+            "Show workspace stats",
+        ));
+    }
+
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_ops_jobs(&text) {
+        return Some(AiIntentResult::route(
+            "ops.jobs",
+            json!({ "limit": 10, "surface": "telegram" }),
+            0.84,
+            false,
+            "Show recent Ops jobs",
+        ));
+    }
+
     None
 }
 
@@ -222,6 +254,24 @@ fn asks_for_strategy_status(text: &str) -> bool {
         || (text.contains("статус") && text.contains("стратег"))
 }
 
+fn asks_for_scan_status(text: &str) -> bool {
+    matches!(text, "/scan_status" | "scan status")
+        || (text.contains("scan") && text.contains("status"))
+        || (text.contains("скан") && text.contains("статус"))
+}
+
+fn asks_for_workspace_stats(text: &str) -> bool {
+    matches!(text, "/stats" | "stats" | "статистика")
+        || text.contains("workspace stats")
+        || text.contains("статистика проекта")
+}
+
+fn asks_for_ops_jobs(text: &str) -> bool {
+    matches!(text, "/jobs" | "jobs")
+        || text.contains("ops jobs")
+        || text.contains("последние задачи")
+}
+
 fn extract_uuid(text: &str) -> Option<String> {
     text.split(|ch: char| !(ch.is_ascii_hexdigit() || ch == '-'))
         .find(|part| uuid::Uuid::parse_str(part).is_ok())
@@ -325,6 +375,43 @@ mod tests {
         );
         assert!(!result.requires_confirmation);
         validate_intent_result(AiSurface::Telegram, &result).unwrap();
+    }
+
+    #[test]
+    fn local_fallback_routes_scan_status_for_telegram() {
+        let script_id = "12345678-1234-1234-1234-123456789abc";
+        let result =
+            local_intent_fallback(&telegram_request(&format!("scan status {script_id}"))).unwrap();
+
+        assert_eq!(result.mode, AiIntentMode::Route);
+        assert_eq!(
+            result.proposed_capability_id.as_deref(),
+            Some("scan.status")
+        );
+        assert_eq!(
+            result
+                .proposed_payload
+                .as_ref()
+                .and_then(|payload| payload.get("script_id"))
+                .and_then(Value::as_str),
+            Some(script_id)
+        );
+        assert!(!result.requires_confirmation);
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+    }
+
+    #[test]
+    fn local_fallback_routes_stats_and_jobs_for_telegram() {
+        let stats = local_intent_fallback(&telegram_request("stats")).unwrap();
+        assert_eq!(
+            stats.proposed_capability_id.as_deref(),
+            Some("workspace.stats")
+        );
+        validate_intent_result(AiSurface::Telegram, &stats).unwrap();
+
+        let jobs = local_intent_fallback(&telegram_request("jobs")).unwrap();
+        assert_eq!(jobs.proposed_capability_id.as_deref(), Some("ops.jobs"));
+        validate_intent_result(AiSurface::Telegram, &jobs).unwrap();
     }
 
     #[test]

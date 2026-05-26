@@ -136,6 +136,83 @@ impl OpsExecutionRepository {
         row.map(row_to_ops_execution).transpose()
     }
 
+    pub async fn get_owned(
+        &self,
+        user_id: Uuid,
+        id: Uuid,
+    ) -> Result<Option<OpsExecutionRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT
+                id,
+                user_id,
+                capability_id,
+                capability_kind,
+                surface,
+                risk_level,
+                request_id,
+                status,
+                params_preview,
+                result,
+                result_preview,
+                error_message,
+                created_at,
+                updated_at,
+                finished_at
+            FROM ops_executions
+            WHERE user_id = $1
+              AND id = $2
+            LIMIT 1
+            "#,
+        )
+        .bind(user_id)
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        row.map(row_to_ops_execution).transpose()
+    }
+
+    pub async fn list_recent(
+        &self,
+        user_id: Uuid,
+        limit: i64,
+        surface: Option<&str>,
+    ) -> Result<Vec<OpsExecutionRecord>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT
+                id,
+                user_id,
+                capability_id,
+                capability_kind,
+                surface,
+                risk_level,
+                request_id,
+                status,
+                params_preview,
+                result,
+                result_preview,
+                error_message,
+                created_at,
+                updated_at,
+                finished_at
+            FROM ops_executions
+            WHERE user_id = $1
+              AND ($2::text IS NULL OR surface = $2)
+            ORDER BY created_at DESC
+            LIMIT $3
+            "#,
+        )
+        .bind(user_id)
+        .bind(surface)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_ops_execution).collect()
+    }
+
     pub async fn complete(
         &self,
         params: CompleteOpsExecutionParams<'_>,
