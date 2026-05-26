@@ -16,6 +16,7 @@ use crate::services::ai::gateway::{
 use crate::services::ai::intent::{
     AiContextScope, AiGatewayRequest, AiIntentMode, AiIntentResult, AiSurface,
 };
+use crate::services::ai::usage::build_usage_ledger;
 use crate::services::ai::{self as ai_service, OpenRouterChatCompletionRequest};
 use crate::state::AppState;
 
@@ -325,6 +326,11 @@ async fn record_ai_gateway_intent(
 ) -> Result<(), ApiError> {
     let context_hash = request.safe_context.as_ref().map(stable_value_hash);
     let safety_flags = json!(intent.safety_flags);
+    let response_text = intent
+        .answer
+        .as_deref()
+        .unwrap_or(intent.redacted_preview.as_str());
+    let usage_ledger = build_usage_ledger(usage, Some(response_text), 0);
     state
         .ai_gateway_run_repo()
         .create(CreateAiGatewayRunParams {
@@ -342,7 +348,7 @@ async fn record_ai_gateway_intent(
             proposed_capability_id: intent.proposed_capability_id.as_deref(),
             requires_confirmation: intent.requires_confirmation,
             safety_flags: &safety_flags,
-            usage,
+            usage: Some(&usage_ledger),
             latency_ms,
             error: None,
             redacted_preview: Some(intent.redacted_preview.as_str()),
@@ -365,6 +371,7 @@ async fn record_ai_gateway_error(
     let context_hash = request.safe_context.as_ref().map(stable_value_hash);
     let safety_flags = json!([]);
     let preview = truncate_preview(error, 500);
+    let usage_ledger = build_usage_ledger(None, Some(error), 0);
     state
         .ai_gateway_run_repo()
         .create(CreateAiGatewayRunParams {
@@ -382,7 +389,7 @@ async fn record_ai_gateway_error(
             proposed_capability_id: None,
             requires_confirmation: false,
             safety_flags: &safety_flags,
-            usage: None,
+            usage: Some(&usage_ledger),
             latency_ms,
             error: Some(error),
             redacted_preview: Some(preview.as_str()),

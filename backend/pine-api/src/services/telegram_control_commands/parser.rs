@@ -103,6 +103,9 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "jobs" => Some(TelegramParsedCommand::Jobs {
             limit: parse_limit(args.first().copied(), 10, 25),
         }),
+        "ai_usage" | "ai_costs" | "tokens" => Some(TelegramParsedCommand::AiUsage {
+            lookback_hours: parse_limit(args.first().copied(), 24, 24 * 90),
+        }),
         "job" => Some(TelegramParsedCommand::JobStatus {
             job_id: args.first().map(|value| value.to_string()),
         }),
@@ -197,6 +200,9 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         "stats" => Some(TelegramParsedCommand::Stats),
         "jobs" => Some(TelegramParsedCommand::Jobs {
             limit: parse_limit(parts.next(), 10, 25),
+        }),
+        "ai_usage" => Some(TelegramParsedCommand::AiUsage {
+            lookback_hours: parse_limit(parts.next(), 24, 24 * 90),
         }),
         "job" => Some(TelegramParsedCommand::JobStatus {
             job_id: parts.next().map(ToOwned::to_owned),

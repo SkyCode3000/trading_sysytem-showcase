@@ -26,6 +26,7 @@ pub(super) fn telegram_help_commands() -> Vec<&'static str> {
         "/stats - workspace operations summary",
         "/jobs [limit] - recent Telegram Ops jobs",
         "/job <job_id> - read one Ops job",
+        "/ai_usage [hours] - AI token usage and latency report",
         "/events [limit] - latest Telegram delivery events",
         "/status <script_id> - read strategy control status",
         "/bot_start <script_id> [bot_id] - request bot start confirmation",
@@ -316,6 +317,55 @@ pub(super) fn render_delivery_events_result(response: &OpsExecuteResponse) -> St
     lines.join("\n")
 }
 
+pub(super) fn render_ai_usage_result(response: &OpsExecuteResponse) -> String {
+    let value = &response.result;
+    let hours = value
+        .get("lookback_hours")
+        .and_then(Value::as_i64)
+        .unwrap_or(24);
+    let total_runs = value
+        .get("total_runs")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let succeeded = value
+        .get("succeeded_runs")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let failed = value
+        .get("failed_runs")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let total_tokens = value
+        .get("total_tokens")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let input_tokens = value
+        .get("input_tokens")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let output_tokens = value
+        .get("output_tokens")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let reasoning_tokens = value
+        .get("reasoning_tokens")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let avg_latency = value
+        .get("avg_latency_ms")
+        .and_then(Value::as_f64)
+        .map(|value| format!("{value:.0} ms"))
+        .unwrap_or_else(|| "-".to_string());
+    let total_latency = value
+        .get("total_latency_ms")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+
+    format!(
+        "AI usage, last {hours}h\nRuns: {total_runs} ok={succeeded} failed={failed}\nTokens: {total_tokens} total, in={input_tokens}, out={output_tokens}, reasoning={reasoning_tokens}\nLatency: avg {avg_latency}, total {total_latency} ms"
+    )
+}
+
 pub(super) fn render_strategy_list_result(response: &OpsExecuteResponse) -> String {
     let strategies = response
         .result
@@ -437,6 +487,7 @@ pub(super) fn render_capability_result(
         "bot.status" => render_bot_status_result(response),
         "bot.list" => render_bots_result(response),
         "delivery.latest_events" => render_delivery_events_result(response),
+        "system.ai_usage" => render_ai_usage_result(response),
         "optimizer.run" | "optimizer.verify_exact" | "bot.start" | "bot.stop" => {
             render_write_result(response, command)
         }
@@ -514,6 +565,7 @@ pub(super) fn command_for_capability(capability_id: &str) -> &'static str {
         "workspace.stats" => "stats",
         "ops.jobs" => "jobs",
         "ops.job_status" => "job",
+        "system.ai_usage" => "ai_usage",
         "bot.status" => "bot_status",
         "optimizer.run" => "scan_run",
         "optimizer.verify_exact" => "verify_exact",

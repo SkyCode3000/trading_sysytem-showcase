@@ -159,5 +159,7 @@ pub struct TelegramControlVoicePreview {
     pub transcription: Option<SpeechTranscriptionResult>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timings_ms: Option<Value>,
     pub next_step: &'static str,
 }

@@ -3,6 +3,7 @@ pub(crate) mod gateway;
 pub(crate) mod intent;
 mod openrouter;
 mod settings;
+pub(crate) mod usage;
 
 pub use conversations::{
     add_assistant_message, add_message, add_user_message, create_conversation, delete_conversation,

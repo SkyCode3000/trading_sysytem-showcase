@@ -348,3 +348,24 @@ pub(super) async fn execute_delivery_latest_events(
         ApiError::internal(format!("Failed to serialize delivery events: {error}"))
     })
 }
+
+pub(super) async fn execute_system_ai_usage(
+    state: &AppState,
+    user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let lookback_hours = params
+        .get("lookback_hours")
+        .or_else(|| params.get("hours"))
+        .and_then(Value::as_i64)
+        .unwrap_or(24)
+        .clamp(1, 24 * 90);
+    let summary = state
+        .ai_gateway_run_repo()
+        .usage_summary_for_user(user_id, lookback_hours)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+
+    serde_json::to_value(summary)
+        .map_err(|error| ApiError::internal(format!("Failed to serialize AI usage: {error}")))
+}

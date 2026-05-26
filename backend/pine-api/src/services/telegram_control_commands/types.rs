@@ -59,6 +59,9 @@ pub(crate) enum TelegramParsedCommand {
     Jobs {
         limit: i64,
     },
+    AiUsage {
+        lookback_hours: i64,
+    },
     JobStatus {
         job_id: Option<String>,
     },

@@ -8,8 +8,8 @@ use crate::state::AppState;
 use super::executors::{
     execute_bot_list, execute_bot_status, execute_delivery_latest_events, execute_ops_job_status,
     execute_ops_jobs, execute_scan_status, execute_strategy_control_command, execute_strategy_list,
-    execute_strategy_status, execute_telegram_help, execute_telegram_session,
-    execute_workspace_stats,
+    execute_strategy_status, execute_system_ai_usage, execute_telegram_help,
+    execute_telegram_session, execute_workspace_stats,
 };
 
 pub(super) type OpsExecutorFuture<'a> =
@@ -86,6 +86,10 @@ pub(super) const EXECUTORS: &[OpsExecutor] = &[
     OpsExecutor {
         capability_id: "delivery.latest_events",
         execute: delivery_latest_events_executor,
+    },
+    OpsExecutor {
+        capability_id: "system.ai_usage",
+        execute: system_ai_usage_executor,
     },
 ];
 
@@ -238,4 +242,12 @@ fn delivery_latest_events_executor<'a>(
     params: &'a Value,
 ) -> OpsExecutorFuture<'a> {
     Box::pin(execute_delivery_latest_events(state, user_id, params))
+}
+
+fn system_ai_usage_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_system_ai_usage(state, user_id, params))
 }

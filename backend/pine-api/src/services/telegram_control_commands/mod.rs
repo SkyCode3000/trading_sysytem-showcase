@@ -27,12 +27,12 @@ use buttons::response_buttons;
 use helpers::{command_request_id, is_uuid, request_key_part};
 pub(crate) use parser::{parse_telegram_callback, parse_telegram_command};
 use renderers::{
-    command_for_capability, render_bot_status_result, render_bots_result, render_capability_result,
-    render_confirmation_required, render_delivery_events_result, render_job_status_result,
-    render_jobs_result, render_scan_status_result, render_strategy_list_result,
-    render_strategy_status_result, render_telegram_help_result, render_telegram_session_result,
-    render_workspace_stats_result, render_write_result, strategy_list_params,
-    telegram_help_commands, telegram_session_params,
+    command_for_capability, render_ai_usage_result, render_bot_status_result, render_bots_result,
+    render_capability_result, render_confirmation_required, render_delivery_events_result,
+    render_job_status_result, render_jobs_result, render_scan_status_result,
+    render_strategy_list_result, render_strategy_status_result, render_telegram_help_result,
+    render_telegram_session_result, render_workspace_stats_result, render_write_result,
+    strategy_list_params, telegram_help_commands, telegram_session_params,
 };
 pub use types::TelegramControlCommandPreview;
 pub(crate) use types::{TelegramCommandOrigin, TelegramParsedCommand};
@@ -158,6 +158,18 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 json!({ "limit": limit, "surface": "telegram" }),
                 command_request_id(update_id, message.message_id, "jobs"),
                 render_jobs_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::AiUsage { lookback_hours } => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "ai_usage",
+                "system.ai_usage",
+                json!({ "lookback_hours": lookback_hours }),
+                command_request_id(update_id, message.message_id, "ai_usage"),
+                render_ai_usage_result,
             )
             .await
         }
@@ -687,6 +699,7 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::ScanStatus { .. } => Some("scan.status"),
         TelegramParsedCommand::Stats => Some("workspace.stats"),
         TelegramParsedCommand::Jobs { .. } => Some("ops.jobs"),
+        TelegramParsedCommand::AiUsage { .. } => Some("system.ai_usage"),
         TelegramParsedCommand::JobStatus { .. } => Some("ops.job_status"),
         TelegramParsedCommand::DeliveryEvents { .. } => Some("delivery.latest_events"),
         TelegramParsedCommand::Strategies { .. } => Some("strategy.list"),

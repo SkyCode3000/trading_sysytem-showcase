@@ -47,6 +47,36 @@ use super::voice::{
     telegram_voice_mime_type,
 };
 
+#[derive(Debug, Clone, Default)]
+struct VoiceProcessingTimings {
+    download_ms: Option<u64>,
+    model_notice_ms: Option<u64>,
+    queue_wait_ms: Option<u64>,
+    transcription_ms: Option<u64>,
+    ai_ms: Option<u64>,
+    command_ms: Option<u64>,
+    total_ms: Option<u64>,
+}
+
+impl VoiceProcessingTimings {
+    fn finish(mut self, started_at: Instant) -> Self {
+        self.total_ms = Some(elapsed_ms(started_at));
+        self
+    }
+
+    fn to_value(&self) -> Value {
+        json!({
+            "download_ms": self.download_ms,
+            "model_notice_ms": self.model_notice_ms,
+            "queue_wait_ms": self.queue_wait_ms,
+            "transcription_ms": self.transcription_ms,
+            "ai_ms": self.ai_ms,
+            "command_ms": self.command_ms,
+            "total_ms": self.total_ms,
+        })
+    }
+}
+
 pub async fn preview_inbound_update(
     state: &AppState,
     user_id: Uuid,
@@ -504,6 +534,8 @@ async fn preview_inbound_message(
     }
 
     if let Some(voice) = message.voice.as_ref() {
+        let voice_started_at = Instant::now();
+        let mut voice_timings = VoiceProcessingTimings::default();
         if !control_settings.voice_enabled {
             return Ok(TelegramControlInboundPreviewResponse {
                 update_id,
@@ -525,6 +557,7 @@ async fn preview_inbound_message(
                     file_path: None,
                     transcription: None,
                     error: Some("voice_disabled".to_string()),
+                    timings_ms: Some(voice_timings.finish(voice_started_at).to_value()),
                     next_step: "voice_disabled",
                 }),
             });
@@ -535,6 +568,7 @@ async fn preview_inbound_message(
             synthetic_voice_language,
         ) {
             let transcript_preview = transcript.clone();
+            voice_timings.transcription_ms = Some(0);
             let decision = resolve_speech_command_input(
                 SpeechCommandInput {
                     control: telegram_voice_control_request(
@@ -557,19 +591,27 @@ async fn preview_inbound_message(
                 transcript_preview,
                 &control_settings,
                 decision,
+                voice_started_at,
+                voice_timings,
             )
             .await;
         }
+        let download_started_at = Instant::now();
         let downloaded = state
             .notification_service()
             .download_telegram_file(&user_settings, None, &voice.file_id)
             .await
             .map_err(map_telegram_download_error)?;
+        voice_timings.download_ms = Some(elapsed_ms(download_started_at));
+        let notice_started_at = Instant::now();
         maybe_send_voice_model_download_notice(state, user_id, update_id, &chat_id, &user_settings)
             .await;
+        voice_timings.model_notice_ms = Some(elapsed_ms(notice_started_at));
+        let queue_started_at = Instant::now();
         let permit = match state.speech_transcription_semaphore().try_acquire_owned() {
             Ok(permit) => permit,
             Err(_) => {
+                voice_timings.queue_wait_ms = Some(elapsed_ms(queue_started_at));
                 let error = crate::services::speech_transcription::SpeechTranscriptionError::Busy {
                     max_concurrent: state.speech_config().max_concurrent,
                 };
@@ -590,11 +632,14 @@ async fn preview_inbound_message(
                         file_path: None,
                         transcription: None,
                         error: Some(error.to_string()),
+                        timings_ms: Some(voice_timings.finish(voice_started_at).to_value()),
                         next_step: "transcription_busy",
                     }),
                 });
             }
         };
+        voice_timings.queue_wait_ms = Some(elapsed_ms(queue_started_at));
+        let transcription_started_at = Instant::now();
         let transcript = match transcribe_audio(
             state.speech_config(),
             SpeechTranscriptionInput {
@@ -611,8 +656,12 @@ async fn preview_inbound_message(
         )
         .await
         {
-            Ok(transcript) => transcript,
+            Ok(transcript) => {
+                voice_timings.transcription_ms = Some(elapsed_ms(transcription_started_at));
+                transcript
+            }
             Err(error) => {
+                voice_timings.transcription_ms = Some(elapsed_ms(transcription_started_at));
                 return Ok(TelegramControlInboundPreviewResponse {
                     update_id,
                     chat_id: Some(chat_id),
@@ -630,6 +679,7 @@ async fn preview_inbound_message(
                         file_path: None,
                         transcription: None,
                         error: Some(error.to_string()),
+                        timings_ms: Some(voice_timings.finish(voice_started_at).to_value()),
                         next_step: "transcription_error",
                     }),
                 });
@@ -654,6 +704,8 @@ async fn preview_inbound_message(
             transcript_preview,
             &control_settings,
             decision,
+            voice_started_at,
+            voice_timings,
         )
         .await;
     }
@@ -763,6 +815,7 @@ pub(super) fn redacted_voice_audit_preview(voice: &TelegramControlVoicePreview) 
         "file_size": voice.file_size,
         "transcription": voice.transcription.as_ref().map(transcription_audit_preview),
         "error": voice.error.as_ref().map(|error| redacted_preview(error, 240)),
+        "timings_ms": voice.timings_ms.as_ref(),
         "next_step": voice.next_step,
     })
 }
@@ -924,9 +977,12 @@ async fn resolve_voice_decision(
     decision: ControlInputDecision<
         crate::services::telegram_control_commands::TelegramParsedCommand,
     >,
+    voice_started_at: Instant,
+    mut timings: VoiceProcessingTimings,
 ) -> Result<TelegramControlInboundPreviewResponse, ApiError> {
     match decision {
         ControlInputDecision::Command { text, command } => {
+            let command_started_at = Instant::now();
             let command = execute_telegram_command_from_origin(
                 state,
                 user_id,
@@ -937,8 +993,10 @@ async fn resolve_voice_decision(
                 command,
             )
             .await?;
+            timings.command_ms = Some(elapsed_ms(command_started_at));
             let reply_text = voice_reply_text(&transcript, &command.reply_text);
             let next_step = voice_next_step_for_command(&command, "command");
+            let timings = timings.finish(voice_started_at);
             Ok(TelegramControlInboundPreviewResponse {
                 update_id,
                 chat_id: Some(chat_id.to_string()),
@@ -953,11 +1011,13 @@ async fn resolve_voice_decision(
                     downloaded_file_size,
                     transcript,
                     next_step,
+                    Some(timings),
                 )),
             })
         }
         ControlInputDecision::Ai { text, request } => {
             if !control_settings.ai_enabled || !ai_mode_allowed(control_settings, "route") {
+                let timings = timings.finish(voice_started_at);
                 return Ok(TelegramControlInboundPreviewResponse {
                     update_id,
                     chat_id: Some(chat_id.to_string()),
@@ -975,13 +1035,20 @@ async fn resolve_voice_decision(
                         downloaded_file_size,
                         transcript,
                         "ai_disabled",
+                        Some(timings),
                     )),
                 });
             }
             let request = enrich_ai_request_with_context(state, user_id, chat_id, request).await?;
+            let ai_started_at = Instant::now();
             let ai = match preview_ai_gateway_request(state, user_id, request).await {
-                Ok(ai) => ai,
+                Ok(ai) => {
+                    timings.ai_ms = Some(elapsed_ms(ai_started_at));
+                    ai
+                }
                 Err(error) => {
+                    timings.ai_ms = Some(elapsed_ms(ai_started_at));
+                    let timings = timings.finish(voice_started_at);
                     return Ok(TelegramControlInboundPreviewResponse {
                         update_id,
                         chat_id: Some(chat_id.to_string()),
@@ -1002,17 +1069,21 @@ async fn resolve_voice_decision(
                             downloaded_file_size,
                             transcript,
                             "ai_error",
+                            Some(timings),
                         )),
                     });
                 }
             };
+            let command_started_at = Instant::now();
             let (reply_text, command) =
                 resolve_ai_reply(state, user_id, update_id, &chat_id, message, &ai.intent).await?;
+            timings.command_ms = Some(elapsed_ms(command_started_at));
             let reply_text = reply_text.map(|text| voice_reply_text(&transcript, &text));
             let next_step = command
                 .as_ref()
                 .map(|command| voice_next_step_for_command(command, "ai_preview"))
                 .unwrap_or("ai_preview");
+            let timings = timings.finish(voice_started_at);
             Ok(TelegramControlInboundPreviewResponse {
                 update_id,
                 chat_id: Some(chat_id.to_string()),
@@ -1027,6 +1098,7 @@ async fn resolve_voice_decision(
                     downloaded_file_size,
                     transcript,
                     next_step,
+                    Some(timings),
                 )),
             })
         }
@@ -1133,6 +1205,7 @@ fn voice_preview(
     downloaded_file_size: Option<u64>,
     transcript: crate::services::speech_transcription::SpeechTranscriptionResult,
     next_step: &'static str,
+    timings: Option<VoiceProcessingTimings>,
 ) -> TelegramControlVoicePreview {
     let voice = message
         .voice
@@ -1146,6 +1219,7 @@ fn voice_preview(
         file_path: None,
         transcription: Some(transcript),
         error: None,
+        timings_ms: timings.map(|timings| timings.to_value()),
         next_step,
     }
 }

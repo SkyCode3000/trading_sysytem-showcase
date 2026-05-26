@@ -43,6 +43,10 @@ fn parses_deterministic_read_only_commands() {
         Some(TelegramParsedCommand::Jobs { limit: 4 })
     );
     assert_eq!(
+        parse_telegram_command("/ai_usage 48"),
+        Some(TelegramParsedCommand::AiUsage { lookback_hours: 48 })
+    );
+    assert_eq!(
         parse_telegram_command("/job 12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::JobStatus {
             job_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
@@ -379,6 +383,7 @@ fn ai_request_ids_use_safe_capability_segments() {
     assert_eq!(command_for_capability("workspace.stats"), "stats");
     assert_eq!(command_for_capability("ops.jobs"), "jobs");
     assert_eq!(command_for_capability("ops.job_status"), "job");
+    assert_eq!(command_for_capability("system.ai_usage"), "ai_usage");
     assert_eq!(command_for_capability("bot.status"), "bot_status");
     assert_eq!(command_for_capability("bot.unknown"), "confirm");
 }
@@ -575,6 +580,27 @@ fn renders_stats_and_jobs_for_telegram() {
         }),
     };
     assert!(render_jobs_result(&jobs).contains("aaaaaaaa: succeeded bot.list"));
+
+    let usage = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "system.ai_usage".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "lookback_hours": 24,
+            "total_runs": 3,
+            "succeeded_runs": 2,
+            "failed_runs": 1,
+            "total_tokens": 1200,
+            "input_tokens": 800,
+            "output_tokens": 390,
+            "reasoning_tokens": 10,
+            "avg_latency_ms": 250.0,
+            "total_latency_ms": 750
+        }),
+    };
+    let rendered = render_ai_usage_result(&usage);
+    assert!(rendered.contains("AI usage, last 24h"));
+    assert!(rendered.contains("Tokens: 1200 total"));
 }
 
 #[test]

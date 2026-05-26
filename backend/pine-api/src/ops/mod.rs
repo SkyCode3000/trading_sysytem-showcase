@@ -156,6 +156,13 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
             true,
         ),
+        query(
+            "system.ai_usage",
+            "AI usage",
+            "Read AI token usage, latency, and success/failure counts for cost and performance analysis.",
+            vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
+            true,
+        ),
         command(
             "strategy.compile",
             "Compile strategy",

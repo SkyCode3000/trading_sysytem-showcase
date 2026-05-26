@@ -274,6 +274,11 @@ fn voice_audit_preview_omits_file_path_and_bounds_transcript() {
             source: SpeechAudioSource::TelegramVoice,
         }),
         error: None,
+        timings_ms: Some(serde_json::json!({
+            "download_ms": 10,
+            "transcription_ms": 20,
+            "total_ms": 45
+        })),
         next_step: "command",
     };
 
@@ -286,5 +291,12 @@ fn voice_audit_preview_omits_file_path_and_bounds_transcript() {
             .and_then(|value| value.get("text_preview"))
             .and_then(serde_json::Value::as_str),
         Some("run bot_[redacted] now")
+    );
+    assert_eq!(
+        preview
+            .get("timings_ms")
+            .and_then(|value| value.get("total_ms"))
+            .and_then(serde_json::Value::as_i64),
+        Some(45)
     );
 }

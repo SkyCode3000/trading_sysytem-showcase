@@ -137,6 +137,16 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
         ));
     }
 
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_ai_usage(&text) {
+        return Some(AiIntentResult::route(
+            "system.ai_usage",
+            json!({ "lookback_hours": 24 }),
+            0.86,
+            false,
+            "Show AI token usage and latency",
+        ));
+    }
+
     None
 }
 
@@ -356,6 +366,16 @@ fn asks_for_ops_jobs(text: &str) -> bool {
         || text.contains("последние задачи")
 }
 
+fn asks_for_ai_usage(text: &str) -> bool {
+    matches!(
+        text,
+        "/ai_usage" | "ai usage" | "token usage" | "ai costs" | "ai latency"
+    ) || (text.contains("ai") && (text.contains("token") || text.contains("cost")))
+        || text.contains("токен")
+        || text.contains("расход")
+        || text.contains("стоимост")
+}
+
 fn extract_uuid(text: &str) -> Option<String> {
     text.split(|ch: char| !(ch.is_ascii_hexdigit() || ch == '-'))
         .find(|part| uuid::Uuid::parse_str(part).is_ok())
@@ -557,6 +577,13 @@ mod tests {
         let jobs = local_intent_fallback(&telegram_request("jobs")).unwrap();
         assert_eq!(jobs.proposed_capability_id.as_deref(), Some("ops.jobs"));
         validate_intent_result(AiSurface::Telegram, &jobs).unwrap();
+
+        let usage = local_intent_fallback(&telegram_request("ai usage")).unwrap();
+        assert_eq!(
+            usage.proposed_capability_id.as_deref(),
+            Some("system.ai_usage")
+        );
+        validate_intent_result(AiSurface::Telegram, &usage).unwrap();
     }
 
     #[test]
