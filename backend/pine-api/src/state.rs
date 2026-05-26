@@ -53,6 +53,7 @@ use crate::repositories::session_repo::SessionRepository;
 use crate::repositories::tradingview_collector_repo::TradingViewCollectorRepository;
 use crate::repositories::tradingview_ignored_attempt_repo::TradingViewIgnoredAttemptRepository;
 use crate::repositories::user_repo::UserRepository;
+use crate::services::telegram_control::TelegramControlWebhookQueue;
 use crate::system_monitor::SystemMonitorService;
 use crate::tradingview_collector::TradingViewCollectorManager;
 use crate::tradingview_runner::TradingViewRunManager;
@@ -236,6 +237,8 @@ struct AppStateInner {
     oauth_config: OAuthConfig,
     /// Optimizer queue
     optimizer_queue: OptimizerQueue,
+    /// Background Telegram Control webhook processor
+    telegram_control_webhook_queue: TelegramControlWebhookQueue,
     /// Application event broadcaster
     event_tx: broadcast::Sender<AppEvent>,
     /// Notification generation and delivery service
@@ -264,6 +267,7 @@ pub struct AppStateInitOptions {
     pub start_partition_maintenance: bool,
     pub warm_runtime_engine: bool,
     pub reconcile_optimizer_runs: bool,
+    pub start_telegram_control_queue: bool,
 }
 
 impl Default for AppStateInitOptions {
@@ -277,6 +281,7 @@ impl Default for AppStateInitOptions {
             start_partition_maintenance: true,
             warm_runtime_engine: true,
             reconcile_optimizer_runs: true,
+            start_telegram_control_queue: true,
         }
     }
 }
@@ -292,6 +297,7 @@ impl AppStateInitOptions {
             start_partition_maintenance: false,
             warm_runtime_engine: false,
             reconcile_optimizer_runs: false,
+            start_telegram_control_queue: false,
         }
     }
 }

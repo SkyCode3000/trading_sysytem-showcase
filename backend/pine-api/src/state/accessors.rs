@@ -154,6 +154,11 @@ impl AppState {
         &self.inner.optimizer_queue
     }
 
+    /// Background Telegram Control webhook processor
+    pub fn telegram_control_webhook_queue(&self) -> &TelegramControlWebhookQueue {
+        &self.inner.telegram_control_webhook_queue
+    }
+
     /// App events broadcaster
     pub fn events(&self) -> broadcast::Sender<AppEvent> {
         self.inner.event_tx.clone()

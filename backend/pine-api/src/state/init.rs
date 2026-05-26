@@ -63,6 +63,8 @@ impl AppState {
         };
 
         let (optimizer_queue, optimizer_rx) = OptimizerQueue::new();
+        let (telegram_control_webhook_queue, telegram_control_rx) =
+            TelegramControlWebhookQueue::new();
         let (event_tx, _event_rx) = broadcast::channel(256);
         let system_monitor = SystemMonitorService::new(Some(250), Some(240));
         let notification_service = NotificationService::new(config.telegram.clone());
@@ -119,6 +121,7 @@ impl AppState {
                 telegram_config: config.telegram.clone(),
                 oauth_config: config.oauth.clone(),
                 optimizer_queue,
+                telegram_control_webhook_queue,
                 event_tx,
                 notification_service,
                 compile_jobs: ScriptCompileJobs::new(),
@@ -134,6 +137,13 @@ impl AppState {
             state.optimizer_queue().start(state.clone(), optimizer_rx);
         } else {
             drop(optimizer_rx);
+        }
+        if options.start_telegram_control_queue {
+            state
+                .telegram_control_webhook_queue()
+                .start(state.clone(), telegram_control_rx);
+        } else {
+            drop(telegram_control_rx);
         }
         if options.start_optimizer_scheduler {
             start_optimizer_scheduler_loop(state.clone());

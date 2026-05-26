@@ -124,7 +124,123 @@ pub async fn handle_webhook_update(
         state.telegram_config().control_webhook_secret.as_deref(),
         provided_secret,
     )?;
+    enqueue_webhook_update(state, update, started_at).await
+}
 
+pub(super) async fn process_queued_webhook_update(
+    state: &AppState,
+    update: TelegramControlUpdate,
+) -> Result<TelegramControlWebhookResponse, ApiError> {
+    process_webhook_update(state, update, Instant::now()).await
+}
+
+async fn enqueue_webhook_update(
+    state: &AppState,
+    update: TelegramControlUpdate,
+    started_at: Instant,
+) -> Result<TelegramControlWebhookResponse, ApiError> {
+    let update_id = update.update_id;
+    let chat_id = chat_id_for_update(&update);
+    let Some(chat_id) = chat_id else {
+        return Ok(TelegramControlWebhookResponse {
+            accepted: true,
+            status: "ignored",
+            update_id,
+            chat_id: None,
+            user_id: None,
+            processing_ms: elapsed_ms(started_at),
+            preview: None,
+            message: Some("Telegram update does not include a supported chat context.".to_string()),
+        });
+    };
+
+    let event_kind = inbound_event_kind(&update);
+    let message_id = inbound_message_id(&update);
+    let text_preview = inbound_text_preview(&update);
+    let inbound_event =
+        telegram_update_to_inbound_event(&update, Some(chat_id.clone()), text_preview.clone());
+    let audit_payload = inbound_event.payload_preview();
+    let inbound_repo = TelegramControlInboundRepository::new(state.db().pool().clone());
+    let audit = inbound_repo
+        .create_or_get(CreateTelegramControlInboundEventParams {
+            user_id: None,
+            chat_id: Some(&chat_id),
+            update_id,
+            message_id,
+            event_kind,
+            status: "queued",
+            text_preview: text_preview.as_deref(),
+            payload_preview: &audit_payload,
+        })
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+
+    if audit.finished_at.is_some() {
+        return Ok(TelegramControlWebhookResponse {
+            accepted: true,
+            status: "duplicate",
+            update_id,
+            chat_id: Some(chat_id),
+            user_id: audit.user_id,
+            processing_ms: elapsed_ms(started_at),
+            preview: None,
+            message: Some("Telegram update was already processed.".to_string()),
+        });
+    }
+
+    if !matches!(audit.status.as_str(), "received" | "queued") {
+        return Ok(TelegramControlWebhookResponse {
+            accepted: true,
+            status: "duplicate_processing",
+            update_id,
+            chat_id: Some(chat_id),
+            user_id: audit.user_id,
+            processing_ms: elapsed_ms(started_at),
+            preview: None,
+            message: Some("Telegram update is already queued or being processed.".to_string()),
+        });
+    }
+
+    if let Err(error) = state.telegram_control_webhook_queue().try_enqueue(update) {
+        let message = format!("Telegram Control webhook queue is full: {error}");
+        complete_inbound_audit(
+            &inbound_repo,
+            audit.id,
+            audit.user_id,
+            "queue_full",
+            None,
+            Some(&message),
+        )
+        .await?;
+        return Ok(TelegramControlWebhookResponse {
+            accepted: false,
+            status: "queue_full",
+            update_id,
+            chat_id: Some(chat_id),
+            user_id: audit.user_id,
+            processing_ms: elapsed_ms(started_at),
+            preview: None,
+            message: Some(message),
+        });
+    }
+
+    Ok(TelegramControlWebhookResponse {
+        accepted: true,
+        status: "queued",
+        update_id,
+        chat_id: Some(chat_id),
+        user_id: audit.user_id,
+        processing_ms: elapsed_ms(started_at),
+        preview: None,
+        message: Some("Telegram update queued for background processing.".to_string()),
+    })
+}
+
+async fn process_webhook_update(
+    state: &AppState,
+    update: TelegramControlUpdate,
+    started_at: Instant,
+) -> Result<TelegramControlWebhookResponse, ApiError> {
     let update_id = update.update_id;
     let chat_id = chat_id_for_update(&update);
     let Some(chat_id) = chat_id else {

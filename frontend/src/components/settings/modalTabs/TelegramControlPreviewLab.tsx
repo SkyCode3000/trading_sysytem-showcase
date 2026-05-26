@@ -144,9 +144,11 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
             aria-label="Inbound status filter"
           >
             <option value="all">All statuses</option>
+            <option value="queued">Queued</option>
             <option value="processed">Processed</option>
             <option value="processing">Processing</option>
             <option value="failed">Failed</option>
+            <option value="queue_full">Queue full</option>
             <option value="rate_limited">Rate limited</option>
             <option value="duplicate_processing">Duplicate processing</option>
             <option value="disabled">Disabled</option>

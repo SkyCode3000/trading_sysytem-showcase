@@ -162,7 +162,7 @@ impl TelegramControlInboundRepository {
             UPDATE telegram_control_inbound_events
             SET status = 'processing', updated_at = now()
             WHERE id = $1
-              AND status = 'received'
+              AND status IN ('received', 'queued')
             RETURNING
                 id, user_id, chat_id, update_id, message_id, event_kind, status,
                 text_preview, payload_preview, command_preview, ai_preview, voice_preview,
