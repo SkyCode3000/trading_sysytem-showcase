@@ -166,7 +166,7 @@ export default function AuthScreen({
                 onClick={() => switchMode('login')}
                 className={`min-h-10 flex-1 rounded-md text-sm font-semibold transition ${
                   !isRegister
-                    ? 'bg-white text-[#061014]'
+                    ? 'bg-emerald-300/12 text-emerald-50'
                     : 'text-white/58 hover:bg-white/7 hover:text-white'
                 }`}
               >
@@ -177,7 +177,7 @@ export default function AuthScreen({
                 onClick={() => switchMode('register')}
                 className={`min-h-10 flex-1 rounded-md text-sm font-semibold transition ${
                   isRegister
-                    ? 'bg-white text-[#061014]'
+                    ? 'bg-emerald-300/12 text-emerald-50'
                     : 'text-white/58 hover:bg-white/7 hover:text-white'
                 }`}
               >
