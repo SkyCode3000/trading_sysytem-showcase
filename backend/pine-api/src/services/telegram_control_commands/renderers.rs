@@ -555,48 +555,31 @@ pub(super) fn render_strategy_list_result(response: &OpsExecuteResponse) -> Stri
         .map(Vec::as_slice)
         .unwrap_or(&[]);
     if strategies.is_empty() {
-        return "Strategies: none found.".to_string();
+        return format!("{}\nNo strategies found.", html_bold("Recent strategies"));
     }
 
-    let mut lines = vec![format!(
-        "{}\n",
-        html_bold(&format!("Strategies: {}", strategies.len()))
-    )];
-    for (index, strategy) in strategies.iter().take(10).enumerate() {
-        let id = short_value(strategy.get("id"));
-        let name = str_value(strategy.get("name")).unwrap_or("-");
-        let version = strategy
-            .get("version")
-            .and_then(Value::as_i64)
-            .map(|value| format!("v{value}"))
-            .unwrap_or_else(|| "v?".to_string());
-        let visibility = if strategy
-            .get("is_public")
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-        {
-            "public"
-        } else {
-            "private"
-        };
-        lines.push(format!(
-            "{}\n{} | {} | id: {}",
-            html_bold(&format!("{}. {name}", index + 1)),
-            html_escape(&version),
-            html_escape(visibility),
-            html_code(&id)
-        ));
+    let page_size = response
+        .result
+        .get("page_size")
+        .and_then(Value::as_i64)
+        .unwrap_or(10)
+        .clamp(1, 25);
+    let offset = response
+        .result
+        .get("offset")
+        .and_then(Value::as_i64)
+        .unwrap_or(0)
+        .max(0);
+    let visible = strategies.len().min(page_size as usize);
+    let start = offset + 1;
+    let end = offset + visible as i64;
+    let query = str_value(response.result.get("query"));
+    let mut lines = vec![html_bold("Recent strategies")];
+    lines.push(format!("Showing {start}-{end}"));
+    if let Some(query) = query.filter(|value| !value.is_empty()) {
+        lines.push(html_line("Filter", query));
     }
-    if strategies.len() > 10 {
-        lines.push(format!(
-            "\nMore strategies exist. Narrow with {}.",
-            html_code("/strategies <limit> <query>")
-        ));
-    }
-    lines.push(format!(
-        "\nOpen a strategy below, or send {}.",
-        html_code("/status <script_id>")
-    ));
+    lines.push("\nOpen a strategy from the buttons below.".to_string());
     lines.join("\n")
 }
 
@@ -1108,8 +1091,13 @@ fn trim_number(value: &str) -> String {
     }
 }
 
-pub(super) fn strategy_list_params(limit: i64, query: Option<String>) -> Value {
-    let mut params = json!({ "limit": limit });
+pub(super) fn strategy_list_params(limit: i64, offset: i64, query: Option<String>) -> Value {
+    let page_size = limit.clamp(1, 25);
+    let mut params = json!({
+        "limit": page_size + 1,
+        "page_size": page_size,
+        "offset": offset.max(0)
+    });
     if let Some(query) = query {
         params["query"] = json!(query);
     }

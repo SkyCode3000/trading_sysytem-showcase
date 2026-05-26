@@ -82,6 +82,7 @@ fn parses_deterministic_read_only_commands() {
         parse_telegram_command("/strategies 7 mean reversion"),
         Some(TelegramParsedCommand::Strategies {
             limit: 7,
+            offset: 0,
             query: Some("mean reversion".to_string())
         })
     );
@@ -89,6 +90,7 @@ fn parses_deterministic_read_only_commands() {
         parse_telegram_command("/strategy list 5 btc"),
         Some(TelegramParsedCommand::Strategies {
             limit: 5,
+            offset: 0,
             query: Some("btc".to_string())
         })
     );
@@ -96,6 +98,7 @@ fn parses_deterministic_read_only_commands() {
         parse_telegram_command("какие у меня стратегии?"),
         Some(TelegramParsedCommand::Strategies {
             limit: 10,
+            offset: 0,
             query: None
         })
     );
@@ -1008,6 +1011,9 @@ fn renders_strategy_list_result_for_telegram() {
         capability_id: "strategy.list".to_string(),
         status: "succeeded".to_string(),
         result: json!({
+            "limit": 11,
+            "page_size": 10,
+            "offset": 0,
             "strategies": [{
                 "id": "12345678-aaaa-bbbb-cccc-123456789abc",
                 "name": "Mean Reversion",
@@ -1020,10 +1026,11 @@ fn renders_strategy_list_result_for_telegram() {
 
     let rendered = render_strategy_list_result(&response);
 
-    assert!(rendered.contains("Strategies: 1"));
-    assert!(rendered.contains("1. Mean Reversion"));
-    assert!(rendered.contains("v4 | private | id: <code>12345678"));
-    assert!(rendered.contains("Open a strategy"));
+    assert!(rendered.contains("Recent strategies"));
+    assert!(rendered.contains("Showing 1-1"));
+    assert!(rendered.contains("Open a strategy from the buttons below."));
+    assert!(!rendered.contains("Mean Reversion"));
+    assert!(!rendered.contains("id:"));
 }
 
 #[test]
@@ -1033,23 +1040,36 @@ fn strategy_list_buttons_open_chart_for_numbered_items() {
         capability_id: "strategy.list".to_string(),
         status: "succeeded".to_string(),
         result: json!({
-            "strategies": [{
-                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
-                "name": "Mean Reversion",
+            "page_size": 10,
+            "offset": 0,
+            "strategies": (0..11).map(|index| json!({
+                "id": format!("12345678-aaaa-bbbb-cccc-{:012}", index),
+                "name": format!("Mean Reversion {index}"),
                 "kind": "strategy",
                 "is_public": false,
                 "version": 4
-            }]
+            })).collect::<Vec<_>>()
         }),
     };
 
-    let buttons = response_buttons("strategies", &json!({"limit": 10}), &response);
+    let buttons = response_buttons(
+        "strategies",
+        &json!({"limit": 11, "page_size": 10, "offset": 0}),
+        &response,
+    );
     let callbacks = buttons
         .iter()
         .filter_map(|button| button.callback_data.as_deref())
         .collect::<Vec<_>>();
 
-    assert!(callbacks.contains(&"tgctl:chart:12345678-aaaa-bbbb-cccc-123456789abc"));
+    assert_eq!(
+        callbacks
+            .iter()
+            .filter(|callback| callback.starts_with("tgctl:chart:"))
+            .count(),
+        10
+    );
+    assert!(callbacks.contains(&"tgctl:strategies:10:10"));
 }
 
 #[test]

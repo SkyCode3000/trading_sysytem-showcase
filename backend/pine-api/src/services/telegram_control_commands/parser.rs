@@ -19,6 +19,7 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     if asks_for_strategy_list(&normalized) {
         return Some(TelegramParsedCommand::Strategies {
             limit: 10,
+            offset: 0,
             query: None,
         });
     }
@@ -128,11 +129,19 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         }),
         "strategies" | "strategy_list" => {
             let (limit, query) = parse_list_limit_and_query(&args, 10, 25);
-            Some(TelegramParsedCommand::Strategies { limit, query })
+            Some(TelegramParsedCommand::Strategies {
+                limit,
+                offset: 0,
+                query,
+            })
         }
         "strategy" if is_strategy_list_args(&args) => {
             let (limit, query) = parse_list_limit_and_query(&args[1..], 10, 25);
-            Some(TelegramParsedCommand::Strategies { limit, query })
+            Some(TelegramParsedCommand::Strategies {
+                limit,
+                offset: 0,
+                query,
+            })
         }
         "strategy" if is_strategy_params_args(&args) => {
             Some(TelegramParsedCommand::StrategyParams {
@@ -242,6 +251,7 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         }),
         "strategies" => Some(TelegramParsedCommand::Strategies {
             limit: parse_limit(parts.next(), 10, 25),
+            offset: parse_offset(parts.next()),
             query: None,
         }),
         "status" => Some(TelegramParsedCommand::StrategyStatus {
@@ -324,6 +334,13 @@ fn parse_limit(value: Option<&str>, default: i64, max: i64) -> i64 {
         .and_then(|value| value.parse::<i64>().ok())
         .unwrap_or(default)
         .clamp(1, max)
+}
+
+fn parse_offset(value: Option<&str>) -> i64 {
+    value
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0)
+        .max(0)
 }
 
 fn is_bot_status_args(args: &[&str]) -> bool {

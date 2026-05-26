@@ -224,13 +224,17 @@ pub(crate) async fn execute_telegram_command_from_origin(
             )
             .await
         }
-        TelegramParsedCommand::Strategies { limit, query } => {
+        TelegramParsedCommand::Strategies {
+            limit,
+            offset,
+            query,
+        } => {
             execute_read_only_command(
                 state,
                 user_id,
                 "strategies",
                 "strategy.list",
-                strategy_list_params(limit, query),
+                strategy_list_params(limit, offset, query),
                 command_request_id(update_id, message.message_id, "strategies"),
                 render_strategy_list_result,
             )
@@ -1165,6 +1169,7 @@ fn refresh_command_from_context(context: &TelegramControlContextRecord) -> Teleg
         Some("events") => TelegramParsedCommand::DeliveryEvents { limit: 5 },
         Some("strategies") => TelegramParsedCommand::Strategies {
             limit: 10,
+            offset: 0,
             query: None,
         },
         Some("status") => TelegramParsedCommand::StrategyStatus {

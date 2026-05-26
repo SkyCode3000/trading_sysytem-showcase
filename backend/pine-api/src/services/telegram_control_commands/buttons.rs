@@ -40,17 +40,7 @@ pub(super) fn response_buttons(
             callback_button("Stats", "tgctl:stats"),
             callback_button("Menu", "tgctl:menu"),
         ],
-        "strategies" => vec![callback_button(
-            "Refresh",
-            format!("tgctl:strategies:{}", int_param(params, "limit", 10)),
-        )]
-        .into_iter()
-        .chain(strategy_open_buttons(response))
-        .chain([
-            callback_button("Stats", "tgctl:stats"),
-            callback_button("Menu", "tgctl:menu"),
-        ])
-        .collect(),
+        "strategies" => strategy_list_buttons(params, response),
         "status" => id_param(params, "script_id")
             .map(|script_id| {
                 vec![
@@ -182,7 +172,7 @@ fn strategy_open_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
         .map(Vec::as_slice)
         .unwrap_or(&[])
         .iter()
-        .take(5)
+        .take(strategy_page_size(response))
         .enumerate()
         .filter_map(|(index, strategy)| {
             str_value(strategy.get("id"))
@@ -195,6 +185,44 @@ fn strategy_open_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
                 })
         })
         .collect()
+}
+
+fn strategy_list_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
+    let page_size = strategy_page_size(response);
+    let offset = int_param(params, "offset", 0).max(0);
+    let has_prev = offset > 0;
+    let has_next = response
+        .result
+        .get("strategies")
+        .and_then(Value::as_array)
+        .is_some_and(|items| items.len() > page_size);
+    let mut buttons = strategy_open_buttons(response);
+    if has_prev {
+        let prev = offset.saturating_sub(page_size as i64);
+        buttons.push(callback_button(
+            "Prev",
+            format!("tgctl:strategies:{page_size}:{prev}"),
+        ));
+    }
+    if has_next {
+        let next = offset + page_size as i64;
+        buttons.push(callback_button(
+            "Next",
+            format!("tgctl:strategies:{page_size}:{next}"),
+        ));
+    }
+    buttons.push(callback_button("Stats", "tgctl:stats"));
+    buttons.push(callback_button("Menu", "tgctl:menu"));
+    buttons
+}
+
+fn strategy_page_size(response: &OpsExecuteResponse) -> usize {
+    response
+        .result
+        .get("page_size")
+        .and_then(Value::as_u64)
+        .unwrap_or(10)
+        .clamp(1, 25) as usize
 }
 
 fn strategy_open_label(index: usize, strategy: &Value) -> String {

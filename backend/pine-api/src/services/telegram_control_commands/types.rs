@@ -84,6 +84,7 @@ pub(crate) enum TelegramParsedCommand {
     },
     Strategies {
         limit: i64,
+        offset: i64,
         query: Option<String>,
     },
     StrategyStatus {
