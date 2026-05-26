@@ -1,3 +1,4 @@
+use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -84,10 +85,30 @@ pub enum DeliveryPayload {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DeliveryButton {
     pub label: String,
     pub url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub callback_data: Option<String>,
+}
+
+impl DeliveryButton {
+    pub fn url(label: impl Into<String>, url: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            url: url.into(),
+            callback_data: None,
+        }
+    }
+
+    pub fn callback(label: impl Into<String>, callback_data: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            url: String::new(),
+            callback_data: Some(callback_data.into()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -195,6 +216,7 @@ impl DeliveryPayload {
                     .map(|button| json!({
                         "label": button.label,
                         "url": button.url,
+                        "callback_data": button.callback_data,
                     }))
                     .collect::<Vec<_>>(),
                 "has_photo": photo.is_some(),
@@ -227,6 +249,7 @@ impl DeliveryPayload {
                     .map(|button| json!({
                         "label": button.label,
                         "url": button.url,
+                        "callback_data": button.callback_data,
                     }))
                     .collect::<Vec<_>>(),
                 "photo": photo.as_ref().map(|photo| json!({
@@ -255,7 +278,15 @@ impl DeliveryPayload {
                             .filter_map(|value| {
                                 Some(DeliveryButton {
                                     label: value.get("label")?.as_str()?.to_string(),
-                                    url: value.get("url")?.as_str()?.to_string(),
+                                    url: value
+                                        .get("url")
+                                        .and_then(Value::as_str)
+                                        .unwrap_or_default()
+                                        .to_string(),
+                                    callback_data: value
+                                        .get("callback_data")
+                                        .and_then(Value::as_str)
+                                        .map(ToOwned::to_owned),
                                 })
                             })
                             .collect::<Vec<_>>()
@@ -311,6 +342,10 @@ impl DeliveryPayload {
                     hasher.update(button.label.as_bytes());
                     hasher.update(b":");
                     hasher.update(button.url.as_bytes());
+                    if let Some(callback_data) = &button.callback_data {
+                        hasher.update(b":callback:");
+                        hasher.update(callback_data.as_bytes());
+                    }
                 }
                 if let Some(photo) = photo {
                     hasher.update(photo.filename.as_bytes());
@@ -571,10 +606,10 @@ mod tests {
     fn telegram_card_payload_round_trips_for_retry_queue() {
         let payload = DeliveryPayload::telegram_card(
             "BTCUSDT / 15m\nSignal: LONG",
-            vec![DeliveryButton {
-                label: "Open Chart".to_string(),
-                url: "https://example.test/chart".to_string(),
-            }],
+            vec![DeliveryButton::url(
+                "Open Chart",
+                "https://example.test/chart",
+            )],
             Some(DeliveryPhoto {
                 bytes_base64: "aGVsbG8=".to_string(),
                 filename: "chart.png".to_string(),
@@ -592,10 +627,10 @@ mod tests {
     fn telegram_card_edit_payload_round_trips_for_lifecycle_updates() {
         let payload = DeliveryPayload::telegram_card_edit(
             "BTCUSDT / 15m\nStatus: closed",
-            vec![DeliveryButton {
-                label: "Delivery Log".to_string(),
-                url: "https://example.test/delivery".to_string(),
-            }],
+            vec![DeliveryButton::url(
+                "Delivery Log",
+                "https://example.test/delivery",
+            )],
             42,
             DeliveryTelegramEditMode::Caption,
         );
@@ -606,5 +641,27 @@ mod tests {
         assert_eq!(edit.mode, DeliveryTelegramEditMode::Caption);
         assert_eq!(restored.preview()["edit"]["mode"], "caption");
         assert!(restored.photo().is_none());
+    }
+
+    #[test]
+    fn telegram_card_payload_preserves_callback_buttons() {
+        let payload = DeliveryPayload::telegram_card(
+            "Confirm action",
+            vec![DeliveryButton::callback("Confirm", "ops_confirm:token-123")],
+            None,
+        );
+        let restored = DeliveryPayload::from_json(&payload.to_json()).expect("card payload");
+
+        assert_eq!(
+            restored
+                .buttons()
+                .first()
+                .and_then(|button| button.callback_data.as_deref()),
+            Some("ops_confirm:token-123")
+        );
+        assert_eq!(
+            restored.preview()["buttons"][0]["callback_data"],
+            "ops_confirm:token-123"
+        );
     }
 }

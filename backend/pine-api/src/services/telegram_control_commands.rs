@@ -2,6 +2,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::delivery::DeliveryButton;
 use crate::error::ApiError;
 use crate::repositories::ops_confirmation_repo::OpsConfirmationRepository;
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
@@ -15,6 +16,8 @@ pub struct TelegramControlCommandPreview {
     pub capability_id: Option<String>,
     pub params: Value,
     pub reply_text: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub buttons: Vec<DeliveryButton>,
     pub ops: Option<OpsExecuteResponse>,
 }
 
@@ -198,12 +201,14 @@ async fn execute_write_confirmation_command(
     } else {
         render_write_result(&ops, command)
     };
+    let buttons = confirmation_buttons(&ops);
     Ok(TelegramControlCommandPreview {
         command: command.to_string(),
         status: ops.status.clone(),
         capability_id: Some(capability_id.to_string()),
         params,
         reply_text,
+        buttons,
         ops: Some(ops),
     })
 }
@@ -268,6 +273,7 @@ async fn execute_confirmation_token(
         capability_id: Some(record.capability_id),
         params: record.params_preview,
         reply_text,
+        buttons: Vec::new(),
         ops: Some(ops),
     })
 }
@@ -300,6 +306,7 @@ async fn execute_read_only_command(
         capability_id: Some(capability_id.to_string()),
         params,
         reply_text,
+        buttons: Vec::new(),
         ops: Some(ops),
     })
 }
@@ -317,6 +324,7 @@ fn render_static_command(
         capability_id: capability_id.map(ToOwned::to_owned),
         params,
         reply_text,
+        buttons: Vec::new(),
         ops: None,
     }
 }
@@ -505,6 +513,17 @@ fn render_confirmation_required(
     )
 }
 
+fn confirmation_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
+    str_value(response.result.get("confirmation_token"))
+        .map(|token| {
+            vec![DeliveryButton::callback(
+                "Confirm",
+                format!("ops_confirm:{token}"),
+            )]
+        })
+        .unwrap_or_default()
+}
+
 fn render_write_result(response: &OpsExecuteResponse, command: &str) -> String {
     let status = response.status.as_str();
     let message = str_value(response.result.get("message"))
@@ -622,6 +641,12 @@ mod tests {
 
         assert!(rendered.contains("Confirmation required for bot_stop (high)."));
         assert!(rendered.contains("/confirm token-1"));
+        assert_eq!(
+            confirmation_buttons(&response)
+                .first()
+                .and_then(|button| button.callback_data.as_deref()),
+            Some("ops_confirm:token-1")
+        );
     }
 
     #[test]

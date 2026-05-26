@@ -577,6 +577,13 @@ async fn deliver_webhook_reply(
         "telegram-control-reply-{update_id}-{}",
         preview.message_id.unwrap_or_default()
     );
+    let payload = preview
+        .command
+        .as_ref()
+        .map(|command| command.buttons.clone())
+        .filter(|buttons| !buttons.is_empty())
+        .map(|buttons| DeliveryPayload::telegram_card(reply_text, buttons, None))
+        .unwrap_or_else(|| DeliveryPayload::text(reply_text));
     let delivery = state
         .notification_service()
         .send_telegram_payload_destination(
@@ -585,7 +592,7 @@ async fn deliver_webhook_reply(
             user_id,
             "chat",
             chat_id,
-            DeliveryPayload::text(reply_text),
+            payload,
             DeliveryAuditContext {
                 event_kind: "telegram_control_reply",
                 source_kind: Some("telegram_control"),

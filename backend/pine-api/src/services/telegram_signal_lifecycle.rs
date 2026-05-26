@@ -366,10 +366,7 @@ fn push_button(buttons: &mut Vec<DeliveryButton>, label: &str, url: Option<&str>
     if !is_absolute_url(&url) {
         return;
     }
-    buttons.push(DeliveryButton {
-        label: label.to_string(),
-        url,
-    });
+    buttons.push(DeliveryButton::url(label, url));
 }
 
 fn normalize_base_url(value: &str) -> Option<String> {

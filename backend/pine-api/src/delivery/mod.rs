@@ -542,13 +542,8 @@ fn retry_delay_seconds(attempt_count: i32) -> i64 {
 fn telegram_reply_markup(buttons: &[DeliveryButton]) -> Option<Value> {
     let rows = buttons
         .iter()
-        .filter(|button| is_telegram_url(&button.url))
-        .map(|button| {
-            serde_json::json!([{
-                "text": button.label,
-                "url": button.url,
-            }])
-        })
+        .filter_map(telegram_inline_button)
+        .map(|button| serde_json::json!([button]))
         .collect::<Vec<_>>();
     if rows.is_empty() {
         None
@@ -557,8 +552,33 @@ fn telegram_reply_markup(buttons: &[DeliveryButton]) -> Option<Value> {
     }
 }
 
+fn telegram_inline_button(button: &DeliveryButton) -> Option<Value> {
+    if is_telegram_url(&button.url) {
+        return Some(serde_json::json!({
+            "text": button.label,
+            "url": button.url,
+        }));
+    }
+    button
+        .callback_data
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| is_telegram_callback_data(value))
+        .map(|callback_data| {
+            serde_json::json!({
+                "text": button.label,
+                "callback_data": callback_data,
+            })
+        })
+}
+
 fn is_telegram_url(value: &str) -> bool {
     value.starts_with("https://") || value.starts_with("http://")
+}
+
+fn is_telegram_callback_data(value: &str) -> bool {
+    let len = value.as_bytes().len();
+    (1..=64).contains(&len)
 }
 
 #[cfg(test)]
@@ -604,16 +624,12 @@ mod tests {
     }
 
     #[test]
-    fn telegram_reply_markup_uses_url_buttons_only() {
+    fn telegram_reply_markup_uses_url_and_callback_buttons() {
         let markup = telegram_reply_markup(&[
-            DeliveryButton {
-                label: "Open Chart".to_string(),
-                url: "https://example.test/chart".to_string(),
-            },
-            DeliveryButton {
-                label: "Relative".to_string(),
-                url: "/chart".to_string(),
-            },
+            DeliveryButton::url("Open Chart", "https://example.test/chart"),
+            DeliveryButton::callback("Confirm", "ops_confirm:token-123"),
+            DeliveryButton::url("Relative", "/chart"),
+            DeliveryButton::callback("Too Long", "x".repeat(65)),
         ])
         .expect("reply markup");
 
@@ -623,6 +639,9 @@ mod tests {
                 "inline_keyboard": [[{
                     "text": "Open Chart",
                     "url": "https://example.test/chart"
+                }], [{
+                    "text": "Confirm",
+                    "callback_data": "ops_confirm:token-123"
                 }]]
             })
         );

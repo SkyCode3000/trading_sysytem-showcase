@@ -343,10 +343,7 @@ pub async fn send_test_preview(
     let buttons = rendered
         .buttons
         .iter()
-        .map(|button| DeliveryButton {
-            label: button.label.clone(),
-            url: button.url.clone(),
-        })
+        .map(|button| DeliveryButton::url(button.label.clone(), button.url.clone()))
         .collect::<Vec<_>>();
     let payload = DeliveryPayload::telegram_card_formatted(
         rendered.text.clone(),
@@ -917,10 +914,7 @@ fn map_write_error(error: sqlx::Error) -> ApiError {
 
 impl From<TelegramMessageTemplateButton> for DeliveryButton {
     fn from(value: TelegramMessageTemplateButton) -> Self {
-        Self {
-            label: value.label,
-            url: value.url,
-        }
+        Self::url(value.label, value.url)
     }
 }
 
