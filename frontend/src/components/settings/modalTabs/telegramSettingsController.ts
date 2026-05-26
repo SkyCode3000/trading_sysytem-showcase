@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type {
   TelegramBotLinkResponse,
+  TelegramControlInboundEventSummary,
   TelegramControlInboundPreviewResponse,
   TelegramControlAiPreviewResponse,
   TelegramSettingsResponse,
@@ -32,6 +33,9 @@ export function useTelegramSettingsController() {
   const [previewingInbound, setPreviewingInbound] = useState(false)
   const [inboundPreview, setInboundPreview] = useState<TelegramControlInboundPreviewResponse | null>(null)
   const [inboundPreviewError, setInboundPreviewError] = useState<string | null>(null)
+  const [inboundEvents, setInboundEvents] = useState<TelegramControlInboundEventSummary[]>([])
+  const [loadingInboundEvents, setLoadingInboundEvents] = useState(false)
+  const [inboundEventsError, setInboundEventsError] = useState<string | null>(null)
   const [settings, setSettings] = useState<TelegramSettingsResponse | null>(null)
 
   const applyBotLink = useCallback((link: TelegramBotLinkResponse) => {
@@ -215,6 +219,21 @@ export function useTelegramSettingsController() {
     }
   }
 
+  const refreshInboundEvents = useCallback(async () => {
+    setLoadingInboundEvents(true)
+    setInboundEventsError(null)
+    try {
+      const response = await api.listTelegramControlInboundEvents(20)
+      setInboundEvents(response.events)
+    } catch (error) {
+      setInboundEventsError(
+        error instanceof Error ? error.message : 'Failed to load Telegram Control audit',
+      )
+    } finally {
+      setLoadingInboundEvents(false)
+    }
+  }, [])
+
   const canTestBot = Boolean(
     token.trim() || settings?.personal_bot_configured || settings?.default_bot_available,
   )
@@ -248,6 +267,9 @@ export function useTelegramSettingsController() {
     previewingInbound,
     inboundPreview,
     inboundPreviewError,
+    inboundEvents,
+    loadingInboundEvents,
+    inboundEventsError,
     personalReady: settings?.personal_bot_configured ?? false,
     fallbackReady: settings?.default_bot_available ?? false,
     deliveryReady: settings?.delivery_available ?? false,
@@ -260,6 +282,7 @@ export function useTelegramSettingsController() {
     handleCompleteBotLink,
     handlePreviewTelegramAi,
     handlePreviewTelegramInbound,
+    refreshInboundEvents,
   }
 }
 

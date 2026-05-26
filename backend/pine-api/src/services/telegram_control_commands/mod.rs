@@ -9,7 +9,10 @@ use crate::repositories::telegram_control_context_repo::{
 };
 use crate::services::ai::intent::{AiIntentMode, AiIntentResult};
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
-use crate::services::telegram_control::TelegramControlMessage;
+use crate::services::telegram_control::settings::{
+    command_group_allowed, is_group_chat_kind, parse_telegram_control_settings,
+};
+use crate::services::telegram_control::{TelegramControlMessage, TelegramControlSettings};
 use crate::state::AppState;
 
 mod buttons;
@@ -66,6 +69,10 @@ pub(crate) async fn execute_telegram_command_from_origin(
     let command = apply_context_to_command(state, user_id, chat_id, command).await?;
     if matches!(command, TelegramParsedCommand::ClearContext) {
         return clear_context_command(state, user_id, chat_id).await;
+    }
+    let settings = load_control_settings(state, user_id).await?;
+    if let Some(blocked) = preflight_command_policy(&settings, message, &command) {
+        return Ok(blocked);
     }
 
     let preview = match command {
@@ -213,7 +220,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
             if !origin.allows_confirmation_execution() {
                 return Ok(render_confirmation_origin_blocked(origin));
             }
-            execute_confirmation_token(state, user_id, &token).await
+            execute_confirmation_token(state, user_id, &message.chat.kind, &token).await
         }
         TelegramParsedCommand::Unsupported { command } => Ok(render_static_command(
             &command,
@@ -234,7 +241,7 @@ pub(crate) async fn execute_ai_intent_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
-    message_id: i64,
+    message: &TelegramControlMessage,
     intent: &AiIntentResult,
 ) -> Result<Option<TelegramControlCommandPreview>, ApiError> {
     if !matches!(intent.mode, AiIntentMode::Route | AiIntentMode::Draft) {
@@ -251,6 +258,27 @@ pub(crate) async fn execute_ai_intent_command(
 
     let params = intent.proposed_payload.clone().unwrap_or_else(|| json!({}));
     let command = command_for_capability(capability_id);
+    let settings = load_control_settings(state, user_id).await?;
+    if !command_group_allowed(&settings, capability_id) {
+        return Ok(Some(render_static_command(
+            command,
+            "disabled_command_group",
+            Some(capability_id),
+            params,
+            "This Telegram Control command group is disabled for this workspace.".to_string(),
+        )));
+    }
+    if is_group_chat_kind(&message.chat.kind) && is_write_capability(capability_id) {
+        return Ok(Some(render_static_command(
+            command,
+            "group_read_only",
+            Some(capability_id),
+            params,
+            "Group chats are read-only for Telegram Control. Use a private linked chat for write actions."
+                .to_string(),
+        )));
+    }
+    let message_id = message.message_id;
     let request_id = format!(
         "telegram-ai-{update_id}-{message_id}-{}",
         request_key_part(capability_id)
@@ -463,6 +491,7 @@ async fn execute_job_status_command(
 async fn execute_confirmation_token(
     state: &AppState,
     user_id: Uuid,
+    chat_kind: &str,
     token: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let token = token.trim();
@@ -499,6 +528,16 @@ async fn execute_confirmation_token(
             "This confirmation token does not belong to Telegram Control.".to_string(),
         ));
     }
+    if is_group_chat_kind(chat_kind) && is_write_capability(&record.capability_id) {
+        return Ok(render_static_command(
+            "confirm",
+            "group_read_only",
+            Some(&record.capability_id),
+            json!({ "request_id": record.request_id }),
+            "Group chats are read-only for Telegram Control. Open a private linked chat to confirm write actions."
+                .to_string(),
+        ));
+    }
 
     let ops = ops_service::execute(
         state,
@@ -524,6 +563,78 @@ async fn execute_confirmation_token(
         buttons,
         ops: Some(ops),
     })
+}
+
+async fn load_control_settings(
+    state: &AppState,
+    user_id: Uuid,
+) -> Result<TelegramControlSettings, ApiError> {
+    let profile = state
+        .user_repo()
+        .get_profile(user_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(profile
+        .as_ref()
+        .map(|profile| parse_telegram_control_settings(&profile.settings))
+        .unwrap_or_default())
+}
+
+fn preflight_command_policy(
+    settings: &TelegramControlSettings,
+    message: &TelegramControlMessage,
+    command: &TelegramParsedCommand,
+) -> Option<TelegramControlCommandPreview> {
+    let capability_id = capability_for_parsed_command(command)?;
+    if !command_group_allowed(settings, capability_id) {
+        return Some(render_static_command(
+            command_for_capability(capability_id),
+            "disabled_command_group",
+            Some(capability_id),
+            json!({}),
+            "This Telegram Control command group is disabled for this workspace.".to_string(),
+        ));
+    }
+    if is_group_chat_kind(&message.chat.kind) && is_write_capability(capability_id) {
+        return Some(render_static_command(
+            command_for_capability(capability_id),
+            "group_read_only",
+            Some(capability_id),
+            json!({}),
+            "Group chats are read-only for Telegram Control. Use a private linked chat for write actions."
+                .to_string(),
+        ));
+    }
+    None
+}
+
+fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'static str> {
+    match command {
+        TelegramParsedCommand::Help => Some("telegram.help"),
+        TelegramParsedCommand::WhoAmI => Some("telegram.session"),
+        TelegramParsedCommand::Bots { .. } => Some("bot.list"),
+        TelegramParsedCommand::BotStatus { .. } => Some("bot.status"),
+        TelegramParsedCommand::ScanStatus { .. } => Some("scan.status"),
+        TelegramParsedCommand::Stats => Some("stats.summary"),
+        TelegramParsedCommand::Jobs { .. } => Some("ops.jobs"),
+        TelegramParsedCommand::JobStatus { .. } => Some("ops.job_status"),
+        TelegramParsedCommand::DeliveryEvents { .. } => Some("delivery.events"),
+        TelegramParsedCommand::Strategies { .. } => Some("strategy.list"),
+        TelegramParsedCommand::StrategyStatus { .. } => Some("strategy.status"),
+        TelegramParsedCommand::ProposedWrite { capability_id, .. } => Some(*capability_id),
+        TelegramParsedCommand::Confirm { .. } => None,
+        TelegramParsedCommand::Start
+        | TelegramParsedCommand::ClearContext
+        | TelegramParsedCommand::RefreshContext
+        | TelegramParsedCommand::DetailsContext
+        | TelegramParsedCommand::LatestContext
+        | TelegramParsedCommand::Unsupported { .. }
+        | TelegramParsedCommand::MissingContext { .. } => None,
+    }
+}
+
+fn is_write_capability(capability_id: &str) -> bool {
+    matches!(capability_id, "bot.start" | "bot.stop" | "optimizer.run")
 }
 
 async fn clear_context_command(

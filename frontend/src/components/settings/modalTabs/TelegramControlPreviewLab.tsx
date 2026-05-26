@@ -1,4 +1,4 @@
-import { PlayCircle, Sparkles, TerminalSquare } from 'lucide-react'
+import { History, PlayCircle, RefreshCw, Sparkles, TerminalSquare } from 'lucide-react'
 import Button from '../../ui/Button'
 import Textarea from '../../ui/Textarea'
 import { StatusPill } from '../SettingsModalLayout'
@@ -111,6 +111,51 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
             </div>
           </div>
         ) : null}
+      </div>
+
+      <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.14)] p-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <History size={15} className="text-primary" />
+            Recent inbound audit
+          </div>
+          <Button
+            type="button"
+            variant="subtle"
+            size="xs"
+            onClick={() => void controller.refreshInboundEvents()}
+            disabled={controller.loadingInboundEvents}
+          >
+            <RefreshCw size={12} />
+            {controller.loadingInboundEvents ? 'Loading...' : 'Refresh'}
+          </Button>
+        </div>
+
+        {controller.inboundEventsError ? (
+          <ErrorBox message={controller.inboundEventsError} />
+        ) : null}
+
+        <div className="mt-3 space-y-2">
+          {controller.inboundEvents.length === 0 && !controller.loadingInboundEvents ? (
+            <div className="rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs text-muted-foreground">
+              No Telegram Control inbound events yet.
+            </div>
+          ) : null}
+          {controller.inboundEvents.slice(0, 8).map((event) => (
+            <div
+              key={event.id}
+              className="rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs leading-5"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-mono text-foreground">{event.event_kind}</span>
+                <span className="text-muted-foreground">{event.status}</span>
+              </div>
+              <div className="mt-1 truncate text-muted-foreground">
+                {event.text_preview ?? event.error_message ?? event.chat_id ?? event.id}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   )

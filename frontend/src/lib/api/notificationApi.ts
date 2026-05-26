@@ -15,6 +15,7 @@ import type {
   TelegramMessageTemplateUpsertRequest,
   TelegramControlAiPreviewRequest,
   TelegramControlAiPreviewResponse,
+  TelegramControlInboundEventsResponse,
   TelegramControlInboundPreviewRequest,
   TelegramControlInboundPreviewResponse,
   TelegramSettingsResponse,
@@ -106,6 +107,13 @@ export const notificationApi = {
     const res = await client.post<TelegramControlInboundPreviewResponse>(
       '/v1/telegram/control/inbound/preview',
       payload,
+    )
+    return res.data
+  },
+
+  async listTelegramControlInboundEvents(limit = 20): Promise<TelegramControlInboundEventsResponse> {
+    const res = await client.get<TelegramControlInboundEventsResponse>(
+      `/v1/telegram/control/inbound/events?limit=${limit}`,
     )
     return res.data
   },

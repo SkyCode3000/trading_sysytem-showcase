@@ -157,6 +157,13 @@ export interface TelegramControlAiIntentResult {
 export interface TelegramControlAiPreviewResponse {
   source: string
   intent: TelegramControlAiIntentResult
+  audit?: {
+    surface: string
+    task: string
+    request_id?: string | null
+    conversation_id?: string | null
+    context_hash?: string | null
+  }
 }
 
 export interface TelegramControlChatPreview {
@@ -236,6 +243,27 @@ export interface TelegramControlInboundPreviewResponse {
   command?: TelegramControlCommandPreview | null
   ai?: TelegramControlAiPreviewResponse | null
   voice?: TelegramControlVoicePreview | null
+}
+
+export interface TelegramControlInboundEventSummary {
+  id: string
+  chat_id?: string | null
+  update_id: number
+  message_id?: number | null
+  event_kind: string
+  status: string
+  text_preview?: string | null
+  payload_preview: Record<string, unknown>
+  command_preview?: Record<string, unknown> | null
+  ai_preview?: Record<string, unknown> | null
+  voice_preview?: Record<string, unknown> | null
+  error_message?: string | null
+  created_at: string
+  finished_at?: string | null
+}
+
+export interface TelegramControlInboundEventsResponse {
+  events: TelegramControlInboundEventSummary[]
 }
 
 export interface TelegramMessageTemplateButton {

@@ -1,3 +1,6 @@
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+
 use axum::http::StatusCode;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -12,7 +15,10 @@ use crate::services::ai::intent::{AiContextScope, AiGatewayRequest, AiIntentMode
 use crate::services::ai::{self as ai_service, OpenRouterChatCompletionRequest};
 use crate::state::AppState;
 
-use super::types::{TelegramControlAiPreviewRequest, TelegramControlAiPreviewResponse};
+use super::types::{
+    TelegramControlAiAuditMetadata, TelegramControlAiPreviewRequest,
+    TelegramControlAiPreviewResponse,
+};
 
 const DEFAULT_AI_MAX_TOKENS: u32 = 700;
 
@@ -33,9 +39,11 @@ pub(super) async fn preview_ai_gateway_request(
     if let Some(intent) = local_intent_fallback(&gateway_request) {
         validate_intent_result(AiSurface::Telegram, &intent)
             .map_err(|error| ApiError::invalid_request(error.to_string()))?;
+        let audit = ai_audit_metadata(&gateway_request);
         return Ok(TelegramControlAiPreviewResponse {
             source: "local_fallback",
             intent,
+            audit,
         });
     }
 
@@ -80,7 +88,24 @@ pub(super) async fn preview_ai_gateway_request(
     Ok(TelegramControlAiPreviewResponse {
         source: "ai_gateway",
         intent,
+        audit: ai_audit_metadata(&gateway_request),
     })
+}
+
+fn ai_audit_metadata(request: &AiGatewayRequest) -> TelegramControlAiAuditMetadata {
+    TelegramControlAiAuditMetadata {
+        surface: request.surface.as_str(),
+        task: request.mode.as_str(),
+        request_id: request.request_id.clone(),
+        conversation_id: request.conversation_id,
+        context_hash: request.safe_context.as_ref().map(stable_value_hash),
+    }
+}
+
+fn stable_value_hash(value: &Value) -> String {
+    let mut hasher = DefaultHasher::new();
+    value.to_string().hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
 }
 
 pub(super) fn request_to_gateway(

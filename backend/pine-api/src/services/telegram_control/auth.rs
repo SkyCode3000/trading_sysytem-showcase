@@ -7,12 +7,17 @@ use crate::{
     notification_types::parse_notification_preferences, repositories::user_repo::UserProfileRecord,
 };
 
+use super::settings::parse_telegram_control_settings;
+
 pub(super) fn telegram_control_allowed_for_profile(
     profile: &UserProfileRecord,
     chat_id: &str,
 ) -> bool {
     let preferences = parse_notification_preferences(&profile.settings);
-    preferences.telegram_enabled && preferences.telegram_chat_id.as_deref() == Some(chat_id)
+    let control = parse_telegram_control_settings(&profile.settings);
+    control.enabled
+        && preferences.telegram_enabled
+        && preferences.telegram_chat_id.as_deref() == Some(chat_id)
 }
 
 pub(super) fn validate_webhook_secret(

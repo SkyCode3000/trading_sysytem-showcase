@@ -15,6 +15,7 @@ use crate::services::control_input::{
     ai_intent_reply_text, resolve_control_input, resolve_speech_command_input,
     ControlInputDecision, ControlInputRequest, SpeechCommandInput,
 };
+use crate::services::integration_events::telegram_update_to_inbound_event;
 use crate::services::speech_transcription::{
     transcribe_audio, transcription_audit_preview, SpeechAudioSource, SpeechTranscriptionInput,
 };
@@ -30,6 +31,7 @@ use super::auth::{
 };
 use super::delivery::deliver_webhook_reply;
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
+use super::settings::parse_telegram_control_settings;
 use super::types::{
     TelegramControlInboundKind, TelegramControlInboundPreviewRequest,
     TelegramControlInboundPreviewResponse, TelegramControlMessage, TelegramControlUpdate,
@@ -135,8 +137,10 @@ pub async fn handle_webhook_update(
     };
     let event_kind = inbound_event_kind(&update);
     let message_id = inbound_message_id(&update);
-    let audit_payload = inbound_payload_preview(&update, &chat_id);
     let text_preview = inbound_text_preview(&update);
+    let inbound_event =
+        telegram_update_to_inbound_event(&update, Some(chat_id.clone()), text_preview.clone());
+    let audit_payload = inbound_event.payload_preview();
     let inbound_repo = TelegramControlInboundRepository::new(state.db().pool().clone());
     let audit = inbound_repo
         .create_or_get(CreateTelegramControlInboundEventParams {
@@ -300,6 +304,8 @@ async fn preview_inbound_message(
     message: TelegramControlMessage,
 ) -> Result<TelegramControlInboundPreviewResponse, ApiError> {
     let chat_id = normalize_chat_id(&message.chat.id);
+    let user_settings = load_user_settings(state, user_id).await?;
+    let control_settings = parse_telegram_control_settings(&user_settings);
 
     if let Some(text) = message
         .text
@@ -311,18 +317,47 @@ async fn preview_inbound_message(
             telegram_text_control_request(update_id, &chat_id, &message, text),
             parse_telegram_command,
         )?;
-        return resolve_text_decision(state, user_id, update_id, &chat_id, &message, decision)
-            .await;
+        return resolve_text_decision(
+            state,
+            user_id,
+            update_id,
+            &chat_id,
+            &message,
+            control_settings.ai_enabled,
+            decision,
+        )
+        .await;
     }
 
     if let Some(voice) = message.voice.as_ref() {
+        if !control_settings.voice_enabled {
+            return Ok(TelegramControlInboundPreviewResponse {
+                update_id,
+                chat_id: Some(chat_id),
+                message_id: Some(message.message_id),
+                kind: TelegramControlInboundKind::Voice,
+                text: None,
+                reply_text: Some(
+                    "Voice control is disabled for this workspace. Send a text command or enable voice in Telegram Control settings."
+                        .to_string(),
+                ),
+                command: None,
+                ai: None,
+                voice: Some(TelegramControlVoicePreview {
+                    file_id: voice.file_id.clone(),
+                    duration_seconds: voice.duration,
+                    mime_type: voice.mime_type.clone(),
+                    file_size: voice.file_size,
+                    file_path: None,
+                    transcription: None,
+                    error: Some("voice_disabled".to_string()),
+                    next_step: "voice_disabled",
+                }),
+            });
+        }
         let downloaded = state
             .notification_service()
-            .download_telegram_file(
-                &load_user_settings(state, user_id).await?,
-                None,
-                &voice.file_id,
-            )
+            .download_telegram_file(&user_settings, None, &voice.file_id)
             .await
             .map_err(map_telegram_download_error)?;
         let transcript = match transcribe_audio(
@@ -381,6 +416,7 @@ async fn preview_inbound_message(
             &message,
             downloaded.file_size,
             transcript_preview,
+            control_settings.ai_enabled,
             decision,
         )
         .await;
@@ -506,29 +542,6 @@ pub(super) fn inbound_text_preview(update: &TelegramControlUpdate) -> Option<Str
     Some(redacted_preview(text, 240))
 }
 
-fn inbound_payload_preview(update: &TelegramControlUpdate, chat_id: &str) -> Value {
-    let message = update.message.as_ref().or_else(|| {
-        update
-            .callback_query
-            .as_ref()
-            .and_then(|callback| callback.message.as_ref())
-    });
-    json!({
-        "update_id": update.update_id,
-        "event_kind": inbound_event_kind(update),
-        "chat_id": chat_id,
-        "message_id": inbound_message_id(update),
-        "chat_type": message.map(|message| message.chat.kind.as_str()),
-        "telegram_user_id": message
-            .and_then(|message| message.from.as_ref())
-            .map(|user| user.id)
-            .or_else(|| update.callback_query.as_ref().and_then(|callback| callback.from.as_ref()).map(|user| user.id)),
-        "has_text": update.message.as_ref().and_then(|message| message.text.as_ref()).is_some(),
-        "has_voice": update.message.as_ref().and_then(|message| message.voice.as_ref()).is_some(),
-        "has_callback": update.callback_query.is_some(),
-    })
-}
-
 pub(super) fn redacted_preview(value: &str, max_chars: usize) -> String {
     let sanitized = value
         .split_whitespace()
@@ -544,6 +557,7 @@ async fn resolve_text_decision(
     update_id: i64,
     chat_id: &str,
     message: &TelegramControlMessage,
+    ai_enabled: bool,
     decision: ControlInputDecision<
         crate::services::telegram_control_commands::TelegramParsedCommand,
     >,
@@ -574,10 +588,26 @@ async fn resolve_text_decision(
             })
         }
         ControlInputDecision::Ai { text, request } => {
+            if !ai_enabled {
+                return Ok(TelegramControlInboundPreviewResponse {
+                    update_id,
+                    chat_id: Some(chat_id.to_string()),
+                    message_id: Some(message.message_id),
+                    kind: TelegramControlInboundKind::Text,
+                    text: Some(text),
+                    reply_text: Some(
+                        "Telegram AI is disabled for this workspace. Use /help for deterministic commands."
+                            .to_string(),
+                    ),
+                    command: None,
+                    ai: None,
+                    voice: None,
+                });
+            }
             let request = enrich_ai_request_with_context(state, user_id, chat_id, request).await?;
             let ai = preview_ai_gateway_request(state, user_id, request).await?;
             let (reply_text, command) =
-                resolve_ai_reply(state, user_id, update_id, message.message_id, &ai.intent).await?;
+                resolve_ai_reply(state, user_id, update_id, message, &ai.intent).await?;
             Ok(TelegramControlInboundPreviewResponse {
                 update_id,
                 chat_id: Some(chat_id.to_string()),
@@ -601,6 +631,7 @@ async fn resolve_voice_decision(
     message: &TelegramControlMessage,
     downloaded_file_size: Option<u64>,
     transcript: crate::services::speech_transcription::SpeechTranscriptionResult,
+    ai_enabled: bool,
     decision: ControlInputDecision<
         crate::services::telegram_control_commands::TelegramParsedCommand,
     >,
@@ -637,10 +668,31 @@ async fn resolve_voice_decision(
             })
         }
         ControlInputDecision::Ai { text, request } => {
+            if !ai_enabled {
+                return Ok(TelegramControlInboundPreviewResponse {
+                    update_id,
+                    chat_id: Some(chat_id.to_string()),
+                    message_id: Some(message.message_id),
+                    kind: TelegramControlInboundKind::Voice,
+                    text: Some(text),
+                    reply_text: Some(
+                        "Telegram AI is disabled for this workspace. Use a deterministic command."
+                            .to_string(),
+                    ),
+                    command: None,
+                    ai: None,
+                    voice: Some(voice_preview(
+                        message,
+                        downloaded_file_size,
+                        transcript,
+                        "ai_disabled",
+                    )),
+                });
+            }
             let request = enrich_ai_request_with_context(state, user_id, chat_id, request).await?;
             let ai = preview_ai_gateway_request(state, user_id, request).await?;
             let (reply_text, command) =
-                resolve_ai_reply(state, user_id, update_id, message.message_id, &ai.intent).await?;
+                resolve_ai_reply(state, user_id, update_id, message, &ai.intent).await?;
             let next_step = command
                 .as_ref()
                 .map(|command| voice_next_step_for_command(command, "ai_preview"))
@@ -797,11 +849,11 @@ async fn resolve_ai_reply(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
-    message_id: i64,
+    message: &TelegramControlMessage,
     intent: &AiIntentResult,
 ) -> Result<(Option<String>, Option<TelegramControlCommandPreview>), ApiError> {
     if let Some(command) =
-        execute_ai_intent_command(state, user_id, update_id, message_id, intent).await?
+        execute_ai_intent_command(state, user_id, update_id, message, intent).await?
     {
         let reply_text = command.reply_text.clone();
         return Ok((Some(reply_text), Some(command)));

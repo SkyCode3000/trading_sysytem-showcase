@@ -18,6 +18,7 @@ use crate::state::AppState;
 pub use crate::telegram_settings::TelegramSettingsResponse;
 pub use telegram_control_service::{
     TelegramControlAiPreviewRequest, TelegramControlAiPreviewResponse,
+    TelegramControlInboundEventsQuery, TelegramControlInboundEventsResponse,
     TelegramControlInboundPreviewRequest, TelegramControlInboundPreviewResponse,
     TelegramControlUpdate, TelegramControlWebhookResponse,
 };
@@ -119,6 +120,17 @@ pub async fn preview_telegram_control_inbound(
     Json(req): Json<TelegramControlInboundPreviewRequest>,
 ) -> Result<Json<TelegramControlInboundPreviewResponse>, (StatusCode, Json<ErrorResponse>)> {
     telegram_control_service::preview_inbound_update(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn list_telegram_control_inbound_events(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(query): Query<TelegramControlInboundEventsQuery>,
+) -> Result<Json<TelegramControlInboundEventsResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_control_service::list_inbound_events(&state, auth.id, query)
         .await
         .map(Json)
         .map_err(error_response)

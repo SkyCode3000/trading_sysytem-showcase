@@ -47,6 +47,16 @@ pub struct SpeechTranscriptionResult {
     pub source: SpeechAudioSource,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct SpeechTranscriptionHealth {
+    pub enabled: bool,
+    pub provider: String,
+    pub model: String,
+    pub sidecar_url: Option<String>,
+    pub ready: bool,
+    pub message: String,
+}
+
 #[derive(Debug, Error)]
 pub enum SpeechTranscriptionError {
     #[error("Speech transcription is disabled")]
@@ -96,6 +106,44 @@ pub async fn transcribe_audio(
                 provider: config.provider.as_str(),
             })
         }
+    }
+}
+
+pub async fn check_transcription_health(
+    config: &SpeechTranscriptionConfig,
+) -> SpeechTranscriptionHealth {
+    if !config.enabled || matches!(config.provider, SpeechTranscriptionProvider::Disabled) {
+        return SpeechTranscriptionHealth {
+            enabled: false,
+            provider: config.provider.as_str().to_string(),
+            model: config.model.clone(),
+            sidecar_url: None,
+            ready: false,
+            message: "speech transcription is disabled".to_string(),
+        };
+    }
+
+    match config.provider {
+        SpeechTranscriptionProvider::Mock => SpeechTranscriptionHealth {
+            enabled: true,
+            provider: config.provider.as_str().to_string(),
+            model: config.model.clone(),
+            sidecar_url: None,
+            ready: true,
+            message: "mock speech transcription is ready".to_string(),
+        },
+        SpeechTranscriptionProvider::LocalFasterWhisper => check_sidecar_health(config).await,
+        SpeechTranscriptionProvider::WhisperCpp | SpeechTranscriptionProvider::ExternalApi => {
+            SpeechTranscriptionHealth {
+                enabled: true,
+                provider: config.provider.as_str().to_string(),
+                model: config.model.clone(),
+                sidecar_url: None,
+                ready: false,
+                message: "speech transcription provider is not implemented".to_string(),
+            }
+        }
+        SpeechTranscriptionProvider::Disabled => unreachable!("disabled handled above"),
     }
 }
 
@@ -192,6 +240,42 @@ async fn transcribe_with_sidecar(
         .await
         .map_err(|error| SpeechTranscriptionError::InvalidResponse(error.to_string()))?;
     normalize_sidecar_response(body, config, source)
+}
+
+async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTranscriptionHealth {
+    let url = format!("{}/health", config.sidecar_url.trim_end_matches('/'));
+    let result = reqwest::Client::new()
+        .get(&url)
+        .timeout(Duration::from_secs(config.timeout_seconds.min(10)))
+        .send()
+        .await;
+
+    match result {
+        Ok(response) if response.status().is_success() => SpeechTranscriptionHealth {
+            enabled: true,
+            provider: config.provider.as_str().to_string(),
+            model: config.model.clone(),
+            sidecar_url: Some(config.sidecar_url.clone()),
+            ready: true,
+            message: "local faster-whisper sidecar is ready".to_string(),
+        },
+        Ok(response) => SpeechTranscriptionHealth {
+            enabled: true,
+            provider: config.provider.as_str().to_string(),
+            model: config.model.clone(),
+            sidecar_url: Some(config.sidecar_url.clone()),
+            ready: false,
+            message: format!("sidecar health check returned {}", response.status()),
+        },
+        Err(error) => SpeechTranscriptionHealth {
+            enabled: true,
+            provider: config.provider.as_str().to_string(),
+            model: config.model.clone(),
+            sidecar_url: Some(config.sidecar_url.clone()),
+            ready: false,
+            message: format!("sidecar health check failed: {error}"),
+        },
+    }
 }
 
 fn normalize_sidecar_response(
@@ -326,6 +410,16 @@ mod tests {
         assert_eq!(result.provider, "mock");
         assert_eq!(result.duration_seconds, Some(3.0));
         assert_eq!(result.source, SpeechAudioSource::WebMicrophone);
+    }
+
+    #[tokio::test]
+    async fn health_check_reports_mock_ready_without_sidecar() {
+        let health = check_transcription_health(&enabled_mock_config()).await;
+
+        assert!(health.enabled);
+        assert!(health.ready);
+        assert_eq!(health.provider, "mock");
+        assert_eq!(health.sidecar_url, None);
     }
 
     #[test]

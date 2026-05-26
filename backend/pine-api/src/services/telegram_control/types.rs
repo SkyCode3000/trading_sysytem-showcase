@@ -97,6 +97,16 @@ pub struct TelegramControlCallbackQuery {
 pub struct TelegramControlAiPreviewResponse {
     pub source: &'static str,
     pub intent: AiIntentResult,
+    pub audit: TelegramControlAiAuditMetadata,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TelegramControlAiAuditMetadata {
+    pub surface: &'static str,
+    pub task: &'static str,
+    pub request_id: Option<String>,
+    pub conversation_id: Option<Uuid>,
+    pub context_hash: Option<String>,
 }
 
 #[derive(Debug, Serialize)]

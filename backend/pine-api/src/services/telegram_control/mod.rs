@@ -3,11 +3,17 @@ mod auth;
 mod delivery;
 mod helpers;
 mod inbound;
+mod monitor;
+pub(crate) mod settings;
 mod types;
 mod voice;
 
 pub use ai_preview::preview_ai;
 pub use inbound::{handle_webhook_update, preview_inbound_update};
+pub use monitor::{
+    list_inbound_events, TelegramControlInboundEventsQuery, TelegramControlInboundEventsResponse,
+};
+pub use settings::TelegramControlSettings;
 #[allow(unused_imports)]
 pub use types::{
     TelegramControlAiPreviewRequest, TelegramControlAiPreviewResponse,

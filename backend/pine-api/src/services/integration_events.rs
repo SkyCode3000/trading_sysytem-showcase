@@ -1,0 +1,167 @@
+use serde::Serialize;
+use serde_json::{json, Value};
+
+use crate::services::telegram_control::{
+    TelegramControlCallbackQuery, TelegramControlMessage, TelegramControlUpdate,
+};
+
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum IntegrationSurface {
+    Telegram,
+    Discord,
+    Web,
+    Webhook,
+    Scheduler,
+}
+
+impl IntegrationSurface {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Telegram => "telegram",
+            Self::Discord => "discord",
+            Self::Web => "web",
+            Self::Webhook => "webhook",
+            Self::Scheduler => "scheduler",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum InboundIntegrationKind {
+    Text,
+    Voice,
+    Callback,
+    Ignored,
+}
+
+impl InboundIntegrationKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Voice => "voice",
+            Self::Callback => "callback",
+            Self::Ignored => "ignored",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct InboundIntegrationEvent {
+    pub surface: IntegrationSurface,
+    pub provider_event_id: String,
+    pub provider_chat_id: Option<String>,
+    pub provider_message_id: Option<String>,
+    pub kind: InboundIntegrationKind,
+    pub text_preview: Option<String>,
+    pub actor_provider_id: Option<String>,
+    pub chat_kind: Option<String>,
+    pub has_voice: bool,
+    pub has_callback: bool,
+}
+
+impl InboundIntegrationEvent {
+    pub fn payload_preview(&self) -> Value {
+        json!({
+            "surface": self.surface.as_str(),
+            "provider_event_id": self.provider_event_id,
+            "provider_chat_id": self.provider_chat_id,
+            "provider_message_id": self.provider_message_id,
+            "kind": self.kind.as_str(),
+            "actor_provider_id": self.actor_provider_id,
+            "chat_kind": self.chat_kind,
+            "has_voice": self.has_voice,
+            "has_callback": self.has_callback,
+        })
+    }
+}
+
+pub fn telegram_update_to_inbound_event(
+    update: &TelegramControlUpdate,
+    chat_id: Option<String>,
+    text_preview: Option<String>,
+) -> InboundIntegrationEvent {
+    let message = update.message.as_ref().or_else(|| callback_message(update));
+    let callback = update.callback_query.as_ref();
+    let kind = if callback.is_some() {
+        InboundIntegrationKind::Callback
+    } else if message.and_then(|message| message.voice.as_ref()).is_some() {
+        InboundIntegrationKind::Voice
+    } else if message.and_then(|message| message.text.as_ref()).is_some() {
+        InboundIntegrationKind::Text
+    } else {
+        InboundIntegrationKind::Ignored
+    };
+
+    InboundIntegrationEvent {
+        surface: IntegrationSurface::Telegram,
+        provider_event_id: update.update_id.to_string(),
+        provider_chat_id: chat_id,
+        provider_message_id: message.map(|message| message.message_id.to_string()),
+        kind,
+        text_preview,
+        actor_provider_id: telegram_actor_id(message, callback),
+        chat_kind: message.map(|message| message.chat.kind.clone()),
+        has_voice: message.and_then(|message| message.voice.as_ref()).is_some(),
+        has_callback: callback.is_some(),
+    }
+}
+
+fn callback_message(update: &TelegramControlUpdate) -> Option<&TelegramControlMessage> {
+    update
+        .callback_query
+        .as_ref()
+        .and_then(|callback| callback.message.as_ref())
+}
+
+fn telegram_actor_id(
+    message: Option<&TelegramControlMessage>,
+    callback: Option<&TelegramControlCallbackQuery>,
+) -> Option<String> {
+    message
+        .and_then(|message| message.from.as_ref())
+        .map(|user| user.id.to_string())
+        .or_else(|| {
+            callback
+                .and_then(|callback| callback.from.as_ref())
+                .map(|user| user.id.to_string())
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::services::telegram_control::TelegramControlUpdate;
+
+    use super::*;
+
+    #[test]
+    fn normalizes_telegram_text_update_to_provider_neutral_event() {
+        let update: TelegramControlUpdate = serde_json::from_value(json!({
+            "update_id": 42,
+            "message": {
+                "message_id": 7,
+                "chat": {"id": 100, "type": "private"},
+                "from": {"id": 55, "username": "alice"},
+                "text": "/help"
+            }
+        }))
+        .unwrap();
+
+        let event = telegram_update_to_inbound_event(
+            &update,
+            Some("100".to_string()),
+            Some("/help".to_string()),
+        );
+
+        assert_eq!(event.surface, IntegrationSurface::Telegram);
+        assert_eq!(event.kind, InboundIntegrationKind::Text);
+        assert_eq!(event.provider_event_id, "42");
+        assert_eq!(event.provider_message_id.as_deref(), Some("7"));
+        assert_eq!(event.actor_provider_id.as_deref(), Some("55"));
+        assert_eq!(event.chat_kind.as_deref(), Some("private"));
+        assert_eq!(event.payload_preview()["surface"], "telegram");
+    }
+}
