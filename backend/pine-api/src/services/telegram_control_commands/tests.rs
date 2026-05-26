@@ -609,8 +609,9 @@ fn strategy_chart_buttons_offer_default_market_switches() {
 
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:BTCUSDT:1m"));
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:DOGEUSDT:5m"));
-    assert!(labels.contains(&"Pair BTCUSDT"));
-    assert!(labels.contains(&"TF 5m"));
+    assert_eq!(labels.first().copied(), Some("BTCUSDT"));
+    assert!(labels.contains(&"5m"));
+    assert!(!labels.contains(&"Refresh"));
     assert!(!labels.contains(&"Market"));
     assert!(callbacks
         .iter()

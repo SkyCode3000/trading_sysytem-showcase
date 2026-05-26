@@ -217,17 +217,7 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
     };
     let current_symbol = str_value(params.get("symbol")).unwrap_or("");
     let current_timeframe = str_value(params.get("timeframe")).unwrap_or("");
-    let mut buttons = vec![
-        callback_button(
-            "Refresh",
-            chart_callback(script_id, current_symbol, current_timeframe),
-        ),
-        callback_button("Menu", "tgctl:menu"),
-        callback_button("Status", format!("tgctl:status:{script_id}")),
-        callback_button("Params", format!("tgctl:params:{script_id}")),
-        callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
-        callback_button("Explain", format!("tgctl:explain:{script_id}")),
-    ];
+    let mut buttons = Vec::new();
     buttons.extend(
         chart_symbols(response)
             .into_iter()
@@ -235,7 +225,7 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
             .take(3)
             .map(|symbol| {
                 callback_button(
-                    format!("Pair {symbol}"),
+                    symbol.clone(),
                     chart_callback(script_id, &symbol, current_timeframe),
                 )
             }),
@@ -247,11 +237,18 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
             .take(3)
             .map(|timeframe| {
                 callback_button(
-                    format!("TF {timeframe}"),
+                    timeframe.clone(),
                     chart_callback(script_id, current_symbol, &timeframe),
                 )
             }),
     );
+    buttons.extend([
+        callback_button("Status", format!("tgctl:status:{script_id}")),
+        callback_button("Params", format!("tgctl:params:{script_id}")),
+        callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
+        callback_button("Explain", format!("tgctl:explain:{script_id}")),
+        callback_button("Menu", "tgctl:menu"),
+    ]);
     buttons
 }
 

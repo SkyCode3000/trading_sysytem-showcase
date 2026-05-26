@@ -634,7 +634,7 @@ impl TelegramButtonLayout {
     fn max_buttons_per_row(self) -> usize {
         match self {
             Self::Market | Self::Timeframe => 3,
-            Self::Normal => 2,
+            Self::Normal => 3,
             Self::Full => 1,
         }
     }
@@ -648,13 +648,46 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
     if label_len > 24 {
         return TelegramButtonLayout::Full;
     }
-    if label.starts_with("Pair ") {
+    if is_chart_market_button(button, label) {
         return TelegramButtonLayout::Market;
     }
-    if label.starts_with("TF ") {
+    if is_chart_timeframe_button(button, label) {
         return TelegramButtonLayout::Timeframe;
     }
     TelegramButtonLayout::Normal
+}
+
+fn is_chart_market_button(button: &Value, label: &str) -> bool {
+    is_chart_callback(button)
+        && label.len() >= 5
+        && label.len() <= 15
+        && label
+            .chars()
+            .all(|ch| ch.is_ascii_uppercase() || ch.is_ascii_digit())
+        && matches!(
+            label,
+            value if value.ends_with("USDT")
+                || value.ends_with("USD")
+                || value.ends_with("BTC")
+                || value.ends_with("ETH")
+        )
+}
+
+fn is_chart_timeframe_button(button: &Value, label: &str) -> bool {
+    is_chart_callback(button)
+        && (2..=4).contains(&label.len())
+        && label.chars().next().is_some_and(|ch| ch.is_ascii_digit())
+        && label
+            .chars()
+            .last()
+            .is_some_and(|ch| matches!(ch, 's' | 'm' | 'h' | 'd' | 'w' | 'M'))
+}
+
+fn is_chart_callback(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.starts_with("tgctl:chart:"))
 }
 
 fn telegram_inline_button(button: &DeliveryButton) -> Option<Value> {
@@ -733,6 +766,7 @@ mod tests {
         let markup = telegram_reply_markup(&[
             DeliveryButton::url("Open Chart", "https://example.test/chart"),
             DeliveryButton::callback("Confirm", "ops_confirm:token-123"),
+            DeliveryButton::callback("Cancel", "ops_cancel:token-123"),
             DeliveryButton::url("Relative", "/chart"),
             DeliveryButton::callback("Too Long", "x".repeat(65)),
         ])
@@ -747,6 +781,9 @@ mod tests {
                 }, {
                     "text": "Confirm",
                     "callback_data": "ops_confirm:token-123"
+                }, {
+                    "text": "Cancel",
+                    "callback_data": "ops_cancel:token-123"
                 }]]
             })
         );
@@ -755,14 +792,17 @@ mod tests {
     #[test]
     fn telegram_reply_markup_groups_market_and_timeframe_controls() {
         let markup = telegram_reply_markup(&[
-            DeliveryButton::callback("Refresh", "tgctl:chart:script"),
+            DeliveryButton::callback("BTCUSDT", "tgctl:chart:script:BTCUSDT:1m"),
+            DeliveryButton::callback("ETHUSDT", "tgctl:chart:script:ETHUSDT:1m"),
+            DeliveryButton::callback("SOLUSDT", "tgctl:chart:script:SOLUSDT:1m"),
+            DeliveryButton::callback("5m", "tgctl:chart:script:DOGEUSDT:5m"),
+            DeliveryButton::callback("15m", "tgctl:chart:script:DOGEUSDT:15m"),
+            DeliveryButton::callback("1h", "tgctl:chart:script:DOGEUSDT:1h"),
             DeliveryButton::callback("Status", "tgctl:status:script"),
-            DeliveryButton::callback("Pair BTCUSDT", "tgctl:chart:script:BTCUSDT:1m"),
-            DeliveryButton::callback("Pair ETHUSDT", "tgctl:chart:script:ETHUSDT:1m"),
-            DeliveryButton::callback("Pair SOLUSDT", "tgctl:chart:script:SOLUSDT:1m"),
-            DeliveryButton::callback("TF 5m", "tgctl:chart:script:DOGEUSDT:5m"),
-            DeliveryButton::callback("TF 15m", "tgctl:chart:script:DOGEUSDT:15m"),
-            DeliveryButton::callback("TF 1h", "tgctl:chart:script:DOGEUSDT:1h"),
+            DeliveryButton::callback("Params", "tgctl:params:script"),
+            DeliveryButton::callback("Optimizer", "tgctl:optimizer:script"),
+            DeliveryButton::callback("Explain", "tgctl:explain:script"),
+            DeliveryButton::callback("Menu", "tgctl:menu"),
         ])
         .expect("reply markup");
 
@@ -771,31 +811,41 @@ mod tests {
             json!({
                 "inline_keyboard": [
                     [{
-                        "text": "Refresh",
-                        "callback_data": "tgctl:chart:script"
-                    }, {
-                        "text": "Status",
-                        "callback_data": "tgctl:status:script"
-                    }],
-                    [{
-                        "text": "Pair BTCUSDT",
+                        "text": "BTCUSDT",
                         "callback_data": "tgctl:chart:script:BTCUSDT:1m"
                     }, {
-                        "text": "Pair ETHUSDT",
+                        "text": "ETHUSDT",
                         "callback_data": "tgctl:chart:script:ETHUSDT:1m"
                     }, {
-                        "text": "Pair SOLUSDT",
+                        "text": "SOLUSDT",
                         "callback_data": "tgctl:chart:script:SOLUSDT:1m"
                     }],
                     [{
-                        "text": "TF 5m",
+                        "text": "5m",
                         "callback_data": "tgctl:chart:script:DOGEUSDT:5m"
                     }, {
-                        "text": "TF 15m",
+                        "text": "15m",
                         "callback_data": "tgctl:chart:script:DOGEUSDT:15m"
                     }, {
-                        "text": "TF 1h",
+                        "text": "1h",
                         "callback_data": "tgctl:chart:script:DOGEUSDT:1h"
+                    }],
+                    [{
+                        "text": "Status",
+                        "callback_data": "tgctl:status:script"
+                    }, {
+                        "text": "Params",
+                        "callback_data": "tgctl:params:script"
+                    }, {
+                        "text": "Optimizer",
+                        "callback_data": "tgctl:optimizer:script"
+                    }],
+                    [{
+                        "text": "Explain",
+                        "callback_data": "tgctl:explain:script"
+                    }, {
+                        "text": "Menu",
+                        "callback_data": "tgctl:menu"
                     }]
                 ]
             })
