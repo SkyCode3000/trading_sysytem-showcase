@@ -1,0 +1,63 @@
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::delivery::DeliveryButton;
+use crate::services::ops::OpsExecuteResponse;
+
+#[derive(Debug, Serialize)]
+pub struct TelegramControlCommandPreview {
+    pub command: String,
+    pub status: String,
+    pub capability_id: Option<String>,
+    pub params: Value,
+    pub reply_text: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub buttons: Vec<DeliveryButton>,
+    pub ops: Option<OpsExecuteResponse>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum TelegramParsedCommand {
+    Help,
+    Start,
+    WhoAmI,
+    ClearContext,
+    Bots {
+        limit: i64,
+    },
+    BotStatus {
+        bot_id: Option<String>,
+    },
+    ScanStatus {
+        script_id: Option<String>,
+    },
+    Stats,
+    Jobs {
+        limit: i64,
+    },
+    JobStatus {
+        job_id: Option<String>,
+    },
+    DeliveryEvents {
+        limit: i64,
+    },
+    Strategies {
+        limit: i64,
+        query: Option<String>,
+    },
+    StrategyStatus {
+        script_id: Option<String>,
+    },
+    ProposedWrite {
+        command: String,
+        capability_id: &'static str,
+        script_id: Option<String>,
+        bot_id: Option<String>,
+    },
+    Confirm {
+        token: String,
+    },
+    Unsupported {
+        command: String,
+    },
+}

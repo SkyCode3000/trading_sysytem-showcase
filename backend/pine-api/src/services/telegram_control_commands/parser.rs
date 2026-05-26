@@ -1,0 +1,191 @@
+use super::helpers::is_uuid;
+use super::types::TelegramParsedCommand;
+
+pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let normalized = trimmed.to_ascii_lowercase();
+    if matches!(
+        normalized.as_str(),
+        "help" | "помощь" | "команды" | "commands"
+    ) {
+        return Some(TelegramParsedCommand::Help);
+    }
+    if matches!(normalized.as_str(), "боты" | "bots") {
+        return Some(TelegramParsedCommand::Bots { limit: 10 });
+    }
+
+    if !trimmed.starts_with('/') {
+        return None;
+    }
+
+    let mut parts = trimmed.split_whitespace();
+    let command = parts
+        .next()
+        .unwrap_or_default()
+        .trim_start_matches('/')
+        .split('@')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let args = parts.collect::<Vec<_>>();
+
+    match command.as_str() {
+        "help" | "commands" => Some(TelegramParsedCommand::Help),
+        "start" => Some(TelegramParsedCommand::Start),
+        "whoami" | "me" => Some(TelegramParsedCommand::WhoAmI),
+        "clear" => Some(TelegramParsedCommand::ClearContext),
+        "confirm" => Some(TelegramParsedCommand::Confirm {
+            token: args.first().copied().unwrap_or_default().to_string(),
+        }),
+        "bots" => Some(TelegramParsedCommand::Bots {
+            limit: parse_limit(args.first().copied(), 10, 50),
+        }),
+        "bot_status" => Some(TelegramParsedCommand::BotStatus {
+            bot_id: args.first().map(|value| value.to_string()),
+        }),
+        "bot" if is_bot_status_args(&args) => Some(TelegramParsedCommand::BotStatus {
+            bot_id: args.get(1).map(|value| value.to_string()),
+        }),
+        "scan_status" => Some(TelegramParsedCommand::ScanStatus {
+            script_id: args.first().map(|value| value.to_string()),
+        }),
+        "scan" if is_scan_status_args(&args) => Some(TelegramParsedCommand::ScanStatus {
+            script_id: args.get(1).map(|value| value.to_string()),
+        }),
+        "stats" => Some(TelegramParsedCommand::Stats),
+        "jobs" => Some(TelegramParsedCommand::Jobs {
+            limit: parse_limit(args.first().copied(), 10, 25),
+        }),
+        "job" => Some(TelegramParsedCommand::JobStatus {
+            job_id: args.first().map(|value| value.to_string()),
+        }),
+        "events" | "delivery" => Some(TelegramParsedCommand::DeliveryEvents {
+            limit: parse_limit(args.first().copied(), 5, 25),
+        }),
+        "strategies" | "strategy_list" => {
+            let (limit, query) = parse_list_limit_and_query(&args, 10, 25);
+            Some(TelegramParsedCommand::Strategies { limit, query })
+        }
+        "strategy" if is_strategy_list_args(&args) => {
+            let (limit, query) = parse_list_limit_and_query(&args[1..], 10, 25);
+            Some(TelegramParsedCommand::Strategies { limit, query })
+        }
+        "status" | "strategy_status" | "strategy" => Some(TelegramParsedCommand::StrategyStatus {
+            script_id: parse_strategy_status_script_id(&args),
+        }),
+        "bot_start" | "start_bot" => Some(TelegramParsedCommand::ProposedWrite {
+            command,
+            capability_id: "bot.start",
+            script_id: args.first().map(|value| value.to_string()),
+            bot_id: args.get(1).map(|value| value.to_string()),
+        }),
+        "bot_stop" | "stop_bot" => Some(TelegramParsedCommand::ProposedWrite {
+            command,
+            capability_id: "bot.stop",
+            script_id: args.first().map(|value| value.to_string()),
+            bot_id: args.get(1).map(|value| value.to_string()),
+        }),
+        _ => Some(TelegramParsedCommand::Unsupported { command }),
+    }
+}
+
+pub(crate) fn parse_telegram_callback(data: &str) -> Option<TelegramParsedCommand> {
+    let trimmed = data.trim();
+    if let Some(token) = trimmed
+        .strip_prefix("ops_confirm:")
+        .or_else(|| trimmed.strip_prefix("telegram_control:confirm:"))
+        .map(str::trim)
+    {
+        return if token.is_empty() {
+            None
+        } else {
+            Some(TelegramParsedCommand::Confirm {
+                token: token.to_string(),
+            })
+        };
+    }
+    parse_tgctl_callback(trimmed.strip_prefix("tgctl:")?)
+}
+
+fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
+    let mut parts = data.split(':');
+    let action = parts.next()?.trim();
+    match action {
+        "menu" => Some(TelegramParsedCommand::Help),
+        "bots" => Some(TelegramParsedCommand::Bots {
+            limit: parse_limit(parts.next(), 10, 50),
+        }),
+        "bot" => Some(TelegramParsedCommand::BotStatus {
+            bot_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "strategies" => Some(TelegramParsedCommand::Strategies {
+            limit: parse_limit(parts.next(), 10, 25),
+            query: None,
+        }),
+        "status" => Some(TelegramParsedCommand::StrategyStatus {
+            script_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "scan" => Some(TelegramParsedCommand::ScanStatus {
+            script_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "stats" => Some(TelegramParsedCommand::Stats),
+        "jobs" => Some(TelegramParsedCommand::Jobs {
+            limit: parse_limit(parts.next(), 10, 25),
+        }),
+        "job" => Some(TelegramParsedCommand::JobStatus {
+            job_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "events" => Some(TelegramParsedCommand::DeliveryEvents {
+            limit: parse_limit(parts.next(), 5, 25),
+        }),
+        _ => None,
+    }
+}
+
+fn parse_limit(value: Option<&str>, default: i64, max: i64) -> i64 {
+    value
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(default)
+        .clamp(1, max)
+}
+
+fn is_bot_status_args(args: &[&str]) -> bool {
+    args.first()
+        .is_some_and(|value| matches!(*value, "status" | "st"))
+}
+
+fn is_scan_status_args(args: &[&str]) -> bool {
+    args.first()
+        .is_some_and(|value| matches!(*value, "status" | "st"))
+}
+
+fn is_strategy_list_args(args: &[&str]) -> bool {
+    args.first()
+        .is_some_and(|value| matches!(*value, "list" | "ls"))
+}
+
+fn parse_list_limit_and_query(args: &[&str], default: i64, max: i64) -> (i64, Option<String>) {
+    let (limit, query_start) = match args.first().and_then(|value| value.parse::<i64>().ok()) {
+        Some(limit) => (limit.clamp(1, max), 1),
+        None => (default, 0),
+    };
+    let query = args
+        .get(query_start..)
+        .unwrap_or(&[])
+        .join(" ")
+        .trim()
+        .to_string();
+    let query = if query.is_empty() { None } else { Some(query) };
+    (limit, query)
+}
+
+fn parse_strategy_status_script_id(args: &[&str]) -> Option<String> {
+    args.iter()
+        .copied()
+        .find(|value| is_uuid(value))
+        .or_else(|| args.first().copied())
+        .map(str::to_string)
+}

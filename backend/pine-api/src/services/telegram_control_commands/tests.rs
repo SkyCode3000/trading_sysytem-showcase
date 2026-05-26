@@ -1,0 +1,436 @@
+use super::*;
+use serde_json::json;
+
+#[test]
+fn parses_deterministic_read_only_commands() {
+    assert_eq!(
+        parse_telegram_command("/bots 7"),
+        Some(TelegramParsedCommand::Bots { limit: 7 })
+    );
+    assert_eq!(
+        parse_telegram_command("/bot_status 12345678-1234-1234-1234-123456789abc"),
+        Some(TelegramParsedCommand::BotStatus {
+            bot_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("/bot status 12345678-1234-1234-1234-123456789abc"),
+        Some(TelegramParsedCommand::BotStatus {
+            bot_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("/scan status 12345678-1234-1234-1234-123456789abc"),
+        Some(TelegramParsedCommand::ScanStatus {
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("/stats"),
+        Some(TelegramParsedCommand::Stats)
+    );
+    assert_eq!(
+        parse_telegram_command("/jobs 4"),
+        Some(TelegramParsedCommand::Jobs { limit: 4 })
+    );
+    assert_eq!(
+        parse_telegram_command("/job 12345678-1234-1234-1234-123456789abc"),
+        Some(TelegramParsedCommand::JobStatus {
+            job_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("боты"),
+        Some(TelegramParsedCommand::Bots { limit: 10 })
+    );
+    assert_eq!(
+        parse_telegram_command("/events 3"),
+        Some(TelegramParsedCommand::DeliveryEvents { limit: 3 })
+    );
+    assert_eq!(
+        parse_telegram_command("/strategies 7 mean reversion"),
+        Some(TelegramParsedCommand::Strategies {
+            limit: 7,
+            query: Some("mean reversion".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("/strategy list 5 btc"),
+        Some(TelegramParsedCommand::Strategies {
+            limit: 5,
+            query: Some("btc".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("/status 12345678-1234-1234-1234-123456789abc"),
+        Some(TelegramParsedCommand::StrategyStatus {
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("/strategy status 12345678-1234-1234-1234-123456789abc"),
+        Some(TelegramParsedCommand::StrategyStatus {
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+        })
+    );
+    assert_eq!(parse_telegram_command("show my bots"), None);
+}
+
+#[test]
+fn parses_unsupported_and_write_commands_without_execution() {
+    assert_eq!(
+        parse_telegram_command("/whatever"),
+        Some(TelegramParsedCommand::Unsupported {
+            command: "whatever".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("/bot_stop 12345678-1234-1234-1234-123456789abc"),
+        Some(TelegramParsedCommand::ProposedWrite {
+            command: "bot_stop".to_string(),
+            capability_id: "bot.stop",
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            bot_id: None
+        })
+    );
+}
+
+#[test]
+fn parses_confirm_commands_and_callbacks() {
+    assert_eq!(
+        parse_telegram_command("/confirm token-1"),
+        Some(TelegramParsedCommand::Confirm {
+            token: "token-1".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("ops_confirm:token-2"),
+        Some(TelegramParsedCommand::Confirm {
+            token: "token-2".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:bots:7"),
+        Some(TelegramParsedCommand::Bots { limit: 7 })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:status:12345678-1234-1234-1234-123456789abc"),
+        Some(TelegramParsedCommand::StrategyStatus {
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:stats"),
+        Some(TelegramParsedCommand::Stats)
+    );
+    assert_eq!(parse_telegram_callback("noop"), None);
+}
+
+#[test]
+fn renders_write_confirmation_with_confirm_command() {
+    let response = OpsExecuteResponse {
+        execution_id: "confirm-1".to_string(),
+        capability_id: "bot.stop".to_string(),
+        status: "confirmation_required".to_string(),
+        result: json!({
+            "confirmation_token": "token-1",
+            "risk_level": "high",
+            "request_id": "telegram-command-1-2-bot_stop"
+        }),
+    };
+
+    let rendered = render_confirmation_required(
+        &response,
+        "bot_stop",
+        &json!({"script_id": "12345678-1234-1234-1234-123456789abc"}),
+    );
+
+    assert!(rendered.contains("Confirmation required for bot_stop (high)."));
+    assert!(rendered.contains("/confirm token-1"));
+    assert_eq!(
+        confirmation_buttons(&response)
+            .first()
+            .and_then(|button| button.callback_data.as_deref()),
+        Some("ops_confirm:token-1")
+    );
+}
+
+#[test]
+fn ai_request_ids_use_safe_capability_segments() {
+    assert_eq!(
+        request_key_part("delivery.latest_events"),
+        "delivery-latest-events"
+    );
+    assert_eq!(command_for_capability("bot.start"), "bot_start");
+    assert_eq!(command_for_capability("strategy.status"), "status");
+    assert_eq!(command_for_capability("strategy.list"), "strategies");
+    assert_eq!(command_for_capability("scan.status"), "scan_status");
+    assert_eq!(command_for_capability("workspace.stats"), "stats");
+    assert_eq!(command_for_capability("ops.jobs"), "jobs");
+    assert_eq!(command_for_capability("ops.job_status"), "job");
+    assert_eq!(command_for_capability("bot.status"), "bot_status");
+    assert_eq!(command_for_capability("bot.unknown"), "confirm");
+}
+
+#[test]
+fn renders_bots_result_for_telegram() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "bot.list".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "bots": [{
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "status": "running",
+                "symbol": "BTCUSDT",
+                "timeframe": "1m",
+                "mode": "paper"
+            }]
+        }),
+    };
+
+    let rendered = render_bots_result(&response);
+
+    assert!(rendered.contains("Bots: 1"));
+    assert!(rendered.contains("12345678: running BTCUSDT/1m paper"));
+}
+
+#[test]
+fn read_only_responses_include_safe_navigation_buttons() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "bot.list".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({"bots": []}),
+    };
+    let buttons = response_buttons("bots", &json!({"limit": 10}), &response);
+
+    assert_eq!(
+        buttons
+            .first()
+            .and_then(|button| button.callback_data.as_deref()),
+        Some("tgctl:bots:10")
+    );
+    assert!(buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .all(|data| (1..=64).contains(&data.as_bytes().len())));
+}
+
+#[test]
+fn strategy_status_buttons_link_refresh_and_scan() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "strategy.status".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({}),
+    };
+    let script_id = "12345678-1234-1234-1234-123456789abc";
+    let buttons = response_buttons("status", &json!({"script_id": script_id}), &response);
+    let callbacks = buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+
+    assert!(callbacks.contains(&"tgctl:status:12345678-1234-1234-1234-123456789abc"));
+    assert!(callbacks.contains(&"tgctl:scan:12345678-1234-1234-1234-123456789abc"));
+}
+
+#[test]
+fn renders_bot_status_result_for_telegram() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "bot.status".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "bot": {
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "script_id": "87654321-aaaa-bbbb-cccc-123456789abc",
+                "status": "running",
+                "symbol": "BTCUSDT",
+                "timeframe": "1m",
+                "mode": "paper",
+                "latest_run": {
+                    "status": "running",
+                    "reason": "manual start",
+                    "stats": {
+                        "orders": 2,
+                        "trades": 1,
+                        "pnl": 12.345
+                    }
+                }
+            }
+        }),
+    };
+
+    let rendered = render_bot_status_result(&response);
+
+    assert!(rendered.contains("Bot 12345678: running"));
+    assert!(rendered.contains("Market: BTCUSDT/1m paper"));
+    assert!(rendered.contains("Strategy: 87654321"));
+    assert!(rendered.contains("Latest run: running"));
+    assert!(rendered.contains("Stats: orders=2.00, trades=1.00, pnl=12.35"));
+}
+
+#[test]
+fn renders_scan_status_result_for_telegram() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "scan.status".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "script": {
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "name": "Mean Reversion"
+            },
+            "certification_job": {
+                "status": "running",
+                "stage_label": "Optimizer scan",
+                "message": "Waiting for active optimizer run.",
+                "progress": 0.25
+            },
+            "latest_optimizer_run": {
+                "status": "running",
+                "trigger_source": "certification",
+                "progress": 0.5
+            },
+            "latest_health": {
+                "monitor_state": "healthy",
+                "health_score": 0.91
+            },
+            "passport": {
+                "readiness_label": "Scanning",
+                "next_action_label": "Wait"
+            }
+        }),
+    };
+
+    let rendered = render_scan_status_result(&response);
+
+    assert!(rendered.contains("Scan status for Mean Reversion (12345678)"));
+    assert!(rendered.contains("Certification: running/Optimizer scan, progress=25%"));
+    assert!(rendered.contains("Optimizer: running, source=certification, progress=50%"));
+    assert!(rendered.contains("Health: healthy, score=0.91"));
+}
+
+#[test]
+fn renders_stats_and_jobs_for_telegram() {
+    let stats = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "workspace.stats".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "strategies": 3,
+            "bots_total": 2,
+            "bots_running": 1,
+            "recent_ops_24h": 9
+        }),
+    };
+    assert!(render_workspace_stats_result(&stats).contains("Bots: 1/2 running"));
+
+    let jobs = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "ops.jobs".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "jobs": [{
+                "id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                "status": "succeeded",
+                "capability_id": "bot.list"
+            }]
+        }),
+    };
+    assert!(render_jobs_result(&jobs).contains("aaaaaaaa: succeeded bot.list"));
+}
+
+#[test]
+fn renders_delivery_events_result_for_telegram() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "delivery.latest_events".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "events": [{
+                "id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                "status": "sent",
+                "event_kind": "manual_test",
+                "attempt_count": 1
+            }]
+        }),
+    };
+
+    let rendered = render_delivery_events_result(&response);
+
+    assert!(rendered.contains("Telegram delivery events: 1"));
+    assert!(rendered.contains("aaaaaaaa: sent manual_test, attempts=1"));
+}
+
+#[test]
+fn renders_strategy_list_result_for_telegram() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "strategy.list".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "strategies": [{
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "name": "Mean Reversion",
+                "kind": "strategy",
+                "is_public": false,
+                "version": 4
+            }]
+        }),
+    };
+
+    let rendered = render_strategy_list_result(&response);
+
+    assert!(rendered.contains("Strategies: 1"));
+    assert!(rendered.contains("12345678: Mean Reversion v4 private"));
+    assert!(rendered.contains("Use /status <script_id>"));
+}
+
+#[test]
+fn renders_strategy_status_result_for_telegram() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "strategy.status".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "script": {
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "name": "Mean Reversion"
+            },
+            "compile": {
+                "status": "ready",
+                "stage": "done"
+            },
+            "passport": {
+                "readiness_label": "Launch ready",
+                "readiness_state": "ready",
+                "risk_level": "low"
+            },
+            "latest_health": {
+                "monitor_state": "healthy",
+                "health_score": 0.87
+            },
+            "decision": {
+                "label": "Run paper",
+                "state": "ready",
+                "reason": "Good forward score."
+            },
+            "bots": [{
+                "id": "bot-1"
+            }]
+        }),
+    };
+
+    let rendered = render_strategy_status_result(&response);
+
+    assert!(rendered.contains("Strategy Mean Reversion (12345678)"));
+    assert!(rendered.contains("Compile: ready/done"));
+    assert!(rendered.contains("Passport: Launch ready, risk=low"));
+    assert!(rendered.contains("Decision: Run paper"));
+    assert!(rendered.contains("Bots: 1"));
+    assert!(rendered.contains("Health: healthy, score=0.87"));
+    assert!(rendered.contains("Reason: Good forward score."));
+}

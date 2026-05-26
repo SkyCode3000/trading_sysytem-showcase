@@ -1,0 +1,64 @@
+use serde_json::Value;
+use uuid::Uuid;
+
+pub(super) fn command_request_id(update_id: i64, message_id: i64, command: &str) -> String {
+    format!("telegram-command-{update_id}-{message_id}-{command}")
+}
+
+pub(super) fn is_uuid(value: &str) -> bool {
+    Uuid::parse_str(value.trim()).is_ok()
+}
+
+pub(super) fn request_key_part(value: &str) -> String {
+    value
+        .chars()
+        .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
+        .collect()
+}
+
+pub(super) fn str_value(value: Option<&Value>) -> Option<&str> {
+    value
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+}
+
+pub(super) fn short_value(value: Option<&Value>) -> String {
+    str_value(value)
+        .map(|value| value.chars().take(8).collect::<String>())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "-".to_string())
+}
+
+pub(super) fn short_text(value: &str) -> String {
+    value.chars().take(8).collect()
+}
+
+pub(super) fn truncate_text(value: &str, max_chars: usize) -> String {
+    if value.chars().count() <= max_chars {
+        return value.to_string();
+    }
+    format!("{}...", value.chars().take(max_chars).collect::<String>())
+}
+
+pub(super) fn format_score(value: f64) -> String {
+    format!("{value:.2}")
+}
+
+pub(super) fn render_stats_summary(stats: &Value) -> String {
+    let Some(stats) = stats.as_object() else {
+        return String::new();
+    };
+    ["orders", "trades", "pnl", "realized_pnl", "fees_paid"]
+        .into_iter()
+        .filter_map(|key| stats.get(key).map(|value| (key, value)))
+        .map(|(key, value)| {
+            if let Some(number) = value.as_f64() {
+                format!("{key}={number:.2}")
+            } else {
+                format!("{key}={value}")
+            }
+        })
+        .take(4)
+        .collect::<Vec<_>>()
+        .join(", ")
+}

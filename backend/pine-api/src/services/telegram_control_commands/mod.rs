@@ -1,0 +1,540 @@
+use serde_json::{json, Value};
+use uuid::Uuid;
+
+use crate::error::ApiError;
+use crate::repositories::ops_confirmation_repo::OpsConfirmationRepository;
+use crate::services::ai::intent::{AiIntentMode, AiIntentResult};
+use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
+use crate::services::telegram_control::TelegramControlMessage;
+use crate::state::AppState;
+
+mod buttons;
+mod helpers;
+mod parser;
+mod renderers;
+mod types;
+
+#[cfg(test)]
+use buttons::confirmation_buttons;
+use buttons::response_buttons;
+use helpers::{command_request_id, is_uuid, request_key_part};
+pub(crate) use parser::{parse_telegram_callback, parse_telegram_command};
+use renderers::{
+    command_for_capability, render_bot_status_result, render_bots_result, render_capability_result,
+    render_confirmation_required, render_delivery_events_result, render_job_status_result,
+    render_jobs_result, render_scan_status_result, render_strategy_list_result,
+    render_strategy_status_result, render_telegram_help_result, render_telegram_session_result,
+    render_workspace_stats_result, render_write_result, strategy_list_params,
+    telegram_help_commands, telegram_session_params,
+};
+pub use types::TelegramControlCommandPreview;
+pub(crate) use types::TelegramParsedCommand;
+
+pub(crate) async fn execute_telegram_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message: &TelegramControlMessage,
+    command: TelegramParsedCommand,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    match command {
+        TelegramParsedCommand::Help => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "help",
+                "telegram.help",
+                json!({ "commands": telegram_help_commands() }),
+                command_request_id(update_id, message.message_id, "help"),
+                render_telegram_help_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::Start => Ok(render_static_command(
+            "start",
+            "rendered",
+            None,
+            json!({}),
+            "Telegram Control is connected. Use /help to see available commands.".to_string(),
+        )),
+        TelegramParsedCommand::WhoAmI => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "whoami",
+                "telegram.session",
+                telegram_session_params(user_id, chat_id, message),
+                command_request_id(update_id, message.message_id, "whoami"),
+                render_telegram_session_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::ClearContext => Ok(render_static_command(
+            "clear",
+            "not_implemented",
+            None,
+            json!({}),
+            "Context reset is planned, but no Telegram conversation context is stored yet."
+                .to_string(),
+        )),
+        TelegramParsedCommand::Bots { limit } => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "bots",
+                "bot.list",
+                json!({ "limit": limit }),
+                command_request_id(update_id, message.message_id, "bots"),
+                render_bots_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::BotStatus { bot_id } => {
+            execute_bot_status_command(state, user_id, update_id, message.message_id, bot_id).await
+        }
+        TelegramParsedCommand::ScanStatus { script_id } => {
+            execute_scan_status_command(state, user_id, update_id, message.message_id, script_id)
+                .await
+        }
+        TelegramParsedCommand::Stats => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "stats",
+                "workspace.stats",
+                json!({}),
+                command_request_id(update_id, message.message_id, "stats"),
+                render_workspace_stats_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::Jobs { limit } => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "jobs",
+                "ops.jobs",
+                json!({ "limit": limit, "surface": "telegram" }),
+                command_request_id(update_id, message.message_id, "jobs"),
+                render_jobs_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::JobStatus { job_id } => {
+            execute_job_status_command(state, user_id, update_id, message.message_id, job_id).await
+        }
+        TelegramParsedCommand::DeliveryEvents { limit } => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "events",
+                "delivery.latest_events",
+                json!({ "limit": limit, "channel": "telegram" }),
+                command_request_id(update_id, message.message_id, "events"),
+                render_delivery_events_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::Strategies { limit, query } => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "strategies",
+                "strategy.list",
+                strategy_list_params(limit, query),
+                command_request_id(update_id, message.message_id, "strategies"),
+                render_strategy_list_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyStatus { script_id } => {
+            execute_strategy_status_command(
+                state,
+                user_id,
+                update_id,
+                message.message_id,
+                script_id,
+            )
+            .await
+        }
+        TelegramParsedCommand::ProposedWrite {
+            command,
+            capability_id,
+            script_id,
+            bot_id,
+        } => {
+            execute_write_confirmation_command(
+                state,
+                user_id,
+                update_id,
+                message.message_id,
+                &command,
+                capability_id,
+                script_id,
+                bot_id,
+            )
+            .await
+        }
+        TelegramParsedCommand::Confirm { token } => {
+            execute_confirmation_token(state, user_id, &token).await
+        }
+        TelegramParsedCommand::Unsupported { command } => Ok(render_static_command(
+            &command,
+            "unsupported",
+            None,
+            json!({}),
+            format!("Unknown Telegram command '{command}'. Use /help for available commands."),
+        )),
+    }
+}
+
+pub(crate) async fn execute_ai_intent_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    intent: &AiIntentResult,
+) -> Result<Option<TelegramControlCommandPreview>, ApiError> {
+    if !matches!(intent.mode, AiIntentMode::Route | AiIntentMode::Draft) {
+        return Ok(None);
+    }
+    let Some(capability_id) = intent
+        .proposed_capability_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    else {
+        return Ok(None);
+    };
+
+    let params = intent.proposed_payload.clone().unwrap_or_else(|| json!({}));
+    let command = command_for_capability(capability_id);
+    let request_id = format!(
+        "telegram-ai-{update_id}-{message_id}-{}",
+        request_key_part(capability_id)
+    );
+    let ops = ops_service::execute(
+        state,
+        user_id,
+        OpsExecuteRequest {
+            capability_id: capability_id.to_string(),
+            surface: Some("telegram".to_string()),
+            request_id: Some(request_id),
+            confirmation_token: None,
+            params: params.clone(),
+        },
+    )
+    .await?;
+    let reply_text = render_capability_result(&ops, command, &params);
+    let buttons = response_buttons(command, &params, &ops);
+    Ok(Some(TelegramControlCommandPreview {
+        command: command.to_string(),
+        status: ops.status.clone(),
+        capability_id: Some(capability_id.to_string()),
+        params,
+        reply_text,
+        buttons,
+        ops: Some(ops),
+    }))
+}
+
+async fn execute_write_confirmation_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    command: &str,
+    capability_id: &str,
+    script_id: Option<String>,
+    bot_id: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(script_id) = script_id.filter(|value| is_uuid(value)) else {
+        return Ok(render_static_command(
+            command,
+            "missing_params",
+            Some(capability_id),
+            json!({}),
+            format!(
+                "Command '{command}' needs a strategy script_id. Use: /{command} <script_id> [bot_id]"
+            ),
+        ));
+    };
+    if let Some(bot_id) = bot_id.as_deref() {
+        if !is_uuid(bot_id) {
+            return Ok(render_static_command(
+                command,
+                "invalid_params",
+                Some(capability_id),
+                json!({ "script_id": script_id, "bot_id": bot_id }),
+                "bot_id must be a UUID.".to_string(),
+            ));
+        }
+    }
+
+    let mut params = json!({ "script_id": script_id });
+    if let Some(bot_id) = bot_id {
+        params["bot_id"] = Value::String(bot_id);
+    }
+    let request_id = command_request_id(update_id, message_id, command);
+    let ops = ops_service::execute(
+        state,
+        user_id,
+        OpsExecuteRequest {
+            capability_id: capability_id.to_string(),
+            surface: Some("telegram".to_string()),
+            request_id: Some(request_id),
+            confirmation_token: None,
+            params: params.clone(),
+        },
+    )
+    .await?;
+    let reply_text = if ops.status == "confirmation_required" {
+        render_confirmation_required(&ops, command, &params)
+    } else {
+        render_write_result(&ops, command)
+    };
+    let buttons = response_buttons(command, &params, &ops);
+    Ok(TelegramControlCommandPreview {
+        command: command.to_string(),
+        status: ops.status.clone(),
+        capability_id: Some(capability_id.to_string()),
+        params,
+        reply_text,
+        buttons,
+        ops: Some(ops),
+    })
+}
+
+async fn execute_strategy_status_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    script_id: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(script_id) = script_id.filter(|value| is_uuid(value)) else {
+        return Ok(render_static_command(
+            "status",
+            "missing_params",
+            Some("strategy.status"),
+            json!({}),
+            "Command 'status' needs a strategy script_id. Use: /status <script_id>".to_string(),
+        ));
+    };
+    execute_read_only_command(
+        state,
+        user_id,
+        "status",
+        "strategy.status",
+        json!({ "script_id": script_id }),
+        command_request_id(update_id, message_id, "status"),
+        render_strategy_status_result,
+    )
+    .await
+}
+
+async fn execute_bot_status_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    bot_id: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(bot_id) = bot_id.filter(|value| is_uuid(value)) else {
+        return Ok(render_static_command(
+            "bot_status",
+            "missing_params",
+            Some("bot.status"),
+            json!({}),
+            "Command 'bot_status' needs a bot_id. Use: /bot_status <bot_id>".to_string(),
+        ));
+    };
+    execute_read_only_command(
+        state,
+        user_id,
+        "bot_status",
+        "bot.status",
+        json!({ "bot_id": bot_id }),
+        command_request_id(update_id, message_id, "bot_status"),
+        render_bot_status_result,
+    )
+    .await
+}
+
+async fn execute_scan_status_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    script_id: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(script_id) = script_id.filter(|value| is_uuid(value)) else {
+        return Ok(render_static_command(
+            "scan_status",
+            "missing_params",
+            Some("scan.status"),
+            json!({}),
+            "Command 'scan_status' needs a strategy script_id. Use: /scan_status <script_id>"
+                .to_string(),
+        ));
+    };
+    execute_read_only_command(
+        state,
+        user_id,
+        "scan_status",
+        "scan.status",
+        json!({ "script_id": script_id }),
+        command_request_id(update_id, message_id, "scan_status"),
+        render_scan_status_result,
+    )
+    .await
+}
+
+async fn execute_job_status_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    job_id: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(job_id) = job_id.filter(|value| is_uuid(value)) else {
+        return Ok(render_static_command(
+            "job",
+            "missing_params",
+            Some("ops.job_status"),
+            json!({}),
+            "Command 'job' needs a job_id. Use: /job <job_id>".to_string(),
+        ));
+    };
+    execute_read_only_command(
+        state,
+        user_id,
+        "job",
+        "ops.job_status",
+        json!({ "job_id": job_id }),
+        command_request_id(update_id, message_id, "job"),
+        render_job_status_result,
+    )
+    .await
+}
+
+async fn execute_confirmation_token(
+    state: &AppState,
+    user_id: Uuid,
+    token: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let token = token.trim();
+    if token.is_empty() {
+        return Ok(render_static_command(
+            "confirm",
+            "missing_params",
+            None,
+            json!({}),
+            "Confirmation token is required. Use: /confirm <token>".to_string(),
+        ));
+    }
+
+    let repo = OpsConfirmationRepository::new(state.db().pool().clone());
+    let Some(record) = repo
+        .find_pending_by_token(user_id, token)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Ok(render_static_command(
+            "confirm",
+            "invalid_confirmation",
+            None,
+            json!({ "token": token }),
+            "Confirmation token is invalid, expired, or already used.".to_string(),
+        ));
+    };
+    if record.surface != "telegram" {
+        return Ok(render_static_command(
+            "confirm",
+            "invalid_confirmation",
+            Some(&record.capability_id),
+            json!({ "request_id": record.request_id, "surface": record.surface }),
+            "This confirmation token does not belong to Telegram Control.".to_string(),
+        ));
+    }
+
+    let ops = ops_service::execute(
+        state,
+        user_id,
+        OpsExecuteRequest {
+            capability_id: record.capability_id.clone(),
+            surface: Some("telegram".to_string()),
+            request_id: Some(record.request_id.clone()),
+            confirmation_token: Some(token.to_string()),
+            params: record.params_preview.clone(),
+        },
+    )
+    .await?;
+    let command = command_for_capability(&record.capability_id);
+    let reply_text = render_write_result(&ops, command);
+    Ok(TelegramControlCommandPreview {
+        command: command.to_string(),
+        status: ops.status.clone(),
+        capability_id: Some(record.capability_id),
+        params: record.params_preview,
+        reply_text,
+        buttons: Vec::new(),
+        ops: Some(ops),
+    })
+}
+
+async fn execute_read_only_command(
+    state: &AppState,
+    user_id: Uuid,
+    command: &str,
+    capability_id: &str,
+    params: Value,
+    request_id: String,
+    render: fn(&OpsExecuteResponse) -> String,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let ops = ops_service::execute(
+        state,
+        user_id,
+        OpsExecuteRequest {
+            capability_id: capability_id.to_string(),
+            surface: Some("telegram".to_string()),
+            request_id: Some(request_id),
+            confirmation_token: None,
+            params: params.clone(),
+        },
+    )
+    .await?;
+    let reply_text = render(&ops);
+    let buttons = response_buttons(command, &params, &ops);
+    Ok(TelegramControlCommandPreview {
+        command: command.to_string(),
+        status: ops.status.clone(),
+        capability_id: Some(capability_id.to_string()),
+        params,
+        reply_text,
+        buttons,
+        ops: Some(ops),
+    })
+}
+
+fn render_static_command(
+    command: &str,
+    status: impl Into<String>,
+    capability_id: Option<&str>,
+    params: Value,
+    reply_text: String,
+) -> TelegramControlCommandPreview {
+    TelegramControlCommandPreview {
+        command: command.to_string(),
+        status: status.into(),
+        capability_id: capability_id.map(ToOwned::to_owned),
+        params,
+        reply_text,
+        buttons: Vec::new(),
+        ops: None,
+    }
+}
+
+#[cfg(test)]
+mod tests;
