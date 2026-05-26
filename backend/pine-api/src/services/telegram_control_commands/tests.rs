@@ -73,6 +73,26 @@ fn parses_deterministic_read_only_commands() {
             script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
         })
     );
+    assert_eq!(
+        parse_telegram_command("refresh"),
+        Some(TelegramParsedCommand::RefreshContext)
+    );
+    assert_eq!(
+        parse_telegram_command("/details"),
+        Some(TelegramParsedCommand::DetailsContext)
+    );
+    assert_eq!(
+        parse_telegram_command("/latest"),
+        Some(TelegramParsedCommand::LatestContext)
+    );
+    assert_eq!(
+        parse_telegram_command("/menu"),
+        Some(TelegramParsedCommand::Help)
+    );
+    assert_eq!(
+        parse_telegram_command("/new"),
+        Some(TelegramParsedCommand::ClearContext)
+    );
     assert_eq!(parse_telegram_command("show my bots"), None);
 }
 
@@ -214,6 +234,49 @@ fn context_fills_missing_followup_entity_ids() {
         ),
         TelegramParsedCommand::JobStatus {
             job_id: Some(job_id.to_string())
+        }
+    );
+    assert_eq!(
+        command_with_context(TelegramParsedCommand::DetailsContext, Some(&context)),
+        TelegramParsedCommand::StrategyStatus {
+            script_id: Some(strategy_id.to_string())
+        }
+    );
+    assert_eq!(
+        command_with_context(TelegramParsedCommand::LatestContext, Some(&context)),
+        TelegramParsedCommand::ScanStatus {
+            script_id: Some(strategy_id.to_string())
+        }
+    );
+}
+
+#[test]
+fn context_refresh_replays_last_read_command() {
+    let strategy_id = uuid::Uuid::parse_str("12345678-1234-1234-1234-123456789abc").unwrap();
+    let context = TelegramControlContextRecord {
+        user_id: uuid::Uuid::nil(),
+        chat_id: "42".to_string(),
+        last_command: Some("scan_status".to_string()),
+        last_message_id: Some(7),
+        last_strategy_id: Some(strategy_id),
+        last_bot_id: None,
+        last_ops_job_id: None,
+        locale: None,
+        expires_at: Some(chrono::Utc::now() + chrono::Duration::hours(1)),
+        last_result_summary: json!({}),
+        updated_at: chrono::Utc::now(),
+    };
+
+    assert_eq!(
+        command_with_context(TelegramParsedCommand::RefreshContext, Some(&context)),
+        TelegramParsedCommand::ScanStatus {
+            script_id: Some(strategy_id.to_string())
+        }
+    );
+    assert_eq!(
+        command_with_context(TelegramParsedCommand::RefreshContext, None),
+        TelegramParsedCommand::MissingContext {
+            command: "refresh".to_string()
         }
     );
 }

@@ -17,6 +17,25 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         return Some(TelegramParsedCommand::Bots { limit: 10 });
     }
 
+    if matches!(
+        normalized.as_str(),
+        "refresh" | "reload" | "update" | "again" | "repeat"
+    ) {
+        return Some(TelegramParsedCommand::RefreshContext);
+    }
+    if matches!(
+        normalized.as_str(),
+        "details" | "detail" | "more" | "show details" | "this" | "it"
+    ) {
+        return Some(TelegramParsedCommand::DetailsContext);
+    }
+    if matches!(
+        normalized.as_str(),
+        "latest" | "last" | "last scan" | "latest scan" | "recent"
+    ) {
+        return Some(TelegramParsedCommand::LatestContext);
+    }
+
     if !trimmed.starts_with('/') {
         return None;
     }
@@ -36,7 +55,11 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "help" | "commands" => Some(TelegramParsedCommand::Help),
         "start" => Some(TelegramParsedCommand::Start),
         "whoami" | "me" => Some(TelegramParsedCommand::WhoAmI),
-        "clear" => Some(TelegramParsedCommand::ClearContext),
+        "clear" | "new" => Some(TelegramParsedCommand::ClearContext),
+        "menu" => Some(TelegramParsedCommand::Help),
+        "refresh" | "reload" | "again" | "repeat" => Some(TelegramParsedCommand::RefreshContext),
+        "details" | "detail" | "more" => Some(TelegramParsedCommand::DetailsContext),
+        "latest" | "last" => Some(TelegramParsedCommand::LatestContext),
         "confirm" => Some(TelegramParsedCommand::Confirm {
             token: args.first().copied().unwrap_or_default().to_string(),
         }),

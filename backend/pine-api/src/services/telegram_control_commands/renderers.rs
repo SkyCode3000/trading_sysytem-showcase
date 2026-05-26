@@ -29,7 +29,11 @@ pub(super) fn telegram_help_commands() -> Vec<&'static str> {
         "/bot_start <script_id> [bot_id] - request bot start confirmation",
         "/bot_stop <script_id> [bot_id] - request bot stop confirmation",
         "/confirm <token> - execute a pending confirmed command",
-        "/clear - clear conversation context when context storage is enabled",
+        "/refresh - rerun the last contextual read command",
+        "/details - show details for the selected bot, strategy, or job",
+        "/latest - show the latest scan/job/entity from context",
+        "/menu - show this command menu",
+        "/clear or /new - clear conversation context",
     ]
 }
 

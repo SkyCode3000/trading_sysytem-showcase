@@ -43,6 +43,9 @@ pub(crate) enum TelegramParsedCommand {
     Start,
     WhoAmI,
     ClearContext,
+    RefreshContext,
+    DetailsContext,
+    LatestContext,
     Bots {
         limit: i64,
     },
@@ -79,6 +82,9 @@ pub(crate) enum TelegramParsedCommand {
         token: String,
     },
     Unsupported {
+        command: String,
+    },
+    MissingContext {
         command: String,
     },
 }

@@ -108,6 +108,9 @@ pub(crate) async fn execute_telegram_command_from_origin(
             "Context reset is planned, but no Telegram conversation context is stored yet."
                 .to_string(),
         )),
+        TelegramParsedCommand::RefreshContext
+        | TelegramParsedCommand::DetailsContext
+        | TelegramParsedCommand::LatestContext => Ok(render_missing_context_command("followup")),
         TelegramParsedCommand::Bots { limit } => {
             execute_read_only_command(
                 state,
@@ -219,6 +222,9 @@ pub(crate) async fn execute_telegram_command_from_origin(
             json!({}),
             format!("Unknown Telegram command '{command}'. Use /help for available commands."),
         )),
+        TelegramParsedCommand::MissingContext { command } => {
+            Ok(render_missing_context_command(&command))
+        }
     }?;
     persist_command_context(state, user_id, chat_id, message.message_id, &preview).await?;
     Ok(preview)
@@ -562,6 +568,9 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
             | TelegramParsedCommand::ScanStatus { script_id: None }
             | TelegramParsedCommand::JobStatus { job_id: None }
             | TelegramParsedCommand::StrategyStatus { script_id: None }
+            | TelegramParsedCommand::RefreshContext
+            | TelegramParsedCommand::DetailsContext
+            | TelegramParsedCommand::LatestContext
     )
 }
 
@@ -570,7 +579,18 @@ fn command_with_context(
     context: Option<&TelegramControlContextRecord>,
 ) -> TelegramParsedCommand {
     let Some(context) = context else {
-        return command;
+        return match command {
+            TelegramParsedCommand::RefreshContext => TelegramParsedCommand::MissingContext {
+                command: "refresh".to_string(),
+            },
+            TelegramParsedCommand::DetailsContext => TelegramParsedCommand::MissingContext {
+                command: "details".to_string(),
+            },
+            TelegramParsedCommand::LatestContext => TelegramParsedCommand::MissingContext {
+                command: "latest".to_string(),
+            },
+            other => other,
+        };
     };
     match command {
         TelegramParsedCommand::BotStatus { bot_id: None } => TelegramParsedCommand::BotStatus {
@@ -589,7 +609,98 @@ fn command_with_context(
                 script_id: context.last_strategy_id.map(|id| id.to_string()),
             }
         }
+        TelegramParsedCommand::RefreshContext => refresh_command_from_context(context),
+        TelegramParsedCommand::DetailsContext => details_command_from_context(context),
+        TelegramParsedCommand::LatestContext => latest_command_from_context(context),
         other => other,
+    }
+}
+
+fn refresh_command_from_context(context: &TelegramControlContextRecord) -> TelegramParsedCommand {
+    match context.last_command.as_deref() {
+        Some("help") => TelegramParsedCommand::Help,
+        Some("whoami") => TelegramParsedCommand::WhoAmI,
+        Some("bots") => TelegramParsedCommand::Bots { limit: 10 },
+        Some("bot_status") => TelegramParsedCommand::BotStatus {
+            bot_id: context.last_bot_id.map(|id| id.to_string()),
+        },
+        Some("scan_status") => TelegramParsedCommand::ScanStatus {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+        },
+        Some("stats") => TelegramParsedCommand::Stats,
+        Some("jobs") => TelegramParsedCommand::Jobs { limit: 10 },
+        Some("job") => TelegramParsedCommand::JobStatus {
+            job_id: context.last_ops_job_id.map(|id| id.to_string()),
+        },
+        Some("events") => TelegramParsedCommand::DeliveryEvents { limit: 5 },
+        Some("strategies") => TelegramParsedCommand::Strategies {
+            limit: 10,
+            query: None,
+        },
+        Some("status") => TelegramParsedCommand::StrategyStatus {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+        },
+        _ => TelegramParsedCommand::MissingContext {
+            command: "refresh".to_string(),
+        },
+    }
+}
+
+fn details_command_from_context(context: &TelegramControlContextRecord) -> TelegramParsedCommand {
+    match context.last_command.as_deref() {
+        Some("jobs") | Some("job") if context.last_ops_job_id.is_some() => {
+            TelegramParsedCommand::JobStatus {
+                job_id: context.last_ops_job_id.map(|id| id.to_string()),
+            }
+        }
+        Some("bots") | Some("bot_status") if context.last_bot_id.is_some() => {
+            TelegramParsedCommand::BotStatus {
+                bot_id: context.last_bot_id.map(|id| id.to_string()),
+            }
+        }
+        Some("scan_status") if context.last_strategy_id.is_some() => {
+            TelegramParsedCommand::ScanStatus {
+                script_id: context.last_strategy_id.map(|id| id.to_string()),
+            }
+        }
+        Some("strategies") | Some("status") if context.last_strategy_id.is_some() => {
+            TelegramParsedCommand::StrategyStatus {
+                script_id: context.last_strategy_id.map(|id| id.to_string()),
+            }
+        }
+        _ if context.last_bot_id.is_some() => TelegramParsedCommand::BotStatus {
+            bot_id: context.last_bot_id.map(|id| id.to_string()),
+        },
+        _ if context.last_strategy_id.is_some() => TelegramParsedCommand::StrategyStatus {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+        },
+        _ if context.last_ops_job_id.is_some() => TelegramParsedCommand::JobStatus {
+            job_id: context.last_ops_job_id.map(|id| id.to_string()),
+        },
+        _ => TelegramParsedCommand::MissingContext {
+            command: "details".to_string(),
+        },
+    }
+}
+
+fn latest_command_from_context(context: &TelegramControlContextRecord) -> TelegramParsedCommand {
+    if let Some(script_id) = context.last_strategy_id {
+        return TelegramParsedCommand::ScanStatus {
+            script_id: Some(script_id.to_string()),
+        };
+    }
+    if let Some(job_id) = context.last_ops_job_id {
+        return TelegramParsedCommand::JobStatus {
+            job_id: Some(job_id.to_string()),
+        };
+    }
+    if let Some(bot_id) = context.last_bot_id {
+        return TelegramParsedCommand::BotStatus {
+            bot_id: Some(bot_id.to_string()),
+        };
+    }
+    TelegramParsedCommand::MissingContext {
+        command: "latest".to_string(),
     }
 }
 
@@ -604,6 +715,7 @@ async fn persist_command_context(
         preview.status.as_str(),
         "unsupported"
             | "missing_params"
+            | "missing_context"
             | "invalid_params"
             | "invalid_confirmation"
             | "confirmation_blocked"
@@ -746,6 +858,17 @@ fn render_confirmation_origin_blocked(
             "reason": "typed_or_callback_confirmation_required"
         }),
         "Confirmation was not executed. For safety, confirmations must use the Confirm button or a typed /confirm command."
+            .to_string(),
+    )
+}
+
+fn render_missing_context_command(command: &str) -> TelegramControlCommandPreview {
+    render_static_command(
+        command,
+        "missing_context",
+        None,
+        json!({ "command": command }),
+        "No Telegram Control context is available yet. Run a concrete command first, for example /strategies, /bots, /jobs, or /status <script_id>."
             .to_string(),
     )
 }
