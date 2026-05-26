@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type {
   TelegramBotLinkResponse,
+  TelegramControlInboundPreviewResponse,
   TelegramControlAiPreviewResponse,
   TelegramSettingsResponse,
 } from '../../../lib/api'
@@ -27,6 +28,10 @@ export function useTelegramSettingsController() {
   const [previewingAi, setPreviewingAi] = useState(false)
   const [aiPreview, setAiPreview] = useState<TelegramControlAiPreviewResponse | null>(null)
   const [aiPreviewError, setAiPreviewError] = useState<string | null>(null)
+  const [inboundPreviewText, setInboundPreviewText] = useState('/help')
+  const [previewingInbound, setPreviewingInbound] = useState(false)
+  const [inboundPreview, setInboundPreview] = useState<TelegramControlInboundPreviewResponse | null>(null)
+  const [inboundPreviewError, setInboundPreviewError] = useState<string | null>(null)
   const [settings, setSettings] = useState<TelegramSettingsResponse | null>(null)
 
   const applyBotLink = useCallback((link: TelegramBotLinkResponse) => {
@@ -173,10 +178,48 @@ export function useTelegramSettingsController() {
     }
   }
 
+  const handlePreviewTelegramInbound = async () => {
+    const text = inboundPreviewText.trim()
+    if (!text) return
+
+    setPreviewingInbound(true)
+    setInboundPreview(null)
+    setInboundPreviewError(null)
+    try {
+      const now = Date.now()
+      const response = await api.previewTelegramControlInbound({
+        update: {
+          update_id: now,
+          message: {
+            message_id: now % 1_000_000,
+            chat: {
+              id: linkedChatId ?? 'preview-chat',
+              type: 'private',
+            },
+            from: {
+              id: 1,
+              username: 'preview_user',
+              first_name: 'Preview',
+            },
+            text,
+          },
+        },
+      })
+      setInboundPreview(response)
+    } catch (error) {
+      setInboundPreviewError(
+        error instanceof Error ? error.message : 'Failed to preview Telegram command',
+      )
+    } finally {
+      setPreviewingInbound(false)
+    }
+  }
+
   const canTestBot = Boolean(
     token.trim() || settings?.personal_bot_configured || settings?.default_bot_available,
   )
   const canPreviewAi = aiPreviewText.trim().length > 0
+  const canPreviewInbound = inboundPreviewText.trim().length > 0
 
   return {
     token,
@@ -200,18 +243,27 @@ export function useTelegramSettingsController() {
     previewingAi,
     aiPreview,
     aiPreviewError,
+    inboundPreviewText,
+    setInboundPreviewText,
+    previewingInbound,
+    inboundPreview,
+    inboundPreviewError,
     personalReady: settings?.personal_bot_configured ?? false,
     fallbackReady: settings?.default_bot_available ?? false,
     deliveryReady: settings?.delivery_available ?? false,
     canTestBot,
     canPreviewAi,
+    canPreviewInbound,
     handleSave,
     handleTestBot,
     handlePrepareBotLink,
     handleCompleteBotLink,
     handlePreviewTelegramAi,
+    handlePreviewTelegramInbound,
   }
 }
+
+export type TelegramSettingsController = ReturnType<typeof useTelegramSettingsController>
 
 function isRedactedToken(value: string) {
   return value.startsWith('***')

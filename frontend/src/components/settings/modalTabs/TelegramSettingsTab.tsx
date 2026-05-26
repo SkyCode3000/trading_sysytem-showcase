@@ -13,8 +13,15 @@ import TelegramControlPanel from './TelegramControlPanel'
 import TelegramTemplateStudio from './TelegramTemplateStudio'
 import { useTelegramSettingsController } from './telegramSettingsController'
 
-export function TelegramSettingsTab({ showTemplates = true }: { showTemplates?: boolean }) {
+export function TelegramSettingsTab({
+  showTemplates = true,
+  showControl = true,
+}: {
+  showTemplates?: boolean
+  showControl?: boolean
+}) {
   const { t } = useI18n()
+  const controller = useTelegramSettingsController()
   const {
     token,
     setToken,
@@ -28,26 +35,15 @@ export function TelegramSettingsTab({ showTemplates = true }: { showTemplates?: 
     botTestMessage,
     botLinkUrl,
     botLinkCode,
-    botLinkSessionId,
-    botLinkExpiresAt,
-    linkedChatId,
-    linkedBotLabel,
-    aiPreviewText,
-    setAiPreviewText,
-    previewingAi,
-    aiPreview,
-    aiPreviewError,
     personalReady,
     fallbackReady,
     deliveryReady,
     canTestBot,
-    canPreviewAi,
     handleSave,
     handleTestBot,
     handlePrepareBotLink,
     handleCompleteBotLink,
-    handlePreviewTelegramAi,
-  } = useTelegramSettingsController()
+  } = controller
 
   return (
     <div className="space-y-4 pb-8">
@@ -199,28 +195,7 @@ export function TelegramSettingsTab({ showTemplates = true }: { showTemplates?: 
         </SettingsActionBar>
       </SettingsCard>
 
-      <TelegramControlPanel
-        deliveryReady={deliveryReady}
-        personalReady={personalReady}
-        fallbackReady={fallbackReady}
-        canTestBot={canTestBot}
-        linkingBot={linkingBot}
-        botLinkUrl={botLinkUrl}
-        botLinkCode={botLinkCode}
-        botLinkSessionId={botLinkSessionId}
-        botLinkExpiresAt={botLinkExpiresAt}
-        linkedChatId={linkedChatId}
-        linkedBotLabel={linkedBotLabel}
-        aiPreviewText={aiPreviewText}
-        setAiPreviewText={setAiPreviewText}
-        previewingAi={previewingAi}
-        aiPreview={aiPreview}
-        aiPreviewError={aiPreviewError}
-        canPreviewAi={canPreviewAi}
-        handlePrepareBotLink={handlePrepareBotLink}
-        handleCompleteBotLink={handleCompleteBotLink}
-        handlePreviewTelegramAi={handlePreviewTelegramAi}
-      />
+      {showControl ? <TelegramControlPanel controller={controller} /> : null}
 
       {showTemplates ? <TelegramTemplateStudio /> : null}
     </div>

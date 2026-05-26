@@ -159,6 +159,85 @@ export interface TelegramControlAiPreviewResponse {
   intent: TelegramControlAiIntentResult
 }
 
+export interface TelegramControlChatPreview {
+  id: string | number
+  type: string
+  title?: string | null
+  username?: string | null
+}
+
+export interface TelegramControlUserPreview {
+  id: number
+  username?: string | null
+  first_name?: string | null
+}
+
+export interface TelegramControlVoiceUpdatePreview {
+  file_id: string
+  file_unique_id?: string | null
+  duration?: number | null
+  mime_type?: string | null
+  file_size?: number | null
+}
+
+export interface TelegramControlMessagePreview {
+  message_id: number
+  chat: TelegramControlChatPreview
+  from?: TelegramControlUserPreview | null
+  text?: string | null
+  voice?: TelegramControlVoiceUpdatePreview | null
+}
+
+export interface TelegramControlCallbackQueryPreview {
+  id: string
+  from?: TelegramControlUserPreview | null
+  data?: string | null
+  message?: TelegramControlMessagePreview | null
+}
+
+export interface TelegramControlUpdatePreview {
+  update_id: number
+  message?: TelegramControlMessagePreview | null
+  callback_query?: TelegramControlCallbackQueryPreview | null
+}
+
+export interface TelegramControlInboundPreviewRequest {
+  update: TelegramControlUpdatePreview
+}
+
+export interface TelegramControlCommandPreview {
+  command: string
+  status: string
+  capability_id?: string | null
+  params: Record<string, unknown>
+  reply_text: string
+  buttons: Record<string, unknown>[]
+  ops?: Record<string, unknown> | null
+}
+
+export interface TelegramControlVoicePreview {
+  file_id: string
+  duration_seconds?: number | null
+  mime_type?: string | null
+  file_size?: number | null
+  file_path?: string | null
+  transcription?: Record<string, unknown> | null
+  error?: string | null
+  next_step: string
+}
+
+export interface TelegramControlInboundPreviewResponse {
+  update_id: number
+  chat_id?: string | null
+  message_id?: number | null
+  kind: 'text' | 'voice' | 'callback' | 'ignored' | string
+  text?: string | null
+  reply_text?: string | null
+  command?: TelegramControlCommandPreview | null
+  ai?: TelegramControlAiPreviewResponse | null
+  voice?: TelegramControlVoicePreview | null
+}
+
 export interface TelegramMessageTemplateButton {
   label: string
   url: string

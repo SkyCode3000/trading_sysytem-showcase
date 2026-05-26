@@ -1,40 +1,11 @@
-import {
-  Bot,
-  Clock3,
-  Link2,
-  Mic2,
-  PlayCircle,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react'
-import type { Dispatch, SetStateAction } from 'react'
-import type { TelegramControlAiPreviewResponse } from '../../../lib/api'
+import { Bot, Clock3, Link2, Mic2, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react'
 import Button from '../../ui/Button'
-import Textarea from '../../ui/Textarea'
 import { SettingsActionBar, SettingsCard, StatusPill } from '../SettingsModalLayout'
+import TelegramControlPreviewLab from './TelegramControlPreviewLab'
+import type { TelegramSettingsController } from './telegramSettingsController'
 
 type TelegramControlPanelProps = {
-  deliveryReady: boolean
-  personalReady: boolean
-  fallbackReady: boolean
-  canTestBot: boolean
-  linkingBot: boolean
-  botLinkUrl: string | null
-  botLinkCode: string | null
-  botLinkSessionId: string | null
-  botLinkExpiresAt: number | null
-  linkedChatId: string | null
-  linkedBotLabel: string | null
-  aiPreviewText: string
-  setAiPreviewText: Dispatch<SetStateAction<string>>
-  previewingAi: boolean
-  aiPreview: TelegramControlAiPreviewResponse | null
-  aiPreviewError: string | null
-  canPreviewAi: boolean
-  handlePrepareBotLink: () => Promise<void>
-  handleCompleteBotLink: () => Promise<void>
-  handlePreviewTelegramAi: () => Promise<void>
+  controller: TelegramSettingsController
 }
 
 const COMMANDS = [
@@ -65,30 +36,9 @@ const CAPABILITIES = [
   },
 ]
 
-export default function TelegramControlPanel({
-  deliveryReady,
-  personalReady,
-  fallbackReady,
-  canTestBot,
-  linkingBot,
-  botLinkUrl,
-  botLinkCode,
-  botLinkSessionId,
-  botLinkExpiresAt,
-  linkedChatId,
-  linkedBotLabel,
-  aiPreviewText,
-  setAiPreviewText,
-  previewingAi,
-  aiPreview,
-  aiPreviewError,
-  canPreviewAi,
-  handlePrepareBotLink,
-  handleCompleteBotLink,
-  handlePreviewTelegramAi,
-}: TelegramControlPanelProps) {
-  const expiryLabel = formatExpiry(botLinkExpiresAt)
-  const linked = Boolean(linkedChatId)
+export default function TelegramControlPanel({ controller }: TelegramControlPanelProps) {
+  const expiryLabel = formatExpiry(controller.botLinkExpiresAt)
+  const linked = Boolean(controller.linkedChatId)
 
   return (
     <SettingsCard className="overflow-hidden bg-[hsl(var(--surface-soft)/0.16)] p-0">
@@ -107,7 +57,7 @@ export default function TelegramControlPanel({
               inactiveLabel="Chat not linked"
             />
             <StatusPill
-              active={deliveryReady}
+              active={controller.deliveryReady}
               activeLabel="Delivery ready"
               inactiveLabel="Delivery offline"
             />
@@ -126,15 +76,15 @@ export default function TelegramControlPanel({
                 </div>
                 <div className="mt-2 space-y-1 text-sm text-foreground">
                   <div className="truncate">
-                    Chat: <span className="font-mono">{linkedChatId ?? 'not linked'}</span>
+                    Chat: <span className="font-mono">{controller.linkedChatId ?? 'not linked'}</span>
                   </div>
                   <div className="truncate">
-                    Bot: <span className="font-mono">{linkedBotLabel ?? 'not resolved'}</span>
+                    Bot: <span className="font-mono">{controller.linkedBotLabel ?? 'not resolved'}</span>
                   </div>
                 </div>
               </div>
               <div className="flex flex-col items-end gap-1 text-right text-xs text-muted-foreground">
-                <span className="font-mono">{botLinkSessionId ?? 'no active session'}</span>
+                <span className="font-mono">{controller.botLinkSessionId ?? 'no active session'}</span>
                 <span className="inline-flex items-center gap-1">
                   <Clock3 size={12} />
                   {expiryLabel}
@@ -142,19 +92,19 @@ export default function TelegramControlPanel({
               </div>
             </div>
 
-            {botLinkCode ? (
+            {controller.botLinkCode ? (
               <div className="mt-3 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs leading-5 text-muted-foreground">
                 <div>
-                  Start code: <span className="font-mono text-foreground">{botLinkCode}</span>
+                  Start code: <span className="font-mono text-foreground">{controller.botLinkCode}</span>
                 </div>
-                {botLinkUrl ? (
+                {controller.botLinkUrl ? (
                   <a
                     className="mt-1 block truncate text-primary hover:underline"
-                    href={botLinkUrl}
+                    href={controller.botLinkUrl}
                     target="_blank"
                     rel="noreferrer"
                   >
-                    {botLinkUrl}
+                    {controller.botLinkUrl}
                   </a>
                 ) : null}
               </div>
@@ -165,21 +115,21 @@ export default function TelegramControlPanel({
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() => void handlePrepareBotLink()}
-                disabled={linkingBot || !canTestBot}
+                onClick={() => void controller.handlePrepareBotLink()}
+                disabled={controller.linkingBot || !controller.canTestBot}
               >
                 <RefreshCw size={13} />
-                {linkingBot ? 'Preparing...' : 'New session'}
+                {controller.linkingBot ? 'Preparing...' : 'New session'}
               </Button>
               <Button
                 type="button"
                 variant="primary"
                 size="sm"
-                onClick={() => void handleCompleteBotLink()}
-                disabled={linkingBot || !canTestBot}
+                onClick={() => void controller.handleCompleteBotLink()}
+                disabled={controller.linkingBot || !controller.canTestBot}
               >
                 <Link2 size={13} />
-                {linkingBot ? 'Linking...' : 'Complete link'}
+                {controller.linkingBot ? 'Linking...' : 'Complete link'}
               </Button>
             </div>
           </div>
@@ -219,64 +169,7 @@ export default function TelegramControlPanel({
           </div>
         </div>
 
-        <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.14)] p-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <Sparkles size={15} className="text-primary" />
-                AI preview
-              </div>
-            </div>
-            <StatusPill
-              active={personalReady || fallbackReady}
-              activeLabel="Bot ready"
-              inactiveLabel="Bot missing"
-            />
-          </div>
-
-          <Textarea
-            value={aiPreviewText}
-            onChange={(event) => setAiPreviewText(event.target.value)}
-            rows={4}
-            className="mt-3 resize-none"
-          />
-
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="mt-3"
-            onClick={() => void handlePreviewTelegramAi()}
-            disabled={previewingAi || !canPreviewAi}
-          >
-            <PlayCircle size={13} />
-            {previewingAi ? 'Previewing...' : 'Preview AI'}
-          </Button>
-
-          {aiPreviewError ? (
-            <div className="mt-3 rounded-[12px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-xs leading-5 text-[hsl(var(--tv-red))]">
-              {aiPreviewError}
-            </div>
-          ) : null}
-
-          {aiPreview ? (
-            <div className="mt-3 space-y-2 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs leading-5">
-              <PreviewRow label="Source" value={aiPreview.source} />
-              <PreviewRow label="Mode" value={aiPreview.intent.mode} />
-              <PreviewRow
-                label="Capability"
-                value={aiPreview.intent.proposed_capability_id ?? 'answer only'}
-              />
-              <PreviewRow
-                label="Confirm"
-                value={aiPreview.intent.requires_confirmation ? 'required' : 'not required'}
-              />
-              <div className="border-t border-border/50 pt-2 text-muted-foreground">
-                {aiPreview.intent.answer ?? aiPreview.intent.redacted_preview}
-              </div>
-            </div>
-          ) : null}
-        </div>
+        <TelegramControlPreviewLab controller={controller} />
       </div>
 
       <SettingsActionBar
@@ -284,15 +177,6 @@ export default function TelegramControlPanel({
         className="m-4 mt-0"
       />
     </SettingsCard>
-  )
-}
-
-function PreviewRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="min-w-0 truncate font-mono text-foreground">{value}</span>
-    </div>
   )
 }
 

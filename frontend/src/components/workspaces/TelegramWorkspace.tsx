@@ -1,4 +1,4 @@
-import { Activity, Bell, MessageSquareText, Route, Send, ShieldCheck } from 'lucide-react'
+import { Activity, Bell, Bot, MessageSquareText, Route, Send, ShieldCheck } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { useI18n } from '../../i18n'
@@ -9,12 +9,13 @@ import NotificationDeliveryFooter from '../notifications/NotificationDeliveryFoo
 import { defaultDraft, telegramSourceLabel } from '../notifications/notificationSettings'
 import type { SettingsDraft } from '../notifications/notificationTypes'
 import { TelegramSettingsTab } from '../settings/modalTabs'
+import TelegramControlSurface from '../settings/modalTabs/TelegramControlSurface'
 import TelegramTemplateStudio from '../settings/modalTabs/TelegramTemplateStudio'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
 import Switch from '../ui/Switch'
 
-type TelegramWorkspaceTab = 'setup' | 'routing' | 'templates' | 'monitor'
+type TelegramWorkspaceTab = 'setup' | 'routing' | 'templates' | 'control' | 'monitor'
 
 export default function TelegramWorkspace() {
   const { t } = useI18n()
@@ -83,6 +84,7 @@ export default function TelegramWorkspace() {
               { id: 'setup' as const, label: 'Setup', icon: ShieldCheck },
               { id: 'routing' as const, label: 'Routing', icon: Route },
               { id: 'templates' as const, label: 'Templates', icon: MessageSquareText },
+              { id: 'control' as const, label: 'Control', icon: Bot },
               { id: 'monitor' as const, label: 'Monitor', icon: Activity },
             ].map((tab) => {
               const Icon = tab.icon
@@ -128,7 +130,7 @@ export default function TelegramWorkspace() {
           </div>
         ) : null}
 
-        {activeTab === 'setup' ? <TelegramSettingsTab showTemplates={false} /> : null}
+        {activeTab === 'setup' ? <TelegramSettingsTab showTemplates={false} showControl={false} /> : null}
 
         {activeTab === 'routing' ? (
           <div className="space-y-4">
@@ -232,6 +234,8 @@ export default function TelegramWorkspace() {
         ) : null}
 
         {activeTab === 'templates' ? <TelegramTemplateStudio /> : null}
+
+        {activeTab === 'control' ? <TelegramControlSurface /> : null}
 
         {activeTab === 'monitor' ? <DeliveryMonitorPanel /> : null}
       </div>
