@@ -20,6 +20,8 @@ export type {
   NotificationSettingsResponse,
   NotificationSettingsUpdateRequest,
   NotificationsResponse,
+  ClearTelegramControlContextRequest,
+  ClearTelegramControlContextResponse,
   TelegramBotLinkResponse,
   TelegramControlAiPreviewRequest,
   TelegramControlAiPreviewResponse,

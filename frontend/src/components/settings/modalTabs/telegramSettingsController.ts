@@ -44,6 +44,9 @@ export function useTelegramSettingsController() {
   const [controlSettings, setControlSettings] = useState<TelegramControlSettingsResponse | null>(null)
   const [savingControlSettings, setSavingControlSettings] = useState(false)
   const [controlSettingsError, setControlSettingsError] = useState<string | null>(null)
+  const [controlSettingsMessage, setControlSettingsMessage] = useState<string | null>(null)
+  const [contextTtlDraft, setContextTtlDraft] = useState('24')
+  const [clearingControlContext, setClearingControlContext] = useState(false)
   const [settings, setSettings] = useState<TelegramSettingsResponse | null>(null)
 
   const applyBotLink = useCallback((link: TelegramBotLinkResponse) => {
@@ -79,6 +82,7 @@ export function useTelegramSettingsController() {
       .getTelegramControlSettings()
       .then((response) => {
         if (!cancelled) setControlSettings(response)
+        if (!cancelled) setContextTtlDraft(String(response.settings.context_ttl_hours))
       })
       .catch((error) => {
         if (!cancelled) {
@@ -262,9 +266,11 @@ export function useTelegramSettingsController() {
     async (patch: TelegramControlSettingsUpdateRequest) => {
       setSavingControlSettings(true)
       setControlSettingsError(null)
+      setControlSettingsMessage(null)
       try {
         const response = await api.updateTelegramControlSettings(patch)
         setControlSettings(response)
+        setContextTtlDraft(String(response.settings.context_ttl_hours))
       } catch (error) {
         setControlSettingsError(
           error instanceof Error ? error.message : 'Failed to save Telegram Control settings',
@@ -275,6 +281,33 @@ export function useTelegramSettingsController() {
     },
     [],
   )
+
+  const saveControlContextTtl = useCallback(async () => {
+    const context_ttl_hours = Number(contextTtlDraft)
+    if (!Number.isFinite(context_ttl_hours)) {
+      setControlSettingsError('Context TTL must be a number')
+      return
+    }
+    await updateControlSettings({ context_ttl_hours })
+  }, [contextTtlDraft, updateControlSettings])
+
+  const clearControlContext = useCallback(async () => {
+    setClearingControlContext(true)
+    setControlSettingsError(null)
+    setControlSettingsMessage(null)
+    try {
+      const response = await api.clearTelegramControlContext({
+        chat_id: linkedChatId ?? undefined,
+      })
+      setControlSettingsMessage(response.message)
+    } catch (error) {
+      setControlSettingsError(
+        error instanceof Error ? error.message : 'Failed to clear Telegram Control context',
+      )
+    } finally {
+      setClearingControlContext(false)
+    }
+  }, [linkedChatId])
 
   const toggleCommandGroup = useCallback(
     (groupId: string, enabled: boolean) => {
@@ -343,6 +376,10 @@ export function useTelegramSettingsController() {
     controlSettings,
     savingControlSettings,
     controlSettingsError,
+    controlSettingsMessage,
+    contextTtlDraft,
+    setContextTtlDraft,
+    clearingControlContext,
     personalReady: settings?.personal_bot_configured ?? false,
     fallbackReady: settings?.default_bot_available ?? false,
     deliveryReady: settings?.delivery_available ?? false,
@@ -357,6 +394,8 @@ export function useTelegramSettingsController() {
     handlePreviewTelegramInbound,
     refreshInboundEvents,
     updateControlSettings,
+    saveControlContextTtl,
+    clearControlContext,
     toggleCommandGroup,
     toggleAiMode,
   }

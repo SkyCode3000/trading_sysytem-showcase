@@ -13,6 +13,8 @@ import type {
   TelegramMessageTemplatesResponse,
   TelegramMessageTemplateUpdateRequest,
   TelegramMessageTemplateUpsertRequest,
+  ClearTelegramControlContextRequest,
+  ClearTelegramControlContextResponse,
   TelegramControlAiPreviewRequest,
   TelegramControlAiPreviewResponse,
   TelegramControlInboundEventsResponse,
@@ -103,6 +105,16 @@ export const notificationApi = {
   ): Promise<TelegramControlSettingsResponse> {
     const res = await client.put<TelegramControlSettingsResponse>(
       '/v1/telegram/control/settings',
+      payload,
+    )
+    return res.data
+  },
+
+  async clearTelegramControlContext(
+    payload: ClearTelegramControlContextRequest = {},
+  ): Promise<ClearTelegramControlContextResponse> {
+    const res = await client.post<ClearTelegramControlContextResponse>(
+      '/v1/telegram/control/context/clear',
       payload,
     )
     return res.data

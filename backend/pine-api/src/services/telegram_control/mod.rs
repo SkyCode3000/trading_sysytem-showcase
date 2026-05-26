@@ -1,5 +1,6 @@
 mod ai_preview;
 mod auth;
+mod context;
 mod delivery;
 mod helpers;
 mod inbound;
@@ -9,6 +10,9 @@ mod types;
 mod voice;
 
 pub use ai_preview::preview_ai;
+pub use context::{
+    clear_control_context, ClearTelegramControlContextRequest, ClearTelegramControlContextResponse,
+};
 pub use inbound::{handle_webhook_update, preview_inbound_update};
 pub use monitor::{
     list_inbound_events, TelegramControlInboundEventsQuery, TelegramControlInboundEventsResponse,

@@ -1,4 +1,15 @@
-import { Bot, Clock3, Link2, Mic2, RefreshCw, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react'
+import {
+  Bot,
+  Clock3,
+  Link2,
+  Mic2,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+} from 'lucide-react'
 import Button from '../../ui/Button'
 import Checkbox from '../../ui/Checkbox'
 import Input from '../../ui/Input'
@@ -142,6 +153,16 @@ export default function TelegramControlPanel({ controller }: TelegramControlPane
                 <Link2 size={13} />
                 {controller.linkingBot ? 'Linking...' : 'Complete link'}
               </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => void controller.clearControlContext()}
+                disabled={controller.clearingControlContext || !linked}
+              >
+                <Trash2 size={13} />
+                {controller.clearingControlContext ? 'Clearing...' : 'Clear context'}
+              </Button>
             </div>
           </div>
 
@@ -179,6 +200,11 @@ export default function TelegramControlPanel({ controller }: TelegramControlPane
             {controller.controlSettingsError ? (
               <div className="mt-3 rounded-[12px] border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                 {controller.controlSettingsError}
+              </div>
+            ) : null}
+            {controller.controlSettingsMessage ? (
+              <div className="mt-3 rounded-[12px] border border-primary/25 bg-primary/10 px-3 py-2 text-xs text-primary">
+                {controller.controlSettingsMessage}
               </div>
             ) : null}
 
@@ -235,20 +261,31 @@ export default function TelegramControlPanel({ controller }: TelegramControlPane
                 <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                   Context TTL
                 </span>
-                <Input
-                  className="mt-2 h-9"
-                  type="number"
-                  min={1}
-                  max={720}
-                  value={controller.controlSettings?.settings.context_ttl_hours ?? 24}
-                  disabled={controller.savingControlSettings}
-                  onChange={(event) => {
-                    const context_ttl_hours = Number(event.target.value)
-                    if (Number.isFinite(context_ttl_hours)) {
-                      void controller.updateControlSettings({ context_ttl_hours })
+                <div className="mt-2 flex gap-2">
+                  <Input
+                    className="h-9"
+                    type="number"
+                    min={1}
+                    max={720}
+                    value={controller.contextTtlDraft}
+                    disabled={controller.savingControlSettings}
+                    onChange={(event) => controller.setContextTtlDraft(event.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void controller.saveControlContextTtl()}
+                    disabled={
+                      controller.savingControlSettings ||
+                      controller.contextTtlDraft ===
+                        String(controller.controlSettings?.settings.context_ttl_hours ?? 24)
                     }
-                  }}
-                />
+                  >
+                    <Save size={13} />
+                    Save
+                  </Button>
+                </div>
               </label>
             </div>
 

@@ -111,6 +111,10 @@ fn notification_routes() -> Router<AppState> {
                 .put(handlers::update_telegram_control_settings),
         )
         .route(
+            "/v1/telegram/control/context/clear",
+            post(handlers::clear_telegram_control_context),
+        )
+        .route(
             "/v1/telegram/control/inbound/preview",
             post(handlers::preview_telegram_control_inbound),
         )

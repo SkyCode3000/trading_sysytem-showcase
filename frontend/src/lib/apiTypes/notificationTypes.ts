@@ -205,6 +205,16 @@ export interface TelegramControlSettingsResponse {
 
 export type TelegramControlSettingsUpdateRequest = Partial<TelegramControlSettings>
 
+export interface ClearTelegramControlContextRequest {
+  chat_id?: string | null
+}
+
+export interface ClearTelegramControlContextResponse {
+  chat_id?: string | null
+  cleared: boolean
+  message: string
+}
+
 export interface TelegramControlChatPreview {
   id: string | number
   type: string

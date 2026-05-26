@@ -17,6 +17,7 @@ use crate::state::AppState;
 
 pub use crate::telegram_settings::TelegramSettingsResponse;
 pub use telegram_control_service::{
+    ClearTelegramControlContextRequest, ClearTelegramControlContextResponse,
     TelegramControlAiPreviewRequest, TelegramControlAiPreviewResponse,
     TelegramControlInboundEventsQuery, TelegramControlInboundEventsResponse,
     TelegramControlInboundPreviewRequest, TelegramControlInboundPreviewResponse,
@@ -131,6 +132,17 @@ pub async fn update_telegram_control_settings(
     Json(req): Json<UpdateTelegramControlSettingsRequest>,
 ) -> Result<Json<TelegramControlSettingsResponse>, (StatusCode, Json<ErrorResponse>)> {
     telegram_control_service::update_control_settings(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn clear_telegram_control_context(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<ClearTelegramControlContextRequest>,
+) -> Result<Json<ClearTelegramControlContextResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_control_service::clear_control_context(&state, auth.id, req)
         .await
         .map(Json)
         .map_err(error_response)
