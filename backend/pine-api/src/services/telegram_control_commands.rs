@@ -34,6 +34,9 @@ pub(crate) enum TelegramParsedCommand {
     DeliveryEvents {
         limit: i64,
     },
+    StrategyStatus {
+        script_id: Option<String>,
+    },
     ProposedWrite {
         command: String,
         capability_id: &'static str,
@@ -113,6 +116,16 @@ pub(crate) async fn execute_telegram_command(
                 json!({ "limit": limit, "channel": "telegram" }),
                 command_request_id(update_id, message.message_id, "events"),
                 render_delivery_events_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyStatus { script_id } => {
+            execute_strategy_status_command(
+                state,
+                user_id,
+                update_id,
+                message.message_id,
+                script_id,
             )
             .await
         }
@@ -262,6 +275,34 @@ async fn execute_write_confirmation_command(
         buttons,
         ops: Some(ops),
     })
+}
+
+async fn execute_strategy_status_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    script_id: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(script_id) = script_id.filter(|value| is_uuid(value)) else {
+        return Ok(render_static_command(
+            "status",
+            "missing_params",
+            Some("strategy.status"),
+            json!({}),
+            "Command 'status' needs a strategy script_id. Use: /status <script_id>".to_string(),
+        ));
+    };
+    execute_read_only_command(
+        state,
+        user_id,
+        "status",
+        "strategy.status",
+        json!({ "script_id": script_id }),
+        command_request_id(update_id, message_id, "status"),
+        render_strategy_status_result,
+    )
+    .await
 }
 
 async fn execute_confirmation_token(
@@ -425,6 +466,9 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "events" | "delivery" => Some(TelegramParsedCommand::DeliveryEvents {
             limit: parse_limit(args.first().copied(), 5, 25),
         }),
+        "status" | "strategy_status" | "strategy" => Some(TelegramParsedCommand::StrategyStatus {
+            script_id: parse_strategy_status_script_id(&args),
+        }),
         "bot_start" | "start_bot" => Some(TelegramParsedCommand::ProposedWrite {
             command,
             capability_id: "bot.start",
@@ -463,6 +507,14 @@ fn parse_limit(value: Option<&str>, default: i64, max: i64) -> i64 {
         .clamp(1, max)
 }
 
+fn parse_strategy_status_script_id(args: &[&str]) -> Option<String> {
+    args.iter()
+        .copied()
+        .find(|value| is_uuid(value))
+        .or_else(|| args.first().copied())
+        .map(str::to_string)
+}
+
 fn command_request_id(update_id: i64, message_id: i64, command: &str) -> String {
     format!("telegram-command-{update_id}-{message_id}-{command}")
 }
@@ -474,6 +526,7 @@ fn telegram_help_text() -> String {
         "/whoami - show linked chat and user",
         "/bots [limit] - list bots",
         "/events [limit] - latest Telegram delivery events",
+        "/status <script_id> - read strategy control status",
         "/bot_start <script_id> [bot_id] - request bot start confirmation",
         "/bot_stop <script_id> [bot_id] - request bot stop confirmation",
         "/confirm <token> - execute a pending confirmed command",
@@ -547,6 +600,69 @@ fn render_delivery_events_result(response: &OpsExecuteResponse) -> String {
     lines.join("\n")
 }
 
+fn render_strategy_status_result(response: &OpsExecuteResponse) -> String {
+    let result = &response.result;
+    let script = result.get("script");
+    let passport = result.get("passport");
+    let compile = result.get("compile");
+    let health = result.get("latest_health");
+    let decision = result.get("decision");
+    let bots = result
+        .get("bots")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+
+    let name = script
+        .and_then(|value| str_value(value.get("name")))
+        .unwrap_or("-");
+    let script_id = script
+        .and_then(|value| str_value(value.get("id")))
+        .map(short_text)
+        .unwrap_or_else(|| "-".to_string());
+    let compile_status = compile
+        .and_then(|value| str_value(value.get("status")))
+        .unwrap_or("unknown");
+    let compile_stage = compile
+        .and_then(|value| str_value(value.get("stage")))
+        .unwrap_or("-");
+    let readiness = passport
+        .and_then(|value| str_value(value.get("readiness_label")))
+        .or_else(|| passport.and_then(|value| str_value(value.get("readiness_state"))))
+        .unwrap_or("unknown");
+    let risk = passport
+        .and_then(|value| str_value(value.get("risk_level")))
+        .unwrap_or("unknown");
+    let decision_label = decision
+        .and_then(|value| str_value(value.get("label")))
+        .or_else(|| decision.and_then(|value| str_value(value.get("state"))))
+        .unwrap_or("unknown");
+
+    let mut lines = vec![
+        format!("Strategy {name} ({script_id})"),
+        format!("Compile: {compile_status}/{compile_stage}"),
+        format!("Passport: {readiness}, risk={risk}"),
+        format!("Decision: {decision_label}"),
+        format!("Bots: {}", bots.len()),
+    ];
+    if let Some(health) = health.and_then(Value::as_object) {
+        let state = health
+            .get("monitor_state")
+            .and_then(Value::as_str)
+            .unwrap_or("unknown");
+        let score = health
+            .get("health_score")
+            .and_then(Value::as_f64)
+            .map(format_score)
+            .unwrap_or_else(|| "-".to_string());
+        lines.push(format!("Health: {state}, score={score}"));
+    }
+    if let Some(reason) = decision.and_then(|value| str_value(value.get("reason"))) {
+        lines.push(format!("Reason: {}", truncate_text(reason, 160)));
+    }
+    lines.join("\n")
+}
+
 fn render_capability_result(
     response: &OpsExecuteResponse,
     command: &str,
@@ -556,6 +672,7 @@ fn render_capability_result(
         return render_confirmation_required(response, command, params);
     }
     match response.capability_id.as_str() {
+        "strategy.status" => render_strategy_status_result(response),
         "bot.list" => render_bots_result(response),
         "delivery.latest_events" => render_delivery_events_result(response),
         "bot.start" | "bot.stop" => render_write_result(response, command),
@@ -610,6 +727,7 @@ fn render_write_result(response: &OpsExecuteResponse, command: &str) -> String {
 
 fn command_for_capability(capability_id: &str) -> &'static str {
     match capability_id {
+        "strategy.status" => "status",
         "bot.start" => "bot_start",
         "bot.stop" => "bot_stop",
         _ => "confirm",
@@ -640,6 +758,21 @@ fn short_value(value: Option<&Value>) -> String {
         .unwrap_or_else(|| "-".to_string())
 }
 
+fn short_text(value: &str) -> String {
+    value.chars().take(8).collect()
+}
+
+fn truncate_text(value: &str, max_chars: usize) -> String {
+    if value.chars().count() <= max_chars {
+        return value.to_string();
+    }
+    format!("{}...", value.chars().take(max_chars).collect::<String>())
+}
+
+fn format_score(value: f64) -> String {
+    format!("{value:.2}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -658,6 +791,18 @@ mod tests {
         assert_eq!(
             parse_telegram_command("/events 3"),
             Some(TelegramParsedCommand::DeliveryEvents { limit: 3 })
+        );
+        assert_eq!(
+            parse_telegram_command("/status 12345678-1234-1234-1234-123456789abc"),
+            Some(TelegramParsedCommand::StrategyStatus {
+                script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+            })
+        );
+        assert_eq!(
+            parse_telegram_command("/strategy status 12345678-1234-1234-1234-123456789abc"),
+            Some(TelegramParsedCommand::StrategyStatus {
+                script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+            })
         );
         assert_eq!(parse_telegram_command("show my bots"), None);
     }
@@ -734,6 +879,7 @@ mod tests {
             "delivery-latest-events"
         );
         assert_eq!(command_for_capability("bot.start"), "bot_start");
+        assert_eq!(command_for_capability("strategy.status"), "status");
         assert_eq!(command_for_capability("bot.unknown"), "confirm");
     }
 
@@ -780,5 +926,51 @@ mod tests {
 
         assert!(rendered.contains("Telegram delivery events: 1"));
         assert!(rendered.contains("aaaaaaaa: sent manual_test, attempts=1"));
+    }
+
+    #[test]
+    fn renders_strategy_status_result_for_telegram() {
+        let response = OpsExecuteResponse {
+            execution_id: "exec-1".to_string(),
+            capability_id: "strategy.status".to_string(),
+            status: "succeeded".to_string(),
+            result: json!({
+                "script": {
+                    "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                    "name": "Mean Reversion"
+                },
+                "compile": {
+                    "status": "ready",
+                    "stage": "done"
+                },
+                "passport": {
+                    "readiness_label": "Launch ready",
+                    "readiness_state": "ready",
+                    "risk_level": "low"
+                },
+                "latest_health": {
+                    "monitor_state": "healthy",
+                    "health_score": 0.87
+                },
+                "decision": {
+                    "label": "Run paper",
+                    "state": "ready",
+                    "reason": "Good forward score."
+                },
+                "bots": [{
+                    "id": "bot-1"
+                }]
+            }),
+        };
+
+        let rendered = render_strategy_status_result(&response);
+
+        assert!(rendered.contains("Strategy Mean Reversion (12345678)"));
+        assert!(rendered.contains("Compile: ready/done"));
+        assert!(rendered.contains("Passport: Launch ready, risk=low"));
+        assert!(rendered.contains("Decision: Run paper"));
+        assert!(rendered.contains("Bots: 1"));
+        assert!(rendered.contains("Health: healthy, score=0.87"));
+        assert!(rendered.contains("Reason: Good forward score."));
     }
 }

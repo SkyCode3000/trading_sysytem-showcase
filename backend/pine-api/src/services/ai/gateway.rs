@@ -46,6 +46,18 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
         ));
     }
 
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_strategy_status(&text) {
+        if let Some(script_id) = extract_uuid(&text) {
+            return Some(AiIntentResult::route(
+                "strategy.status",
+                json!({ "script_id": script_id }),
+                0.86,
+                false,
+                "Show strategy control status",
+            ));
+        }
+    }
+
     None
 }
 
@@ -168,6 +180,18 @@ fn asks_for_delivery_events(text: &str) -> bool {
         || text.contains("ошибки доставки")
 }
 
+fn asks_for_strategy_status(text: &str) -> bool {
+    matches!(text, "/status" | "status" | "strategy status")
+        || (text.contains("status") && text.contains("strategy"))
+        || (text.contains("статус") && text.contains("стратег"))
+}
+
+fn extract_uuid(text: &str) -> Option<String> {
+    text.split(|ch: char| !(ch.is_ascii_hexdigit() || ch == '-'))
+        .find(|part| uuid::Uuid::parse_str(part).is_ok())
+        .map(ToOwned::to_owned)
+}
+
 #[cfg(test)]
 mod tests {
     use uuid::Uuid;
@@ -198,6 +222,30 @@ mod tests {
 
         assert_eq!(result.mode, AiIntentMode::Route);
         assert_eq!(result.proposed_capability_id.as_deref(), Some("bot.list"));
+        assert!(!result.requires_confirmation);
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+    }
+
+    #[test]
+    fn local_fallback_routes_strategy_status_for_telegram() {
+        let script_id = "12345678-1234-1234-1234-123456789abc";
+        let result =
+            local_intent_fallback(&telegram_request(&format!("strategy status {script_id}")))
+                .unwrap();
+
+        assert_eq!(result.mode, AiIntentMode::Route);
+        assert_eq!(
+            result.proposed_capability_id.as_deref(),
+            Some("strategy.status")
+        );
+        assert_eq!(
+            result
+                .proposed_payload
+                .as_ref()
+                .and_then(|payload| payload.get("script_id"))
+                .and_then(Value::as_str),
+            Some(script_id)
+        );
         assert!(!result.requires_confirmation);
         validate_intent_result(AiSurface::Telegram, &result).unwrap();
     }
