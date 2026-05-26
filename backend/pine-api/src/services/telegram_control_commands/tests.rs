@@ -186,7 +186,9 @@ fn renders_write_confirmation_with_confirm_command() {
             "confirmation_token": "token-1",
             "expires_at": chrono::Utc::now().timestamp_millis(),
             "risk_level": "high",
-            "request_id": "telegram-command-1-2-bot_stop"
+            "request_id": "telegram-command-1-2-bot_stop",
+            "chat_id": "42",
+            "params_hash": "hash-1"
         }),
     };
 
@@ -199,6 +201,7 @@ fn renders_write_confirmation_with_confirm_command() {
     assert!(rendered.contains("Confirmation required for bot_stop (high)."));
     assert!(rendered.contains("/confirm token-1"));
     assert!(rendered.contains("/cancel token-1"));
+    assert!(!rendered.contains("hash-1"));
     assert_eq!(
         confirmation_buttons(&response)
             .first()

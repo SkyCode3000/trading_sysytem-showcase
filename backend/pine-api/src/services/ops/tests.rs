@@ -96,6 +96,31 @@ fn confirmation_response_exposes_token_without_executing() {
     );
 }
 
+#[test]
+fn confirmation_params_hash_is_stable_and_payload_sensitive() {
+    let original = json!({
+        "script_id": "script-1",
+        "bot_id": "bot-1"
+    });
+    let same_payload = json!({
+        "bot_id": "bot-1",
+        "script_id": "script-1"
+    });
+    let changed_payload = json!({
+        "script_id": "script-1",
+        "bot_id": "bot-2"
+    });
+
+    assert_eq!(
+        confirmation_params_hash(&original),
+        confirmation_params_hash(&same_payload)
+    );
+    assert_ne!(
+        confirmation_params_hash(&original),
+        confirmation_params_hash(&changed_payload)
+    );
+}
+
 fn execution_record(
     status: &str,
     result: Option<Value>,

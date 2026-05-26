@@ -1,3 +1,4 @@
+use axum::http::StatusCode;
 use serde_json::json;
 
 use crate::services::ai::intent::{AiContextScope, AiIntentMode, AiIntentResult, AiSurface};
@@ -14,7 +15,9 @@ use super::types::{
     TelegramControlAiPreviewRequest, TelegramControlCallbackQuery, TelegramControlChat,
     TelegramControlMessage, TelegramControlUpdate, TelegramControlVoicePreview,
 };
-use super::voice::{speech_error_reply_text, telegram_file_name, telegram_voice_mime_type};
+use super::voice::{
+    map_speech_error, speech_error_reply_text, telegram_file_name, telegram_voice_mime_type,
+};
 use crate::services::speech_transcription::{
     SpeechAudioSource, SpeechTranscriptionError, SpeechTranscriptionResult,
 };
@@ -197,6 +200,11 @@ fn speech_errors_are_mapped_to_actionable_voice_replies() {
         max_seconds: 60,
     });
     assert!(reply.contains("too long"));
+
+    let busy = SpeechTranscriptionError::Busy { max_concurrent: 2 };
+    let reply = speech_error_reply_text(&busy);
+    assert!(reply.contains("busy"));
+    assert_eq!(map_speech_error(busy).status, StatusCode::BAD_REQUEST);
 }
 
 #[test]
