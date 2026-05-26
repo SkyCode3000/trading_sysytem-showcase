@@ -1070,6 +1070,34 @@ fn strategy_list_buttons_open_chart_for_numbered_items() {
         10
     );
     assert!(callbacks.contains(&"tgctl:strategies:10:10"));
+    assert!(!callbacks.contains(&"tgctl:stats"));
+
+    let paged_response = OpsExecuteResponse {
+        execution_id: "exec-2".to_string(),
+        capability_id: "strategy.list".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "page_size": 10,
+            "offset": 20,
+            "strategies": [{
+                "id": "12345678-aaaa-bbbb-cccc-000000000020",
+                "name": "Paged Strategy",
+                "kind": "strategy",
+                "is_public": false,
+                "version": 1
+            }]
+        }),
+    };
+    let paged_buttons = response_buttons(
+        "strategies",
+        &json!({"limit": 11, "page_size": 10, "offset": 20}),
+        &paged_response,
+    );
+    let labels = paged_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert!(labels.contains(&"21. Paged Strategy"));
 }
 
 #[test]

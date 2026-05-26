@@ -165,6 +165,7 @@ fn menu_buttons() -> Vec<DeliveryButton> {
 }
 
 fn strategy_open_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
+    let offset = strategy_offset(response);
     response
         .result
         .get("strategies")
@@ -175,11 +176,12 @@ fn strategy_open_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
         .take(strategy_page_size(response))
         .enumerate()
         .filter_map(|(index, strategy)| {
+            let display_index = offset + index as i64 + 1;
             str_value(strategy.get("id"))
                 .filter(|id| is_uuid(id))
                 .map(|id| {
                     callback_button(
-                        strategy_open_label(index + 1, strategy),
+                        strategy_open_label(display_index, strategy),
                         format!("tgctl:chart:{id}"),
                     )
                 })
@@ -211,7 +213,6 @@ fn strategy_list_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<D
             format!("tgctl:strategies:{page_size}:{next}"),
         ));
     }
-    buttons.push(callback_button("Stats", "tgctl:stats"));
     buttons.push(callback_button("Menu", "tgctl:menu"));
     buttons
 }
@@ -225,7 +226,16 @@ fn strategy_page_size(response: &OpsExecuteResponse) -> usize {
         .clamp(1, 25) as usize
 }
 
-fn strategy_open_label(index: usize, strategy: &Value) -> String {
+fn strategy_offset(response: &OpsExecuteResponse) -> i64 {
+    response
+        .result
+        .get("offset")
+        .and_then(Value::as_i64)
+        .unwrap_or(0)
+        .max(0)
+}
+
+fn strategy_open_label(index: i64, strategy: &Value) -> String {
     let name = str_value(strategy.get("name")).unwrap_or("Strategy");
     truncate_button_label(&format!("{index}. {name}"), 40)
 }
