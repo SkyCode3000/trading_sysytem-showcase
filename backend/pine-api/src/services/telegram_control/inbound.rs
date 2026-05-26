@@ -2,7 +2,11 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::error::ApiError;
-use crate::services::ai::intent::{AiIntentMode, AiIntentResult};
+use crate::services::ai::intent::{AiContextScope, AiIntentMode, AiIntentResult, AiSurface};
+use crate::services::control_input::{
+    ai_intent_reply_text, control_next_step, resolve_control_input, resolve_speech_command_input,
+    ControlInputDecision, ControlInputRequest, SpeechCommandInput,
+};
 use crate::services::speech_transcription::{
     transcribe_audio, SpeechAudioSource, SpeechTranscriptionInput,
 };
@@ -12,20 +16,20 @@ use crate::services::telegram_control_commands::{
 };
 use crate::state::AppState;
 
-use super::ai_preview::preview_ai;
+use super::ai_preview::preview_ai_gateway_request;
 use super::auth::{
     load_user_settings, telegram_control_allowed_for_profile, validate_webhook_secret,
 };
 use super::delivery::deliver_webhook_reply;
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
 use super::types::{
-    TelegramControlAiPreviewRequest, TelegramControlInboundKind,
-    TelegramControlInboundPreviewRequest, TelegramControlInboundPreviewResponse,
-    TelegramControlMessage, TelegramControlUpdate, TelegramControlVoicePreview,
-    TelegramControlWebhookResponse,
+    TelegramControlInboundKind, TelegramControlInboundPreviewRequest,
+    TelegramControlInboundPreviewResponse, TelegramControlMessage, TelegramControlUpdate,
+    TelegramControlVoicePreview, TelegramControlWebhookResponse,
 };
 use super::voice::{
-    map_speech_error, map_telegram_download_error, telegram_file_name, telegram_voice_mime_type,
+    map_telegram_download_error, speech_error_reply_text, telegram_file_name,
+    telegram_voice_mime_type,
 };
 
 pub async fn preview_inbound_update(
@@ -186,59 +190,12 @@ async fn preview_inbound_message(
         .map(str::trim)
         .filter(|value| !value.is_empty())
     {
-        if let Some(command) = parse_telegram_command(text) {
-            let command =
-                execute_telegram_command(state, user_id, update_id, &chat_id, &message, command)
-                    .await?;
-            let reply_text = command.reply_text.clone();
-            return Ok(TelegramControlInboundPreviewResponse {
-                update_id,
-                chat_id: Some(chat_id),
-                message_id: Some(message.message_id),
-                kind: TelegramControlInboundKind::Text,
-                text: Some(text.to_string()),
-                reply_text: Some(reply_text),
-                command: Some(command),
-                ai: None,
-                voice: None,
-            });
-        }
-
-        let ai = preview_ai(
-            state,
-            user_id,
-            TelegramControlAiPreviewRequest {
-                text: text.to_string(),
-                mode: Some("route".to_string()),
-                context_scope: Some("public_safe".to_string()),
-                conversation_id: None,
-                request_id: Some(format!("telegram-update-{update_id}")),
-                source_refs: source_refs_for_message(&chat_id, message.message_id),
-                safe_context: Some(json!({
-                    "telegram": {
-                        "update_id": update_id,
-                        "chat_id": chat_id,
-                        "message_id": message.message_id,
-                        "chat_type": message.chat.kind,
-                    }
-                })),
-            },
-        )
-        .await?;
-        let (reply_text, command) =
-            resolve_ai_reply(state, user_id, update_id, message.message_id, &ai.intent).await?;
-
-        return Ok(TelegramControlInboundPreviewResponse {
-            update_id,
-            chat_id: Some(chat_id),
-            message_id: Some(message.message_id),
-            kind: TelegramControlInboundKind::Text,
-            text: Some(text.to_string()),
-            reply_text,
-            command,
-            ai: Some(ai),
-            voice: None,
-        });
+        let decision = resolve_control_input(
+            telegram_text_control_request(update_id, &chat_id, &message, text),
+            parse_telegram_command,
+        )?;
+        return resolve_text_decision(state, user_id, update_id, &chat_id, &message, decision)
+            .await;
     }
 
     if let Some(voice) = message.voice.as_ref() {
@@ -251,7 +208,7 @@ async fn preview_inbound_message(
             )
             .await
             .map_err(map_telegram_download_error)?;
-        let transcript = transcribe_audio(
+        let transcript = match transcribe_audio(
             state.speech_config(),
             SpeechTranscriptionInput {
                 file_name: telegram_file_name(&downloaded.file_path),
@@ -266,84 +223,51 @@ async fn preview_inbound_message(
             },
         )
         .await
-        .map_err(map_speech_error)?;
-        let ai_text = transcript.text.clone();
-        if let Some(command) = parse_telegram_command(&ai_text) {
-            let command =
-                execute_telegram_command(state, user_id, update_id, &chat_id, &message, command)
-                    .await?;
-            let reply_text = command.reply_text.clone();
-            return Ok(TelegramControlInboundPreviewResponse {
-                update_id,
-                chat_id: Some(chat_id),
-                message_id: Some(message.message_id),
-                kind: TelegramControlInboundKind::Voice,
-                text: Some(ai_text),
-                reply_text: Some(reply_text),
-                command: Some(command),
-                ai: None,
-                voice: Some(TelegramControlVoicePreview {
-                    file_id: voice.file_id.clone(),
-                    duration_seconds: voice.duration,
-                    mime_type: voice.mime_type.clone(),
-                    file_size: voice.file_size.or(downloaded.file_size),
-                    file_path: Some(downloaded.file_path),
-                    transcription: Some(transcript),
-                    next_step: "command",
-                }),
-            });
-        }
-        let ai = preview_ai(
+        {
+            Ok(transcript) => transcript,
+            Err(error) => {
+                return Ok(TelegramControlInboundPreviewResponse {
+                    update_id,
+                    chat_id: Some(chat_id),
+                    message_id: Some(message.message_id),
+                    kind: TelegramControlInboundKind::Voice,
+                    text: None,
+                    reply_text: Some(speech_error_reply_text(&error)),
+                    command: None,
+                    ai: None,
+                    voice: Some(TelegramControlVoicePreview {
+                        file_id: voice.file_id.clone(),
+                        duration_seconds: voice.duration,
+                        mime_type: voice.mime_type.clone(),
+                        file_size: voice.file_size.or(downloaded.file_size),
+                        file_path: Some(downloaded.file_path),
+                        transcription: None,
+                        error: Some(error.to_string()),
+                        next_step: "transcription_error",
+                    }),
+                });
+            }
+        };
+        let transcript_preview = transcript.clone();
+        let decision = resolve_speech_command_input(
+            SpeechCommandInput {
+                control: telegram_voice_control_request(update_id, &chat_id, &message, &transcript),
+                transcript,
+            },
+            parse_telegram_command,
+        )?;
+        return resolve_voice_decision(
             state,
             user_id,
-            TelegramControlAiPreviewRequest {
-                text: ai_text.clone(),
-                mode: Some("route".to_string()),
-                context_scope: Some("public_safe".to_string()),
-                conversation_id: None,
-                request_id: Some(format!("telegram-update-{update_id}-voice")),
-                source_refs: source_refs_for_message(&chat_id, message.message_id),
-                safe_context: Some(json!({
-                    "telegram": {
-                        "update_id": update_id,
-                        "chat_id": chat_id,
-                        "message_id": message.message_id,
-                        "chat_type": message.chat.kind,
-                        "voice_file_id": &voice.file_id,
-                        "voice_file_unique_id": &voice.file_unique_id,
-                    },
-                    "speech": {
-                        "provider": &transcript.provider,
-                        "model": &transcript.model,
-                        "language": &transcript.language,
-                        "duration_seconds": transcript.duration_seconds,
-                    }
-                })),
-            },
-        )
-        .await?;
-        let (reply_text, command) =
-            resolve_ai_reply(state, user_id, update_id, message.message_id, &ai.intent).await?;
-
-        return Ok(TelegramControlInboundPreviewResponse {
             update_id,
-            chat_id: Some(chat_id),
-            message_id: Some(message.message_id),
-            kind: TelegramControlInboundKind::Voice,
-            text: Some(ai_text),
-            reply_text,
-            command,
-            ai: Some(ai),
-            voice: Some(TelegramControlVoicePreview {
-                file_id: voice.file_id.clone(),
-                duration_seconds: voice.duration,
-                mime_type: voice.mime_type.clone(),
-                file_size: voice.file_size.or(downloaded.file_size),
-                file_path: Some(downloaded.file_path),
-                transcription: Some(transcript),
-                next_step: "ai_preview",
-            }),
-        });
+            &chat_id,
+            &message,
+            downloaded.file_path,
+            downloaded.file_size,
+            transcript_preview,
+            decision,
+        )
+        .await;
     }
 
     Ok(TelegramControlInboundPreviewResponse {
@@ -357,6 +281,198 @@ async fn preview_inbound_message(
         ai: None,
         voice: None,
     })
+}
+
+async fn resolve_text_decision(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message: &TelegramControlMessage,
+    decision: ControlInputDecision<
+        crate::services::telegram_control_commands::TelegramParsedCommand,
+    >,
+) -> Result<TelegramControlInboundPreviewResponse, ApiError> {
+    match decision {
+        ControlInputDecision::Command { text, command } => {
+            let command =
+                execute_telegram_command(state, user_id, update_id, chat_id, message, command)
+                    .await?;
+            let reply_text = command.reply_text.clone();
+            Ok(TelegramControlInboundPreviewResponse {
+                update_id,
+                chat_id: Some(chat_id.to_string()),
+                message_id: Some(message.message_id),
+                kind: TelegramControlInboundKind::Text,
+                text: Some(text),
+                reply_text: Some(reply_text),
+                command: Some(command),
+                ai: None,
+                voice: None,
+            })
+        }
+        ControlInputDecision::Ai { text, request } => {
+            let ai = preview_ai_gateway_request(state, user_id, request).await?;
+            let (reply_text, command) =
+                resolve_ai_reply(state, user_id, update_id, message.message_id, &ai.intent).await?;
+            Ok(TelegramControlInboundPreviewResponse {
+                update_id,
+                chat_id: Some(chat_id.to_string()),
+                message_id: Some(message.message_id),
+                kind: TelegramControlInboundKind::Text,
+                text: Some(text),
+                reply_text,
+                command,
+                ai: Some(ai),
+                voice: None,
+            })
+        }
+    }
+}
+
+async fn resolve_voice_decision(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message: &TelegramControlMessage,
+    file_path: String,
+    downloaded_file_size: Option<u64>,
+    transcript: crate::services::speech_transcription::SpeechTranscriptionResult,
+    decision: ControlInputDecision<
+        crate::services::telegram_control_commands::TelegramParsedCommand,
+    >,
+) -> Result<TelegramControlInboundPreviewResponse, ApiError> {
+    let next_step = control_next_step(&decision);
+    match decision {
+        ControlInputDecision::Command { text, command } => {
+            let command =
+                execute_telegram_command(state, user_id, update_id, chat_id, message, command)
+                    .await?;
+            let reply_text = command.reply_text.clone();
+            Ok(TelegramControlInboundPreviewResponse {
+                update_id,
+                chat_id: Some(chat_id.to_string()),
+                message_id: Some(message.message_id),
+                kind: TelegramControlInboundKind::Voice,
+                text: Some(text),
+                reply_text: Some(reply_text),
+                command: Some(command),
+                ai: None,
+                voice: Some(voice_preview(
+                    message,
+                    file_path,
+                    downloaded_file_size,
+                    transcript,
+                    next_step,
+                )),
+            })
+        }
+        ControlInputDecision::Ai { text, request } => {
+            let ai = preview_ai_gateway_request(state, user_id, request).await?;
+            let (reply_text, command) =
+                resolve_ai_reply(state, user_id, update_id, message.message_id, &ai.intent).await?;
+            Ok(TelegramControlInboundPreviewResponse {
+                update_id,
+                chat_id: Some(chat_id.to_string()),
+                message_id: Some(message.message_id),
+                kind: TelegramControlInboundKind::Voice,
+                text: Some(text),
+                reply_text,
+                command,
+                ai: Some(ai),
+                voice: Some(voice_preview(
+                    message,
+                    file_path,
+                    downloaded_file_size,
+                    transcript,
+                    next_step,
+                )),
+            })
+        }
+    }
+}
+
+fn telegram_text_control_request(
+    update_id: i64,
+    chat_id: &str,
+    message: &TelegramControlMessage,
+    text: &str,
+) -> ControlInputRequest {
+    ControlInputRequest {
+        text: text.to_string(),
+        surface: AiSurface::Telegram,
+        mode: AiIntentMode::Route,
+        context_scope: AiContextScope::PublicSafe,
+        conversation_id: None,
+        request_id: Some(format!("telegram-update-{update_id}")),
+        source_refs: source_refs_for_message(chat_id, message.message_id),
+        safe_context: Some(json!({
+            "telegram": {
+                "update_id": update_id,
+                "chat_id": chat_id,
+                "message_id": message.message_id,
+                "chat_type": message.chat.kind,
+            }
+        })),
+    }
+}
+
+fn telegram_voice_control_request(
+    update_id: i64,
+    chat_id: &str,
+    message: &TelegramControlMessage,
+    transcript: &crate::services::speech_transcription::SpeechTranscriptionResult,
+) -> ControlInputRequest {
+    let voice = message.voice.as_ref();
+    ControlInputRequest {
+        text: transcript.text.clone(),
+        surface: AiSurface::Telegram,
+        mode: AiIntentMode::Route,
+        context_scope: AiContextScope::PublicSafe,
+        conversation_id: None,
+        request_id: Some(format!("telegram-update-{update_id}-voice")),
+        source_refs: source_refs_for_message(chat_id, message.message_id),
+        safe_context: Some(json!({
+            "telegram": {
+                "update_id": update_id,
+                "chat_id": chat_id,
+                "message_id": message.message_id,
+                "chat_type": message.chat.kind,
+                "voice_file_id": voice.map(|voice| &voice.file_id),
+                "voice_file_unique_id": voice.and_then(|voice| voice.file_unique_id.as_ref()),
+            },
+            "speech": {
+                "provider": &transcript.provider,
+                "model": &transcript.model,
+                "language": &transcript.language,
+                "duration_seconds": transcript.duration_seconds,
+            }
+        })),
+    }
+}
+
+fn voice_preview(
+    message: &TelegramControlMessage,
+    file_path: String,
+    downloaded_file_size: Option<u64>,
+    transcript: crate::services::speech_transcription::SpeechTranscriptionResult,
+    next_step: &'static str,
+) -> TelegramControlVoicePreview {
+    let voice = message
+        .voice
+        .as_ref()
+        .expect("voice preview requires voice");
+    TelegramControlVoicePreview {
+        file_id: voice.file_id.clone(),
+        duration_seconds: voice.duration,
+        mime_type: voice.mime_type.clone(),
+        file_size: voice.file_size.or(downloaded_file_size),
+        file_path: Some(file_path),
+        transcription: Some(transcript),
+        error: None,
+        next_step,
+    }
 }
 
 async fn resolve_ai_reply(
@@ -373,20 +489,4 @@ async fn resolve_ai_reply(
         return Ok((Some(reply_text), Some(command)));
     }
     Ok((ai_intent_reply_text(intent), None))
-}
-
-pub(super) fn ai_intent_reply_text(intent: &AiIntentResult) -> Option<String> {
-    intent
-        .answer
-        .as_deref()
-        .or_else(|| {
-            matches!(
-                intent.mode,
-                AiIntentMode::Clarify | AiIntentMode::Refuse | AiIntentMode::Answer
-            )
-            .then_some(intent.redacted_preview.as_str())
-        })
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
 }

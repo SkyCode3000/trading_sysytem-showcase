@@ -22,7 +22,14 @@ pub async fn preview_ai(
     req: TelegramControlAiPreviewRequest,
 ) -> Result<TelegramControlAiPreviewResponse, ApiError> {
     let gateway_request = request_to_gateway(req)?;
+    preview_ai_gateway_request(state, user_id, gateway_request).await
+}
 
+pub(super) async fn preview_ai_gateway_request(
+    state: &AppState,
+    user_id: Uuid,
+    gateway_request: AiGatewayRequest,
+) -> Result<TelegramControlAiPreviewResponse, ApiError> {
     if let Some(intent) = local_intent_fallback(&gateway_request) {
         validate_intent_result(AiSurface::Telegram, &intent)
             .map_err(|error| ApiError::invalid_request(error.to_string()))?;
@@ -79,21 +86,17 @@ pub async fn preview_ai(
 pub(super) fn request_to_gateway(
     req: TelegramControlAiPreviewRequest,
 ) -> Result<AiGatewayRequest, ApiError> {
-    let text = req.text.trim().to_string();
-    if text.is_empty() {
-        return Err(ApiError::invalid_request("text is required"));
-    }
-
-    Ok(AiGatewayRequest {
+    crate::services::control_input::ControlInputRequest {
+        text: req.text,
         surface: AiSurface::Telegram,
         mode: parse_mode(req.mode.as_deref())?,
-        text,
         context_scope: parse_context_scope(req.context_scope.as_deref())?,
         conversation_id: req.conversation_id,
         request_id: req.request_id,
         source_refs: req.source_refs,
         safe_context: req.safe_context,
-    })
+    }
+    .gateway_request()
 }
 
 fn gateway_request_context(request: &AiGatewayRequest) -> Value {

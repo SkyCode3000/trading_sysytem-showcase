@@ -65,3 +65,26 @@ pub(super) fn map_speech_error(error: SpeechTranscriptionError) -> ApiError {
         ),
     }
 }
+
+pub(super) fn speech_error_reply_text(error: &SpeechTranscriptionError) -> String {
+    match error {
+        SpeechTranscriptionError::Disabled => {
+            "Voice transcription is not configured yet. Please send a text command for now."
+                .to_string()
+        }
+        SpeechTranscriptionError::TooLarge { .. } => {
+            "Voice message is too large to transcribe. Please send a shorter voice message or a text command."
+                .to_string()
+        }
+        SpeechTranscriptionError::TooLong { .. } => {
+            "Voice message is too long to transcribe. Please send a shorter voice message or a text command."
+                .to_string()
+        }
+        SpeechTranscriptionError::UnsupportedProvider { .. }
+        | SpeechTranscriptionError::ProviderRequest(_)
+        | SpeechTranscriptionError::InvalidResponse(_) => {
+            "Voice transcription failed. Please try again or send the command as text."
+                .to_string()
+        }
+    }
+}

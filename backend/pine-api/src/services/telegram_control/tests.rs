@@ -1,16 +1,17 @@
 use serde_json::json;
 
 use crate::services::ai::intent::{AiContextScope, AiIntentMode, AiIntentResult, AiSurface};
+use crate::services::control_input::ai_intent_reply_text;
 
 use super::ai_preview::{parse_mode, request_to_gateway};
 use super::auth::validate_webhook_secret;
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
-use super::inbound::ai_intent_reply_text;
 use super::types::{
     TelegramControlAiPreviewRequest, TelegramControlCallbackQuery, TelegramControlChat,
     TelegramControlMessage, TelegramControlUpdate,
 };
-use super::voice::{telegram_file_name, telegram_voice_mime_type};
+use super::voice::{speech_error_reply_text, telegram_file_name, telegram_voice_mime_type};
+use crate::services::speech_transcription::SpeechTranscriptionError;
 
 #[test]
 fn converts_text_request_to_telegram_gateway_request() {
@@ -178,4 +179,16 @@ fn telegram_voice_mime_type_infers_common_audio_extensions() {
         Some("audio/mpeg")
     );
     assert_eq!(telegram_voice_mime_type("voice/file_123.bin"), None);
+}
+
+#[test]
+fn speech_errors_are_mapped_to_actionable_voice_replies() {
+    let reply = speech_error_reply_text(&SpeechTranscriptionError::Disabled);
+    assert!(reply.contains("send a text command"));
+
+    let reply = speech_error_reply_text(&SpeechTranscriptionError::TooLong {
+        actual_seconds: 120,
+        max_seconds: 60,
+    });
+    assert!(reply.contains("too long"));
 }

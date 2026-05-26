@@ -6,6 +6,7 @@ pub mod auth;
 pub mod chart_render;
 pub mod chart_snapshots;
 pub mod compile;
+pub mod control_input;
 pub mod data;
 pub mod delivery_audit;
 pub mod delivery_destinations;
