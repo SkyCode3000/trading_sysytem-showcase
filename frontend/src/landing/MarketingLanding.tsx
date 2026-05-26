@@ -183,7 +183,7 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         </div>
       </section>
 
-      <section className="marketing-section bg-[#081112] py-16">
+      <section className="marketing-section bg-[#081112] py-12">
         <div className="mx-auto grid w-full max-w-7xl gap-5 px-5 sm:px-6 md:grid-cols-3 lg:px-8">
           {painPoints.map((item) => (
             <FeatureCard key={item.title} item={item} />
