@@ -602,9 +602,16 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .iter()
         .filter_map(|button| button.callback_data.as_deref())
         .collect::<Vec<_>>();
+    let labels = buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
 
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:BTCUSDT:1m"));
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:DOGEUSDT:5m"));
+    assert!(labels.contains(&"Pair BTCUSDT"));
+    assert!(labels.contains(&"TF 5m"));
+    assert!(!labels.contains(&"Market"));
     assert!(callbacks
         .iter()
         .all(|data| (1..=64).contains(&data.as_bytes().len())));

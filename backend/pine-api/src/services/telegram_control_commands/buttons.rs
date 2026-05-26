@@ -222,13 +222,10 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
             "Refresh",
             chart_callback(script_id, current_symbol, current_timeframe),
         ),
+        callback_button("Menu", "tgctl:menu"),
         callback_button("Status", format!("tgctl:status:{script_id}")),
         callback_button("Params", format!("tgctl:params:{script_id}")),
         callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
-        callback_button(
-            "Market",
-            market_callback(script_id, current_symbol, current_timeframe),
-        ),
         callback_button("Explain", format!("tgctl:explain:{script_id}")),
     ];
     buttons.extend(
@@ -238,7 +235,7 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
             .take(3)
             .map(|symbol| {
                 callback_button(
-                    symbol.clone(),
+                    format!("Pair {symbol}"),
                     chart_callback(script_id, &symbol, current_timeframe),
                 )
             }),
@@ -250,12 +247,11 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
             .take(3)
             .map(|timeframe| {
                 callback_button(
-                    timeframe.clone(),
+                    format!("TF {timeframe}"),
                     chart_callback(script_id, current_symbol, &timeframe),
                 )
             }),
     );
-    buttons.push(callback_button("Menu", "tgctl:menu"));
     buttons
 }
 

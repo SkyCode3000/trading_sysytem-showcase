@@ -593,14 +593,14 @@ fn retry_delay_seconds(attempt_count: i32) -> i64 {
 fn telegram_reply_markup(buttons: &[DeliveryButton]) -> Option<Value> {
     let mut rows = Vec::new();
     let mut row = Vec::new();
+    let mut row_layout = TelegramButtonLayout::Normal;
     for button in buttons.iter().filter_map(telegram_inline_button) {
-        let label_len = button
-            .get("text")
-            .and_then(Value::as_str)
-            .map(str::chars)
-            .map(Iterator::count)
-            .unwrap_or_default();
-        if label_len > 24 {
+        let layout = telegram_button_layout(&button);
+        if !row.is_empty() && row_layout != layout {
+            rows.push(Value::Array(std::mem::take(&mut row)));
+        }
+        row_layout = layout;
+        if layout == TelegramButtonLayout::Full {
             if !row.is_empty() {
                 rows.push(Value::Array(std::mem::take(&mut row)));
             }
@@ -608,7 +608,7 @@ fn telegram_reply_markup(buttons: &[DeliveryButton]) -> Option<Value> {
             continue;
         }
         row.push(button);
-        if row.len() == 2 {
+        if row.len() == layout.max_buttons_per_row() {
             rows.push(Value::Array(std::mem::take(&mut row)));
         }
     }
@@ -620,6 +620,41 @@ fn telegram_reply_markup(buttons: &[DeliveryButton]) -> Option<Value> {
     } else {
         Some(serde_json::json!({ "inline_keyboard": rows }))
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TelegramButtonLayout {
+    Normal,
+    Market,
+    Timeframe,
+    Full,
+}
+
+impl TelegramButtonLayout {
+    fn max_buttons_per_row(self) -> usize {
+        match self {
+            Self::Market | Self::Timeframe => 3,
+            Self::Normal => 2,
+            Self::Full => 1,
+        }
+    }
+}
+
+fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
+    let Some(label) = button.get("text").and_then(Value::as_str) else {
+        return TelegramButtonLayout::Normal;
+    };
+    let label_len = label.chars().count();
+    if label_len > 24 {
+        return TelegramButtonLayout::Full;
+    }
+    if label.starts_with("Pair ") {
+        return TelegramButtonLayout::Market;
+    }
+    if label.starts_with("TF ") {
+        return TelegramButtonLayout::Timeframe;
+    }
+    TelegramButtonLayout::Normal
 }
 
 fn telegram_inline_button(button: &DeliveryButton) -> Option<Value> {
@@ -713,6 +748,56 @@ mod tests {
                     "text": "Confirm",
                     "callback_data": "ops_confirm:token-123"
                 }]]
+            })
+        );
+    }
+
+    #[test]
+    fn telegram_reply_markup_groups_market_and_timeframe_controls() {
+        let markup = telegram_reply_markup(&[
+            DeliveryButton::callback("Refresh", "tgctl:chart:script"),
+            DeliveryButton::callback("Status", "tgctl:status:script"),
+            DeliveryButton::callback("Pair BTCUSDT", "tgctl:chart:script:BTCUSDT:1m"),
+            DeliveryButton::callback("Pair ETHUSDT", "tgctl:chart:script:ETHUSDT:1m"),
+            DeliveryButton::callback("Pair SOLUSDT", "tgctl:chart:script:SOLUSDT:1m"),
+            DeliveryButton::callback("TF 5m", "tgctl:chart:script:DOGEUSDT:5m"),
+            DeliveryButton::callback("TF 15m", "tgctl:chart:script:DOGEUSDT:15m"),
+            DeliveryButton::callback("TF 1h", "tgctl:chart:script:DOGEUSDT:1h"),
+        ])
+        .expect("reply markup");
+
+        assert_eq!(
+            markup,
+            json!({
+                "inline_keyboard": [
+                    [{
+                        "text": "Refresh",
+                        "callback_data": "tgctl:chart:script"
+                    }, {
+                        "text": "Status",
+                        "callback_data": "tgctl:status:script"
+                    }],
+                    [{
+                        "text": "Pair BTCUSDT",
+                        "callback_data": "tgctl:chart:script:BTCUSDT:1m"
+                    }, {
+                        "text": "Pair ETHUSDT",
+                        "callback_data": "tgctl:chart:script:ETHUSDT:1m"
+                    }, {
+                        "text": "Pair SOLUSDT",
+                        "callback_data": "tgctl:chart:script:SOLUSDT:1m"
+                    }],
+                    [{
+                        "text": "TF 5m",
+                        "callback_data": "tgctl:chart:script:DOGEUSDT:5m"
+                    }, {
+                        "text": "TF 15m",
+                        "callback_data": "tgctl:chart:script:DOGEUSDT:15m"
+                    }, {
+                        "text": "TF 1h",
+                        "callback_data": "tgctl:chart:script:DOGEUSDT:1h"
+                    }]
+                ]
             })
         );
     }
