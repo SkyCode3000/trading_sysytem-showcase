@@ -1,0 +1,65 @@
+use serde_json::Value;
+use uuid::Uuid;
+
+use crate::delivery::{DeliveryAuditContext, DeliveryPayload};
+use crate::error::ApiError;
+use crate::state::AppState;
+
+use super::types::TelegramControlInboundPreviewResponse;
+
+pub(super) async fn deliver_webhook_reply(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    update_id: i64,
+    preview: &TelegramControlInboundPreviewResponse,
+    settings: &Value,
+) -> Result<(), ApiError> {
+    let Some(reply_text) = preview
+        .reply_text
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    else {
+        return Ok(());
+    };
+
+    let source_id = update_id.to_string();
+    let idempotency_key = format!(
+        "telegram-control-reply-{update_id}-{}",
+        preview.message_id.unwrap_or_default()
+    );
+    let payload = preview
+        .command
+        .as_ref()
+        .map(|command| command.buttons.clone())
+        .filter(|buttons| !buttons.is_empty())
+        .map(|buttons| DeliveryPayload::telegram_card(reply_text, buttons, None))
+        .unwrap_or_else(|| DeliveryPayload::text(reply_text));
+    let delivery = state
+        .notification_service()
+        .send_telegram_payload_destination(
+            state.db().pool(),
+            settings,
+            user_id,
+            "chat",
+            chat_id,
+            payload,
+            DeliveryAuditContext {
+                event_kind: "telegram_control_reply",
+                source_kind: Some("telegram_control"),
+                source_id: Some(&source_id),
+                correlation_id: Some(&source_id),
+                idempotency_key: Some(&idempotency_key),
+            },
+        )
+        .await
+        .map_err(ApiError::internal)?;
+    if delivery.is_sent() {
+        Ok(())
+    } else {
+        Err(ApiError::internal(delivery.error_message.unwrap_or_else(
+            || "Telegram control reply delivery failed.".to_string(),
+        )))
+    }
+}

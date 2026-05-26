@@ -1,0 +1,181 @@
+use serde_json::json;
+
+use crate::services::ai::intent::{AiContextScope, AiIntentMode, AiIntentResult, AiSurface};
+
+use super::ai_preview::{parse_mode, request_to_gateway};
+use super::auth::validate_webhook_secret;
+use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
+use super::inbound::ai_intent_reply_text;
+use super::types::{
+    TelegramControlAiPreviewRequest, TelegramControlCallbackQuery, TelegramControlChat,
+    TelegramControlMessage, TelegramControlUpdate,
+};
+use super::voice::{telegram_file_name, telegram_voice_mime_type};
+
+#[test]
+fn converts_text_request_to_telegram_gateway_request() {
+    let request = request_to_gateway(TelegramControlAiPreviewRequest {
+        text: " покажи ботов ".to_string(),
+        mode: Some("route".to_string()),
+        context_scope: None,
+        conversation_id: None,
+        request_id: Some("request-1".to_string()),
+        source_refs: Vec::new(),
+        safe_context: None,
+    })
+    .unwrap();
+
+    assert_eq!(request.surface, AiSurface::Telegram);
+    assert_eq!(request.mode, AiIntentMode::Route);
+    assert_eq!(request.context_scope, AiContextScope::PublicSafe);
+    assert_eq!(request.text, "покажи ботов");
+}
+
+#[test]
+fn ai_intent_reply_text_uses_answer_or_clarification_preview() {
+    let answer = AiIntentResult::answer("  Ready.  ", vec![]);
+    assert_eq!(ai_intent_reply_text(&answer).as_deref(), Some("Ready."));
+
+    let clarify = AiIntentResult::clarify("Which bot?");
+    assert_eq!(
+        ai_intent_reply_text(&clarify).as_deref(),
+        Some("Which bot?")
+    );
+
+    let route = AiIntentResult::route("bot.list", json!({}), 0.9, false, "bots");
+    assert_eq!(ai_intent_reply_text(&route), None);
+}
+
+#[test]
+fn rejects_blank_text() {
+    let error = request_to_gateway(TelegramControlAiPreviewRequest {
+        text: "  ".to_string(),
+        mode: None,
+        context_scope: None,
+        conversation_id: None,
+        request_id: None,
+        source_refs: Vec::new(),
+        safe_context: None,
+    })
+    .unwrap_err();
+
+    assert!(error.message.contains("text is required"));
+}
+
+#[test]
+fn rejects_unknown_mode() {
+    let error = parse_mode(Some("execute")).unwrap_err();
+
+    assert!(error.message.contains("unsupported AI mode"));
+}
+
+#[test]
+fn normalizes_numeric_and_string_chat_ids() {
+    assert_eq!(normalize_chat_id(&json!(-100123)), "-100123");
+    assert_eq!(normalize_chat_id(&json!("@channel")), "@channel");
+}
+
+#[test]
+fn deserializes_voice_update() {
+    let update: TelegramControlUpdate = serde_json::from_value(json!({
+        "update_id": 42,
+        "message": {
+            "message_id": 7,
+            "chat": {"id": 123, "type": "private"},
+            "voice": {
+                "file_id": "file-1",
+                "duration": 3,
+                "mime_type": "audio/ogg",
+                "file_size": 100
+            }
+        }
+    }))
+    .unwrap();
+
+    let message = update.message.unwrap();
+    assert_eq!(normalize_chat_id(&message.chat.id), "123");
+    assert_eq!(message.voice.unwrap().file_id, "file-1");
+}
+
+#[test]
+fn source_refs_include_chat_and_message() {
+    let refs = source_refs_for_message("123", 7);
+
+    assert_eq!(refs.len(), 2);
+    assert_eq!(refs[0].kind, "telegram_chat");
+    assert_eq!(refs[0].id, "123");
+    assert_eq!(refs[1].kind, "telegram_message");
+    assert_eq!(refs[1].id, "7");
+}
+
+#[test]
+fn webhook_secret_accepts_matching_value() {
+    validate_webhook_secret(Some("secret"), Some("secret")).unwrap();
+}
+
+#[test]
+fn webhook_secret_rejects_missing_or_mismatched_value() {
+    assert!(validate_webhook_secret(Some("secret"), None)
+        .unwrap_err()
+        .message
+        .contains("required"));
+    assert!(validate_webhook_secret(Some("secret"), Some("wrong"))
+        .unwrap_err()
+        .message
+        .contains("invalid"));
+}
+
+#[test]
+fn chat_id_for_update_reads_message_and_callback_message() {
+    let message_update = TelegramControlUpdate {
+        update_id: 1,
+        message: Some(TelegramControlMessage {
+            message_id: 2,
+            chat: TelegramControlChat {
+                id: json!(123),
+                kind: "private".to_string(),
+                title: None,
+                username: None,
+            },
+            from: None,
+            text: Some("/bots".to_string()),
+            voice: None,
+        }),
+        callback_query: None,
+    };
+    assert_eq!(chat_id_for_update(&message_update).as_deref(), Some("123"));
+
+    let callback_update = TelegramControlUpdate {
+        update_id: 1,
+        message: None,
+        callback_query: Some(TelegramControlCallbackQuery {
+            id: "callback-1".to_string(),
+            from: None,
+            data: Some("confirm".to_string()),
+            message: message_update.message,
+        }),
+    };
+    assert_eq!(chat_id_for_update(&callback_update).as_deref(), Some("123"));
+}
+
+#[test]
+fn telegram_voice_file_name_uses_path_basename() {
+    assert_eq!(
+        telegram_file_name("voice/file_123.oga"),
+        "file_123.oga".to_string()
+    );
+    assert_eq!(telegram_file_name(""), "telegram-voice.ogg".to_string());
+}
+
+#[test]
+fn telegram_voice_mime_type_infers_common_audio_extensions() {
+    assert_eq!(
+        telegram_voice_mime_type("voice/file_123.oga").as_deref(),
+        Some("audio/ogg")
+    );
+    assert_eq!(
+        telegram_voice_mime_type("voice/file_123.MP3").as_deref(),
+        Some("audio/mpeg")
+    );
+    assert_eq!(telegram_voice_mime_type("voice/file_123.bin"), None);
+}
