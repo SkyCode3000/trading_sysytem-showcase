@@ -74,6 +74,42 @@ impl OpsConfirmationRepository {
         row.map(row_to_ops_confirmation).transpose()
     }
 
+    pub async fn find_pending_by_token(
+        &self,
+        user_id: Uuid,
+        token: &str,
+    ) -> Result<Option<OpsConfirmationRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT
+                id,
+                user_id,
+                capability_id,
+                surface,
+                request_id,
+                token,
+                params_preview,
+                status,
+                expires_at,
+                consumed_at,
+                created_at,
+                updated_at
+            FROM ops_confirmations
+            WHERE user_id = $1
+              AND token = $2
+              AND status = 'pending'
+              AND expires_at > now()
+            LIMIT 1
+            "#,
+        )
+        .bind(user_id)
+        .bind(token)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        row.map(row_to_ops_confirmation).transpose()
+    }
+
     pub async fn expire_pending_by_request_id(
         &self,
         user_id: Uuid,

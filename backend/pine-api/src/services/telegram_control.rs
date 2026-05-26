@@ -19,7 +19,8 @@ use crate::services::speech_transcription::{
     SpeechTranscriptionResult,
 };
 use crate::services::telegram_control_commands::{
-    execute_telegram_command, parse_telegram_command, TelegramControlCommandPreview,
+    execute_telegram_command, parse_telegram_callback, parse_telegram_command,
+    TelegramControlCommandPreview,
 };
 use crate::state::AppState;
 use crate::{
@@ -239,6 +240,27 @@ pub async fn preview_inbound_update(
     }
 
     if let Some(callback) = req.update.callback_query {
+        let data = callback.data.clone();
+        if let (Some(data), Some(message)) = (data.as_deref(), callback.message.as_ref()) {
+            if let Some(command) = parse_telegram_callback(data) {
+                let chat_id = normalize_chat_id(&message.chat.id);
+                let command =
+                    execute_telegram_command(state, user_id, update_id, &chat_id, message, command)
+                        .await?;
+                let reply_text = command.reply_text.clone();
+                return Ok(TelegramControlInboundPreviewResponse {
+                    update_id,
+                    chat_id: Some(chat_id),
+                    message_id: Some(message.message_id),
+                    kind: TelegramControlInboundKind::Callback,
+                    text: Some(data.to_string()),
+                    reply_text: Some(reply_text),
+                    command: Some(command),
+                    ai: None,
+                    voice: None,
+                });
+            }
+        }
         let chat_id = callback
             .message
             .as_ref()
@@ -248,7 +270,7 @@ pub async fn preview_inbound_update(
             chat_id,
             message_id: callback.message.as_ref().map(|message| message.message_id),
             kind: TelegramControlInboundKind::Callback,
-            text: callback.data,
+            text: data,
             reply_text: None,
             command: None,
             ai: None,

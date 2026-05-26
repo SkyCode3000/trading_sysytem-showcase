@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::error::ApiError;
+use crate::repositories::ops_confirmation_repo::OpsConfirmationRepository;
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
 use crate::services::telegram_control::TelegramControlMessage;
 use crate::state::AppState;
@@ -32,6 +33,11 @@ pub(crate) enum TelegramParsedCommand {
     ProposedWrite {
         command: String,
         capability_id: &'static str,
+        script_id: Option<String>,
+        bot_id: Option<String>,
+    },
+    Confirm {
+        token: String,
     },
     Unsupported {
         command: String,
@@ -109,15 +115,24 @@ pub(crate) async fn execute_telegram_command(
         TelegramParsedCommand::ProposedWrite {
             command,
             capability_id,
-        } => Ok(render_static_command(
-            &command,
-            "confirmation_required",
-            Some(capability_id),
-            json!({}),
-            format!(
-                "Command '{command}' can change system state. Confirmation cards are not enabled in this Telegram stage yet, so nothing was executed."
-            ),
-        )),
+            script_id,
+            bot_id,
+        } => {
+            execute_write_confirmation_command(
+                state,
+                user_id,
+                update_id,
+                message.message_id,
+                &command,
+                capability_id,
+                script_id,
+                bot_id,
+            )
+            .await
+        }
+        TelegramParsedCommand::Confirm { token } => {
+            execute_confirmation_token(state, user_id, &token).await
+        }
         TelegramParsedCommand::Unsupported { command } => Ok(render_static_command(
             &command,
             "unsupported",
@@ -126,6 +141,135 @@ pub(crate) async fn execute_telegram_command(
             format!("Unknown Telegram command '{command}'. Use /help for available commands."),
         )),
     }
+}
+
+async fn execute_write_confirmation_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    command: &str,
+    capability_id: &str,
+    script_id: Option<String>,
+    bot_id: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(script_id) = script_id.filter(|value| is_uuid(value)) else {
+        return Ok(render_static_command(
+            command,
+            "missing_params",
+            Some(capability_id),
+            json!({}),
+            format!(
+                "Command '{command}' needs a strategy script_id. Use: /{command} <script_id> [bot_id]"
+            ),
+        ));
+    };
+    if let Some(bot_id) = bot_id.as_deref() {
+        if !is_uuid(bot_id) {
+            return Ok(render_static_command(
+                command,
+                "invalid_params",
+                Some(capability_id),
+                json!({ "script_id": script_id, "bot_id": bot_id }),
+                "bot_id must be a UUID.".to_string(),
+            ));
+        }
+    }
+
+    let mut params = json!({ "script_id": script_id });
+    if let Some(bot_id) = bot_id {
+        params["bot_id"] = Value::String(bot_id);
+    }
+    let request_id = command_request_id(update_id, message_id, command);
+    let ops = ops_service::execute(
+        state,
+        user_id,
+        OpsExecuteRequest {
+            capability_id: capability_id.to_string(),
+            surface: Some("telegram".to_string()),
+            request_id: Some(request_id),
+            confirmation_token: None,
+            params: params.clone(),
+        },
+    )
+    .await?;
+    let reply_text = if ops.status == "confirmation_required" {
+        render_confirmation_required(&ops, command, &params)
+    } else {
+        render_write_result(&ops, command)
+    };
+    Ok(TelegramControlCommandPreview {
+        command: command.to_string(),
+        status: ops.status.clone(),
+        capability_id: Some(capability_id.to_string()),
+        params,
+        reply_text,
+        ops: Some(ops),
+    })
+}
+
+async fn execute_confirmation_token(
+    state: &AppState,
+    user_id: Uuid,
+    token: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let token = token.trim();
+    if token.is_empty() {
+        return Ok(render_static_command(
+            "confirm",
+            "missing_params",
+            None,
+            json!({}),
+            "Confirmation token is required. Use: /confirm <token>".to_string(),
+        ));
+    }
+
+    let repo = OpsConfirmationRepository::new(state.db().pool().clone());
+    let Some(record) = repo
+        .find_pending_by_token(user_id, token)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Ok(render_static_command(
+            "confirm",
+            "invalid_confirmation",
+            None,
+            json!({ "token": token }),
+            "Confirmation token is invalid, expired, or already used.".to_string(),
+        ));
+    };
+    if record.surface != "telegram" {
+        return Ok(render_static_command(
+            "confirm",
+            "invalid_confirmation",
+            Some(&record.capability_id),
+            json!({ "request_id": record.request_id, "surface": record.surface }),
+            "This confirmation token does not belong to Telegram Control.".to_string(),
+        ));
+    }
+
+    let ops = ops_service::execute(
+        state,
+        user_id,
+        OpsExecuteRequest {
+            capability_id: record.capability_id.clone(),
+            surface: Some("telegram".to_string()),
+            request_id: Some(record.request_id.clone()),
+            confirmation_token: Some(token.to_string()),
+            params: record.params_preview.clone(),
+        },
+    )
+    .await?;
+    let command = command_for_capability(&record.capability_id);
+    let reply_text = render_write_result(&ops, command);
+    Ok(TelegramControlCommandPreview {
+        command: command.to_string(),
+        status: ops.status.clone(),
+        capability_id: Some(record.capability_id),
+        params: record.params_preview,
+        reply_text,
+        ops: Some(ops),
+    })
 }
 
 async fn execute_read_only_command(
@@ -213,6 +357,9 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "start" => Some(TelegramParsedCommand::Start),
         "whoami" | "me" => Some(TelegramParsedCommand::WhoAmI),
         "clear" => Some(TelegramParsedCommand::ClearContext),
+        "confirm" => Some(TelegramParsedCommand::Confirm {
+            token: args.first().copied().unwrap_or_default().to_string(),
+        }),
         "bots" => Some(TelegramParsedCommand::Bots {
             limit: parse_limit(args.first().copied(), 10, 50),
         }),
@@ -222,12 +369,31 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "bot_start" | "start_bot" => Some(TelegramParsedCommand::ProposedWrite {
             command,
             capability_id: "bot.start",
+            script_id: args.first().map(|value| value.to_string()),
+            bot_id: args.get(1).map(|value| value.to_string()),
         }),
         "bot_stop" | "stop_bot" => Some(TelegramParsedCommand::ProposedWrite {
             command,
             capability_id: "bot.stop",
+            script_id: args.first().map(|value| value.to_string()),
+            bot_id: args.get(1).map(|value| value.to_string()),
         }),
         _ => Some(TelegramParsedCommand::Unsupported { command }),
+    }
+}
+
+pub(crate) fn parse_telegram_callback(data: &str) -> Option<TelegramParsedCommand> {
+    let trimmed = data.trim();
+    let token = trimmed
+        .strip_prefix("ops_confirm:")
+        .or_else(|| trimmed.strip_prefix("telegram_control:confirm:"))?
+        .trim();
+    if token.is_empty() {
+        None
+    } else {
+        Some(TelegramParsedCommand::Confirm {
+            token: token.to_string(),
+        })
     }
 }
 
@@ -249,6 +415,9 @@ fn telegram_help_text() -> String {
         "/whoami - show linked chat and user",
         "/bots [limit] - list bots",
         "/events [limit] - latest Telegram delivery events",
+        "/bot_start <script_id> [bot_id] - request bot start confirmation",
+        "/bot_stop <script_id> [bot_id] - request bot stop confirmation",
+        "/confirm <token> - execute a pending confirmed command",
         "/clear - clear conversation context when context storage is enabled",
     ]
     .join("\n")
@@ -319,6 +488,48 @@ fn render_delivery_events_result(response: &OpsExecuteResponse) -> String {
     lines.join("\n")
 }
 
+fn render_confirmation_required(
+    response: &OpsExecuteResponse,
+    command: &str,
+    params: &Value,
+) -> String {
+    let token = str_value(response.result.get("confirmation_token")).unwrap_or("-");
+    let risk = str_value(response.result.get("risk_level")).unwrap_or("unknown");
+    let script_id = str_value(params.get("script_id")).unwrap_or("-");
+    let bot_id = str_value(params.get("bot_id"));
+    let target = bot_id
+        .map(|bot_id| format!("script={script_id}, bot={bot_id}"))
+        .unwrap_or_else(|| format!("script={script_id}"));
+    format!(
+        "Confirmation required for {command} ({risk}).\nTarget: {target}\nNothing was changed yet.\nTo execute, send:\n/confirm {token}"
+    )
+}
+
+fn render_write_result(response: &OpsExecuteResponse, command: &str) -> String {
+    let status = response.status.as_str();
+    let message = str_value(response.result.get("message"))
+        .or_else(|| {
+            response
+                .result
+                .get("execution")
+                .and_then(|value| str_value(value.get("message")))
+        })
+        .unwrap_or("Operation completed.");
+    format!("{command}: {status}\n{message}")
+}
+
+fn command_for_capability(capability_id: &str) -> &'static str {
+    match capability_id {
+        "bot.start" => "bot_start",
+        "bot.stop" => "bot_stop",
+        _ => "confirm",
+    }
+}
+
+fn is_uuid(value: &str) -> bool {
+    Uuid::parse_str(value.trim()).is_ok()
+}
+
 fn str_value(value: Option<&Value>) -> Option<&str> {
     value
         .and_then(Value::as_str)
@@ -363,12 +574,54 @@ mod tests {
             })
         );
         assert_eq!(
-            parse_telegram_command("/bot_stop"),
+            parse_telegram_command("/bot_stop 12345678-1234-1234-1234-123456789abc"),
             Some(TelegramParsedCommand::ProposedWrite {
                 command: "bot_stop".to_string(),
-                capability_id: "bot.stop"
+                capability_id: "bot.stop",
+                script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+                bot_id: None
             })
         );
+    }
+
+    #[test]
+    fn parses_confirm_commands_and_callbacks() {
+        assert_eq!(
+            parse_telegram_command("/confirm token-1"),
+            Some(TelegramParsedCommand::Confirm {
+                token: "token-1".to_string()
+            })
+        );
+        assert_eq!(
+            parse_telegram_callback("ops_confirm:token-2"),
+            Some(TelegramParsedCommand::Confirm {
+                token: "token-2".to_string()
+            })
+        );
+        assert_eq!(parse_telegram_callback("noop"), None);
+    }
+
+    #[test]
+    fn renders_write_confirmation_with_confirm_command() {
+        let response = OpsExecuteResponse {
+            execution_id: "confirm-1".to_string(),
+            capability_id: "bot.stop".to_string(),
+            status: "confirmation_required".to_string(),
+            result: json!({
+                "confirmation_token": "token-1",
+                "risk_level": "high",
+                "request_id": "telegram-command-1-2-bot_stop"
+            }),
+        };
+
+        let rendered = render_confirmation_required(
+            &response,
+            "bot_stop",
+            &json!({"script_id": "12345678-1234-1234-1234-123456789abc"}),
+        );
+
+        assert!(rendered.contains("Confirmation required for bot_stop (high)."));
+        assert!(rendered.contains("/confirm token-1"));
     }
 
     #[test]
