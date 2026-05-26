@@ -684,7 +684,10 @@ async fn maybe_send_voice_model_download_notice(
     }
 
     let health = check_transcription_health(config).await;
-    if !health.ready || health.default_model_cached != Some(false) {
+    if !health.ready
+        || health.default_model_loaded == Some(true)
+        || health.default_model_cached != Some(false)
+    {
         return;
     }
 
