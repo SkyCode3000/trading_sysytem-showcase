@@ -93,6 +93,51 @@ impl TelegramDeliveryClient {
             .await
     }
 
+    pub async fn send_chat_action(
+        &self,
+        bot_token: Option<&str>,
+        chat_id: &str,
+        action: &str,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let started_at = Instant::now();
+        let Some(bot_token) = bot_token else {
+            return Err(TelegramSendError {
+                message: "Telegram bot token is not configured.".to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: 0,
+            });
+        };
+        let url = format!(
+            "{}/bot{}/sendChatAction",
+            self.config.api_base_url.trim_end_matches('/'),
+            bot_token
+        );
+        let response = self
+            .client
+            .post(url)
+            .json(&json!({
+                "chat_id": chat_id,
+                "action": action,
+            }))
+            .send()
+            .await
+            .map_err(|err| TelegramSendError {
+                message: err.to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: started_at.elapsed().as_millis() as i64,
+            })?;
+        let provider_status = Some(response.status().as_u16() as i32);
+        let body = self.parse_telegram_response(response, started_at).await?;
+        Ok(TelegramSendOutcome {
+            provider_status,
+            provider_response: body,
+            provider_message_id: None,
+            latency_ms: started_at.elapsed().as_millis() as i64,
+        })
+    }
+
     pub async fn send_message_with_markup(
         &self,
         bot_token: Option<&str>,

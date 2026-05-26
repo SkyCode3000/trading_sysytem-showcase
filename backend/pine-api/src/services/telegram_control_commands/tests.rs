@@ -71,6 +71,13 @@ fn parses_deterministic_read_only_commands() {
         })
     );
     assert_eq!(
+        parse_telegram_command("какие у меня стратегии?"),
+        Some(TelegramParsedCommand::Strategies {
+            limit: 10,
+            query: None
+        })
+    );
+    assert_eq!(
         parse_telegram_command("/status 12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::StrategyStatus {
             script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())

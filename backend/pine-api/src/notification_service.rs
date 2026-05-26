@@ -276,6 +276,17 @@ impl NotificationService {
             .await
     }
 
+    pub(crate) async fn send_telegram_chat_action(
+        &self,
+        settings: &Value,
+        chat_id: &str,
+        action: &str,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        self.delivery
+            .send_telegram_chat_action(settings, chat_id, action)
+            .await
+    }
+
     pub(crate) async fn send_telegram_payload_destination(
         &self,
         pool: &PgPool,

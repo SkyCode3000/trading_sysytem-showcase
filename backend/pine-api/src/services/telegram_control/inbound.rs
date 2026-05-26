@@ -32,7 +32,7 @@ use super::ai_preview::preview_ai_gateway_request;
 use super::auth::{
     load_user_settings, telegram_control_allowed_for_profile, validate_webhook_secret,
 };
-use super::delivery::deliver_webhook_reply;
+use super::delivery::{deliver_webhook_reply, send_voice_processing_action};
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
 use super::settings::{ai_mode_allowed, parse_telegram_control_settings, TelegramControlSettings};
 use super::types::{
@@ -388,6 +388,9 @@ async fn process_webhook_update(
             preview: None,
             message: Some(message),
         });
+    }
+    if event_kind == "voice" {
+        send_voice_processing_action(state, &chat_id, &profile.settings).await;
     }
     let processing_result = async {
         let preview = preview_inbound_update(
@@ -906,7 +909,7 @@ async fn resolve_voice_decision(
                 command,
             )
             .await?;
-            let reply_text = command.reply_text.clone();
+            let reply_text = voice_reply_text(&transcript, &command.reply_text);
             let next_step = voice_next_step_for_command(&command, "command");
             Ok(TelegramControlInboundPreviewResponse {
                 update_id,
@@ -933,10 +936,10 @@ async fn resolve_voice_decision(
                     message_id: Some(message.message_id),
                     kind: TelegramControlInboundKind::Voice,
                     text: Some(text),
-                    reply_text: Some(
-                        "Telegram AI routing is disabled for this workspace. Use a deterministic command."
-                            .to_string(),
-                    ),
+                    reply_text: Some(voice_reply_text(
+                        &transcript,
+                        "Telegram AI routing is disabled for this workspace. Use a deterministic command.",
+                    )),
                     command: None,
                     ai: None,
                     voice: Some(voice_preview(
@@ -948,9 +951,36 @@ async fn resolve_voice_decision(
                 });
             }
             let request = enrich_ai_request_with_context(state, user_id, chat_id, request).await?;
-            let ai = preview_ai_gateway_request(state, user_id, request).await?;
+            let ai = match preview_ai_gateway_request(state, user_id, request).await {
+                Ok(ai) => ai,
+                Err(error) => {
+                    return Ok(TelegramControlInboundPreviewResponse {
+                        update_id,
+                        chat_id: Some(chat_id.to_string()),
+                        message_id: Some(message.message_id),
+                        kind: TelegramControlInboundKind::Voice,
+                        text: Some(text),
+                        reply_text: Some(voice_reply_text(
+                            &transcript,
+                            &format!(
+                                "AI routing failed: {}. Try a deterministic command like /strategies, /bots or /help.",
+                                error.message
+                            ),
+                        )),
+                        command: None,
+                        ai: None,
+                        voice: Some(voice_preview(
+                            message,
+                            downloaded_file_size,
+                            transcript,
+                            "ai_error",
+                        )),
+                    });
+                }
+            };
             let (reply_text, command) =
                 resolve_ai_reply(state, user_id, update_id, &chat_id, message, &ai.intent).await?;
+            let reply_text = reply_text.map(|text| voice_reply_text(&transcript, &text));
             let next_step = command
                 .as_ref()
                 .map(|command| voice_next_step_for_command(command, "ai_preview"))
@@ -1090,6 +1120,17 @@ fn voice_preview(
         error: None,
         next_step,
     }
+}
+
+fn voice_reply_text(
+    transcript: &crate::services::speech_transcription::SpeechTranscriptionResult,
+    reply_text: &str,
+) -> String {
+    let transcript_preview = redacted_preview(&transcript.text, 180);
+    if transcript_preview.is_empty() {
+        return reply_text.to_string();
+    }
+    format!("Распознал: {transcript_preview}\n\n{reply_text}")
 }
 
 fn voice_next_step_for_command(

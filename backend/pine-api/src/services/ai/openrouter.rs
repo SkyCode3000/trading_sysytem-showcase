@@ -1,5 +1,6 @@
 use axum::http::StatusCode;
 use reqwest::Client;
+use serde_json::Value;
 
 use pine_ir::{ErrorCode, ErrorMetadata};
 
@@ -20,6 +21,7 @@ pub(crate) struct OpenRouterChatCompletionRequest {
     pub max_tokens: Option<u32>,
 }
 
+#[derive(Debug)]
 pub(crate) struct OpenRouterChatCompletion {
     pub role: String,
     pub content: String,
@@ -98,7 +100,12 @@ fn parse_openrouter_chat_response(
         .get("choices")
         .and_then(|choices| choices.get(0))
         .and_then(|choice| choice.get("message"))
-        .ok_or_else(|| ApiError::internal("Invalid OpenRouter response format"))?;
+        .ok_or_else(|| {
+            ApiError::internal(format!(
+                "Invalid OpenRouter response format: {}",
+                openrouter_response_shape(&value)
+            ))
+        })?;
 
     Ok(OpenRouterChatCompletion {
         role: choice
@@ -114,6 +121,36 @@ fn parse_openrouter_chat_response(
         tool_calls: choice.get("tool_calls").cloned(),
         usage: value.get("usage").cloned(),
     })
+}
+
+fn openrouter_response_shape(value: &Value) -> String {
+    if let Some(error) = value.get("error") {
+        return format!(
+            "error={}",
+            error
+                .get("message")
+                .and_then(Value::as_str)
+                .or_else(|| error.as_str())
+                .unwrap_or("unknown")
+        );
+    }
+    let choices_len = value.get("choices").and_then(Value::as_array).map(Vec::len);
+    let keys = value
+        .as_object()
+        .map(|object| object.keys().cloned().collect::<Vec<_>>().join(","))
+        .unwrap_or_else(|| value_type_name(value).to_string());
+    format!("keys=[{keys}], choices_len={choices_len:?}")
+}
+
+fn value_type_name(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "null",
+        Value::Bool(_) => "bool",
+        Value::Number(_) => "number",
+        Value::String(_) => "string",
+        Value::Array(_) => "array",
+        Value::Object(_) => "object",
+    }
 }
 
 #[cfg(test)]
@@ -187,5 +224,18 @@ mod tests {
         assert_eq!(completion.content, "done");
         assert_eq!(completion.tool_calls.unwrap()[0]["id"], "call_1");
         assert_eq!(completion.usage.unwrap()["prompt_tokens"], 10);
+    }
+
+    #[test]
+    fn invalid_chat_completion_response_reports_shape() {
+        let error = parse_openrouter_chat_response(json!({
+            "id": "gen-1",
+            "choices": [],
+            "usage": {"prompt_tokens": 10}
+        }))
+        .unwrap_err();
+
+        assert!(error.message.contains("choices_len=Some(0)"));
+        assert!(error.message.contains("keys=["));
     }
 }

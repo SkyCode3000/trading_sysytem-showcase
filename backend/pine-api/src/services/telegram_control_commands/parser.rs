@@ -6,7 +6,7 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     if trimmed.is_empty() {
         return None;
     }
-    let normalized = trimmed.to_ascii_lowercase();
+    let normalized = trimmed.to_lowercase();
     if matches!(
         normalized.as_str(),
         "help" | "помощь" | "команды" | "commands"
@@ -15,6 +15,12 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     }
     if matches!(normalized.as_str(), "боты" | "bots") {
         return Some(TelegramParsedCommand::Bots { limit: 10 });
+    }
+    if asks_for_strategy_list(&normalized) {
+        return Some(TelegramParsedCommand::Strategies {
+            limit: 10,
+            query: None,
+        });
     }
 
     if matches!(
@@ -227,6 +233,18 @@ fn is_scan_run_args(args: &[&str]) -> bool {
 fn is_strategy_list_args(args: &[&str]) -> bool {
     args.first()
         .is_some_and(|value| matches!(*value, "list" | "ls"))
+}
+
+fn asks_for_strategy_list(normalized: &str) -> bool {
+    matches!(
+        normalized,
+        "strategies" | "strategy list" | "мои стратегии" | "стратегии"
+    ) || normalized.contains("show strategies")
+        || normalized.contains("list strategies")
+        || normalized.contains("покажи стратегии")
+        || normalized.contains("список стратег")
+        || normalized.contains("какие у меня стратег")
+        || normalized.contains("мои стратег")
 }
 
 fn parse_list_limit_and_query(args: &[&str], default: i64, max: i64) -> (i64, Option<String>) {

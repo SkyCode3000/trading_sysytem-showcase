@@ -111,6 +111,18 @@ impl DeliveryService {
             .await
     }
 
+    pub(crate) async fn send_telegram_chat_action(
+        &self,
+        settings: &Value,
+        chat_id: &str,
+        action: &str,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let bot_token = self.resolve_telegram_bot_token(settings);
+        self.telegram
+            .send_chat_action(bot_token.as_deref(), chat_id, action)
+            .await
+    }
+
     pub(crate) async fn send_telegram_setup_text_test(
         &self,
         settings: &Value,

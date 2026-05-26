@@ -63,3 +63,20 @@ pub(super) async fn deliver_webhook_reply(
         )))
     }
 }
+
+pub(super) async fn send_voice_processing_action(
+    state: &AppState,
+    chat_id: &str,
+    settings: &Value,
+) {
+    if let Err(error) = state
+        .notification_service()
+        .send_telegram_chat_action(settings, chat_id, "typing")
+        .await
+    {
+        tracing::warn!(
+            "Failed to send Telegram voice processing chat action for chat {chat_id}: {}",
+            error.message
+        );
+    }
+}
