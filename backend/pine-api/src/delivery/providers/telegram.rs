@@ -301,6 +301,7 @@ impl TelegramDeliveryClient {
         message_id: i64,
         text: &str,
         reply_markup: Option<&Value>,
+        parse_mode: Option<&str>,
     ) -> Result<TelegramSendOutcome, TelegramSendError> {
         let mut payload = json!({
             "chat_id": chat_id,
@@ -311,7 +312,9 @@ impl TelegramDeliveryClient {
         if let Some(reply_markup) = reply_markup {
             payload["reply_markup"] = reply_markup.clone();
         }
-        payload["parse_mode"] = Value::String("HTML".to_string());
+        if let Some(parse_mode) = telegram_parse_mode(parse_mode) {
+            payload["parse_mode"] = Value::String(parse_mode.to_string());
+        }
         let mut outcome = self
             .call_json_outcome(bot_token, "editMessageText", payload)
             .await?;
@@ -328,6 +331,7 @@ impl TelegramDeliveryClient {
         message_id: i64,
         caption: &str,
         reply_markup: Option<&Value>,
+        parse_mode: Option<&str>,
     ) -> Result<TelegramSendOutcome, TelegramSendError> {
         let mut payload = json!({
             "chat_id": chat_id,
@@ -337,7 +341,9 @@ impl TelegramDeliveryClient {
         if let Some(reply_markup) = reply_markup {
             payload["reply_markup"] = reply_markup.clone();
         }
-        payload["parse_mode"] = Value::String("HTML".to_string());
+        if let Some(parse_mode) = telegram_parse_mode(parse_mode) {
+            payload["parse_mode"] = Value::String(parse_mode.to_string());
+        }
         let mut outcome = self
             .call_json_outcome(bot_token, "editMessageCaption", payload)
             .await?;

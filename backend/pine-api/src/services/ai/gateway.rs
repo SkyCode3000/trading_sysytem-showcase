@@ -237,6 +237,16 @@ fn normalize_intent_result(mut result: AiIntentResult) -> AiIntentResult {
             result.proposed_capability_id = Some(canonical.to_string());
         }
     }
+    if result.redacted_preview.trim().is_empty() {
+        result.redacted_preview = result
+            .answer
+            .as_deref()
+            .or(result.proposed_capability_id.as_deref())
+            .unwrap_or_else(|| result.mode.as_str())
+            .chars()
+            .take(240)
+            .collect();
+    }
     result
 }
 
@@ -863,6 +873,18 @@ mod tests {
 
         assert_eq!(result.mode, AiIntentMode::Answer);
         assert!(!result.requires_confirmation);
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+    }
+
+    #[test]
+    fn parses_provider_answer_without_redacted_preview_field() {
+        let result = parse_intent_result(
+            r#"{"mode":"answer","confidence":0.8,"answer":"Hello","proposed_capability_id":null,"proposed_payload":null,"safety_flags":[],"source_refs":[]}"#,
+        )
+        .unwrap();
+
+        assert_eq!(result.mode, AiIntentMode::Answer);
+        assert_eq!(result.redacted_preview, "Hello");
         validate_intent_result(AiSurface::Telegram, &result).unwrap();
     }
 }

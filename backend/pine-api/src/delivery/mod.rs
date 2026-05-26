@@ -402,6 +402,7 @@ impl DeliveryService {
                             edit.message_id,
                             text,
                             reply_markup.as_ref(),
+                            parse_mode,
                         )
                         .await
                 }
@@ -413,6 +414,7 @@ impl DeliveryService {
                             edit.message_id,
                             text,
                             reply_markup.as_ref(),
+                            parse_mode,
                         )
                         .await
                 }

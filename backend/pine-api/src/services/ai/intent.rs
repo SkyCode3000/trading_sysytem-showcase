@@ -103,6 +103,7 @@ pub struct AiIntentResult {
     pub safety_flags: Vec<String>,
     #[serde(default)]
     pub source_refs: Vec<AiSourceRef>,
+    #[serde(default)]
     pub redacted_preview: String,
 }
 
