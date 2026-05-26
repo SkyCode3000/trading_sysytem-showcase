@@ -265,7 +265,7 @@ pub(crate) async fn execute_ai_intent_command(
     )
     .await?;
     let reply_text = render_capability_result(&ops, command, &params);
-    let buttons = confirmation_buttons(&ops);
+    let buttons = response_buttons(command, &params, &ops);
     Ok(Some(TelegramControlCommandPreview {
         command: command.to_string(),
         status: ops.status.clone(),
@@ -332,7 +332,7 @@ async fn execute_write_confirmation_command(
     } else {
         render_write_result(&ops, command)
     };
-    let buttons = confirmation_buttons(&ops);
+    let buttons = response_buttons(command, &params, &ops);
     Ok(TelegramControlCommandPreview {
         command: command.to_string(),
         status: ops.status.clone(),
@@ -544,13 +544,14 @@ async fn execute_read_only_command(
     )
     .await?;
     let reply_text = render(&ops);
+    let buttons = response_buttons(command, &params, &ops);
     Ok(TelegramControlCommandPreview {
         command: command.to_string(),
         status: ops.status.clone(),
         capability_id: Some(capability_id.to_string()),
         params,
         reply_text,
-        buttons: Vec::new(),
+        buttons,
         ops: Some(ops),
     })
 }
@@ -666,16 +667,54 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
 
 pub(crate) fn parse_telegram_callback(data: &str) -> Option<TelegramParsedCommand> {
     let trimmed = data.trim();
-    let token = trimmed
+    if let Some(token) = trimmed
         .strip_prefix("ops_confirm:")
-        .or_else(|| trimmed.strip_prefix("telegram_control:confirm:"))?
-        .trim();
-    if token.is_empty() {
-        None
-    } else {
-        Some(TelegramParsedCommand::Confirm {
-            token: token.to_string(),
-        })
+        .or_else(|| trimmed.strip_prefix("telegram_control:confirm:"))
+        .map(str::trim)
+    {
+        return if token.is_empty() {
+            None
+        } else {
+            Some(TelegramParsedCommand::Confirm {
+                token: token.to_string(),
+            })
+        };
+    }
+    parse_tgctl_callback(trimmed.strip_prefix("tgctl:")?)
+}
+
+fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
+    let mut parts = data.split(':');
+    let action = parts.next()?.trim();
+    match action {
+        "menu" => Some(TelegramParsedCommand::Help),
+        "bots" => Some(TelegramParsedCommand::Bots {
+            limit: parse_limit(parts.next(), 10, 50),
+        }),
+        "bot" => Some(TelegramParsedCommand::BotStatus {
+            bot_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "strategies" => Some(TelegramParsedCommand::Strategies {
+            limit: parse_limit(parts.next(), 10, 25),
+            query: None,
+        }),
+        "status" => Some(TelegramParsedCommand::StrategyStatus {
+            script_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "scan" => Some(TelegramParsedCommand::ScanStatus {
+            script_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "stats" => Some(TelegramParsedCommand::Stats),
+        "jobs" => Some(TelegramParsedCommand::Jobs {
+            limit: parse_limit(parts.next(), 10, 25),
+        }),
+        "job" => Some(TelegramParsedCommand::JobStatus {
+            job_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "events" => Some(TelegramParsedCommand::DeliveryEvents {
+            limit: parse_limit(parts.next(), 5, 25),
+        }),
+        _ => None,
     }
 }
 
@@ -1180,12 +1219,128 @@ fn render_generic_result(response: &OpsExecuteResponse, command: &str) -> String
 fn confirmation_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
     str_value(response.result.get("confirmation_token"))
         .map(|token| {
-            vec![DeliveryButton::callback(
-                "Confirm",
-                format!("ops_confirm:{token}"),
-            )]
+            vec![
+                callback_button("Confirm", format!("ops_confirm:{token}")),
+                callback_button("Menu", "tgctl:menu"),
+            ]
         })
         .unwrap_or_default()
+}
+
+fn response_buttons(
+    command: &str,
+    params: &Value,
+    response: &OpsExecuteResponse,
+) -> Vec<DeliveryButton> {
+    if response.status == "confirmation_required" {
+        return confirmation_buttons(response);
+    }
+    match command {
+        "help" => menu_buttons(),
+        "bots" => vec![
+            callback_button(
+                "Refresh",
+                format!("tgctl:bots:{}", int_param(params, "limit", 10)),
+            ),
+            callback_button("Stats", "tgctl:stats"),
+            callback_button("Menu", "tgctl:menu"),
+        ],
+        "strategies" => vec![
+            callback_button(
+                "Refresh",
+                format!("tgctl:strategies:{}", int_param(params, "limit", 10)),
+            ),
+            callback_button("Stats", "tgctl:stats"),
+            callback_button("Menu", "tgctl:menu"),
+        ],
+        "status" => id_param(params, "script_id")
+            .map(|script_id| {
+                vec![
+                    callback_button("Refresh", format!("tgctl:status:{script_id}")),
+                    callback_button("Scan", format!("tgctl:scan:{script_id}")),
+                    callback_button("Menu", "tgctl:menu"),
+                ]
+            })
+            .unwrap_or_else(menu_buttons),
+        "scan_status" => id_param(params, "script_id")
+            .map(|script_id| {
+                vec![
+                    callback_button("Refresh", format!("tgctl:scan:{script_id}")),
+                    callback_button("Status", format!("tgctl:status:{script_id}")),
+                    callback_button("Menu", "tgctl:menu"),
+                ]
+            })
+            .unwrap_or_else(menu_buttons),
+        "bot_status" => id_param(params, "bot_id")
+            .map(|bot_id| {
+                vec![
+                    callback_button("Refresh", format!("tgctl:bot:{bot_id}")),
+                    callback_button("Bots", "tgctl:bots:10"),
+                    callback_button("Menu", "tgctl:menu"),
+                ]
+            })
+            .unwrap_or_else(menu_buttons),
+        "stats" => vec![
+            callback_button("Refresh", "tgctl:stats"),
+            callback_button("Bots", "tgctl:bots:10"),
+            callback_button("Jobs", "tgctl:jobs:10"),
+            callback_button("Menu", "tgctl:menu"),
+        ],
+        "jobs" => vec![
+            callback_button(
+                "Refresh",
+                format!("tgctl:jobs:{}", int_param(params, "limit", 10)),
+            ),
+            callback_button("Stats", "tgctl:stats"),
+            callback_button("Menu", "tgctl:menu"),
+        ],
+        "job" => id_param(params, "job_id")
+            .map(|job_id| {
+                vec![
+                    callback_button("Refresh", format!("tgctl:job:{job_id}")),
+                    callback_button("Jobs", "tgctl:jobs:10"),
+                    callback_button("Menu", "tgctl:menu"),
+                ]
+            })
+            .unwrap_or_else(menu_buttons),
+        "events" => vec![
+            callback_button(
+                "Refresh",
+                format!("tgctl:events:{}", int_param(params, "limit", 5)),
+            ),
+            callback_button("Jobs", "tgctl:jobs:10"),
+            callback_button("Menu", "tgctl:menu"),
+        ],
+        _ => menu_buttons(),
+    }
+}
+
+fn menu_buttons() -> Vec<DeliveryButton> {
+    vec![
+        callback_button("Bots", "tgctl:bots:10"),
+        callback_button("Strategies", "tgctl:strategies:10"),
+        callback_button("Stats", "tgctl:stats"),
+        callback_button("Jobs", "tgctl:jobs:10"),
+        callback_button("Delivery", "tgctl:events:5"),
+    ]
+}
+
+fn callback_button(label: impl Into<String>, callback_data: impl Into<String>) -> DeliveryButton {
+    let label = label.into();
+    let callback_data = callback_data.into();
+    debug_assert!(
+        (1..=64).contains(&callback_data.as_bytes().len()),
+        "Telegram callback_data must be 1..=64 bytes"
+    );
+    DeliveryButton::callback(label, callback_data)
+}
+
+fn int_param(params: &Value, key: &str, default: i64) -> i64 {
+    params.get(key).and_then(Value::as_i64).unwrap_or(default)
+}
+
+fn id_param<'a>(params: &'a Value, key: &str) -> Option<&'a str> {
+    str_value(params.get(key)).filter(|value| is_uuid(value))
 }
 
 fn render_write_result(response: &OpsExecuteResponse, command: &str) -> String {
@@ -1395,6 +1550,20 @@ mod tests {
                 token: "token-2".to_string()
             })
         );
+        assert_eq!(
+            parse_telegram_callback("tgctl:bots:7"),
+            Some(TelegramParsedCommand::Bots { limit: 7 })
+        );
+        assert_eq!(
+            parse_telegram_callback("tgctl:status:12345678-1234-1234-1234-123456789abc"),
+            Some(TelegramParsedCommand::StrategyStatus {
+                script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+            })
+        );
+        assert_eq!(
+            parse_telegram_callback("tgctl:stats"),
+            Some(TelegramParsedCommand::Stats)
+        );
         assert_eq!(parse_telegram_callback("noop"), None);
     }
 
@@ -1465,6 +1634,47 @@ mod tests {
 
         assert!(rendered.contains("Bots: 1"));
         assert!(rendered.contains("12345678: running BTCUSDT/1m paper"));
+    }
+
+    #[test]
+    fn read_only_responses_include_safe_navigation_buttons() {
+        let response = OpsExecuteResponse {
+            execution_id: "exec-1".to_string(),
+            capability_id: "bot.list".to_string(),
+            status: "succeeded".to_string(),
+            result: json!({"bots": []}),
+        };
+        let buttons = response_buttons("bots", &json!({"limit": 10}), &response);
+
+        assert_eq!(
+            buttons
+                .first()
+                .and_then(|button| button.callback_data.as_deref()),
+            Some("tgctl:bots:10")
+        );
+        assert!(buttons
+            .iter()
+            .filter_map(|button| button.callback_data.as_deref())
+            .all(|data| (1..=64).contains(&data.as_bytes().len())));
+    }
+
+    #[test]
+    fn strategy_status_buttons_link_refresh_and_scan() {
+        let response = OpsExecuteResponse {
+            execution_id: "exec-1".to_string(),
+            capability_id: "strategy.status".to_string(),
+            status: "succeeded".to_string(),
+            result: json!({}),
+        };
+        let script_id = "12345678-1234-1234-1234-123456789abc";
+        let buttons = response_buttons("status", &json!({"script_id": script_id}), &response);
+        let callbacks = buttons
+            .iter()
+            .filter_map(|button| button.callback_data.as_deref())
+            .collect::<Vec<_>>();
+
+        assert!(callbacks.contains(&"tgctl:status:12345678-1234-1234-1234-123456789abc"));
+        assert!(callbacks.contains(&"tgctl:scan:12345678-1234-1234-1234-123456789abc"));
     }
 
     #[test]
