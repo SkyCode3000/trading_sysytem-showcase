@@ -190,6 +190,11 @@ test_output.txt
 /backend/target_perf_compare/
 /tmp/
 /backend/.tmp/
+/models/whisper/
+/tools/speech_transcription/.cache/
+/tools/speech_transcription/.tmp/
+/tools/speech_transcription/.venv/
+/tools/speech_transcription/models/
 /build_check.txt
 /runtime_logs*.txt
 /Screenshot_*.png
