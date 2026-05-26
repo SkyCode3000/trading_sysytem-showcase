@@ -244,9 +244,10 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
     );
     buttons.extend([
         callback_button("Status", format!("tgctl:status:{script_id}")),
-        callback_button("Params", format!("tgctl:params:{script_id}")),
-        callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
-        callback_button("Explain", format!("tgctl:explain:{script_id}")),
+        callback_button(
+            "Params",
+            params_callback(script_id, current_symbol, current_timeframe),
+        ),
         callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
@@ -261,10 +262,8 @@ fn strategy_cockpit_buttons(params: &Value) -> Vec<DeliveryButton> {
     vec![
         callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
         callback_button("Status", format!("tgctl:status:{script_id}")),
-        callback_button("Params", format!("tgctl:params:{script_id}")),
+        callback_button("Params", params_callback(script_id, symbol, timeframe)),
         callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
-        callback_button("Market", market_callback(script_id, symbol, timeframe)),
-        callback_button("Explain", format!("tgctl:explain:{script_id}")),
         callback_button("Menu", "tgctl:menu"),
     ]
 }
@@ -358,15 +357,15 @@ fn chart_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
     }
 }
 
-fn market_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
+fn params_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
     if symbol.is_empty() || timeframe.is_empty() {
-        return format!("tgctl:market:{script_id}");
+        return format!("tgctl:params:{script_id}");
     }
-    let callback = format!("tgctl:market:{script_id}:{symbol}:{timeframe}");
+    let callback = format!("tgctl:params:{script_id}:{symbol}:{timeframe}");
     if callback.as_bytes().len() <= 64 {
         callback
     } else {
-        format!("tgctl:market:{script_id}")
+        format!("tgctl:params:{script_id}")
     }
 }
 

@@ -96,6 +96,8 @@ pub(crate) enum TelegramParsedCommand {
     },
     StrategyParams {
         script_id: Option<String>,
+        symbol: Option<String>,
+        timeframe: Option<String>,
     },
     StrategyOptimizer {
         script_id: Option<String>,

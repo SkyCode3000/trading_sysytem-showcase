@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -60,9 +61,8 @@ pub(super) async fn execute_strategy_chart_command(
         params["timeframe"] = Value::String(timeframe.to_string());
     }
 
-    let mut bars_count = 0usize;
+    let mut range_label = None;
     let mut render_error = None;
-    let mut visuals_label = None;
     let mut photo = None;
     if let (Some(symbol), Some(timeframe)) =
         (selected.symbol.as_deref(), selected.timeframe.as_deref())
@@ -73,7 +73,7 @@ pub(super) async fn execute_strategy_chart_command(
             .await
         {
             Ok(bars) if !bars.is_empty() => {
-                bars_count = bars.len();
+                range_label = chart_range_label(&bars);
                 match render_strategy_visual_chart(
                     state,
                     user_id,
@@ -86,7 +86,6 @@ pub(super) async fn execute_strategy_chart_command(
                 .await
                 {
                     Ok(bytes_base64) => {
-                        visuals_label = Some("strategy plots and trades".to_string());
                         photo = Some(DeliveryPhoto {
                             bytes_base64,
                             filename: format!(
@@ -102,7 +101,6 @@ pub(super) async fn execute_strategy_chart_command(
                             .await
                         {
                             Ok(bytes_base64) => {
-                                visuals_label = Some("market candles fallback".to_string());
                                 render_error = Some(format!(
                                     "Strategy visuals are unavailable: {strategy_error}"
                                 ));
@@ -138,9 +136,8 @@ pub(super) async fn execute_strategy_chart_command(
         &ops,
         selected.symbol.as_deref(),
         selected.timeframe.as_deref(),
-        bars_count,
+        range_label.as_deref(),
         render_error.as_deref(),
-        visuals_label.as_deref(),
     );
     let buttons = response_buttons("chart", &params, &ops);
     Ok(TelegramControlCommandPreview {
@@ -255,6 +252,30 @@ fn strategy_best_inputs(status: &Value) -> Option<Value> {
         }
     }
     (!map.is_empty()).then(|| Value::Object(map))
+}
+
+fn chart_range_label(bars: &[pine_runtime::interpreter::Bar]) -> Option<String> {
+    let first = bars.first()?;
+    let last = bars.last()?;
+    let start = DateTime::<Utc>::from_timestamp_millis(first.time)?;
+    let end_ms = last.close_time.unwrap_or(last.time);
+    let end = DateTime::<Utc>::from_timestamp_millis(end_ms)?;
+    let start_date = start.format("%Y-%m-%d").to_string();
+    let end_date = end.format("%Y-%m-%d").to_string();
+    if start_date == end_date {
+        Some(format!(
+            "{} {}-{} UTC",
+            start_date,
+            start.format("%H:%M"),
+            end.format("%H:%M")
+        ))
+    } else {
+        Some(format!(
+            "{} - {} UTC",
+            start.format("%Y-%m-%d %H:%M"),
+            end.format("%Y-%m-%d %H:%M")
+        ))
+    }
 }
 
 #[derive(Debug)]

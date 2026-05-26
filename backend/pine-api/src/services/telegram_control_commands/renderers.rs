@@ -674,38 +674,21 @@ pub(super) fn render_strategy_chart_result(
     response: &OpsExecuteResponse,
     symbol: Option<&str>,
     timeframe: Option<&str>,
-    bars_count: usize,
+    range_label: Option<&str>,
     render_error: Option<&str>,
-    visuals_label: Option<&str>,
 ) -> String {
     let script = response.result.get("script");
-    let passport = response.result.get("passport");
-    let decision = response.result.get("decision");
     let name = script
         .and_then(|value| str_value(value.get("name")))
         .unwrap_or("Strategy");
-    let readiness = passport
-        .and_then(|value| str_value(value.get("readiness_label")))
-        .or_else(|| passport.and_then(|value| str_value(value.get("readiness_state"))))
-        .unwrap_or("unknown");
-    let decision_label = decision
-        .and_then(|value| str_value(value.get("label")))
-        .or_else(|| decision.and_then(|value| str_value(value.get("state"))))
-        .unwrap_or("unknown");
     let symbol = symbol.unwrap_or("-");
     let timeframe = timeframe.unwrap_or("-");
     let mut lines = vec![
-        html_bold("Strategy chart"),
         html_bold(name),
-        html_line("Market", &format!("{symbol} / {timeframe}")),
-        html_line("Passport", readiness),
-        html_line("Decision", decision_label),
+        html_code(&format!("{symbol} / {timeframe}")),
     ];
-    if let Some(visuals_label) = visuals_label {
-        lines.push(html_line("Visuals", visuals_label));
-    }
-    if bars_count > 0 {
-        lines.push(html_line("Bars", &bars_count.to_string()));
+    if let Some(range_label) = range_label {
+        lines.push(html_line("Range", range_label));
     }
     if let Some(error) = render_error {
         lines.push(format!(
@@ -717,7 +700,11 @@ pub(super) fn render_strategy_chart_result(
     lines.join("\n")
 }
 
-pub(super) fn render_strategy_params_result(response: &OpsExecuteResponse) -> String {
+pub(super) fn render_strategy_params_result(
+    response: &OpsExecuteResponse,
+    symbol: Option<&str>,
+    timeframe: Option<&str>,
+) -> String {
     let name = strategy_name(&response.result);
     let params = response
         .result
@@ -732,9 +719,12 @@ pub(super) fn render_strategy_params_result(response: &OpsExecuteResponse) -> St
         .map(Vec::as_slice)
         .unwrap_or(&[]);
 
-    let mut lines = vec![format!("Strategy params\n\n{name}")];
+    let mut lines = vec![html_bold(&format!("{name} params"))];
+    if let (Some(symbol), Some(timeframe)) = (symbol, timeframe) {
+        lines.push(html_code(&format!("{symbol} / {timeframe}")));
+    }
     if !best_inputs.is_empty() {
-        lines.push("\nBest opportunity inputs".to_string());
+        lines.push(format!("\n{}", html_bold("Current inputs")));
         for input in best_inputs.iter().take(8) {
             let id = str_value(input.get("id")).unwrap_or("-");
             let value = str_value(input.get("value")).unwrap_or("-");
@@ -742,9 +732,9 @@ pub(super) fn render_strategy_params_result(response: &OpsExecuteResponse) -> St
         }
     }
     if params.is_empty() {
-        lines.push("\nNo parameter grid is stored for this strategy yet.".to_string());
+        lines.push("\nNo editable parameter grid is stored for this strategy yet.".to_string());
     } else {
-        lines.push("\nParameter grid".to_string());
+        lines.push(format!("\n{}", html_bold("Editable grid")));
         for param in params.iter().take(10) {
             let id = str_value(param.get("id")).unwrap_or("-");
             let label = str_value(param.get("label")).unwrap_or(id);

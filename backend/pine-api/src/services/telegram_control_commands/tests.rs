@@ -122,7 +122,9 @@ fn parses_deterministic_read_only_commands() {
     assert_eq!(
         parse_telegram_command("/params 12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::StrategyParams {
-            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            symbol: None,
+            timeframe: None
         })
     );
     assert_eq!(
@@ -243,7 +245,9 @@ fn parses_confirm_commands_and_callbacks() {
     assert_eq!(
         parse_telegram_callback("tgctl:params:12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::StrategyParams {
-            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            symbol: None,
+            timeframe: None
         })
     );
     assert_eq!(
@@ -389,11 +393,17 @@ fn context_fills_missing_followup_entity_ids() {
     );
     assert_eq!(
         command_with_context(
-            TelegramParsedCommand::StrategyParams { script_id: None },
+            TelegramParsedCommand::StrategyParams {
+                script_id: None,
+                symbol: None,
+                timeframe: None
+            },
             Some(&context)
         ),
         TelegramParsedCommand::StrategyParams {
-            script_id: Some(strategy_id.to_string())
+            script_id: Some(strategy_id.to_string()),
+            symbol: None,
+            timeframe: None
         }
     );
     assert_eq!(
@@ -613,6 +623,9 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(labels.contains(&"5m"));
     assert!(!labels.contains(&"Refresh"));
     assert!(!labels.contains(&"Market"));
+    assert!(!labels.contains(&"Optimizer"));
+    assert!(!labels.contains(&"Explain"));
+    assert!(callbacks.contains(&"tgctl:params:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m"));
     assert!(callbacks
         .iter()
         .all(|data| (1..=64).contains(&data.as_bytes().len())));
@@ -684,7 +697,7 @@ fn renders_strategy_cockpit_views_for_telegram() {
         min_notional: Some(5.0),
     };
 
-    let params = renderers::render_strategy_params_result(&response);
+    let params = renderers::render_strategy_params_result(&response, Some("SOLUSDT"), Some("15m"));
     let optimizer = renderers::render_strategy_optimizer_result(&response);
     let market = renderers::render_strategy_market_result(
         &response,
@@ -694,7 +707,8 @@ fn renders_strategy_cockpit_views_for_telegram() {
     );
     let explain = renderers::render_strategy_explain_result(&response);
 
-    assert!(params.contains("Strategy params"));
+    assert!(params.contains("HF Pulse params"));
+    assert!(params.contains("SOLUSDT / 15m"));
     assert!(params.contains("Length"));
     assert!(optimizer.contains("Optimizer"));
     assert!(optimizer.contains("48/48 configs"));
@@ -1085,17 +1099,15 @@ fn renders_strategy_chart_caption_for_telegram() {
         &response,
         Some("SOLUSDT"),
         Some("15m"),
-        180,
+        Some("2026-05-01 00:00 - 2026-05-08 00:00 UTC"),
         None,
-        Some("strategy plots and trades"),
     );
 
-    assert!(rendered.contains("Strategy chart"));
     assert!(rendered.contains("Mean Reversion"));
-    assert!(rendered.contains("Market"));
     assert!(rendered.contains("SOLUSDT / 15m"));
-    assert!(rendered.contains("Bars"));
-    assert!(rendered.contains("180"));
-    assert!(rendered.contains("Visuals"));
-    assert!(rendered.contains("strategy plots and trades"));
+    assert!(rendered.contains("Range"));
+    assert!(rendered.contains("2026-05-01 00:00 - 2026-05-08 00:00 UTC"));
+    assert!(!rendered.contains("Strategy chart"));
+    assert!(!rendered.contains("Passport"));
+    assert!(!rendered.contains("Decision"));
 }

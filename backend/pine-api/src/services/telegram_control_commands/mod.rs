@@ -259,13 +259,19 @@ pub(crate) async fn execute_telegram_command_from_origin(
             )
             .await
         }
-        TelegramParsedCommand::StrategyParams { script_id } => {
+        TelegramParsedCommand::StrategyParams {
+            script_id,
+            symbol,
+            timeframe,
+        } => {
             execute_strategy_params_command(
                 state,
                 user_id,
                 update_id,
                 message.message_id,
                 script_id,
+                symbol,
+                timeframe,
             )
             .await
         }
@@ -1004,7 +1010,10 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
                 script_id: None,
                 ..
             }
-            | TelegramParsedCommand::StrategyParams { script_id: None }
+            | TelegramParsedCommand::StrategyParams {
+                script_id: None,
+                ..
+            }
             | TelegramParsedCommand::StrategyOptimizer { script_id: None }
             | TelegramParsedCommand::StrategyMarket {
                 script_id: None,
@@ -1077,11 +1086,15 @@ fn command_with_context(
             symbol,
             timeframe,
         },
-        TelegramParsedCommand::StrategyParams { script_id: None } => {
-            TelegramParsedCommand::StrategyParams {
-                script_id: context.last_strategy_id.map(|id| id.to_string()),
-            }
-        }
+        TelegramParsedCommand::StrategyParams {
+            script_id: None,
+            symbol,
+            timeframe,
+        } => TelegramParsedCommand::StrategyParams {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol,
+            timeframe,
+        },
         TelegramParsedCommand::StrategyOptimizer { script_id: None } => {
             TelegramParsedCommand::StrategyOptimizer {
                 script_id: context.last_strategy_id.map(|id| id.to_string()),
@@ -1142,6 +1155,8 @@ fn refresh_command_from_context(context: &TelegramControlContextRecord) -> Teleg
         },
         Some("params") => TelegramParsedCommand::StrategyParams {
             script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol: None,
+            timeframe: None,
         },
         Some("optimizer") => TelegramParsedCommand::StrategyOptimizer {
             script_id: context.last_strategy_id.map(|id| id.to_string()),

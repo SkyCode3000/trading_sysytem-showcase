@@ -13,6 +13,7 @@ use super::renderers::{
     render_strategy_explain_result, render_strategy_market_result,
     render_strategy_optimizer_result, render_strategy_params_result,
 };
+use super::strategy_chart::execute_strategy_chart_command;
 use super::types::TelegramControlCommandPreview;
 
 pub(super) async fn execute_strategy_params_command(
@@ -21,18 +22,34 @@ pub(super) async fn execute_strategy_params_command(
     update_id: i64,
     message_id: i64,
     script_id: Option<String>,
+    symbol: Option<String>,
+    timeframe: Option<String>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let Some(script_id) = valid_script_id(script_id) else {
         return Ok(missing_strategy_command("params"));
     };
-    let ops =
-        load_strategy_status(state, user_id, update_id, message_id, "params", script_id).await?;
-    strategy_view_preview(
-        "params",
-        &ops,
-        json!({ "script_id": script_id_from_ops(&ops) }),
-        render_strategy_params_result(&ops),
+    let mut preview = execute_strategy_chart_command(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        Some(script_id),
+        symbol,
+        timeframe,
     )
+    .await?;
+    let Some(ops) = preview.ops.clone() else {
+        return Ok(preview);
+    };
+    preview.command = "params".to_string();
+    preview.capability_id = Some("strategy.status".to_string());
+    preview.reply_text = render_strategy_params_result(
+        &ops,
+        preview.params.get("symbol").and_then(Value::as_str),
+        preview.params.get("timeframe").and_then(Value::as_str),
+    );
+    preview.buttons = response_buttons("params", &preview.params, &ops);
+    Ok(preview)
 }
 
 pub(super) async fn execute_strategy_optimizer_command(

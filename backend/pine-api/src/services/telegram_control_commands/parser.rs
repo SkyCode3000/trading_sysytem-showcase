@@ -137,6 +137,8 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "strategy" if is_strategy_params_args(&args) => {
             Some(TelegramParsedCommand::StrategyParams {
                 script_id: args.get(1).map(|value| value.to_string()),
+                symbol: args.get(2).map(|value| value.to_string()),
+                timeframe: args.get(3).map(|value| value.to_string()),
             })
         }
         "strategy" if is_strategy_optimizer_args(&args) => {
@@ -166,6 +168,8 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         }),
         "params" | "strategy_params" => Some(TelegramParsedCommand::StrategyParams {
             script_id: args.first().map(|value| value.to_string()),
+            symbol: args.get(1).map(|value| value.to_string()),
+            timeframe: args.get(2).map(|value| value.to_string()),
         }),
         "optimizer" | "strategy_optimizer" => Some(TelegramParsedCommand::StrategyOptimizer {
             script_id: args.first().map(|value| value.to_string()),
@@ -250,6 +254,8 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         }),
         "params" => Some(TelegramParsedCommand::StrategyParams {
             script_id: parts.next().map(ToOwned::to_owned),
+            symbol: parts.next().map(ToOwned::to_owned),
+            timeframe: parts.next().map(ToOwned::to_owned),
         }),
         "optimizer" => Some(TelegramParsedCommand::StrategyOptimizer {
             script_id: parts.next().map(ToOwned::to_owned),
