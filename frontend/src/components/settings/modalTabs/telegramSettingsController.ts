@@ -1,5 +1,9 @@
-import { useEffect, useState } from 'react'
-import type { TelegramSettingsResponse } from '../../../lib/api'
+import { useCallback, useEffect, useState } from 'react'
+import type {
+  TelegramBotLinkResponse,
+  TelegramControlAiPreviewResponse,
+  TelegramSettingsResponse,
+} from '../../../lib/api'
 import { api } from '../../../lib/api'
 import { useNotificationsStore } from '../../../store/notificationsStore'
 
@@ -15,7 +19,24 @@ export function useTelegramSettingsController() {
   const [botTestMessage, setBotTestMessage] = useState<string | null>(null)
   const [botLinkUrl, setBotLinkUrl] = useState<string | null>(null)
   const [botLinkCode, setBotLinkCode] = useState<string | null>(null)
+  const [botLinkSessionId, setBotLinkSessionId] = useState<string | null>(null)
+  const [botLinkExpiresAt, setBotLinkExpiresAt] = useState<number | null>(null)
+  const [linkedChatId, setLinkedChatId] = useState<string | null>(null)
+  const [linkedBotLabel, setLinkedBotLabel] = useState<string | null>(null)
+  const [aiPreviewText, setAiPreviewText] = useState('What can I do from Telegram?')
+  const [previewingAi, setPreviewingAi] = useState(false)
+  const [aiPreview, setAiPreview] = useState<TelegramControlAiPreviewResponse | null>(null)
+  const [aiPreviewError, setAiPreviewError] = useState<string | null>(null)
   const [settings, setSettings] = useState<TelegramSettingsResponse | null>(null)
+
+  const applyBotLink = useCallback((link: TelegramBotLinkResponse) => {
+    setBotLinkUrl(link.start_url ?? null)
+    setBotLinkCode(link.code)
+    setBotLinkSessionId(link.session_id ?? null)
+    setBotLinkExpiresAt(link.code_expires_at ?? null)
+    setLinkedChatId(link.chat_id ?? null)
+    setLinkedBotLabel(formatBotLabel(link.bot))
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -29,10 +50,7 @@ export function useTelegramSettingsController() {
           api
             .getTelegramBotLink()
             .then((link) => {
-              if (!cancelled) {
-                setBotLinkUrl(link.start_url ?? null)
-                setBotLinkCode(link.code)
-              }
+              if (!cancelled) applyBotLink(link)
             })
             .catch(() => undefined)
         }
@@ -43,7 +61,7 @@ export function useTelegramSettingsController() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [applyBotLink])
 
   const handleSave = async () => {
     setSaving(true)
@@ -97,8 +115,7 @@ export function useTelegramSettingsController() {
     setBotTestMessage(null)
     try {
       const link = await api.getTelegramBotLink()
-      setBotLinkUrl(link.start_url ?? null)
-      setBotLinkCode(link.code)
+      applyBotLink(link)
       setBotTestMessage(link.message)
     } catch {
       setError('Failed to prepare Telegram bot link')
@@ -116,8 +133,7 @@ export function useTelegramSettingsController() {
       const link = await api.completeTelegramBotLink(
         trimmed && !isRedactedToken(trimmed) ? { bot_token: trimmed } : {},
       )
-      setBotLinkUrl(link.start_url ?? null)
-      setBotLinkCode(link.code)
+      applyBotLink(link)
       setBotTestMessage(`Linked Telegram chat ${link.chat_id}.`)
       await refreshNotificationSettings()
     } catch (error) {
@@ -127,9 +143,40 @@ export function useTelegramSettingsController() {
     }
   }
 
+  const handlePreviewTelegramAi = async () => {
+    const text = aiPreviewText.trim()
+    if (!text) return
+
+    setPreviewingAi(true)
+    setAiPreview(null)
+    setAiPreviewError(null)
+    try {
+      const response = await api.previewTelegramControlAi({
+        text,
+        mode: 'route',
+        context_scope: 'user_private',
+        source_refs: [{ kind: 'ui', id: 'telegram-settings', label: 'Telegram settings' }],
+        safe_context: {
+          surface: 'settings.telegram',
+          delivery_ready: settings?.delivery_available ?? false,
+          personal_bot_configured: settings?.personal_bot_configured ?? false,
+          default_bot_available: settings?.default_bot_available ?? false,
+          linked_chat_id: linkedChatId,
+          link_session_id: botLinkSessionId,
+        },
+      })
+      setAiPreview(response)
+    } catch (error) {
+      setAiPreviewError(error instanceof Error ? error.message : 'Failed to preview Telegram AI')
+    } finally {
+      setPreviewingAi(false)
+    }
+  }
+
   const canTestBot = Boolean(
     token.trim() || settings?.personal_bot_configured || settings?.default_bot_available,
   )
+  const canPreviewAi = aiPreviewText.trim().length > 0
 
   return {
     token,
@@ -144,17 +191,33 @@ export function useTelegramSettingsController() {
     botTestMessage,
     botLinkUrl,
     botLinkCode,
+    botLinkSessionId,
+    botLinkExpiresAt,
+    linkedChatId,
+    linkedBotLabel,
+    aiPreviewText,
+    setAiPreviewText,
+    previewingAi,
+    aiPreview,
+    aiPreviewError,
     personalReady: settings?.personal_bot_configured ?? false,
     fallbackReady: settings?.default_bot_available ?? false,
     deliveryReady: settings?.delivery_available ?? false,
     canTestBot,
+    canPreviewAi,
     handleSave,
     handleTestBot,
     handlePrepareBotLink,
     handleCompleteBotLink,
+    handlePreviewTelegramAi,
   }
 }
 
 function isRedactedToken(value: string) {
   return value.startsWith('***')
+}
+
+function formatBotLabel(bot: TelegramBotLinkResponse['bot']) {
+  if (!bot) return null
+  return bot.username ? `@${bot.username}` : bot.first_name
 }

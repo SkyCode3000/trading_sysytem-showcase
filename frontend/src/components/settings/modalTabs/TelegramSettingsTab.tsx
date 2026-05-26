@@ -9,6 +9,7 @@ import {
   SettingsHero,
   StatusPill,
 } from '../SettingsModalLayout'
+import TelegramControlPanel from './TelegramControlPanel'
 import TelegramTemplateStudio from './TelegramTemplateStudio'
 import { useTelegramSettingsController } from './telegramSettingsController'
 
@@ -27,14 +28,25 @@ export function TelegramSettingsTab({ showTemplates = true }: { showTemplates?: 
     botTestMessage,
     botLinkUrl,
     botLinkCode,
+    botLinkSessionId,
+    botLinkExpiresAt,
+    linkedChatId,
+    linkedBotLabel,
+    aiPreviewText,
+    setAiPreviewText,
+    previewingAi,
+    aiPreview,
+    aiPreviewError,
     personalReady,
     fallbackReady,
     deliveryReady,
     canTestBot,
+    canPreviewAi,
     handleSave,
     handleTestBot,
     handlePrepareBotLink,
     handleCompleteBotLink,
+    handlePreviewTelegramAi,
   } = useTelegramSettingsController()
 
   return (
@@ -186,6 +198,29 @@ export function TelegramSettingsTab({ showTemplates = true }: { showTemplates?: 
           </Button>
         </SettingsActionBar>
       </SettingsCard>
+
+      <TelegramControlPanel
+        deliveryReady={deliveryReady}
+        personalReady={personalReady}
+        fallbackReady={fallbackReady}
+        canTestBot={canTestBot}
+        linkingBot={linkingBot}
+        botLinkUrl={botLinkUrl}
+        botLinkCode={botLinkCode}
+        botLinkSessionId={botLinkSessionId}
+        botLinkExpiresAt={botLinkExpiresAt}
+        linkedChatId={linkedChatId}
+        linkedBotLabel={linkedBotLabel}
+        aiPreviewText={aiPreviewText}
+        setAiPreviewText={setAiPreviewText}
+        previewingAi={previewingAi}
+        aiPreview={aiPreview}
+        aiPreviewError={aiPreviewError}
+        canPreviewAi={canPreviewAi}
+        handlePrepareBotLink={handlePrepareBotLink}
+        handleCompleteBotLink={handleCompleteBotLink}
+        handlePreviewTelegramAi={handlePreviewTelegramAi}
+      />
 
       {showTemplates ? <TelegramTemplateStudio /> : null}
     </div>

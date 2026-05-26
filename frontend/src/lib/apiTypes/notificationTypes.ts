@@ -112,6 +112,8 @@ export interface TelegramSetupResponse {
 export interface TelegramBotLinkResponse {
   code: string
   start_url?: string | null
+  session_id?: string | null
+  code_expires_at?: number | null
   linked: boolean
   chat_id?: string | null
   bot?: TelegramSetupBot | null
@@ -122,6 +124,39 @@ export interface TelegramBotLinkResponse {
     username?: string | null
   } | null
   message: string
+}
+
+export interface TelegramControlAiSourceRef {
+  kind: string
+  id: string
+  label?: string | null
+}
+
+export interface TelegramControlAiPreviewRequest {
+  text: string
+  mode?: 'answer' | 'summarize' | 'explain' | 'route' | 'draft' | 'clarify' | 'refuse' | string
+  context_scope?: 'public_safe' | 'user_private' | 'owner_private' | string
+  conversation_id?: string | null
+  request_id?: string | null
+  source_refs?: TelegramControlAiSourceRef[]
+  safe_context?: Record<string, unknown> | null
+}
+
+export interface TelegramControlAiIntentResult {
+  mode: string
+  confidence: number
+  answer?: string | null
+  proposed_capability_id?: string | null
+  proposed_payload?: Record<string, unknown> | null
+  requires_confirmation: boolean
+  safety_flags: string[]
+  source_refs: TelegramControlAiSourceRef[]
+  redacted_preview: string
+}
+
+export interface TelegramControlAiPreviewResponse {
+  source: string
+  intent: TelegramControlAiIntentResult
 }
 
 export interface TelegramMessageTemplateButton {

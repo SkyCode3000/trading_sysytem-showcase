@@ -13,6 +13,8 @@ import type {
   TelegramMessageTemplatesResponse,
   TelegramMessageTemplateUpdateRequest,
   TelegramMessageTemplateUpsertRequest,
+  TelegramControlAiPreviewRequest,
+  TelegramControlAiPreviewResponse,
   TelegramSettingsResponse,
   TelegramBotLinkResponse,
   TelegramSetupCheckRequest,
@@ -83,6 +85,16 @@ export const notificationApi = {
     bot_token?: string | null
   } = {}): Promise<TelegramBotLinkResponse> {
     const res = await client.post<TelegramBotLinkResponse>('/v1/telegram/bot-link', payload)
+    return res.data
+  },
+
+  async previewTelegramControlAi(
+    payload: TelegramControlAiPreviewRequest,
+  ): Promise<TelegramControlAiPreviewResponse> {
+    const res = await client.post<TelegramControlAiPreviewResponse>(
+      '/v1/telegram/control/ai/preview',
+      payload,
+    )
     return res.data
   },
 
