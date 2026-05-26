@@ -97,6 +97,7 @@ pub struct AiIntentResult {
     pub proposed_capability_id: Option<String>,
     #[serde(default)]
     pub proposed_payload: Option<Value>,
+    #[serde(default)]
     pub requires_confirmation: bool,
     #[serde(default)]
     pub safety_flags: Vec<String>,

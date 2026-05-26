@@ -602,4 +602,16 @@ mod tests {
         assert_eq!(result.proposed_capability_id.as_deref(), Some("bot.list"));
         validate_intent_result(AiSurface::Telegram, &result).unwrap();
     }
+
+    #[test]
+    fn parses_provider_answer_without_confirmation_field() {
+        let result = parse_intent_result(
+            r#"{"mode":"answer","confidence":0.8,"answer":"Hello","proposed_capability_id":null,"proposed_payload":null,"safety_flags":[],"source_refs":[],"redacted_preview":"Hello"}"#,
+        )
+        .unwrap();
+
+        assert_eq!(result.mode, AiIntentMode::Answer);
+        assert!(!result.requires_confirmation);
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+    }
 }

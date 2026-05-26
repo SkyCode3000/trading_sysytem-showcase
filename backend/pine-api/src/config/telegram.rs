@@ -5,6 +5,10 @@ pub struct TelegramConfig {
     pub bot_token: Option<String>,
     pub api_base_url: String,
     pub control_webhook_secret: Option<String>,
+    pub control_polling_enabled: bool,
+    pub control_polling_interval_ms: u64,
+    pub control_polling_timeout_seconds: u64,
+    pub control_polling_limit: u64,
 }
 
 impl Default for TelegramConfig {
@@ -13,6 +17,10 @@ impl Default for TelegramConfig {
             bot_token: None,
             api_base_url: "https://api.telegram.org".to_string(),
             control_webhook_secret: None,
+            control_polling_enabled: false,
+            control_polling_interval_ms: 1000,
+            control_polling_timeout_seconds: 2,
+            control_polling_limit: 50,
         }
     }
 }
@@ -41,8 +49,35 @@ impl TelegramConfig {
                 config.control_webhook_secret = Some(value);
             }
         }
+        if let Some(value) = get("PINE_TELEGRAM_CONTROL_POLLING_ENABLED")
+            .or_else(|| get("TELEGRAM_CONTROL_POLLING_ENABLED"))
+        {
+            config.control_polling_enabled = bool_env(&value);
+        }
+        if let Some(value) = get("PINE_TELEGRAM_CONTROL_POLLING_INTERVAL_MS") {
+            if let Ok(parsed) = value.parse::<u64>() {
+                config.control_polling_interval_ms = parsed.clamp(250, 60_000);
+            }
+        }
+        if let Some(value) = get("PINE_TELEGRAM_CONTROL_POLLING_TIMEOUT_SECONDS") {
+            if let Ok(parsed) = value.parse::<u64>() {
+                config.control_polling_timeout_seconds = parsed.min(30);
+            }
+        }
+        if let Some(value) = get("PINE_TELEGRAM_CONTROL_POLLING_LIMIT") {
+            if let Ok(parsed) = value.parse::<u64>() {
+                config.control_polling_limit = parsed.clamp(1, 100);
+            }
+        }
         config
     }
+}
+
+fn bool_env(value: &str) -> bool {
+    matches!(
+        value.trim().to_ascii_lowercase().as_str(),
+        "1" | "true" | "yes" | "on"
+    )
 }
 
 #[cfg(test)]

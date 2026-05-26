@@ -6,6 +6,7 @@ mod delivery;
 mod helpers;
 mod inbound;
 mod monitor;
+mod polling;
 mod queue;
 pub(crate) mod settings;
 mod types;
@@ -21,6 +22,7 @@ pub use monitor::{
     get_inbound_event, list_inbound_events, TelegramControlInboundEventResponse,
     TelegramControlInboundEventsQuery, TelegramControlInboundEventsResponse,
 };
+pub use polling::start_telegram_control_polling;
 pub use queue::TelegramControlWebhookQueue;
 pub use settings::{
     get_control_settings, update_control_settings, TelegramControlSettings,

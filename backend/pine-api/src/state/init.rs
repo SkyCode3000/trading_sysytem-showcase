@@ -145,6 +145,9 @@ impl AppState {
             state
                 .telegram_control_webhook_queue()
                 .start(state.clone(), telegram_control_rx);
+            if config.telegram.control_polling_enabled {
+                crate::services::telegram_control::start_telegram_control_polling(state.clone());
+            }
         } else {
             drop(telegram_control_rx);
         }
