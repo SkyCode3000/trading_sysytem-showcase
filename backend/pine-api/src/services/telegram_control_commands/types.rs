@@ -81,6 +81,9 @@ pub(crate) enum TelegramParsedCommand {
     Confirm {
         token: String,
     },
+    CancelConfirmation {
+        token: String,
+    },
     Unsupported {
         command: String,
     },

@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -450,14 +451,23 @@ pub(super) fn render_confirmation_required(
 ) -> String {
     let token = str_value(response.result.get("confirmation_token")).unwrap_or("-");
     let risk = str_value(response.result.get("risk_level")).unwrap_or("unknown");
+    let expires = confirmation_expiry_label(response)
+        .map(|value| format!("\nExpires: {value}"))
+        .unwrap_or_default();
     let script_id = str_value(params.get("script_id")).unwrap_or("-");
     let bot_id = str_value(params.get("bot_id"));
     let target = bot_id
         .map(|bot_id| format!("script={script_id}, bot={bot_id}"))
         .unwrap_or_else(|| format!("script={script_id}"));
     format!(
-        "Confirmation required for {command} ({risk}).\nTarget: {target}\nNothing was changed yet.\nTo execute, send:\n/confirm {token}"
+        "Confirmation required for {command} ({risk}).\nTarget: {target}{expires}\nNothing was changed yet.\nTo execute, tap Confirm or send:\n/confirm {token}\nTo cancel, tap Cancel or send:\n/cancel {token}"
     )
+}
+
+fn confirmation_expiry_label(response: &OpsExecuteResponse) -> Option<String> {
+    let expires_at = response.result.get("expires_at")?.as_i64()?;
+    let date = DateTime::<Utc>::from_timestamp_millis(expires_at)?;
+    Some(date.format("%Y-%m-%d %H:%M UTC").to_string())
 }
 
 pub(super) fn render_generic_result(response: &OpsExecuteResponse, command: &str) -> String {

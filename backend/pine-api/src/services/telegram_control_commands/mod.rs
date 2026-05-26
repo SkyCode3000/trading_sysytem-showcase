@@ -222,6 +222,12 @@ pub(crate) async fn execute_telegram_command_from_origin(
             }
             execute_confirmation_token(state, user_id, &message.chat.kind, &token).await
         }
+        TelegramParsedCommand::CancelConfirmation { token } => {
+            if !origin.allows_confirmation_execution() {
+                return Ok(render_confirmation_origin_blocked(origin));
+            }
+            execute_cancel_confirmation_token(state, user_id, &token).await
+        }
         TelegramParsedCommand::Unsupported { command } => Ok(render_static_command(
             &command,
             "unsupported",
@@ -568,6 +574,50 @@ async fn execute_confirmation_token(
     })
 }
 
+async fn execute_cancel_confirmation_token(
+    state: &AppState,
+    user_id: Uuid,
+    token: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let token = token.trim();
+    if token.is_empty() {
+        return Ok(render_static_command(
+            "cancel",
+            "missing_params",
+            None,
+            json!({}),
+            "Confirmation token is required. Use: /cancel <token>".to_string(),
+        ));
+    }
+
+    let repo = OpsConfirmationRepository::new(state.db().pool().clone());
+    let Some(record) = repo
+        .cancel_pending_by_token(user_id, "telegram", token)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Ok(render_static_command(
+            "cancel",
+            "invalid_confirmation",
+            None,
+            json!({ "token": token }),
+            "Confirmation token is invalid, expired, already used, or already canceled."
+                .to_string(),
+        ));
+    };
+    Ok(render_static_command(
+        "cancel",
+        "confirmation_canceled",
+        Some(&record.capability_id),
+        json!({
+            "request_id": record.request_id,
+            "confirmation_token": record.token,
+            "capability_id": record.capability_id,
+        }),
+        "Confirmation canceled. Nothing was changed.".to_string(),
+    ))
+}
+
 async fn load_control_settings(
     state: &AppState,
     user_id: Uuid,
@@ -625,7 +675,8 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::Strategies { .. } => Some("strategy.list"),
         TelegramParsedCommand::StrategyStatus { .. } => Some("strategy.status"),
         TelegramParsedCommand::ProposedWrite { capability_id, .. } => Some(*capability_id),
-        TelegramParsedCommand::Confirm { .. } => None,
+        TelegramParsedCommand::Confirm { .. }
+        | TelegramParsedCommand::CancelConfirmation { .. } => None,
         TelegramParsedCommand::Start
         | TelegramParsedCommand::ClearContext
         | TelegramParsedCommand::RefreshContext

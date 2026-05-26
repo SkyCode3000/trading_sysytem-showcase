@@ -229,6 +229,47 @@ impl OpsConfirmationRepository {
 
         row.map(row_to_ops_confirmation).transpose()
     }
+
+    pub async fn cancel_pending_by_token(
+        &self,
+        user_id: Uuid,
+        surface: &str,
+        token: &str,
+    ) -> Result<Option<OpsConfirmationRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            UPDATE ops_confirmations
+            SET
+                status = 'canceled',
+                updated_at = now()
+            WHERE user_id = $1
+              AND surface = $2
+              AND token = $3
+              AND status = 'pending'
+              AND expires_at > now()
+            RETURNING
+                id,
+                user_id,
+                capability_id,
+                surface,
+                request_id,
+                token,
+                params_preview,
+                status,
+                expires_at,
+                consumed_at,
+                created_at,
+                updated_at
+            "#,
+        )
+        .bind(user_id)
+        .bind(surface)
+        .bind(token)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        row.map(row_to_ops_confirmation).transpose()
+    }
 }
 
 fn row_to_ops_confirmation(

@@ -10,6 +10,7 @@ pub(super) fn confirmation_buttons(response: &OpsExecuteResponse) -> Vec<Deliver
         .map(|token| {
             vec![
                 callback_button("Confirm", format!("ops_confirm:{token}")),
+                callback_button("Cancel", format!("ops_cancel:{token}")),
                 callback_button("Menu", "tgctl:menu"),
             ]
         })

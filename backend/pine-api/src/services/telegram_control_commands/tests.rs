@@ -133,8 +133,20 @@ fn parses_confirm_commands_and_callbacks() {
         })
     );
     assert_eq!(
+        parse_telegram_command("/cancel token-1"),
+        Some(TelegramParsedCommand::CancelConfirmation {
+            token: "token-1".to_string()
+        })
+    );
+    assert_eq!(
         parse_telegram_callback("ops_confirm:token-2"),
         Some(TelegramParsedCommand::Confirm {
+            token: "token-2".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("ops_cancel:token-2"),
+        Some(TelegramParsedCommand::CancelConfirmation {
             token: "token-2".to_string()
         })
     );
@@ -172,6 +184,7 @@ fn renders_write_confirmation_with_confirm_command() {
         status: "confirmation_required".to_string(),
         result: json!({
             "confirmation_token": "token-1",
+            "expires_at": chrono::Utc::now().timestamp_millis(),
             "risk_level": "high",
             "request_id": "telegram-command-1-2-bot_stop"
         }),
@@ -185,11 +198,18 @@ fn renders_write_confirmation_with_confirm_command() {
 
     assert!(rendered.contains("Confirmation required for bot_stop (high)."));
     assert!(rendered.contains("/confirm token-1"));
+    assert!(rendered.contains("/cancel token-1"));
     assert_eq!(
         confirmation_buttons(&response)
             .first()
             .and_then(|button| button.callback_data.as_deref()),
         Some("ops_confirm:token-1")
+    );
+    assert_eq!(
+        confirmation_buttons(&response)
+            .get(1)
+            .and_then(|button| button.callback_data.as_deref()),
+        Some("ops_cancel:token-1")
     );
 }
 

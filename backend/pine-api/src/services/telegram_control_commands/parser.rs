@@ -63,6 +63,9 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "confirm" => Some(TelegramParsedCommand::Confirm {
             token: args.first().copied().unwrap_or_default().to_string(),
         }),
+        "cancel" | "cancel_confirm" => Some(TelegramParsedCommand::CancelConfirmation {
+            token: args.first().copied().unwrap_or_default().to_string(),
+        }),
         "bots" => Some(TelegramParsedCommand::Bots {
             limit: parse_limit(args.first().copied(), 10, 50),
         }),
@@ -138,6 +141,19 @@ pub(crate) fn parse_telegram_callback(data: &str) -> Option<TelegramParsedComman
             None
         } else {
             Some(TelegramParsedCommand::Confirm {
+                token: token.to_string(),
+            })
+        };
+    }
+    if let Some(token) = trimmed
+        .strip_prefix("ops_cancel:")
+        .or_else(|| trimmed.strip_prefix("telegram_control:cancel:"))
+        .map(str::trim)
+    {
+        return if token.is_empty() {
+            None
+        } else {
+            Some(TelegramParsedCommand::CancelConfirmation {
                 token: token.to_string(),
             })
         };
