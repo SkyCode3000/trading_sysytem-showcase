@@ -30,7 +30,7 @@ impl Default for SpeechTranscriptionConfig {
             provider: SpeechTranscriptionProvider::LocalFasterWhisper,
             max_duration_seconds: 60,
             max_bytes: 10 * 1024 * 1024,
-            timeout_seconds: 90,
+            timeout_seconds: 180,
             max_concurrent: 2,
             temp_dir: PathBuf::from(".tmp/speech_transcription"),
             sidecar_url: "http://127.0.0.1:5555".to_string(),
@@ -109,8 +109,8 @@ impl SpeechTranscriptionConfig {
             }
         }
         if let Some(value) = first_env(&get, &["SPEECH_TRANSCRIPTION_MODEL", "WHISPER_MODEL"]) {
-            if !value.trim().is_empty() {
-                config.model = value;
+            if let Some(model) = normalize_model_name(&value) {
+                config.model = model;
             }
         }
         if let Some(value) = first_env(
@@ -181,6 +181,23 @@ fn parse_usize(value: &str, fallback: usize) -> usize {
         .unwrap_or(fallback)
 }
 
+fn normalize_model_name(value: &str) -> Option<String> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+
+    let normalized = match trimmed.to_ascii_lowercase().as_str() {
+        "whisper-large-v3" | "faster-whisper-large-v3" | "large_v3" | "largev3" => "large-v3",
+        "whisper-large-v3-turbo"
+        | "faster-whisper-large-v3-turbo"
+        | "large_v3_turbo"
+        | "largev3turbo" => "large-v3-turbo",
+        _ => trimmed,
+    };
+    Some(normalized.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -244,6 +261,16 @@ mod tests {
         assert_eq!(config.sidecar_url, "http://127.0.0.1:7777");
         assert_eq!(config.model, "base");
         assert_eq!(config.language.as_deref(), Some("ru"));
+    }
+
+    #[test]
+    fn speech_config_normalizes_common_large_v3_aliases() {
+        let config = SpeechTranscriptionConfig::from_env_with(|name| match name {
+            "SPEECH_TRANSCRIPTION_MODEL" => Some("whisper-large-v3".to_string()),
+            _ => None,
+        });
+
+        assert_eq!(config.model, "large-v3");
     }
 
     #[test]
