@@ -66,7 +66,8 @@ pub(super) fn response_buttons(
             })
             .unwrap_or_else(menu_buttons),
         "chart" => strategy_chart_buttons(params, response),
-        "params" | "optimizer" | "market" | "explain" => strategy_cockpit_buttons(params),
+        "params" => strategy_params_buttons(params, response),
+        "optimizer" | "market" | "explain" => strategy_cockpit_buttons(params),
         "scan_status" => id_param(params, "script_id")
             .map(|script_id| {
                 vec![
@@ -266,6 +267,42 @@ fn strategy_cockpit_buttons(params: &Value) -> Vec<DeliveryButton> {
         callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
         callback_button("Menu", "tgctl:menu"),
     ]
+}
+
+fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
+    let Some(script_id) = id_param(params, "script_id") else {
+        return menu_buttons();
+    };
+    let symbol = str_value(params.get("symbol")).unwrap_or("");
+    let timeframe = str_value(params.get("timeframe")).unwrap_or("");
+    let mut buttons = Vec::new();
+    buttons.extend(
+        response
+            .result
+            .pointer("/passport/evidence/parameter_grid")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+            .iter()
+            .take(4)
+            .enumerate()
+            .flat_map(|(index, param)| {
+                let label = str_value(param.get("label"))
+                    .or_else(|| str_value(param.get("id")))
+                    .unwrap_or("Input");
+                let label = truncate_button_label(label, 16);
+                [
+                    callback_button(format!("{label} -"), format!("tgctl:pdec:{index}")),
+                    callback_button(format!("{label} +"), format!("tgctl:pinc:{index}")),
+                ]
+            }),
+    );
+    buttons.extend([
+        callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
+        callback_button("Status", format!("tgctl:status:{script_id}")),
+        callback_button("Menu", "tgctl:menu"),
+    ]);
+    buttons
 }
 
 fn chart_symbols(response: &OpsExecuteResponse) -> Vec<String> {

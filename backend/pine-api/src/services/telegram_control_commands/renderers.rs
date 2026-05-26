@@ -704,6 +704,7 @@ pub(super) fn render_strategy_params_result(
     response: &OpsExecuteResponse,
     symbol: Option<&str>,
     timeframe: Option<&str>,
+    input_overrides: Option<&Value>,
 ) -> String {
     let name = strategy_name(&response.result);
     let params = response
@@ -712,23 +713,20 @@ pub(super) fn render_strategy_params_result(
         .and_then(Value::as_array)
         .map(Vec::as_slice)
         .unwrap_or(&[]);
-    let best_inputs = response
-        .result
-        .pointer("/opportunity_radar/best_opportunity/inputs")
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or(&[]);
+    let current_inputs = current_strategy_inputs(&response.result, input_overrides);
 
     let mut lines = vec![html_bold(&format!("{name} params"))];
     if let (Some(symbol), Some(timeframe)) = (symbol, timeframe) {
         lines.push(html_code(&format!("{symbol} / {timeframe}")));
     }
-    if !best_inputs.is_empty() {
+    if !current_inputs.is_empty() {
         lines.push(format!("\n{}", html_bold("Current inputs")));
-        for input in best_inputs.iter().take(8) {
-            let id = str_value(input.get("id")).unwrap_or("-");
-            let value = str_value(input.get("value")).unwrap_or("-");
-            lines.push(format!("• {id}: {value}"));
+        for (id, value) in current_inputs.iter().take(8) {
+            lines.push(format!(
+                "- {}: {}",
+                html_escape(id),
+                html_code(&telegram_value_label(value))
+            ));
         }
     }
     if params.is_empty() {
@@ -745,10 +743,47 @@ pub(super) fn render_strategy_params_result(
                 .map(|value| format!(" | {value} points"))
                 .unwrap_or_default();
             let range = param_range_label(param);
+            if let Some(current) = current_inputs.get(id).map(telegram_value_label) {
+                lines.push(format!("  Current: {}", html_code(&current)));
+            }
             lines.push(format!("• {label} ({id})\n  {kind}{range}{points}"));
         }
     }
     lines.join("\n")
+}
+
+fn current_strategy_inputs(
+    result: &Value,
+    input_overrides: Option<&Value>,
+) -> serde_json::Map<String, Value> {
+    if let Some(object) = input_overrides.and_then(Value::as_object) {
+        return object.clone();
+    }
+    let mut inputs = serde_json::Map::new();
+    if let Some(best_inputs) = result
+        .pointer("/opportunity_radar/best_opportunity/inputs")
+        .and_then(Value::as_array)
+    {
+        for input in best_inputs {
+            let Some(id) = str_value(input.get("id")) else {
+                continue;
+            };
+            if let Some(value) = input.get("value").filter(|value| !value.is_null()) {
+                inputs.insert(id.to_string(), value.clone());
+            }
+        }
+    }
+    inputs
+}
+
+fn telegram_value_label(value: &Value) -> String {
+    match value {
+        Value::String(value) => value.clone(),
+        Value::Number(value) => value.to_string(),
+        Value::Bool(value) => value.to_string(),
+        Value::Null => "-".to_string(),
+        other => truncate_text(&other.to_string(), 48),
+    }
 }
 
 pub(super) fn render_strategy_optimizer_result(response: &OpsExecuteResponse) -> String {

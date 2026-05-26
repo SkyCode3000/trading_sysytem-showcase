@@ -1,5 +1,5 @@
 use super::helpers::is_uuid;
-use super::types::TelegramParsedCommand;
+use super::types::{ParamAdjustDirection, TelegramParsedCommand};
 
 pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand> {
     let trimmed = text.trim();
@@ -257,6 +257,8 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             symbol: parts.next().map(ToOwned::to_owned),
             timeframe: parts.next().map(ToOwned::to_owned),
         }),
+        "pdec" => parse_param_adjust(parts.next(), ParamAdjustDirection::Decrease),
+        "pinc" => parse_param_adjust(parts.next(), ParamAdjustDirection::Increase),
         "optimizer" => Some(TelegramParsedCommand::StrategyOptimizer {
             script_id: parts.next().map(ToOwned::to_owned),
         }),
@@ -304,6 +306,17 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         }),
         _ => None,
     }
+}
+
+fn parse_param_adjust(
+    index: Option<&str>,
+    direction: ParamAdjustDirection,
+) -> Option<TelegramParsedCommand> {
+    let param_index = index?.trim().parse::<usize>().ok()?;
+    Some(TelegramParsedCommand::StrategyParamAdjust {
+        param_index,
+        direction,
+    })
 }
 
 fn parse_limit(value: Option<&str>, default: i64, max: i64) -> i64 {

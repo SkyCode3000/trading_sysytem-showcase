@@ -251,6 +251,20 @@ fn parses_confirm_commands_and_callbacks() {
         })
     );
     assert_eq!(
+        parse_telegram_callback("tgctl:pinc:2"),
+        Some(TelegramParsedCommand::StrategyParamAdjust {
+            param_index: 2,
+            direction: ParamAdjustDirection::Increase
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:pdec:1"),
+        Some(TelegramParsedCommand::StrategyParamAdjust {
+            param_index: 1,
+            direction: ParamAdjustDirection::Decrease
+        })
+    );
+    assert_eq!(
         parse_telegram_callback("tgctl:optimizer:12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::StrategyOptimizer {
             script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
@@ -697,7 +711,8 @@ fn renders_strategy_cockpit_views_for_telegram() {
         min_notional: Some(5.0),
     };
 
-    let params = renderers::render_strategy_params_result(&response, Some("SOLUSDT"), Some("15m"));
+    let params =
+        renderers::render_strategy_params_result(&response, Some("SOLUSDT"), Some("15m"), None);
     let optimizer = renderers::render_strategy_optimizer_result(&response);
     let market = renderers::render_strategy_market_result(
         &response,
@@ -710,6 +725,21 @@ fn renders_strategy_cockpit_views_for_telegram() {
     assert!(params.contains("HF Pulse params"));
     assert!(params.contains("SOLUSDT / 15m"));
     assert!(params.contains("Length"));
+    let param_buttons = response_buttons(
+        "params",
+        &json!({
+            "script_id": "12345678-aaaa-bbbb-cccc-123456789abc",
+            "symbol": "SOLUSDT",
+            "timeframe": "15m"
+        }),
+        &response,
+    );
+    let param_callbacks = param_buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+    assert!(param_callbacks.contains(&"tgctl:pdec:0"));
+    assert!(param_callbacks.contains(&"tgctl:pinc:0"));
     assert!(optimizer.contains("Optimizer"));
     assert!(optimizer.contains("48/48 configs"));
     assert!(market.contains("Strategy market"));

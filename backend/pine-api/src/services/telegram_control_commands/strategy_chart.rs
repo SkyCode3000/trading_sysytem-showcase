@@ -29,6 +29,7 @@ pub(super) async fn execute_strategy_chart_command(
     script_id: Option<String>,
     symbol: Option<String>,
     timeframe: Option<String>,
+    input_overrides: Option<Value>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let Some(script_id) = script_id.filter(|value| is_uuid(value)) else {
         return Ok(static_chart_command(
@@ -60,6 +61,9 @@ pub(super) async fn execute_strategy_chart_command(
     if let Some(timeframe) = selected.timeframe.as_deref() {
         params["timeframe"] = Value::String(timeframe.to_string());
     }
+    if let Some(input_overrides) = input_overrides.filter(|value| !value.is_null()) {
+        params["input_overrides"] = input_overrides;
+    }
 
     let mut range_label = None;
     let mut render_error = None;
@@ -82,6 +86,7 @@ pub(super) async fn execute_strategy_chart_command(
                     timeframe,
                     &bars,
                     &ops.result,
+                    params.get("input_overrides").cloned(),
                 )
                 .await
                 {
@@ -160,6 +165,7 @@ async fn render_strategy_visual_chart(
     timeframe: &str,
     bars: &[pine_runtime::interpreter::Bar],
     status: &Value,
+    input_overrides: Option<Value>,
 ) -> Result<String, ApiError> {
     let script_uuid = Uuid::parse_str(script_id)
         .map_err(|error| ApiError::invalid_request(format!("Invalid script_id: {error}")))?;
@@ -200,7 +206,7 @@ async fn render_strategy_visual_chart(
         bars: Some(bars.iter().map(BarData::from).collect()),
         bar_index_offset: None,
         engine: Some("cpu".to_string()),
-        inputs: strategy_best_inputs(status),
+        inputs: input_overrides.or_else(|| strategy_best_inputs(status)),
         strategy_settings: None,
         execution_model: None,
         realtime: false,

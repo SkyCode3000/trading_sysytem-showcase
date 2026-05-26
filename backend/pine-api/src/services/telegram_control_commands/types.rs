@@ -99,6 +99,10 @@ pub(crate) enum TelegramParsedCommand {
         symbol: Option<String>,
         timeframe: Option<String>,
     },
+    StrategyParamAdjust {
+        param_index: usize,
+        direction: ParamAdjustDirection,
+    },
     StrategyOptimizer {
         script_id: Option<String>,
     },
@@ -128,4 +132,10 @@ pub(crate) enum TelegramParsedCommand {
     MissingContext {
         command: String,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ParamAdjustDirection {
+    Decrease,
+    Increase,
 }

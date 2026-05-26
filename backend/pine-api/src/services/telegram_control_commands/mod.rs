@@ -43,8 +43,11 @@ use renderers::{
 use strategy_chart::execute_strategy_chart_command;
 use strategy_views::{
     execute_strategy_explain_command, execute_strategy_market_command,
-    execute_strategy_optimizer_command, execute_strategy_params_command,
+    execute_strategy_optimizer_command, execute_strategy_param_adjust_command,
+    execute_strategy_params_command,
 };
+#[cfg(test)]
+pub(crate) use types::ParamAdjustDirection;
 pub use types::TelegramControlCommandPreview;
 pub(crate) use types::{TelegramCommandOrigin, TelegramParsedCommand};
 
@@ -256,6 +259,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 script_id,
                 symbol,
                 timeframe,
+                None,
             )
             .await
         }
@@ -272,6 +276,22 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 script_id,
                 symbol,
                 timeframe,
+                None,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyParamAdjust {
+            param_index,
+            direction,
+        } => {
+            execute_strategy_param_adjust_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                param_index,
+                direction,
             )
             .await
         }
@@ -943,6 +963,7 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::StrategyStatus { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyChart { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParams { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyParamAdjust { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyOptimizer { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyMarket { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyExplain { .. } => Some("strategy.status"),
@@ -1014,6 +1035,7 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
                 script_id: None,
                 ..
             }
+            | TelegramParsedCommand::StrategyParamAdjust { .. }
             | TelegramParsedCommand::StrategyOptimizer { script_id: None }
             | TelegramParsedCommand::StrategyMarket {
                 script_id: None,
@@ -1260,6 +1282,7 @@ async fn persist_command_context(
         "last_strategy_id": ids.last_strategy_id.map(|id| id.to_string()),
         "last_bot_id": ids.last_bot_id.map(|id| id.to_string()),
         "last_ops_job_id": ids.last_ops_job_id.map(|id| id.to_string()),
+        "params": preview.params.clone(),
     });
     let repo = TelegramControlContextRepository::new(state.db().pool().clone());
     repo.upsert(UpsertTelegramControlContextParams {

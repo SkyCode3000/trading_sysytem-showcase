@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use crate::data::{normalize_binance_symbol, SymbolMarketStat};
 use crate::error::ApiError;
+use crate::repositories::telegram_control_context_repo::TelegramControlContextRepository;
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
 use crate::state::AppState;
 
@@ -14,7 +15,7 @@ use super::renderers::{
     render_strategy_optimizer_result, render_strategy_params_result,
 };
 use super::strategy_chart::execute_strategy_chart_command;
-use super::types::TelegramControlCommandPreview;
+use super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
 
 pub(super) async fn execute_strategy_params_command(
     state: &AppState,
@@ -24,6 +25,7 @@ pub(super) async fn execute_strategy_params_command(
     script_id: Option<String>,
     symbol: Option<String>,
     timeframe: Option<String>,
+    input_overrides: Option<Value>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let Some(script_id) = valid_script_id(script_id) else {
         return Ok(missing_strategy_command("params"));
@@ -36,6 +38,7 @@ pub(super) async fn execute_strategy_params_command(
         Some(script_id),
         symbol,
         timeframe,
+        input_overrides,
     )
     .await?;
     let Some(ops) = preview.ops.clone() else {
@@ -47,9 +50,79 @@ pub(super) async fn execute_strategy_params_command(
         &ops,
         preview.params.get("symbol").and_then(Value::as_str),
         preview.params.get("timeframe").and_then(Value::as_str),
+        preview.params.get("input_overrides"),
     );
     preview.buttons = response_buttons("params", &preview.params, &ops);
     Ok(preview)
+}
+
+pub(super) async fn execute_strategy_param_adjust_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+    param_index: usize,
+    direction: ParamAdjustDirection,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let context = TelegramControlContextRepository::new(state.db().pool().clone())
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let Some(context) = context else {
+        return Ok(missing_strategy_command("params"));
+    };
+    let params = context
+        .last_result_summary
+        .get("params")
+        .and_then(Value::as_object);
+    let context_script_id = context.last_strategy_id.map(|id| id.to_string());
+    let script_id = params
+        .and_then(|value| value.get("script_id"))
+        .and_then(|value| str_value(Some(value)))
+        .or(context_script_id.as_deref())
+        .map(ToOwned::to_owned);
+    let symbol = params
+        .and_then(|value| value.get("symbol"))
+        .and_then(|value| str_value(Some(value)))
+        .map(ToOwned::to_owned);
+    let timeframe = params
+        .and_then(|value| value.get("timeframe"))
+        .and_then(|value| str_value(Some(value)))
+        .map(ToOwned::to_owned);
+    let existing_overrides = params
+        .and_then(|value| value.get("input_overrides"))
+        .cloned();
+    let Some(script_id) = valid_script_id(script_id) else {
+        return Ok(missing_strategy_command("params"));
+    };
+
+    let ops = load_strategy_status(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        "params_adjust",
+        script_id.clone(),
+    )
+    .await?;
+    let input_overrides = adjust_input_overrides(
+        &ops.result,
+        existing_overrides.as_ref(),
+        param_index,
+        direction,
+    );
+    execute_strategy_params_command(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        Some(script_id),
+        symbol,
+        timeframe,
+        input_overrides,
+    )
+    .await
 }
 
 pub(super) async fn execute_strategy_optimizer_command(
@@ -260,4 +333,92 @@ fn first_string(value: Option<&Value>) -> Option<&str> {
         .filter_map(Value::as_str)
         .map(str::trim)
         .find(|value| !value.is_empty())
+}
+
+fn adjust_input_overrides(
+    result: &Value,
+    existing: Option<&Value>,
+    param_index: usize,
+    direction: ParamAdjustDirection,
+) -> Option<Value> {
+    let grid = result
+        .pointer("/passport/evidence/parameter_grid")
+        .and_then(Value::as_array)?;
+    let param = grid.get(param_index)?;
+    let id = str_value(param.get("id"))?;
+    let mut inputs = current_input_map(result, existing);
+    let current = inputs.get(id);
+    let adjusted = adjusted_input_value(param, current, direction)?;
+    inputs.insert(id.to_string(), adjusted);
+    Some(Value::Object(inputs))
+}
+
+fn current_input_map(result: &Value, existing: Option<&Value>) -> serde_json::Map<String, Value> {
+    if let Some(object) = existing.and_then(Value::as_object) {
+        return object.clone();
+    }
+    let mut inputs = serde_json::Map::new();
+    if let Some(best_inputs) = result
+        .pointer("/opportunity_radar/best_opportunity/inputs")
+        .and_then(Value::as_array)
+    {
+        for input in best_inputs {
+            let Some(id) = str_value(input.get("id")) else {
+                continue;
+            };
+            if let Some(value) = input.get("value").filter(|value| !value.is_null()) {
+                inputs.insert(id.to_string(), value.clone());
+            }
+        }
+    }
+    inputs
+}
+
+fn adjusted_input_value(
+    param: &Value,
+    current: Option<&Value>,
+    direction: ParamAdjustDirection,
+) -> Option<Value> {
+    let kind = str_value(param.get("kind")).unwrap_or("");
+    if matches!(kind, "bool" | "boolean") {
+        return Some(Value::Bool(
+            !current.and_then(Value::as_bool).unwrap_or(false),
+        ));
+    }
+
+    let current = current
+        .and_then(Value::as_f64)
+        .or_else(|| param.get("default").and_then(Value::as_f64))
+        .or_else(|| param.get("min").and_then(Value::as_f64))
+        .unwrap_or_default();
+    let min = param.get("min").and_then(Value::as_f64);
+    let max = param.get("max").and_then(Value::as_f64);
+    let step = param
+        .get("step")
+        .and_then(Value::as_f64)
+        .filter(|value| *value > 0.0)
+        .or_else(|| {
+            let points = param.get("points").and_then(Value::as_f64)?;
+            let (Some(min), Some(max)) = (min, max) else {
+                return None;
+            };
+            (points > 1.0).then_some((max - min).abs() / (points - 1.0))
+        })
+        .unwrap_or(1.0);
+    let delta = match direction {
+        ParamAdjustDirection::Decrease => -step,
+        ParamAdjustDirection::Increase => step,
+    };
+    let mut next = current + delta;
+    if let Some(min) = min {
+        next = next.max(min);
+    }
+    if let Some(max) = max {
+        next = next.min(max);
+    }
+    if matches!(kind, "integer" | "int") {
+        Some(json!(next.round() as i64))
+    } else {
+        serde_json::Number::from_f64(next).map(Value::Number)
+    }
 }
