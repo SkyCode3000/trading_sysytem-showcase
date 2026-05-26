@@ -72,8 +72,20 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "bot" if is_bot_status_args(&args) => Some(TelegramParsedCommand::BotStatus {
             bot_id: args.get(1).map(|value| value.to_string()),
         }),
+        "scan_run" | "run_scan" | "rescan" => Some(TelegramParsedCommand::ProposedWrite {
+            command: "scan_run".to_string(),
+            capability_id: "optimizer.run",
+            script_id: args.first().map(|value| value.to_string()),
+            bot_id: None,
+        }),
         "scan_status" => Some(TelegramParsedCommand::ScanStatus {
             script_id: args.first().map(|value| value.to_string()),
+        }),
+        "scan" if is_scan_run_args(&args) => Some(TelegramParsedCommand::ProposedWrite {
+            command: "scan_run".to_string(),
+            capability_id: "optimizer.run",
+            script_id: args.get(1).map(|value| value.to_string()),
+            bot_id: None,
         }),
         "scan" if is_scan_status_args(&args) => Some(TelegramParsedCommand::ScanStatus {
             script_id: args.get(1).map(|value| value.to_string()),
@@ -154,6 +166,12 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         "scan" => Some(TelegramParsedCommand::ScanStatus {
             script_id: parts.next().map(ToOwned::to_owned),
         }),
+        "scanrun" => Some(TelegramParsedCommand::ProposedWrite {
+            command: "scan_run".to_string(),
+            capability_id: "optimizer.run",
+            script_id: parts.next().map(ToOwned::to_owned),
+            bot_id: None,
+        }),
         "stats" => Some(TelegramParsedCommand::Stats),
         "jobs" => Some(TelegramParsedCommand::Jobs {
             limit: parse_limit(parts.next(), 10, 25),
@@ -183,6 +201,11 @@ fn is_bot_status_args(args: &[&str]) -> bool {
 fn is_scan_status_args(args: &[&str]) -> bool {
     args.first()
         .is_some_and(|value| matches!(*value, "status" | "st"))
+}
+
+fn is_scan_run_args(args: &[&str]) -> bool {
+    args.first()
+        .is_some_and(|value| matches!(*value, "run" | "start" | "rescan"))
 }
 
 fn is_strategy_list_args(args: &[&str]) -> bool {

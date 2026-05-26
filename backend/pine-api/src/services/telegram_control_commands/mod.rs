@@ -514,13 +514,14 @@ async fn execute_confirmation_token(
     .await?;
     let command = command_for_capability(&record.capability_id);
     let reply_text = render_write_result(&ops, command);
+    let buttons = response_buttons(command, &record.params_preview, &ops);
     Ok(TelegramControlCommandPreview {
         command: command.to_string(),
         status: ops.status.clone(),
         capability_id: Some(record.capability_id),
         params: record.params_preview,
         reply_text,
-        buttons: Vec::new(),
+        buttons,
         ops: Some(ops),
     })
 }
@@ -568,6 +569,11 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
             | TelegramParsedCommand::ScanStatus { script_id: None }
             | TelegramParsedCommand::JobStatus { job_id: None }
             | TelegramParsedCommand::StrategyStatus { script_id: None }
+            | TelegramParsedCommand::ProposedWrite {
+                capability_id: "optimizer.run",
+                script_id: None,
+                ..
+            }
             | TelegramParsedCommand::RefreshContext
             | TelegramParsedCommand::DetailsContext
             | TelegramParsedCommand::LatestContext
@@ -601,6 +607,17 @@ fn command_with_context(
                 script_id: context.last_strategy_id.map(|id| id.to_string()),
             }
         }
+        TelegramParsedCommand::ProposedWrite {
+            command,
+            capability_id: "optimizer.run",
+            script_id: None,
+            bot_id,
+        } => TelegramParsedCommand::ProposedWrite {
+            command,
+            capability_id: "optimizer.run",
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            bot_id,
+        },
         TelegramParsedCommand::JobStatus { job_id: None } => TelegramParsedCommand::JobStatus {
             job_id: context.last_ops_job_id.map(|id| id.to_string()),
         },
@@ -625,6 +642,9 @@ fn refresh_command_from_context(context: &TelegramControlContextRecord) -> Teleg
             bot_id: context.last_bot_id.map(|id| id.to_string()),
         },
         Some("scan_status") => TelegramParsedCommand::ScanStatus {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+        },
+        Some("scan_run") => TelegramParsedCommand::ScanStatus {
             script_id: context.last_strategy_id.map(|id| id.to_string()),
         },
         Some("stats") => TelegramParsedCommand::Stats,
@@ -761,12 +781,21 @@ fn context_ids_from_preview(preview: &TelegramControlCommandPreview) -> ContextI
     ContextIds {
         last_strategy_id: uuid_from_path(&preview.params, &["script_id"])
             .or_else(|| result.and_then(|value| uuid_from_path(value, &["script", "id"])))
+            .or_else(|| {
+                result.and_then(|value| uuid_from_path(value, &["snapshot", "script", "id"]))
+            })
             .or_else(|| result.and_then(|value| uuid_from_path(value, &["bot", "script_id"])))
             .or_else(|| result.and_then(|value| first_uuid_in_array(value, "strategies", "id"))),
         last_bot_id: uuid_from_path(&preview.params, &["bot_id"])
             .or_else(|| result.and_then(|value| uuid_from_path(value, &["bot", "id"])))
             .or_else(|| result.and_then(|value| first_uuid_in_array(value, "bots", "id"))),
         last_ops_job_id: uuid_from_path(&preview.params, &["job_id"])
+            .or_else(|| {
+                preview
+                    .ops
+                    .as_ref()
+                    .and_then(|ops| parse_uuid(&ops.execution_id))
+            })
             .or_else(|| result.and_then(|value| uuid_from_path(value, &["job", "id"])))
             .or_else(|| result.and_then(|value| first_uuid_in_array(value, "jobs", "id"))),
     }

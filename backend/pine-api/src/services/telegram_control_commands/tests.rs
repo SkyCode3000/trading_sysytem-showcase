@@ -26,6 +26,15 @@ fn parses_deterministic_read_only_commands() {
         })
     );
     assert_eq!(
+        parse_telegram_command("/scan run 12345678-1234-1234-1234-123456789abc"),
+        Some(TelegramParsedCommand::ProposedWrite {
+            command: "scan_run".to_string(),
+            capability_id: "optimizer.run",
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            bot_id: None
+        })
+    );
+    assert_eq!(
         parse_telegram_command("/stats"),
         Some(TelegramParsedCommand::Stats)
     );
@@ -132,6 +141,15 @@ fn parses_confirm_commands_and_callbacks() {
     assert_eq!(
         parse_telegram_callback("tgctl:bots:7"),
         Some(TelegramParsedCommand::Bots { limit: 7 })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:scanrun:12345678-1234-1234-1234-123456789abc"),
+        Some(TelegramParsedCommand::ProposedWrite {
+            command: "scan_run".to_string(),
+            capability_id: "optimizer.run",
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            bot_id: None
+        })
     );
     assert_eq!(
         parse_telegram_callback("tgctl:status:12345678-1234-1234-1234-123456789abc"),
@@ -474,6 +492,29 @@ fn renders_scan_status_result_for_telegram() {
     assert!(rendered.contains("Certification: running/Optimizer scan, progress=25%"));
     assert!(rendered.contains("Optimizer: running, source=certification, progress=50%"));
     assert!(rendered.contains("Health: healthy, score=0.91"));
+}
+
+#[test]
+fn renders_scan_run_result_with_optimizer_and_ops_ids() {
+    let response = OpsExecuteResponse {
+        execution_id: "aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb".to_string(),
+        capability_id: "optimizer.run".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "action": {
+                "outcome": "accepted",
+                "reason": "Queued optimizer rescan from latest run.",
+                "optimizer_run_id": "12345678-aaaa-bbbb-cccc-123456789abc"
+            }
+        }),
+    };
+
+    let rendered = render_write_result(&response, "scan_run");
+
+    assert!(rendered.contains("scan_run: succeeded"));
+    assert!(rendered.contains("Queued optimizer rescan from latest run."));
+    assert!(rendered.contains("Optimizer run: 12345678-aaaa-bbbb-cccc-123456789abc"));
+    assert!(rendered.contains("Ops job: aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb"));
 }
 
 #[test]

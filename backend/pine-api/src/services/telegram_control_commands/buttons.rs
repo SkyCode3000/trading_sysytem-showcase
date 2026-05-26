@@ -47,6 +47,7 @@ pub(super) fn response_buttons(
                 vec![
                     callback_button("Refresh", format!("tgctl:status:{script_id}")),
                     callback_button("Scan", format!("tgctl:scan:{script_id}")),
+                    callback_button("Run", format!("tgctl:scanrun:{script_id}")),
                     callback_button("Menu", "tgctl:menu"),
                 ]
             })
@@ -55,7 +56,17 @@ pub(super) fn response_buttons(
             .map(|script_id| {
                 vec![
                     callback_button("Refresh", format!("tgctl:scan:{script_id}")),
+                    callback_button("Run", format!("tgctl:scanrun:{script_id}")),
                     callback_button("Status", format!("tgctl:status:{script_id}")),
+                    callback_button("Menu", "tgctl:menu"),
+                ]
+            })
+            .unwrap_or_else(menu_buttons),
+        "scan_run" => id_param(params, "script_id")
+            .map(|script_id| {
+                vec![
+                    callback_button("Scan status", format!("tgctl:scan:{script_id}")),
+                    callback_button("Jobs", "tgctl:jobs:10"),
                     callback_button("Menu", "tgctl:menu"),
                 ]
             })

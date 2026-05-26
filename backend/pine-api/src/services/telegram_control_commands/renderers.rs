@@ -21,6 +21,7 @@ pub(super) fn telegram_help_commands() -> Vec<&'static str> {
         "/bots [limit] - list bots",
         "/bot_status <bot_id> - read one bot status",
         "/scan_status <script_id> - read latest scan status",
+        "/scan_run <script_id> - request an optimizer scan run",
         "/stats - workspace operations summary",
         "/jobs [limit] - recent Telegram Ops jobs",
         "/job <job_id> - read one Ops job",
@@ -435,7 +436,9 @@ pub(super) fn render_capability_result(
         "bot.status" => render_bot_status_result(response),
         "bot.list" => render_bots_result(response),
         "delivery.latest_events" => render_delivery_events_result(response),
-        "bot.start" | "bot.stop" => render_write_result(response, command),
+        "optimizer.run" | "optimizer.verify_exact" | "bot.start" | "bot.stop" => {
+            render_write_result(response, command)
+        }
         _ => render_generic_result(response, command),
     }
 }
@@ -470,8 +473,27 @@ pub(super) fn render_write_result(response: &OpsExecuteResponse, command: &str) 
                 .get("execution")
                 .and_then(|value| str_value(value.get("message")))
         })
+        .or_else(|| {
+            response
+                .result
+                .get("action")
+                .and_then(|value| str_value(value.get("reason")))
+        })
         .unwrap_or("Operation completed.");
-    format!("{command}: {status}\n{message}")
+    let mut lines = vec![format!("{command}: {status}"), message.to_string()];
+    if let Some(action) = response.result.get("action") {
+        if let Some(outcome) = str_value(action.get("outcome")) {
+            lines.push(format!("Outcome: {outcome}"));
+        }
+        if let Some(run_id) = str_value(action.get("optimizer_run_id")) {
+            lines.push(format!("Optimizer run: {run_id}"));
+        }
+        if let Some(schedule_id) = str_value(action.get("schedule_id")) {
+            lines.push(format!("Schedule: {schedule_id}"));
+        }
+    }
+    lines.push(format!("Ops job: {}", response.execution_id));
+    lines.join("\n")
 }
 
 pub(super) fn command_for_capability(capability_id: &str) -> &'static str {
@@ -483,6 +505,8 @@ pub(super) fn command_for_capability(capability_id: &str) -> &'static str {
         "ops.jobs" => "jobs",
         "ops.job_status" => "job",
         "bot.status" => "bot_status",
+        "optimizer.run" => "scan_run",
+        "optimizer.verify_exact" => "verify_exact",
         "bot.start" => "bot_start",
         "bot.stop" => "bot_stop",
         _ => "confirm",
