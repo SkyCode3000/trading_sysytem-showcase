@@ -6,6 +6,9 @@ use crate::services::control_input::ai_intent_reply_text;
 use super::ai_preview::{parse_mode, request_to_gateway};
 use super::auth::validate_webhook_secret;
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
+use super::inbound::{
+    inbound_event_kind, inbound_rate_limit, inbound_text_preview, redacted_preview,
+};
 use super::types::{
     TelegramControlAiPreviewRequest, TelegramControlCallbackQuery, TelegramControlChat,
     TelegramControlMessage, TelegramControlUpdate,
@@ -191,4 +194,32 @@ fn speech_errors_are_mapped_to_actionable_voice_replies() {
         max_seconds: 60,
     });
     assert!(reply.contains("too long"));
+}
+
+#[test]
+fn inbound_audit_helpers_redact_and_classify_updates() {
+    let update = TelegramControlUpdate {
+        update_id: 1,
+        message: Some(TelegramControlMessage {
+            message_id: 2,
+            chat: TelegramControlChat {
+                id: json!(123),
+                kind: "private".to_string(),
+                title: None,
+                username: None,
+            },
+            from: None,
+            text: Some("/start bot_token secret".to_string()),
+            voice: None,
+        }),
+        callback_query: None,
+    };
+
+    assert_eq!(inbound_event_kind(&update), "text");
+    assert_eq!(
+        inbound_text_preview(&update).as_deref(),
+        Some("/start bot_[redacted] secret")
+    );
+    assert_eq!(redacted_preview("a   b   c", 3), "a b");
+    assert!(inbound_rate_limit("voice") < inbound_rate_limit("text"));
 }

@@ -1,7 +1,12 @@
-use serde_json::json;
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::error::ApiError;
+use crate::repositories::telegram_control_inbound_repo::{
+    CompleteTelegramControlInboundEventParams, CreateTelegramControlInboundEventParams,
+    TelegramControlInboundEventRecord, TelegramControlInboundRepository,
+    TelegramControlRateLimitRepository,
+};
 use crate::services::ai::intent::{AiContextScope, AiIntentMode, AiIntentResult, AiSurface};
 use crate::services::control_input::{
     ai_intent_reply_text, resolve_control_input, resolve_speech_command_input,
@@ -125,6 +130,35 @@ pub async fn handle_webhook_update(
             message: Some("Telegram update does not include a supported chat context.".to_string()),
         });
     };
+    let event_kind = inbound_event_kind(&update);
+    let message_id = inbound_message_id(&update);
+    let audit_payload = inbound_payload_preview(&update, &chat_id);
+    let text_preview = inbound_text_preview(&update);
+    let inbound_repo = TelegramControlInboundRepository::new(state.db().pool().clone());
+    let audit = inbound_repo
+        .create_or_get(CreateTelegramControlInboundEventParams {
+            user_id: None,
+            chat_id: Some(&chat_id),
+            update_id,
+            message_id,
+            event_kind,
+            status: "received",
+            text_preview: text_preview.as_deref(),
+            payload_preview: &audit_payload,
+        })
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    if audit.finished_at.is_some() {
+        return Ok(TelegramControlWebhookResponse {
+            accepted: true,
+            status: "duplicate",
+            update_id,
+            chat_id: Some(chat_id),
+            user_id: audit.user_id,
+            preview: None,
+            message: Some("Telegram update was already processed.".to_string()),
+        });
+    }
 
     let Some(profile) = state
         .user_repo()
@@ -132,6 +166,7 @@ pub async fn handle_webhook_update(
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?
     else {
+        complete_inbound_audit(&inbound_repo, audit.id, None, "unlinked_chat", None, None).await?;
         return Ok(TelegramControlWebhookResponse {
             accepted: true,
             status: "unlinked_chat",
@@ -144,6 +179,15 @@ pub async fn handle_webhook_update(
     };
 
     if !telegram_control_allowed_for_profile(&profile, &chat_id) {
+        complete_inbound_audit(
+            &inbound_repo,
+            audit.id,
+            Some(profile.user_id),
+            "disabled",
+            None,
+            None,
+        )
+        .await?;
         return Ok(TelegramControlWebhookResponse {
             accepted: true,
             status: "disabled",
@@ -156,19 +200,82 @@ pub async fn handle_webhook_update(
     }
 
     let user_id = profile.user_id;
-    let preview = preview_inbound_update(
-        state,
-        user_id,
-        TelegramControlInboundPreviewRequest { update },
-    )
-    .await?;
-    deliver_webhook_reply(
-        state,
-        user_id,
-        &chat_id,
-        update_id,
-        &preview,
-        &profile.settings,
+    let rate_limit = TelegramControlRateLimitRepository::new(state.db().pool().clone())
+        .check_and_increment(
+            user_id,
+            &chat_id,
+            event_kind,
+            inbound_rate_limit(event_kind),
+        )
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    if !rate_limit.allowed {
+        let message = format!(
+            "Telegram Control rate limit exceeded for {event_kind}: {}/{} per minute.",
+            rate_limit.count, rate_limit.limit
+        );
+        complete_inbound_audit(
+            &inbound_repo,
+            audit.id,
+            Some(user_id),
+            "rate_limited",
+            None,
+            Some(&message),
+        )
+        .await?;
+        return Ok(TelegramControlWebhookResponse {
+            accepted: true,
+            status: "rate_limited",
+            update_id,
+            chat_id: Some(chat_id),
+            user_id: Some(user_id),
+            preview: None,
+            message: Some(message),
+        });
+    }
+    let processing_result = async {
+        let preview = preview_inbound_update(
+            state,
+            user_id,
+            TelegramControlInboundPreviewRequest { update },
+        )
+        .await?;
+        deliver_webhook_reply(
+            state,
+            user_id,
+            &chat_id,
+            update_id,
+            &preview,
+            &profile.settings,
+        )
+        .await?;
+        Ok::<_, ApiError>(preview)
+    }
+    .await;
+
+    let preview = match processing_result {
+        Ok(preview) => preview,
+        Err(error) => {
+            let message = error.message.clone();
+            complete_inbound_audit(
+                &inbound_repo,
+                audit.id,
+                Some(user_id),
+                "failed",
+                None,
+                Some(&message),
+            )
+            .await?;
+            return Err(error);
+        }
+    };
+    complete_inbound_audit(
+        &inbound_repo,
+        audit.id,
+        Some(user_id),
+        "processed",
+        Some(&preview),
+        None,
     )
     .await?;
 
@@ -288,6 +395,135 @@ async fn preview_inbound_message(
         ai: None,
         voice: None,
     })
+}
+
+async fn complete_inbound_audit(
+    repo: &TelegramControlInboundRepository,
+    id: Uuid,
+    user_id: Option<Uuid>,
+    status: &'static str,
+    preview: Option<&TelegramControlInboundPreviewResponse>,
+    error_message: Option<&str>,
+) -> Result<TelegramControlInboundEventRecord, ApiError> {
+    let command_preview = preview
+        .and_then(|preview| preview.command.as_ref())
+        .map(serde_json::to_value)
+        .transpose()
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let ai_preview = preview
+        .and_then(|preview| preview.ai.as_ref())
+        .map(serde_json::to_value)
+        .transpose()
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let voice_preview = preview
+        .and_then(|preview| preview.voice.as_ref())
+        .map(serde_json::to_value)
+        .transpose()
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+
+    repo.complete(CompleteTelegramControlInboundEventParams {
+        id,
+        user_id,
+        status,
+        command_preview: command_preview.as_ref(),
+        ai_preview: ai_preview.as_ref(),
+        voice_preview: voice_preview.as_ref(),
+        error_message,
+    })
+    .await
+    .map_err(|error| ApiError::internal(error.to_string()))
+}
+
+pub(super) fn inbound_event_kind(update: &TelegramControlUpdate) -> &'static str {
+    if update.callback_query.is_some() {
+        return "callback";
+    }
+    if update
+        .message
+        .as_ref()
+        .and_then(|message| message.voice.as_ref())
+        .is_some()
+    {
+        return "voice";
+    }
+    if update
+        .message
+        .as_ref()
+        .and_then(|message| message.text.as_ref())
+        .is_some()
+    {
+        return "text";
+    }
+    "ignored"
+}
+
+pub(super) fn inbound_rate_limit(event_kind: &str) -> i32 {
+    match event_kind {
+        "voice" => 8,
+        "callback" => 60,
+        "text" => 30,
+        _ => 20,
+    }
+}
+
+fn inbound_message_id(update: &TelegramControlUpdate) -> Option<i64> {
+    update
+        .message
+        .as_ref()
+        .map(|message| message.message_id)
+        .or_else(|| {
+            update
+                .callback_query
+                .as_ref()
+                .and_then(|callback| callback.message.as_ref())
+                .map(|message| message.message_id)
+        })
+}
+
+pub(super) fn inbound_text_preview(update: &TelegramControlUpdate) -> Option<String> {
+    let text = update
+        .message
+        .as_ref()
+        .and_then(|message| message.text.as_deref())
+        .or_else(|| {
+            update
+                .callback_query
+                .as_ref()
+                .and_then(|callback| callback.data.as_deref())
+        })?;
+    Some(redacted_preview(text, 240))
+}
+
+fn inbound_payload_preview(update: &TelegramControlUpdate, chat_id: &str) -> Value {
+    let message = update.message.as_ref().or_else(|| {
+        update
+            .callback_query
+            .as_ref()
+            .and_then(|callback| callback.message.as_ref())
+    });
+    json!({
+        "update_id": update.update_id,
+        "event_kind": inbound_event_kind(update),
+        "chat_id": chat_id,
+        "message_id": inbound_message_id(update),
+        "chat_type": message.map(|message| message.chat.kind.as_str()),
+        "telegram_user_id": message
+            .and_then(|message| message.from.as_ref())
+            .map(|user| user.id)
+            .or_else(|| update.callback_query.as_ref().and_then(|callback| callback.from.as_ref()).map(|user| user.id)),
+        "has_text": update.message.as_ref().and_then(|message| message.text.as_ref()).is_some(),
+        "has_voice": update.message.as_ref().and_then(|message| message.voice.as_ref()).is_some(),
+        "has_callback": update.callback_query.is_some(),
+    })
+}
+
+pub(super) fn redacted_preview(value: &str, max_chars: usize) -> String {
+    let sanitized = value
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .replace("bot_token", "bot_[redacted]");
+    sanitized.chars().take(max_chars).collect()
 }
 
 async fn resolve_text_decision(
