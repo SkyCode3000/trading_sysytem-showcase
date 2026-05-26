@@ -17,7 +17,7 @@ impl Default for TelegramConfig {
             bot_token: None,
             api_base_url: "https://api.telegram.org".to_string(),
             control_webhook_secret: None,
-            control_polling_enabled: false,
+            control_polling_enabled: local_control_polling_default(),
             control_polling_interval_ms: 1000,
             control_polling_timeout_seconds: 2,
             control_polling_limit: 50,
@@ -80,6 +80,10 @@ fn bool_env(value: &str) -> bool {
     )
 }
 
+fn local_control_polling_default() -> bool {
+    cfg!(debug_assertions)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -111,5 +115,25 @@ mod tests {
             config.control_webhook_secret.as_deref(),
             Some("legacy-secret")
         );
+    }
+
+    #[test]
+    fn telegram_control_polling_defaults_to_local_debug_behavior() {
+        let config = TelegramConfig::from_env_with(|_| None);
+
+        assert_eq!(config.control_polling_enabled, cfg!(debug_assertions));
+    }
+
+    #[test]
+    fn telegram_control_polling_env_overrides_local_default() {
+        let env = HashMap::from([("PINE_TELEGRAM_CONTROL_POLLING_ENABLED", "false".to_string())]);
+        let disabled = TelegramConfig::from_env_with(|name| env.get(name).cloned());
+
+        assert!(!disabled.control_polling_enabled);
+
+        let env = HashMap::from([("PINE_TELEGRAM_CONTROL_POLLING_ENABLED", "true".to_string())]);
+        let enabled = TelegramConfig::from_env_with(|name| env.get(name).cloned());
+
+        assert!(enabled.control_polling_enabled);
     }
 }
