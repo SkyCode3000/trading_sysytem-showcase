@@ -31,6 +31,8 @@ export type {
   TelegramControlChatPreview,
   TelegramControlCommandGroup,
   TelegramControlCommandPreview,
+  TelegramControlInboundEventDetail,
+  TelegramControlInboundEventResponse,
   TelegramControlInboundEventSummary,
   TelegramControlInboundEventsResponse,
   TelegramControlInboundPreviewRequest,

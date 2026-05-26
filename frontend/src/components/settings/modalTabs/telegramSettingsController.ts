@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type {
   TelegramBotLinkResponse,
+  TelegramControlInboundEventDetail,
   TelegramControlInboundEventSummary,
   TelegramControlInboundPreviewResponse,
   TelegramControlAiPreviewResponse,
@@ -36,6 +37,10 @@ export function useTelegramSettingsController() {
   const [inboundPreview, setInboundPreview] = useState<TelegramControlInboundPreviewResponse | null>(null)
   const [inboundPreviewError, setInboundPreviewError] = useState<string | null>(null)
   const [inboundEvents, setInboundEvents] = useState<TelegramControlInboundEventSummary[]>([])
+  const [selectedInboundEventId, setSelectedInboundEventId] = useState<string | null>(null)
+  const [inboundEventDetail, setInboundEventDetail] = useState<TelegramControlInboundEventDetail | null>(null)
+  const [loadingInboundEventDetail, setLoadingInboundEventDetail] = useState(false)
+  const [inboundEventDetailError, setInboundEventDetailError] = useState<string | null>(null)
   const [loadingInboundEvents, setLoadingInboundEvents] = useState(false)
   const [inboundEventsError, setInboundEventsError] = useState<string | null>(null)
   const [inboundEventStatusFilter, setInboundEventStatusFilter] = useState('all')
@@ -253,6 +258,10 @@ export function useTelegramSettingsController() {
         chat_id: inboundEventChatFilter.trim(),
       })
       setInboundEvents(response.events)
+      if (selectedInboundEventId && !response.events.some((event) => event.id === selectedInboundEventId)) {
+        setSelectedInboundEventId(null)
+        setInboundEventDetail(null)
+      }
     } catch (error) {
       setInboundEventsError(
         error instanceof Error ? error.message : 'Failed to load Telegram Control audit',
@@ -260,7 +269,24 @@ export function useTelegramSettingsController() {
     } finally {
       setLoadingInboundEvents(false)
     }
-  }, [inboundEventChatFilter, inboundEventKindFilter, inboundEventStatusFilter])
+  }, [inboundEventChatFilter, inboundEventKindFilter, inboundEventStatusFilter, selectedInboundEventId])
+
+  const loadInboundEventDetail = useCallback(async (eventId: string) => {
+    setSelectedInboundEventId(eventId)
+    setLoadingInboundEventDetail(true)
+    setInboundEventDetailError(null)
+    try {
+      const response = await api.getTelegramControlInboundEvent(eventId)
+      setInboundEventDetail(response.event)
+    } catch (error) {
+      setInboundEventDetail(null)
+      setInboundEventDetailError(
+        error instanceof Error ? error.message : 'Failed to load Telegram Control audit detail',
+      )
+    } finally {
+      setLoadingInboundEventDetail(false)
+    }
+  }, [])
 
   const updateControlSettings = useCallback(
     async (patch: TelegramControlSettingsUpdateRequest) => {
@@ -365,6 +391,10 @@ export function useTelegramSettingsController() {
     inboundPreview,
     inboundPreviewError,
     inboundEvents,
+    selectedInboundEventId,
+    inboundEventDetail,
+    loadingInboundEventDetail,
+    inboundEventDetailError,
     loadingInboundEvents,
     inboundEventsError,
     inboundEventStatusFilter,
@@ -393,6 +423,7 @@ export function useTelegramSettingsController() {
     handlePreviewTelegramAi,
     handlePreviewTelegramInbound,
     refreshInboundEvents,
+    loadInboundEventDetail,
     updateControlSettings,
     saveControlContextTtl,
     clearControlContext,

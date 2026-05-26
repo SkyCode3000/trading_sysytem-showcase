@@ -27,6 +27,11 @@ pub struct TelegramControlInboundEventsResponse {
 }
 
 #[derive(Debug, Serialize)]
+pub struct TelegramControlInboundEventResponse {
+    pub event: TelegramControlInboundEventDetail,
+}
+
+#[derive(Debug, Serialize)]
 pub struct TelegramControlInboundEventSummary {
     pub id: Uuid,
     pub chat_id: Option<String>,
@@ -41,6 +46,25 @@ pub struct TelegramControlInboundEventSummary {
     pub voice_preview: Option<Value>,
     pub error_message: Option<String>,
     pub created_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TelegramControlInboundEventDetail {
+    pub id: Uuid,
+    pub chat_id: Option<String>,
+    pub update_id: i64,
+    pub message_id: Option<i64>,
+    pub event_kind: String,
+    pub status: String,
+    pub text_preview: Option<String>,
+    pub payload_preview: Value,
+    pub command_preview: Option<Value>,
+    pub ai_preview: Option<Value>,
+    pub voice_preview: Option<Value>,
+    pub error_message: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
     pub finished_at: Option<DateTime<Utc>>,
 }
 
@@ -70,10 +94,49 @@ pub async fn list_inbound_events(
     Ok(TelegramControlInboundEventsResponse { events })
 }
 
+pub async fn get_inbound_event(
+    state: &AppState,
+    user_id: Uuid,
+    event_id: Uuid,
+) -> Result<TelegramControlInboundEventResponse, ApiError> {
+    let repo = TelegramControlInboundRepository::new(state.db().pool().clone());
+    let event = repo
+        .get_for_user(user_id, event_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::not_found("Telegram Control inbound event not found"))?;
+
+    Ok(TelegramControlInboundEventResponse {
+        event: detail_from_record(event),
+    })
+}
+
 fn clean_filter(value: Option<String>) -> Option<String> {
     value
         .map(|value| value.trim().to_ascii_lowercase())
         .filter(|value| !value.is_empty() && value != "all")
+}
+
+fn detail_from_record(
+    record: TelegramControlInboundEventRecord,
+) -> TelegramControlInboundEventDetail {
+    TelegramControlInboundEventDetail {
+        id: record.id,
+        chat_id: record.chat_id,
+        update_id: record.update_id,
+        message_id: record.message_id,
+        event_kind: record.event_kind,
+        status: record.status,
+        text_preview: record.text_preview,
+        payload_preview: record.payload_preview,
+        command_preview: record.command_preview,
+        ai_preview: record.ai_preview,
+        voice_preview: record.voice_preview,
+        error_message: record.error_message,
+        created_at: record.created_at,
+        updated_at: record.updated_at,
+        finished_at: record.finished_at,
+    }
 }
 
 fn clean_plain_filter(value: Option<String>) -> Option<String> {

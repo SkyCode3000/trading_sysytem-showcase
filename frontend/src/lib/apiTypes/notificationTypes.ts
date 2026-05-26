@@ -311,8 +311,16 @@ export interface TelegramControlInboundEventSummary {
   finished_at?: string | null
 }
 
+export interface TelegramControlInboundEventDetail extends TelegramControlInboundEventSummary {
+  updated_at: string
+}
+
 export interface TelegramControlInboundEventsResponse {
   events: TelegramControlInboundEventSummary[]
+}
+
+export interface TelegramControlInboundEventResponse {
+  event: TelegramControlInboundEventDetail
 }
 
 export interface TelegramMessageTemplateButton {

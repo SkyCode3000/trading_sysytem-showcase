@@ -176,9 +176,15 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
             </div>
           ) : null}
           {controller.inboundEvents.slice(0, 8).map((event) => (
-            <div
+            <button
+              type="button"
               key={event.id}
-              className="rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs leading-5"
+              className={`w-full rounded-[12px] border px-3 py-2 text-left text-xs leading-5 transition-colors ${
+                controller.selectedInboundEventId === event.id
+                  ? 'border-primary/45 bg-primary/10'
+                  : 'border-border/60 bg-background/25 hover:border-primary/35'
+              }`}
+              onClick={() => void controller.loadInboundEventDetail(event.id)}
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="font-mono text-foreground">{event.event_kind}</span>
@@ -187,9 +193,37 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
               <div className="mt-1 truncate text-muted-foreground">
                 {event.text_preview ?? event.error_message ?? event.chat_id ?? event.id}
               </div>
-            </div>
+            </button>
           ))}
         </div>
+
+        {controller.inboundEventDetailError ? (
+          <ErrorBox message={controller.inboundEventDetailError} />
+        ) : null}
+
+        {controller.loadingInboundEventDetail ? (
+          <div className="mt-3 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs text-muted-foreground">
+            Loading event detail...
+          </div>
+        ) : null}
+
+        {controller.inboundEventDetail ? (
+          <div className="mt-3 space-y-2 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs leading-5">
+            <PreviewRow label="Event" value={controller.inboundEventDetail.id} />
+            <PreviewRow label="Chat" value={controller.inboundEventDetail.chat_id ?? 'none'} />
+            <PreviewRow label="Update" value={String(controller.inboundEventDetail.update_id)} />
+            <PreviewRow label="Updated" value={formatDate(controller.inboundEventDetail.updated_at)} />
+            {controller.inboundEventDetail.error_message ? (
+              <div className="border-t border-border/50 pt-2 text-[hsl(var(--tv-red))]">
+                {controller.inboundEventDetail.error_message}
+              </div>
+            ) : null}
+            <JsonBlock label="Payload" value={controller.inboundEventDetail.payload_preview} />
+            <JsonBlock label="Command" value={controller.inboundEventDetail.command_preview} />
+            <JsonBlock label="AI" value={controller.inboundEventDetail.ai_preview} />
+            <JsonBlock label="Voice" value={controller.inboundEventDetail.voice_preview} />
+          </div>
+        ) : null}
       </div>
     </div>
   )
@@ -210,4 +244,21 @@ function ErrorBox({ message }: { message: string }) {
       {message}
     </div>
   )
+}
+
+function JsonBlock({ label, value }: { label: string; value?: Record<string, unknown> | null }) {
+  if (!value) return null
+  return (
+    <details className="rounded-[10px] border border-border/50 bg-background/30 px-2 py-1">
+      <summary className="cursor-pointer text-muted-foreground">{label}</summary>
+      <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-foreground">
+        {JSON.stringify(value, null, 2)}
+      </pre>
+    </details>
+  )
+}
+
+function formatDate(value: string) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }

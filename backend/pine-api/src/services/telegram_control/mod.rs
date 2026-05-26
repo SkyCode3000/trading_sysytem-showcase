@@ -15,7 +15,8 @@ pub use context::{
 };
 pub use inbound::{handle_webhook_update, preview_inbound_update};
 pub use monitor::{
-    list_inbound_events, TelegramControlInboundEventsQuery, TelegramControlInboundEventsResponse,
+    get_inbound_event, list_inbound_events, TelegramControlInboundEventResponse,
+    TelegramControlInboundEventsQuery, TelegramControlInboundEventsResponse,
 };
 pub use settings::{
     get_control_settings, update_control_settings, TelegramControlSettings,

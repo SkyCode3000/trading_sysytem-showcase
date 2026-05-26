@@ -123,6 +123,10 @@ fn notification_routes() -> Router<AppState> {
             get(handlers::list_telegram_control_inbound_events),
         )
         .route(
+            "/v1/telegram/control/inbound/events/:id",
+            get(handlers::get_telegram_control_inbound_event),
+        )
+        .route(
             "/v1/telegram/control/webhook",
             post(handlers::telegram_control_webhook),
         )

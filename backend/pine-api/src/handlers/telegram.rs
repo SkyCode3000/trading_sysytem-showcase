@@ -19,10 +19,10 @@ pub use crate::telegram_settings::TelegramSettingsResponse;
 pub use telegram_control_service::{
     ClearTelegramControlContextRequest, ClearTelegramControlContextResponse,
     TelegramControlAiPreviewRequest, TelegramControlAiPreviewResponse,
-    TelegramControlInboundEventsQuery, TelegramControlInboundEventsResponse,
-    TelegramControlInboundPreviewRequest, TelegramControlInboundPreviewResponse,
-    TelegramControlSettingsResponse, TelegramControlUpdate, TelegramControlWebhookResponse,
-    UpdateTelegramControlSettingsRequest,
+    TelegramControlInboundEventResponse, TelegramControlInboundEventsQuery,
+    TelegramControlInboundEventsResponse, TelegramControlInboundPreviewRequest,
+    TelegramControlInboundPreviewResponse, TelegramControlSettingsResponse, TelegramControlUpdate,
+    TelegramControlWebhookResponse, UpdateTelegramControlSettingsRequest,
 };
 pub use telegram_message_template_service::{
     CreateTelegramMessageTemplateRequest, TelegramMessageTemplateMutationResponse,
@@ -165,6 +165,17 @@ pub async fn list_telegram_control_inbound_events(
     Query(query): Query<TelegramControlInboundEventsQuery>,
 ) -> Result<Json<TelegramControlInboundEventsResponse>, (StatusCode, Json<ErrorResponse>)> {
     telegram_control_service::list_inbound_events(&state, auth.id, query)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn get_telegram_control_inbound_event(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(event_id): Path<Uuid>,
+) -> Result<Json<TelegramControlInboundEventResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_control_service::get_inbound_event(&state, auth.id, event_id)
         .await
         .map(Json)
         .map_err(error_response)

@@ -17,6 +17,7 @@ import type {
   ClearTelegramControlContextResponse,
   TelegramControlAiPreviewRequest,
   TelegramControlAiPreviewResponse,
+  TelegramControlInboundEventResponse,
   TelegramControlInboundEventsResponse,
   TelegramControlInboundPreviewRequest,
   TelegramControlInboundPreviewResponse,
@@ -150,6 +151,13 @@ export const notificationApi = {
     if (filters.chat_id) params.set('chat_id', filters.chat_id)
     const res = await client.get<TelegramControlInboundEventsResponse>(
       `/v1/telegram/control/inbound/events?${params.toString()}`,
+    )
+    return res.data
+  },
+
+  async getTelegramControlInboundEvent(id: string): Promise<TelegramControlInboundEventResponse> {
+    const res = await client.get<TelegramControlInboundEventResponse>(
+      `/v1/telegram/control/inbound/events/${encodeURIComponent(id)}`,
     )
     return res.data
   },

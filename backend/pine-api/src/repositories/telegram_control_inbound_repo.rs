@@ -186,6 +186,30 @@ impl TelegramControlInboundRepository {
 
         rows.into_iter().map(row_to_inbound_event).collect()
     }
+
+    pub async fn get_for_user(
+        &self,
+        user_id: Uuid,
+        event_id: Uuid,
+    ) -> Result<Option<TelegramControlInboundEventRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT
+                id, user_id, chat_id, update_id, message_id, event_kind, status,
+                text_preview, payload_preview, command_preview, ai_preview, voice_preview,
+                error_message, created_at, updated_at, finished_at
+            FROM telegram_control_inbound_events
+            WHERE id = $1 AND user_id = $2
+            LIMIT 1
+            "#,
+        )
+        .bind(event_id)
+        .bind(user_id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        row.map(row_to_inbound_event).transpose()
+    }
 }
 
 pub struct TelegramControlRateLimitRepository {
