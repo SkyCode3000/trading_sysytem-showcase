@@ -3,6 +3,10 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::repositories::ops_confirmation_repo::OpsConfirmationRepository;
+use crate::repositories::telegram_control_context_repo::{
+    empty_context_summary, TelegramControlContextRecord, TelegramControlContextRepository,
+    UpsertTelegramControlContextParams,
+};
 use crate::services::ai::intent::{AiIntentMode, AiIntentResult};
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
 use crate::services::telegram_control::TelegramControlMessage;
@@ -59,7 +63,12 @@ pub(crate) async fn execute_telegram_command_from_origin(
     origin: TelegramCommandOrigin,
     command: TelegramParsedCommand,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
-    match command {
+    let command = apply_context_to_command(state, user_id, chat_id, command).await?;
+    if matches!(command, TelegramParsedCommand::ClearContext) {
+        return clear_context_command(state, user_id, chat_id).await;
+    }
+
+    let preview = match command {
         TelegramParsedCommand::Help => {
             execute_read_only_command(
                 state,
@@ -210,7 +219,9 @@ pub(crate) async fn execute_telegram_command_from_origin(
             json!({}),
             format!("Unknown Telegram command '{command}'. Use /help for available commands."),
         )),
-    }
+    }?;
+    persist_command_context(state, user_id, chat_id, message.message_id, &preview).await?;
+    Ok(preview)
 }
 
 pub(crate) async fn execute_ai_intent_command(
@@ -506,6 +517,169 @@ async fn execute_confirmation_token(
         buttons: Vec::new(),
         ops: Some(ops),
     })
+}
+
+async fn clear_context_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    repo.clear(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(render_static_command(
+        "clear",
+        "cleared",
+        None,
+        empty_context_summary(),
+        "Telegram Control context cleared for this chat.".to_string(),
+    ))
+}
+
+async fn apply_context_to_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    command: TelegramParsedCommand,
+) -> Result<TelegramParsedCommand, ApiError> {
+    if !command_needs_context(&command) {
+        return Ok(command);
+    }
+
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    let context = repo
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(command_with_context(command, context.as_ref()))
+}
+
+fn command_needs_context(command: &TelegramParsedCommand) -> bool {
+    matches!(
+        command,
+        TelegramParsedCommand::BotStatus { bot_id: None }
+            | TelegramParsedCommand::ScanStatus { script_id: None }
+            | TelegramParsedCommand::JobStatus { job_id: None }
+            | TelegramParsedCommand::StrategyStatus { script_id: None }
+    )
+}
+
+fn command_with_context(
+    command: TelegramParsedCommand,
+    context: Option<&TelegramControlContextRecord>,
+) -> TelegramParsedCommand {
+    let Some(context) = context else {
+        return command;
+    };
+    match command {
+        TelegramParsedCommand::BotStatus { bot_id: None } => TelegramParsedCommand::BotStatus {
+            bot_id: context.last_bot_id.map(|id| id.to_string()),
+        },
+        TelegramParsedCommand::ScanStatus { script_id: None } => {
+            TelegramParsedCommand::ScanStatus {
+                script_id: context.last_strategy_id.map(|id| id.to_string()),
+            }
+        }
+        TelegramParsedCommand::JobStatus { job_id: None } => TelegramParsedCommand::JobStatus {
+            job_id: context.last_ops_job_id.map(|id| id.to_string()),
+        },
+        TelegramParsedCommand::StrategyStatus { script_id: None } => {
+            TelegramParsedCommand::StrategyStatus {
+                script_id: context.last_strategy_id.map(|id| id.to_string()),
+            }
+        }
+        other => other,
+    }
+}
+
+async fn persist_command_context(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    message_id: i64,
+    preview: &TelegramControlCommandPreview,
+) -> Result<(), ApiError> {
+    if matches!(
+        preview.status.as_str(),
+        "unsupported"
+            | "missing_params"
+            | "invalid_params"
+            | "invalid_confirmation"
+            | "confirmation_blocked"
+    ) {
+        return Ok(());
+    }
+
+    let ids = context_ids_from_preview(preview);
+    let summary = json!({
+        "command": preview.command,
+        "status": preview.status,
+        "capability_id": preview.capability_id,
+        "last_strategy_id": ids.last_strategy_id.map(|id| id.to_string()),
+        "last_bot_id": ids.last_bot_id.map(|id| id.to_string()),
+        "last_ops_job_id": ids.last_ops_job_id.map(|id| id.to_string()),
+    });
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    repo.upsert(UpsertTelegramControlContextParams {
+        user_id,
+        chat_id: chat_id.to_string(),
+        last_command: Some(preview.command.clone()),
+        last_message_id: Some(message_id),
+        last_strategy_id: ids.last_strategy_id,
+        last_bot_id: ids.last_bot_id,
+        last_ops_job_id: ids.last_ops_job_id,
+        locale: None,
+        last_result_summary: summary,
+    })
+    .await
+    .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(())
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+struct ContextIds {
+    last_strategy_id: Option<Uuid>,
+    last_bot_id: Option<Uuid>,
+    last_ops_job_id: Option<Uuid>,
+}
+
+fn context_ids_from_preview(preview: &TelegramControlCommandPreview) -> ContextIds {
+    let result = preview.ops.as_ref().map(|ops| &ops.result);
+    ContextIds {
+        last_strategy_id: uuid_from_path(&preview.params, &["script_id"])
+            .or_else(|| result.and_then(|value| uuid_from_path(value, &["script", "id"])))
+            .or_else(|| result.and_then(|value| uuid_from_path(value, &["bot", "script_id"])))
+            .or_else(|| result.and_then(|value| first_uuid_in_array(value, "strategies", "id"))),
+        last_bot_id: uuid_from_path(&preview.params, &["bot_id"])
+            .or_else(|| result.and_then(|value| uuid_from_path(value, &["bot", "id"])))
+            .or_else(|| result.and_then(|value| first_uuid_in_array(value, "bots", "id"))),
+        last_ops_job_id: uuid_from_path(&preview.params, &["job_id"])
+            .or_else(|| result.and_then(|value| uuid_from_path(value, &["job", "id"])))
+            .or_else(|| result.and_then(|value| first_uuid_in_array(value, "jobs", "id"))),
+    }
+}
+
+fn uuid_from_path(value: &Value, path: &[&str]) -> Option<Uuid> {
+    let mut current = value;
+    for key in path {
+        current = current.get(*key)?;
+    }
+    current.as_str().and_then(parse_uuid)
+}
+
+fn first_uuid_in_array(value: &Value, array_key: &str, id_key: &str) -> Option<Uuid> {
+    value
+        .get(array_key)
+        .and_then(Value::as_array)
+        .and_then(|items| items.first())
+        .and_then(|item| item.get(id_key))
+        .and_then(Value::as_str)
+        .and_then(parse_uuid)
+}
+
+fn parse_uuid(value: &str) -> Option<Uuid> {
+    Uuid::parse_str(value).ok()
 }
 
 async fn execute_read_only_command(

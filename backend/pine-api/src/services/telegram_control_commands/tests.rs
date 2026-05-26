@@ -171,6 +171,91 @@ fn voice_origin_cannot_execute_confirmation_tokens() {
 }
 
 #[test]
+fn context_fills_missing_followup_entity_ids() {
+    let strategy_id = uuid::Uuid::parse_str("12345678-1234-1234-1234-123456789abc").unwrap();
+    let bot_id = uuid::Uuid::parse_str("87654321-1234-1234-1234-123456789abc").unwrap();
+    let job_id = uuid::Uuid::parse_str("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee").unwrap();
+    let context = TelegramControlContextRecord {
+        user_id: uuid::Uuid::nil(),
+        chat_id: "42".to_string(),
+        last_command: Some("strategies".to_string()),
+        last_message_id: Some(7),
+        last_strategy_id: Some(strategy_id),
+        last_bot_id: Some(bot_id),
+        last_ops_job_id: Some(job_id),
+        locale: Some("en".to_string()),
+        expires_at: Some(chrono::Utc::now() + chrono::Duration::hours(1)),
+        last_result_summary: json!({}),
+        updated_at: chrono::Utc::now(),
+    };
+
+    assert_eq!(
+        command_with_context(
+            TelegramParsedCommand::StrategyStatus { script_id: None },
+            Some(&context),
+        ),
+        TelegramParsedCommand::StrategyStatus {
+            script_id: Some(strategy_id.to_string())
+        }
+    );
+    assert_eq!(
+        command_with_context(
+            TelegramParsedCommand::BotStatus { bot_id: None },
+            Some(&context)
+        ),
+        TelegramParsedCommand::BotStatus {
+            bot_id: Some(bot_id.to_string())
+        }
+    );
+    assert_eq!(
+        command_with_context(
+            TelegramParsedCommand::JobStatus { job_id: None },
+            Some(&context)
+        ),
+        TelegramParsedCommand::JobStatus {
+            job_id: Some(job_id.to_string())
+        }
+    );
+}
+
+#[test]
+fn context_ids_from_preview_extracts_primary_entities() {
+    let strategy_id = "12345678-1234-1234-1234-123456789abc";
+    let bot_id = "87654321-1234-1234-1234-123456789abc";
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "bot.status".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "bot": {
+                "id": bot_id,
+                "script_id": strategy_id
+            }
+        }),
+    };
+    let preview = TelegramControlCommandPreview {
+        command: "bot_status".to_string(),
+        status: "succeeded".to_string(),
+        capability_id: Some("bot.status".to_string()),
+        params: json!({}),
+        reply_text: "ok".to_string(),
+        buttons: vec![],
+        ops: Some(response),
+    };
+
+    let ids = context_ids_from_preview(&preview);
+
+    assert_eq!(
+        ids.last_strategy_id.map(|id| id.to_string()).as_deref(),
+        Some(strategy_id)
+    );
+    assert_eq!(
+        ids.last_bot_id.map(|id| id.to_string()).as_deref(),
+        Some(bot_id)
+    );
+}
+
+#[test]
 fn ai_request_ids_use_safe_capability_segments() {
     assert_eq!(
         request_key_part("delivery.latest_events"),
