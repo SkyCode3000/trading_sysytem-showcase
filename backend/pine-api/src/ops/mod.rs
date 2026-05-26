@@ -101,6 +101,13 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             true,
         ),
         query(
+            "bot.status",
+            "Bot status",
+            "Read one bot's operational state, linked strategy, latest run, and stats.",
+            vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
+            true,
+        ),
+        query(
             "delivery.latest_events",
             "Delivery latest events",
             "Read recent outbound delivery attempts across Telegram and future providers.",

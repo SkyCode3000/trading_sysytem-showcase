@@ -36,6 +36,18 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
         ));
     }
 
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_bot_status(&text) {
+        if let Some(bot_id) = extract_uuid(&text) {
+            return Some(AiIntentResult::route(
+                "bot.status",
+                json!({ "bot_id": bot_id }),
+                0.87,
+                false,
+                "Show bot status",
+            ));
+        }
+    }
+
     if matches!(request.surface, AiSurface::Telegram) && asks_for_strategy_list(&text) {
         return Some(AiIntentResult::route(
             "strategy.list",
@@ -182,6 +194,12 @@ fn asks_for_bot_list(text: &str) -> bool {
         || text.contains("show bots")
 }
 
+fn asks_for_bot_status(text: &str) -> bool {
+    matches!(text, "/bot_status" | "bot status")
+        || (text.contains("bot") && text.contains("status"))
+        || (text.contains("бот") && text.contains("статус"))
+}
+
 fn asks_for_strategy_list(text: &str) -> bool {
     matches!(
         text,
@@ -240,6 +258,26 @@ mod tests {
 
         assert_eq!(result.mode, AiIntentMode::Route);
         assert_eq!(result.proposed_capability_id.as_deref(), Some("bot.list"));
+        assert!(!result.requires_confirmation);
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+    }
+
+    #[test]
+    fn local_fallback_routes_bot_status_for_telegram() {
+        let bot_id = "12345678-1234-1234-1234-123456789abc";
+        let result =
+            local_intent_fallback(&telegram_request(&format!("bot status {bot_id}"))).unwrap();
+
+        assert_eq!(result.mode, AiIntentMode::Route);
+        assert_eq!(result.proposed_capability_id.as_deref(), Some("bot.status"));
+        assert_eq!(
+            result
+                .proposed_payload
+                .as_ref()
+                .and_then(|payload| payload.get("bot_id"))
+                .and_then(Value::as_str),
+            Some(bot_id)
+        );
         assert!(!result.requires_confirmation);
         validate_intent_result(AiSurface::Telegram, &result).unwrap();
     }

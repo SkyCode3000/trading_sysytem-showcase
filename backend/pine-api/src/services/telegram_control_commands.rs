@@ -31,6 +31,9 @@ pub(crate) enum TelegramParsedCommand {
     Bots {
         limit: i64,
     },
+    BotStatus {
+        bot_id: Option<String>,
+    },
     DeliveryEvents {
         limit: i64,
     },
@@ -110,6 +113,9 @@ pub(crate) async fn execute_telegram_command(
                 render_bots_result,
             )
             .await
+        }
+        TelegramParsedCommand::BotStatus { bot_id } => {
+            execute_bot_status_command(state, user_id, update_id, message.message_id, bot_id).await
         }
         TelegramParsedCommand::DeliveryEvents { limit } => {
             execute_read_only_command(
@@ -321,6 +327,34 @@ async fn execute_strategy_status_command(
     .await
 }
 
+async fn execute_bot_status_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    bot_id: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(bot_id) = bot_id.filter(|value| is_uuid(value)) else {
+        return Ok(render_static_command(
+            "bot_status",
+            "missing_params",
+            Some("bot.status"),
+            json!({}),
+            "Command 'bot_status' needs a bot_id. Use: /bot_status <bot_id>".to_string(),
+        ));
+    };
+    execute_read_only_command(
+        state,
+        user_id,
+        "bot_status",
+        "bot.status",
+        json!({ "bot_id": bot_id }),
+        command_request_id(update_id, message_id, "bot_status"),
+        render_bot_status_result,
+    )
+    .await
+}
+
 async fn execute_confirmation_token(
     state: &AppState,
     user_id: Uuid,
@@ -479,6 +513,12 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "bots" => Some(TelegramParsedCommand::Bots {
             limit: parse_limit(args.first().copied(), 10, 50),
         }),
+        "bot_status" => Some(TelegramParsedCommand::BotStatus {
+            bot_id: args.first().map(|value| value.to_string()),
+        }),
+        "bot" if is_bot_status_args(&args) => Some(TelegramParsedCommand::BotStatus {
+            bot_id: args.get(1).map(|value| value.to_string()),
+        }),
         "events" | "delivery" => Some(TelegramParsedCommand::DeliveryEvents {
             limit: parse_limit(args.first().copied(), 5, 25),
         }),
@@ -531,6 +571,11 @@ fn parse_limit(value: Option<&str>, default: i64, max: i64) -> i64 {
         .clamp(1, max)
 }
 
+fn is_bot_status_args(args: &[&str]) -> bool {
+    args.first()
+        .is_some_and(|value| matches!(*value, "status" | "st"))
+}
+
 fn is_strategy_list_args(args: &[&str]) -> bool {
     args.first()
         .is_some_and(|value| matches!(*value, "list" | "ls"))
@@ -570,6 +615,7 @@ fn telegram_help_text() -> String {
         "/whoami - show linked chat and user",
         "/strategies [limit] [query] - list saved strategies",
         "/bots [limit] - list bots",
+        "/bot_status <bot_id> - read one bot status",
         "/events [limit] - latest Telegram delivery events",
         "/status <script_id> - read strategy control status",
         "/bot_start <script_id> [bot_id] - request bot start confirmation",
@@ -616,6 +662,41 @@ fn render_bots_result(response: &OpsExecuteResponse) -> String {
         let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
         let mode = str_value(bot.get("mode")).unwrap_or("-");
         lines.push(format!("{id}: {status} {symbol}/{timeframe} {mode}"));
+    }
+    lines.join("\n")
+}
+
+fn render_bot_status_result(response: &OpsExecuteResponse) -> String {
+    let Some(bot) = response.result.get("bot") else {
+        return "Bot status: not found.".to_string();
+    };
+    let id = short_value(bot.get("id"));
+    let status = str_value(bot.get("status")).unwrap_or("unknown");
+    let symbol = str_value(bot.get("symbol")).unwrap_or("-");
+    let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
+    let mode = str_value(bot.get("mode")).unwrap_or("-");
+    let script_id = short_value(bot.get("script_id"));
+
+    let mut lines = vec![
+        format!("Bot {id}: {status}"),
+        format!("Market: {symbol}/{timeframe} {mode}"),
+        format!("Strategy: {script_id}"),
+    ];
+    if let Some(run) = bot.get("latest_run") {
+        let run_status = str_value(run.get("status")).unwrap_or("unknown");
+        let reason = str_value(run.get("reason"));
+        lines.push(format!("Latest run: {run_status}"));
+        if let Some(reason) = reason {
+            lines.push(format!("Reason: {}", truncate_text(reason, 120)));
+        }
+        if let Some(stats) = run.get("stats") {
+            let stats_summary = render_stats_summary(stats);
+            if !stats_summary.is_empty() {
+                lines.push(format!("Stats: {stats_summary}"));
+            }
+        }
+    } else {
+        lines.push("Latest run: none".to_string());
     }
     lines.join("\n")
 }
@@ -757,6 +838,7 @@ fn render_capability_result(
     match response.capability_id.as_str() {
         "strategy.status" => render_strategy_status_result(response),
         "strategy.list" => render_strategy_list_result(response),
+        "bot.status" => render_bot_status_result(response),
         "bot.list" => render_bots_result(response),
         "delivery.latest_events" => render_delivery_events_result(response),
         "bot.start" | "bot.stop" => render_write_result(response, command),
@@ -813,6 +895,7 @@ fn command_for_capability(capability_id: &str) -> &'static str {
     match capability_id {
         "strategy.status" => "status",
         "strategy.list" => "strategies",
+        "bot.status" => "bot_status",
         "bot.start" => "bot_start",
         "bot.stop" => "bot_stop",
         _ => "confirm",
@@ -866,6 +949,25 @@ fn format_score(value: f64) -> String {
     format!("{value:.2}")
 }
 
+fn render_stats_summary(stats: &Value) -> String {
+    let Some(stats) = stats.as_object() else {
+        return String::new();
+    };
+    ["orders", "trades", "pnl", "realized_pnl", "fees_paid"]
+        .into_iter()
+        .filter_map(|key| stats.get(key).map(|value| (key, value)))
+        .map(|(key, value)| {
+            if let Some(number) = value.as_f64() {
+                format!("{key}={number:.2}")
+            } else {
+                format!("{key}={value}")
+            }
+        })
+        .take(4)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -876,6 +978,18 @@ mod tests {
         assert_eq!(
             parse_telegram_command("/bots 7"),
             Some(TelegramParsedCommand::Bots { limit: 7 })
+        );
+        assert_eq!(
+            parse_telegram_command("/bot_status 12345678-1234-1234-1234-123456789abc"),
+            Some(TelegramParsedCommand::BotStatus {
+                bot_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+            })
+        );
+        assert_eq!(
+            parse_telegram_command("/bot status 12345678-1234-1234-1234-123456789abc"),
+            Some(TelegramParsedCommand::BotStatus {
+                bot_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+            })
         );
         assert_eq!(
             parse_telegram_command("боты"),
@@ -988,6 +1102,7 @@ mod tests {
         assert_eq!(command_for_capability("bot.start"), "bot_start");
         assert_eq!(command_for_capability("strategy.status"), "status");
         assert_eq!(command_for_capability("strategy.list"), "strategies");
+        assert_eq!(command_for_capability("bot.status"), "bot_status");
         assert_eq!(command_for_capability("bot.unknown"), "confirm");
     }
 
@@ -1012,6 +1127,42 @@ mod tests {
 
         assert!(rendered.contains("Bots: 1"));
         assert!(rendered.contains("12345678: running BTCUSDT/1m paper"));
+    }
+
+    #[test]
+    fn renders_bot_status_result_for_telegram() {
+        let response = OpsExecuteResponse {
+            execution_id: "exec-1".to_string(),
+            capability_id: "bot.status".to_string(),
+            status: "succeeded".to_string(),
+            result: json!({
+                "bot": {
+                    "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                    "script_id": "87654321-aaaa-bbbb-cccc-123456789abc",
+                    "status": "running",
+                    "symbol": "BTCUSDT",
+                    "timeframe": "1m",
+                    "mode": "paper",
+                    "latest_run": {
+                        "status": "running",
+                        "reason": "manual start",
+                        "stats": {
+                            "orders": 2,
+                            "trades": 1,
+                            "pnl": 12.345
+                        }
+                    }
+                }
+            }),
+        };
+
+        let rendered = render_bot_status_result(&response);
+
+        assert!(rendered.contains("Bot 12345678: running"));
+        assert!(rendered.contains("Market: BTCUSDT/1m paper"));
+        assert!(rendered.contains("Strategy: 87654321"));
+        assert!(rendered.contains("Latest run: running"));
+        assert!(rendered.contains("Stats: orders=2.00, trades=1.00, pnl=12.35"));
     }
 
     #[test]

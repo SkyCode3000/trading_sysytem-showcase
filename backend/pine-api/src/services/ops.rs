@@ -56,6 +56,10 @@ const EXECUTORS: &[OpsExecutor] = &[
         execute: bot_list_executor,
     },
     OpsExecutor {
+        capability_id: "bot.status",
+        execute: bot_status_executor,
+    },
+    OpsExecutor {
         capability_id: "bot.start",
         execute: bot_start_executor,
     },
@@ -414,6 +418,14 @@ fn bot_list_executor<'a>(
     Box::pin(execute_bot_list(state, user_id, params))
 }
 
+fn bot_status_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_bot_status(state, user_id, params))
+}
+
 fn bot_start_executor<'a>(
     state: &'a AppState,
     user_id: Uuid,
@@ -577,6 +589,38 @@ async fn execute_bot_list(
     }))
 }
 
+async fn execute_bot_status(
+    state: &AppState,
+    user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let bot_id = required_uuid_param(params, "bot_id")?;
+    let repo = BotRepository::new(state.db().pool().clone());
+    let Some(bot) = repo
+        .get(bot_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Err(ApiError::not_found("Bot not found."));
+    };
+    if bot.owner_id != user_id {
+        return Err(ApiError::not_found("Bot not found."));
+    }
+
+    let latest_run = repo
+        .latest_run(bot.id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let first_run_started_at = repo
+        .first_run_started_at(bot.id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+
+    Ok(json!({
+        "bot": bot_json(bot, latest_run, first_run_started_at),
+    }))
+}
+
 async fn execute_delivery_latest_events(
     state: &AppState,
     user_id: Uuid,
@@ -677,6 +721,11 @@ fn optional_param(params: &Value, key: &str) -> Option<String> {
 fn required_string_param(params: &Value, key: &str) -> Result<String, ApiError> {
     optional_param(params, key)
         .ok_or_else(|| ApiError::invalid_request(format!("{key} is required.")))
+}
+
+fn required_uuid_param(params: &Value, key: &str) -> Result<Uuid, ApiError> {
+    let value = required_string_param(params, key)?;
+    Uuid::parse_str(&value).map_err(|_| ApiError::invalid_request(format!("{key} must be a UUID.")))
 }
 
 fn handler_error_to_api_error((status, axum::Json(error)): HandlerError) -> ApiError {
