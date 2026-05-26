@@ -112,6 +112,14 @@ fn parses_deterministic_read_only_commands() {
         })
     );
     assert_eq!(
+        parse_telegram_command("/chart 12345678-1234-1234-1234-123456789abc SOLUSDT 15m"),
+        Some(TelegramParsedCommand::StrategyChart {
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            symbol: Some("SOLUSDT".to_string()),
+            timeframe: Some("15m".to_string())
+        })
+    );
+    assert_eq!(
         parse_telegram_command("refresh"),
         Some(TelegramParsedCommand::RefreshContext)
     );
@@ -199,6 +207,14 @@ fn parses_confirm_commands_and_callbacks() {
         })
     );
     assert_eq!(
+        parse_telegram_callback("tgctl:chart:12345678-1234-1234-1234-123456789abc:SOLUSDT:15m"),
+        Some(TelegramParsedCommand::StrategyChart {
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            symbol: Some("SOLUSDT".to_string()),
+            timeframe: Some("15m".to_string())
+        })
+    );
+    assert_eq!(
         parse_telegram_callback("tgctl:stats"),
         Some(TelegramParsedCommand::Stats)
     );
@@ -227,7 +243,8 @@ fn renders_write_confirmation_with_confirm_command() {
         &json!({"script_id": "12345678-1234-1234-1234-123456789abc"}),
     );
 
-    assert!(rendered.contains("Confirmation required for bot_stop (high)."));
+    assert!(rendered.contains("Confirmation required"));
+    assert!(rendered.contains("Command: bot_stop"));
     assert!(rendered.contains("/confirm token-1"));
     assert!(rendered.contains("/cancel token-1"));
     assert!(!rendered.contains("hash-1"));
@@ -373,6 +390,7 @@ fn context_ids_from_preview_extracts_primary_entities() {
         params: json!({}),
         reply_text: "ok".to_string(),
         buttons: vec![],
+        photo: None,
         ops: Some(response),
     };
 
@@ -429,7 +447,8 @@ fn renders_bots_result_for_telegram() {
     let rendered = render_bots_result(&response);
 
     assert!(rendered.contains("Bots: 1"));
-    assert!(rendered.contains("12345678: running BTCUSDT/1m paper"));
+    assert!(rendered.contains("BTCUSDT / 1m"));
+    assert!(rendered.contains("running | paper"));
 }
 
 #[test]
@@ -470,6 +489,7 @@ fn strategy_status_buttons_link_refresh_and_scan() {
         .collect::<Vec<_>>();
 
     assert!(callbacks.contains(&"tgctl:status:12345678-1234-1234-1234-123456789abc"));
+    assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:scan:12345678-1234-1234-1234-123456789abc"));
 }
 
@@ -502,8 +522,10 @@ fn renders_bot_status_result_for_telegram() {
 
     let rendered = render_bot_status_result(&response);
 
-    assert!(rendered.contains("Bot 12345678: running"));
-    assert!(rendered.contains("Market: BTCUSDT/1m paper"));
+    assert!(rendered.contains("Bot 12345678"));
+    assert!(rendered.contains("Status: running"));
+    assert!(rendered.contains("Market: BTCUSDT / 1m"));
+    assert!(rendered.contains("Mode: paper"));
     assert!(rendered.contains("Strategy: 87654321"));
     assert!(rendered.contains("Latest run: running"));
     assert!(rendered.contains("Stats: orders=2.00, trades=1.00, pnl=12.35"));
@@ -544,10 +566,11 @@ fn renders_scan_status_result_for_telegram() {
 
     let rendered = render_scan_status_result(&response);
 
-    assert!(rendered.contains("Scan status for Mean Reversion (12345678)"));
-    assert!(rendered.contains("Certification: running/Optimizer scan, progress=25%"));
-    assert!(rendered.contains("Optimizer: running, source=certification, progress=50%"));
-    assert!(rendered.contains("Health: healthy, score=0.91"));
+    assert!(rendered.contains("Scan status"));
+    assert!(rendered.contains("Mean Reversion"));
+    assert!(rendered.contains("Certification: running | Optimizer scan | 25%"));
+    assert!(rendered.contains("Optimizer: running | certification | 50%"));
+    assert!(rendered.contains("Health: healthy | score 0.91"));
 }
 
 #[test]
@@ -567,7 +590,8 @@ fn renders_scan_run_result_with_optimizer_and_ops_ids() {
 
     let rendered = render_write_result(&response, "scan_run");
 
-    assert!(rendered.contains("scan_run: succeeded"));
+    assert!(rendered.contains("Action: scan_run"));
+    assert!(rendered.contains("Status: succeeded"));
     assert!(rendered.contains("Queued optimizer rescan from latest run."));
     assert!(rendered.contains("Optimizer run: 12345678-aaaa-bbbb-cccc-123456789abc"));
     assert!(rendered.contains("Ops job: aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb"));
@@ -600,7 +624,8 @@ fn renders_stats_and_jobs_for_telegram() {
             }]
         }),
     };
-    assert!(render_jobs_result(&jobs).contains("aaaaaaaa: succeeded bot.list"));
+    assert!(render_jobs_result(&jobs).contains("bot.list"));
+    assert!(render_jobs_result(&jobs).contains("succeeded | id: aaaaaaaa"));
 
     let usage = OpsExecuteResponse {
         execution_id: "exec-1".to_string(),
@@ -620,7 +645,7 @@ fn renders_stats_and_jobs_for_telegram() {
         }),
     };
     let rendered = render_ai_usage_result(&usage);
-    assert!(rendered.contains("AI usage, last 24h"));
+    assert!(rendered.contains("AI usage | last 24h"));
     assert!(rendered.contains("Tokens: 1200 total"));
 }
 
@@ -645,9 +670,10 @@ fn renders_market_price_for_telegram() {
 
     let rendered = render_market_price_result(&response);
 
-    assert!(rendered.contains("SOLUSDT price: 181.2346"));
+    assert!(rendered.contains("Market price"));
+    assert!(rendered.contains("Price: 181.2346"));
     assert!(rendered.contains("24h: 3.46%"));
-    assert!(rendered.contains("volume=123.46M"));
+    assert!(rendered.contains("volume 123.46M"));
     assert!(rendered.contains("Bid/ask: 181.2 / 181.25"));
 }
 
@@ -670,9 +696,9 @@ fn renders_market_quote_and_ticker_for_telegram() {
         }),
     };
     let rendered_quote = render_market_quote_result(&quote);
-    assert!(rendered_quote.contains("SOLUSDT quote"));
+    assert!(rendered_quote.contains("Market quote"));
     assert!(rendered_quote.contains("Bid/ask: 181.2 / 181.25"));
-    assert!(rendered_quote.contains("spread=0.05 (0.03%)"));
+    assert!(rendered_quote.contains("Spread: 0.05 (0.03%)"));
 
     let ticker = OpsExecuteResponse {
         execution_id: "exec-2".to_string(),
@@ -692,9 +718,9 @@ fn renders_market_quote_and_ticker_for_telegram() {
         }),
     };
     let rendered_ticker = render_market_ticker_24h_result(&ticker);
-    assert!(rendered_ticker.contains("SOLUSDT 24h ticker"));
-    assert!(rendered_ticker.contains("change=3.46%"));
-    assert!(rendered_ticker.contains("Volume=123.46M"));
+    assert!(rendered_ticker.contains("24h ticker"));
+    assert!(rendered_ticker.contains("change 3.46%"));
+    assert!(rendered_ticker.contains("Volume: 123.46M"));
 }
 
 #[test]
@@ -716,7 +742,8 @@ fn renders_delivery_events_result_for_telegram() {
     let rendered = render_delivery_events_result(&response);
 
     assert!(rendered.contains("Telegram delivery events: 1"));
-    assert!(rendered.contains("aaaaaaaa: sent manual_test, attempts=1"));
+    assert!(rendered.contains("manual_test"));
+    assert!(rendered.contains("sent | attempts 1 | id: aaaaaaaa"));
 }
 
 #[test]
@@ -739,8 +766,35 @@ fn renders_strategy_list_result_for_telegram() {
     let rendered = render_strategy_list_result(&response);
 
     assert!(rendered.contains("Strategies: 1"));
-    assert!(rendered.contains("12345678: Mean Reversion v4 private"));
-    assert!(rendered.contains("Use /status <script_id>"));
+    assert!(rendered.contains("1. Mean Reversion"));
+    assert!(rendered.contains("v4 | private | id: 12345678"));
+    assert!(rendered.contains("Open a strategy"));
+}
+
+#[test]
+fn strategy_list_buttons_open_chart_for_numbered_items() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "strategy.list".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "strategies": [{
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "name": "Mean Reversion",
+                "kind": "strategy",
+                "is_public": false,
+                "version": 4
+            }]
+        }),
+    };
+
+    let buttons = response_buttons("strategies", &json!({"limit": 10}), &response);
+    let callbacks = buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+
+    assert!(callbacks.contains(&"tgctl:chart:12345678-aaaa-bbbb-cccc-123456789abc"));
 }
 
 #[test]
@@ -780,11 +834,40 @@ fn renders_strategy_status_result_for_telegram() {
 
     let rendered = render_strategy_status_result(&response);
 
-    assert!(rendered.contains("Strategy Mean Reversion (12345678)"));
-    assert!(rendered.contains("Compile: ready/done"));
-    assert!(rendered.contains("Passport: Launch ready, risk=low"));
+    assert!(rendered.contains("Strategy"));
+    assert!(rendered.contains("Mean Reversion"));
+    assert!(rendered.contains("Compile: ready | done"));
+    assert!(rendered.contains("Passport: Launch ready | risk low"));
     assert!(rendered.contains("Decision: Run paper"));
     assert!(rendered.contains("Bots: 1"));
-    assert!(rendered.contains("Health: healthy, score=0.87"));
+    assert!(rendered.contains("Health: healthy | score 0.87"));
     assert!(rendered.contains("Reason: Good forward score."));
+}
+
+#[test]
+fn renders_strategy_chart_caption_for_telegram() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "strategy.status".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "script": {
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "name": "Mean Reversion"
+            },
+            "passport": {
+                "readiness_label": "Launch ready"
+            },
+            "decision": {
+                "label": "Run paper"
+            }
+        }),
+    };
+
+    let rendered = render_strategy_chart_result(&response, Some("SOLUSDT"), Some("15m"), 180, None);
+
+    assert!(rendered.contains("Strategy chart"));
+    assert!(rendered.contains("Mean Reversion"));
+    assert!(rendered.contains("Market: SOLUSDT / 15m"));
+    assert!(rendered.contains("Bars: 180"));
 }

@@ -32,9 +32,12 @@ pub(super) async fn deliver_webhook_reply(
     let payload = preview
         .command
         .as_ref()
-        .map(|command| command.buttons.clone())
-        .filter(|buttons| !buttons.is_empty())
-        .map(|buttons| DeliveryPayload::telegram_card(reply_text, buttons, None))
+        .and_then(|command| {
+            let has_buttons = !command.buttons.is_empty();
+            let photo = command.photo.clone();
+            (has_buttons || photo.is_some())
+                .then(|| DeliveryPayload::telegram_card(reply_text, command.buttons.clone(), photo))
+        })
         .unwrap_or_else(|| DeliveryPayload::text(reply_text));
     let delivery = state
         .notification_service()

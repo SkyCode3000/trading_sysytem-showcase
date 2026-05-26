@@ -111,7 +111,7 @@ impl DeliveryButton {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DeliveryPhoto {
     pub bytes_base64: String,
     pub filename: String,

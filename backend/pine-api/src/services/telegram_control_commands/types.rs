@@ -1,7 +1,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::delivery::DeliveryButton;
+use crate::delivery::{DeliveryButton, DeliveryPhoto};
 use crate::services::ops::OpsExecuteResponse;
 
 #[derive(Debug, Serialize)]
@@ -13,6 +13,8 @@ pub struct TelegramControlCommandPreview {
     pub reply_text: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub buttons: Vec<DeliveryButton>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photo: Option<DeliveryPhoto>,
     pub ops: Option<OpsExecuteResponse>,
 }
 
@@ -86,6 +88,11 @@ pub(crate) enum TelegramParsedCommand {
     },
     StrategyStatus {
         script_id: Option<String>,
+    },
+    StrategyChart {
+        script_id: Option<String>,
+        symbol: Option<String>,
+        timeframe: Option<String>,
     },
     ProposedWrite {
         command: String,

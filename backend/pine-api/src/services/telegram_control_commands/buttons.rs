@@ -35,24 +35,29 @@ pub(super) fn response_buttons(
             callback_button("Stats", "tgctl:stats"),
             callback_button("Menu", "tgctl:menu"),
         ],
-        "strategies" => vec![
-            callback_button(
-                "Refresh",
-                format!("tgctl:strategies:{}", int_param(params, "limit", 10)),
-            ),
+        "strategies" => vec![callback_button(
+            "Refresh",
+            format!("tgctl:strategies:{}", int_param(params, "limit", 10)),
+        )]
+        .into_iter()
+        .chain(strategy_open_buttons(response))
+        .chain([
             callback_button("Stats", "tgctl:stats"),
             callback_button("Menu", "tgctl:menu"),
-        ],
+        ])
+        .collect(),
         "status" => id_param(params, "script_id")
             .map(|script_id| {
                 vec![
                     callback_button("Refresh", format!("tgctl:status:{script_id}")),
+                    callback_button("Chart", format!("tgctl:chart:{script_id}")),
                     callback_button("Scan", format!("tgctl:scan:{script_id}")),
                     callback_button("Run", format!("tgctl:scanrun:{script_id}")),
                     callback_button("Menu", "tgctl:menu"),
                 ]
             })
             .unwrap_or_else(menu_buttons),
+        "chart" => strategy_chart_buttons(params, response),
         "scan_status" => id_param(params, "script_id")
             .map(|script_id| {
                 vec![
@@ -151,11 +156,156 @@ fn menu_buttons() -> Vec<DeliveryButton> {
     vec![
         callback_button("Bots", "tgctl:bots:10"),
         callback_button("Strategies", "tgctl:strategies:10"),
+        callback_button("Market", "tgctl:price:BTCUSDT"),
         callback_button("Stats", "tgctl:stats"),
         callback_button("Jobs", "tgctl:jobs:10"),
         callback_button("AI usage", "tgctl:ai_usage:24"),
         callback_button("Delivery", "tgctl:events:5"),
     ]
+}
+
+fn strategy_open_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
+    response
+        .result
+        .get("strategies")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .take(5)
+        .enumerate()
+        .filter_map(|(index, strategy)| {
+            str_value(strategy.get("id"))
+                .filter(|id| is_uuid(id))
+                .map(|id| {
+                    callback_button(format!("Open {}", index + 1), format!("tgctl:chart:{id}"))
+                })
+        })
+        .collect()
+}
+
+fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
+    let Some(script_id) = id_param(params, "script_id") else {
+        return menu_buttons();
+    };
+    let current_symbol = str_value(params.get("symbol")).unwrap_or("");
+    let current_timeframe = str_value(params.get("timeframe")).unwrap_or("");
+    let mut buttons = vec![
+        callback_button(
+            "Refresh",
+            chart_callback(script_id, current_symbol, current_timeframe),
+        ),
+        callback_button("Status", format!("tgctl:status:{script_id}")),
+    ];
+    buttons.extend(
+        chart_symbols(response)
+            .into_iter()
+            .filter(|symbol| symbol != current_symbol)
+            .take(3)
+            .map(|symbol| {
+                callback_button(
+                    symbol.clone(),
+                    chart_callback(script_id, &symbol, current_timeframe),
+                )
+            }),
+    );
+    buttons.extend(
+        chart_timeframes(response)
+            .into_iter()
+            .filter(|timeframe| timeframe != current_timeframe)
+            .take(3)
+            .map(|timeframe| {
+                callback_button(
+                    timeframe.clone(),
+                    chart_callback(script_id, current_symbol, &timeframe),
+                )
+            }),
+    );
+    buttons.push(callback_button("Menu", "tgctl:menu"));
+    buttons
+}
+
+fn chart_symbols(response: &OpsExecuteResponse) -> Vec<String> {
+    let mut values = Vec::new();
+    push_string_array(
+        &mut values,
+        response.result.pointer("/passport/evidence/symbols"),
+    );
+    push_string_array(
+        &mut values,
+        response
+            .result
+            .pointer("/latest_optimizer_run/request/symbols"),
+    );
+    if let Some(symbol) = response
+        .result
+        .pointer("/opportunity_radar/best_opportunity/symbol")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        values.push(symbol.to_string());
+    }
+    dedupe(values)
+}
+
+fn chart_timeframes(response: &OpsExecuteResponse) -> Vec<String> {
+    let mut values = Vec::new();
+    push_string_array(
+        &mut values,
+        response.result.pointer("/passport/evidence/timeframes"),
+    );
+    push_string_array(
+        &mut values,
+        response
+            .result
+            .pointer("/latest_optimizer_run/request/timeframes"),
+    );
+    if let Some(timeframe) = response
+        .result
+        .pointer("/opportunity_radar/best_opportunity/timeframe")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        values.push(timeframe.to_string());
+    }
+    dedupe(values)
+}
+
+fn push_string_array(target: &mut Vec<String>, value: Option<&Value>) {
+    if let Some(items) = value.and_then(Value::as_array) {
+        target.extend(
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(ToOwned::to_owned),
+        );
+    }
+}
+
+fn dedupe(values: Vec<String>) -> Vec<String> {
+    let mut result = Vec::new();
+    for value in values {
+        if !result.iter().any(|item| item == &value) {
+            result.push(value);
+        }
+    }
+    result
+}
+
+fn chart_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
+    if symbol.is_empty() || timeframe.is_empty() {
+        return format!("tgctl:chart:{script_id}");
+    }
+    let callback = format!("tgctl:chart:{script_id}:{symbol}:{timeframe}");
+    if callback.as_bytes().len() <= 64 {
+        callback
+    } else {
+        format!("tgctl:chart:{script_id}")
+    }
 }
 
 fn callback_button(label: impl Into<String>, callback_data: impl Into<String>) -> DeliveryButton {

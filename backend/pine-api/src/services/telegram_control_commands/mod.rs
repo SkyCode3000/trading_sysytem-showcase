@@ -19,6 +19,7 @@ mod buttons;
 mod helpers;
 mod parser;
 mod renderers;
+mod strategy_chart;
 mod types;
 
 #[cfg(test)]
@@ -26,6 +27,8 @@ use buttons::confirmation_buttons;
 use buttons::response_buttons;
 use helpers::{command_request_id, is_uuid, request_key_part};
 pub(crate) use parser::{parse_telegram_callback, parse_telegram_command};
+#[cfg(test)]
+use renderers::render_strategy_chart_result;
 use renderers::{
     command_for_capability, render_ai_usage_result, render_bot_status_result, render_bots_result,
     render_capability_result, render_confirmation_required, render_delivery_events_result,
@@ -36,6 +39,7 @@ use renderers::{
     render_workspace_stats_result, render_write_result, strategy_list_params,
     telegram_help_commands, telegram_session_params,
 };
+use strategy_chart::execute_strategy_chart_command;
 pub use types::TelegramControlCommandPreview;
 pub(crate) use types::{TelegramCommandOrigin, TelegramParsedCommand};
 
@@ -234,6 +238,22 @@ pub(crate) async fn execute_telegram_command_from_origin(
             )
             .await
         }
+        TelegramParsedCommand::StrategyChart {
+            script_id,
+            symbol,
+            timeframe,
+        } => {
+            execute_strategy_chart_command(
+                state,
+                user_id,
+                update_id,
+                message.message_id,
+                script_id,
+                symbol,
+                timeframe,
+            )
+            .await
+        }
         TelegramParsedCommand::ProposedWrite {
             command,
             capability_id,
@@ -352,6 +372,7 @@ pub(crate) async fn execute_ai_intent_command(
         params,
         reply_text,
         buttons,
+        photo: None,
         ops: Some(ops),
     }))
 }
@@ -421,6 +442,7 @@ async fn execute_write_confirmation_command(
         params,
         reply_text,
         buttons,
+        photo: None,
         ops: Some(ops),
     })
 }
@@ -751,6 +773,7 @@ async fn execute_confirmation_token(
         params: record.params_preview,
         reply_text,
         buttons,
+        photo: None,
         ops: Some(ops),
     })
 }
@@ -861,6 +884,7 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::DeliveryEvents { .. } => Some("delivery.latest_events"),
         TelegramParsedCommand::Strategies { .. } => Some("strategy.list"),
         TelegramParsedCommand::StrategyStatus { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyChart { .. } => Some("strategy.status"),
         TelegramParsedCommand::ProposedWrite { capability_id, .. } => Some(*capability_id),
         TelegramParsedCommand::Confirm { .. }
         | TelegramParsedCommand::CancelConfirmation { .. } => None,
@@ -921,6 +945,10 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
             | TelegramParsedCommand::ScanStatus { script_id: None }
             | TelegramParsedCommand::JobStatus { job_id: None }
             | TelegramParsedCommand::StrategyStatus { script_id: None }
+            | TelegramParsedCommand::StrategyChart {
+                script_id: None,
+                ..
+            }
             | TelegramParsedCommand::ProposedWrite {
                 capability_id: "optimizer.run",
                 script_id: None,
@@ -978,6 +1006,15 @@ fn command_with_context(
                 script_id: context.last_strategy_id.map(|id| id.to_string()),
             }
         }
+        TelegramParsedCommand::StrategyChart {
+            script_id: None,
+            symbol,
+            timeframe,
+        } => TelegramParsedCommand::StrategyChart {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol,
+            timeframe,
+        },
         TelegramParsedCommand::RefreshContext => refresh_command_from_context(context),
         TelegramParsedCommand::DetailsContext => details_command_from_context(context),
         TelegramParsedCommand::LatestContext => latest_command_from_context(context),
@@ -1011,6 +1048,11 @@ fn refresh_command_from_context(context: &TelegramControlContextRecord) -> Teleg
         },
         Some("status") => TelegramParsedCommand::StrategyStatus {
             script_id: context.last_strategy_id.map(|id| id.to_string()),
+        },
+        Some("chart") => TelegramParsedCommand::StrategyChart {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol: None,
+            timeframe: None,
         },
         _ => TelegramParsedCommand::MissingContext {
             command: "refresh".to_string(),
@@ -1206,6 +1248,7 @@ async fn execute_read_only_command(
         params,
         reply_text,
         buttons,
+        photo: None,
         ops: Some(ops),
     })
 }
@@ -1224,6 +1267,7 @@ fn render_static_command(
         params,
         reply_text,
         buttons: Vec::new(),
+        photo: None,
         ops: None,
     }
 }

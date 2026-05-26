@@ -137,6 +137,11 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "status" | "strategy_status" | "strategy" => Some(TelegramParsedCommand::StrategyStatus {
             script_id: parse_strategy_status_script_id(&args),
         }),
+        "chart" | "strategy_chart" => Some(TelegramParsedCommand::StrategyChart {
+            script_id: args.first().map(|value| value.to_string()),
+            symbol: args.get(1).map(|value| value.to_string()),
+            timeframe: args.get(2).map(|value| value.to_string()),
+        }),
         "bot_start" | "start_bot" => Some(TelegramParsedCommand::ProposedWrite {
             command,
             capability_id: "bot.start",
@@ -201,6 +206,11 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         }),
         "status" => Some(TelegramParsedCommand::StrategyStatus {
             script_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "chart" => Some(TelegramParsedCommand::StrategyChart {
+            script_id: parts.next().map(ToOwned::to_owned),
+            symbol: parts.next().map(ToOwned::to_owned),
+            timeframe: parts.next().map(ToOwned::to_owned),
         }),
         "scan" => Some(TelegramParsedCommand::ScanStatus {
             script_id: parts.next().map(ToOwned::to_owned),

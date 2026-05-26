@@ -15,32 +15,34 @@ pub(super) fn telegram_help_text() -> String {
 
 pub(super) fn telegram_help_commands() -> Vec<&'static str> {
     vec![
-        "Telegram Control commands:",
-        "/help - show commands",
-        "/whoami - show linked chat and user",
-        "/strategies [limit] [query] - list saved strategies",
-        "/bots [limit] - list bots",
-        "/bot_status <bot_id> - read one bot status",
-        "/scan_status <script_id> - read latest scan status",
-        "/scan_run <script_id> - request an optimizer scan run",
-        "/stats - workspace operations summary",
-        "/price <symbol> - current market price, bid/ask, 24h change",
-        "/quote <symbol> - bid/ask, midpoint, and spread",
-        "/ticker <symbol> - 24h high/low/change/volume",
-        "/symbol_search <query> - find available market symbols",
-        "/jobs [limit] - recent Telegram Ops jobs",
-        "/job <job_id> - read one Ops job",
-        "/ai_usage [hours] - AI token usage and latency report",
-        "/events [limit] - latest Telegram delivery events",
-        "/status <script_id> - read strategy control status",
-        "/bot_start <script_id> [bot_id] - request bot start confirmation",
-        "/bot_stop <script_id> [bot_id] - request bot stop confirmation",
-        "/confirm <token> - execute a pending confirmed command",
-        "/refresh - rerun the last contextual read command",
-        "/details - show details for the selected bot, strategy, or job",
-        "/latest - show the latest scan/job/entity from context",
-        "/menu - show this command menu",
-        "/clear or /new - clear conversation context",
+        "Stratix Telegram Control",
+        "",
+        "Core",
+        "/strategies [limit] [query] - saved strategies",
+        "/status <script_id> - strategy health and decision",
+        "/chart <script_id> [symbol] [tf] - rendered strategy market chart",
+        "/bots [limit] - trading bots",
+        "/stats - workspace summary",
+        "",
+        "Market",
+        "/price <symbol> - price, bid/ask, 24h change",
+        "/quote <symbol> - bid/ask and spread",
+        "/ticker <symbol> - 24h range, volume, volatility",
+        "/symbol_search <query> - find market symbols",
+        "",
+        "Ops",
+        "/jobs [limit] - recent Ops jobs",
+        "/job <job_id> - one Ops job",
+        "/scan_status <script_id> - optimizer/certification status",
+        "/scan_run <script_id> - request optimizer scan",
+        "/ai_usage [hours] - AI tokens and latency",
+        "/events [limit] - Telegram delivery events",
+        "",
+        "Safety",
+        "/bot_start <script_id> [bot_id] - request bot start",
+        "/bot_stop <script_id> [bot_id] - request bot stop",
+        "/confirm <token> - execute confirmed action",
+        "/clear or /new - clear chat context",
     ]
 }
 
@@ -89,9 +91,7 @@ pub(super) fn render_telegram_session_result(response: &OpsExecuteResponse) -> S
                 .unwrap_or_else(|| id.to_string())
         })
         .unwrap_or_else(|| "-".to_string());
-    format!(
-        "Telegram Control session\nStratix user: {user_id}\nTelegram user: {telegram_user}\nChat: {chat_id} ({chat_type})"
-    )
+    format!("Session\n\nUser: {telegram_user}\nChat: {chat_id} ({chat_type})\nStratix: {user_id}")
 }
 
 pub(super) fn render_bots_result(response: &OpsExecuteResponse) -> String {
@@ -105,14 +105,16 @@ pub(super) fn render_bots_result(response: &OpsExecuteResponse) -> String {
         return "No bots found.".to_string();
     }
 
-    let mut lines = vec![format!("Bots: {}", bots.len())];
+    let mut lines = vec![format!("Bots: {}\n", bots.len())];
     for bot in bots.iter().take(10) {
         let id = short_value(bot.get("id"));
         let status = str_value(bot.get("status")).unwrap_or("unknown");
         let symbol = str_value(bot.get("symbol")).unwrap_or("-");
         let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
         let mode = str_value(bot.get("mode")).unwrap_or("-");
-        lines.push(format!("{id}: {status} {symbol}/{timeframe} {mode}"));
+        lines.push(format!(
+            "• {symbol} / {timeframe} | {status} | {mode}\n  id: {id}"
+        ));
     }
     lines.join("\n")
 }
@@ -129,8 +131,11 @@ pub(super) fn render_bot_status_result(response: &OpsExecuteResponse) -> String 
     let script_id = short_value(bot.get("script_id"));
 
     let mut lines = vec![
-        format!("Bot {id}: {status}"),
-        format!("Market: {symbol}/{timeframe} {mode}"),
+        format!("Bot {id}"),
+        String::new(),
+        format!("Status: {status}"),
+        format!("Market: {symbol} / {timeframe}"),
+        format!("Mode: {mode}"),
         format!("Strategy: {script_id}"),
     ];
     if let Some(run) = bot.get("latest_run") {
@@ -161,7 +166,7 @@ pub(super) fn render_scan_status_result(response: &OpsExecuteResponse) -> String
         .and_then(|value| str_value(value.get("id")))
         .map(short_text)
         .unwrap_or_else(|| "-".to_string());
-    let mut lines = vec![format!("Scan status for {script_name} ({script_id})")];
+    let mut lines = vec![format!("Scan status\n\n{script_name}\nid: {script_id}")];
 
     if let Some(job) = response
         .result
@@ -177,9 +182,7 @@ pub(super) fn render_scan_status_result(response: &OpsExecuteResponse) -> String
             .and_then(Value::as_f64)
             .map(|value| format!("{:.0}%", value * 100.0))
             .unwrap_or_else(|| "-".to_string());
-        lines.push(format!(
-            "Certification: {status}/{stage}, progress={progress}"
-        ));
+        lines.push(format!("Certification: {status} | {stage} | {progress}"));
         if let Some(message) = str_value(job.get("message")) {
             lines.push(format!("Message: {}", truncate_text(message, 140)));
         }
@@ -199,9 +202,7 @@ pub(super) fn render_scan_status_result(response: &OpsExecuteResponse) -> String
             .and_then(Value::as_f64)
             .map(|value| format!("{:.0}%", value * 100.0))
             .unwrap_or_else(|| "-".to_string());
-        lines.push(format!(
-            "Optimizer: {status}, source={source}, progress={progress}"
-        ));
+        lines.push(format!("Optimizer: {status} | {source} | {progress}"));
         if let Some(error) = str_value(run.get("error")) {
             lines.push(format!("Error: {}", truncate_text(error, 140)));
         }
@@ -220,7 +221,7 @@ pub(super) fn render_scan_status_result(response: &OpsExecuteResponse) -> String
             .and_then(Value::as_f64)
             .map(format_score)
             .unwrap_or_else(|| "-".to_string());
-        lines.push(format!("Health: {state}, score={score}"));
+        lines.push(format!("Health: {state} | score {score}"));
     }
     if let Some(passport) = response
         .result
@@ -233,7 +234,7 @@ pub(super) fn render_scan_status_result(response: &OpsExecuteResponse) -> String
         let next = str_value(passport.get("next_action_label"))
             .or_else(|| str_value(passport.get("next_action")))
             .unwrap_or("-");
-        lines.push(format!("Passport: {readiness}, next={next}"));
+        lines.push(format!("Passport: {readiness}\nNext: {next}"));
     }
     lines.join("\n")
 }
@@ -251,7 +252,7 @@ pub(super) fn render_workspace_stats_result(response: &OpsExecuteResponse) -> St
         .and_then(Value::as_i64)
         .unwrap_or(0);
     format!(
-        "Workspace stats\nStrategies: {strategies}\nBots: {bots_running}/{bots_total} running\nOps 24h: {recent_ops}"
+        "Workspace\n\nStrategies: {strategies}\nBots: {bots_running}/{bots_total} running\nOps 24h: {recent_ops}"
     )
 }
 
@@ -265,14 +266,14 @@ pub(super) fn render_jobs_result(response: &OpsExecuteResponse) -> String {
     if jobs.is_empty() {
         return "Ops jobs: none found.".to_string();
     }
-    let mut lines = vec![format!("Ops jobs: {}", jobs.len())];
+    let mut lines = vec![format!("Ops jobs: {}\n", jobs.len())];
     for job in jobs.iter().take(10) {
         let id = short_value(job.get("id"));
         let capability = str_value(job.get("capability_id")).unwrap_or("-");
         let status = str_value(job.get("status")).unwrap_or("unknown");
-        lines.push(format!("{id}: {status} {capability}"));
+        lines.push(format!("• {capability}\n  {status} | id: {id}"));
     }
-    lines.push("Use /job <job_id> for details.".to_string());
+    lines.push("\nOpen a job with /job <job_id>.".to_string());
     lines.join("\n")
 }
 
@@ -286,9 +287,11 @@ pub(super) fn render_job_status_result(response: &OpsExecuteResponse) -> String 
     let surface = str_value(job.get("surface")).unwrap_or("-");
     let risk = str_value(job.get("risk_level")).unwrap_or("-");
     let mut lines = vec![
-        format!("Ops job {id}: {status}"),
+        format!("Ops job {id}"),
+        String::new(),
+        format!("Status: {status}"),
         format!("Capability: {capability}"),
-        format!("Surface: {surface}, risk={risk}"),
+        format!("Surface: {surface} | risk {risk}"),
     ];
     if let Some(error) = str_value(job.get("error_message")) {
         lines.push(format!("Error: {}", truncate_text(error, 160)));
@@ -304,10 +307,10 @@ pub(super) fn render_delivery_events_result(response: &OpsExecuteResponse) -> St
         .map(Vec::as_slice)
         .unwrap_or(&[]);
     if events.is_empty() {
-        return "No Telegram delivery events found.".to_string();
+        return "Delivery events\n\nNo Telegram delivery events found.".to_string();
     }
 
-    let mut lines = vec![format!("Telegram delivery events: {}", events.len())];
+    let mut lines = vec![format!("Telegram delivery events: {}\n", events.len())];
     for event in events.iter().take(10) {
         let id = short_value(event.get("id"));
         let status = str_value(event.get("status")).unwrap_or("unknown");
@@ -316,7 +319,9 @@ pub(super) fn render_delivery_events_result(response: &OpsExecuteResponse) -> St
             .get("attempt_count")
             .and_then(Value::as_i64)
             .unwrap_or_default();
-        lines.push(format!("{id}: {status} {kind}, attempts={attempts}"));
+        lines.push(format!(
+            "• {kind}\n  {status} | attempts {attempts} | id: {id}"
+        ));
     }
     lines.join("\n")
 }
@@ -366,7 +371,7 @@ pub(super) fn render_ai_usage_result(response: &OpsExecuteResponse) -> String {
         .unwrap_or_default();
 
     format!(
-        "AI usage, last {hours}h\nRuns: {total_runs} ok={succeeded} failed={failed}\nTokens: {total_tokens} total, in={input_tokens}, out={output_tokens}, reasoning={reasoning_tokens}\nLatency: avg {avg_latency}, total {total_latency} ms"
+        "AI usage | last {hours}h\n\nRuns: {total_runs} total | {succeeded} ok | {failed} failed\nTokens: {total_tokens} total\nInput/output: {input_tokens} / {output_tokens}\nReasoning: {reasoning_tokens}\nLatency: avg {avg_latency} | total {total_latency} ms"
     )
 }
 
@@ -407,7 +412,7 @@ pub(super) fn render_market_price_result(response: &OpsExecuteResponse) -> Strin
         .unwrap_or_else(|| "-".to_string());
 
     format!(
-        "{symbol} price: {price} ({exchange} spot)\n24h: {change}, volume={volume}\nBid/ask: {bid} / {ask}, spread={spread}\nFetched: {fetched_at}"
+        "Market price\n\n{symbol} | {exchange} spot\nPrice: {price}\n24h: {change} | volume {volume}\nBid/ask: {bid} / {ask}\nSpread: {spread}\nFetched: {fetched_at}"
     )
 }
 
@@ -448,7 +453,7 @@ pub(super) fn render_market_quote_result(response: &OpsExecuteResponse) -> Strin
         .unwrap_or_else(|| "-".to_string());
 
     format!(
-        "{symbol} quote ({exchange} spot)\nBid/ask: {bid} / {ask}\nMid: {mid}, spread={spread} ({spread_percent})\nLast: {last_price}\nFetched: {fetched_at}"
+        "Market quote\n\n{symbol} | {exchange} spot\nBid/ask: {bid} / {ask}\nMid: {mid}\nSpread: {spread} ({spread_percent})\nLast: {last_price}\nFetched: {fetched_at}"
     )
 }
 
@@ -494,7 +499,7 @@ pub(super) fn render_market_ticker_24h_result(response: &OpsExecuteResponse) -> 
         .unwrap_or_else(|| "-".to_string());
 
     format!(
-        "{symbol} 24h ticker ({exchange} spot)\nLast: {last}, change={change}\nRange: low={low}, high={high}, open={open}\nVolume={volume}, volatility={volatility}\nFetched: {fetched_at}"
+        "24h ticker\n\n{symbol} | {exchange} spot\nLast: {last} | change {change}\nRange: {low} - {high}\nOpen: {open}\nVolume: {volume} | volatility {volatility}\nFetched: {fetched_at}"
     )
 }
 
@@ -507,7 +512,7 @@ pub(super) fn render_market_symbol_search_result(response: &OpsExecuteResponse) 
         .map(Vec::as_slice)
         .unwrap_or(&[]);
     if candidates.is_empty() {
-        return format!("No market symbols found for '{query}'.");
+        return format!("Symbol search\n\nNo market symbols found for '{query}'.");
     }
     let symbols = candidates
         .iter()
@@ -515,7 +520,7 @@ pub(super) fn render_market_symbol_search_result(response: &OpsExecuteResponse) 
         .take(10)
         .collect::<Vec<_>>()
         .join(", ");
-    format!("Market symbols for '{query}': {symbols}")
+    format!("Symbol search\n\nQuery: {query}\nMatches: {symbols}")
 }
 
 pub(super) fn render_strategy_list_result(response: &OpsExecuteResponse) -> String {
@@ -529,8 +534,8 @@ pub(super) fn render_strategy_list_result(response: &OpsExecuteResponse) -> Stri
         return "Strategies: none found.".to_string();
     }
 
-    let mut lines = vec![format!("Strategies: {}", strategies.len())];
-    for strategy in strategies.iter().take(10) {
+    let mut lines = vec![format!("Strategies: {}\n", strategies.len())];
+    for (index, strategy) in strategies.iter().take(10).enumerate() {
         let id = short_value(strategy.get("id"));
         let name = str_value(strategy.get("name")).unwrap_or("-");
         let version = strategy
@@ -547,12 +552,15 @@ pub(super) fn render_strategy_list_result(response: &OpsExecuteResponse) -> Stri
         } else {
             "private"
         };
-        lines.push(format!("{id}: {name} {version} {visibility}"));
+        lines.push(format!(
+            "{}. {name}\n   {version} | {visibility} | id: {id}",
+            index + 1
+        ));
     }
     if strategies.len() > 10 {
-        lines.push("More strategies exist; narrow with /strategies <limit> <query>.".to_string());
+        lines.push("\nMore strategies exist. Narrow with /strategies <limit> <query>.".to_string());
     }
-    lines.push("Use /status <script_id> for compile and health.".to_string());
+    lines.push("\nOpen a strategy with the buttons below or /status <script_id>.".to_string());
     lines.join("\n")
 }
 
@@ -595,9 +603,11 @@ pub(super) fn render_strategy_status_result(response: &OpsExecuteResponse) -> St
         .unwrap_or("unknown");
 
     let mut lines = vec![
-        format!("Strategy {name} ({script_id})"),
-        format!("Compile: {compile_status}/{compile_stage}"),
-        format!("Passport: {readiness}, risk={risk}"),
+        format!("Strategy\n\n{name}"),
+        format!("id: {script_id}"),
+        String::new(),
+        format!("Compile: {compile_status} | {compile_stage}"),
+        format!("Passport: {readiness} | risk {risk}"),
         format!("Decision: {decision_label}"),
         format!("Bots: {}", bots.len()),
     ];
@@ -611,10 +621,51 @@ pub(super) fn render_strategy_status_result(response: &OpsExecuteResponse) -> St
             .and_then(Value::as_f64)
             .map(format_score)
             .unwrap_or_else(|| "-".to_string());
-        lines.push(format!("Health: {state}, score={score}"));
+        lines.push(format!("Health: {state} | score {score}"));
     }
     if let Some(reason) = decision.and_then(|value| str_value(value.get("reason"))) {
-        lines.push(format!("Reason: {}", truncate_text(reason, 160)));
+        lines.push(format!("\nReason: {}", truncate_text(reason, 180)));
+    }
+    lines.join("\n")
+}
+
+pub(super) fn render_strategy_chart_result(
+    response: &OpsExecuteResponse,
+    symbol: Option<&str>,
+    timeframe: Option<&str>,
+    bars_count: usize,
+    render_error: Option<&str>,
+) -> String {
+    let script = response.result.get("script");
+    let passport = response.result.get("passport");
+    let decision = response.result.get("decision");
+    let name = script
+        .and_then(|value| str_value(value.get("name")))
+        .unwrap_or("Strategy");
+    let readiness = passport
+        .and_then(|value| str_value(value.get("readiness_label")))
+        .or_else(|| passport.and_then(|value| str_value(value.get("readiness_state"))))
+        .unwrap_or("unknown");
+    let decision_label = decision
+        .and_then(|value| str_value(value.get("label")))
+        .or_else(|| decision.and_then(|value| str_value(value.get("state"))))
+        .unwrap_or("unknown");
+    let symbol = symbol.unwrap_or("-");
+    let timeframe = timeframe.unwrap_or("-");
+    let mut lines = vec![
+        format!("Strategy chart\n\n{name}"),
+        format!("Market: {symbol} / {timeframe}"),
+        format!("Passport: {readiness}"),
+        format!("Decision: {decision_label}"),
+    ];
+    if bars_count > 0 {
+        lines.push(format!("Bars: {bars_count}"));
+    }
+    if let Some(error) = render_error {
+        lines.push(format!(
+            "\nChart image is unavailable: {}",
+            truncate_text(error, 160)
+        ));
     }
     lines.join("\n")
 }
@@ -667,7 +718,7 @@ pub(super) fn render_confirmation_required(
         .map(|bot_id| format!("script={script_id}, bot={bot_id}"))
         .unwrap_or_else(|| format!("script={script_id}"));
     format!(
-        "Confirmation required for {command} ({risk}).\nTarget: {target}{expires}\nNothing was changed yet.\nTo execute, tap Confirm or send:\n/confirm {token}\nTo cancel, tap Cancel or send:\n/cancel {token}"
+        "Confirmation required\n\nCommand: {command}\nRisk: {risk}\nTarget: {target}{expires}\n\nNothing was changed yet.\nTap Confirm or send /confirm {token}.\nCancel with /cancel {token}."
     )
 }
 
@@ -678,7 +729,7 @@ fn confirmation_expiry_label(response: &OpsExecuteResponse) -> Option<String> {
 }
 
 pub(super) fn render_generic_result(response: &OpsExecuteResponse, command: &str) -> String {
-    format!("{command}: {}", response.status)
+    format!("{command}\n\nStatus: {}", response.status)
 }
 
 pub(super) fn render_write_result(response: &OpsExecuteResponse, command: &str) -> String {
@@ -697,7 +748,12 @@ pub(super) fn render_write_result(response: &OpsExecuteResponse, command: &str) 
                 .and_then(|value| str_value(value.get("reason")))
         })
         .unwrap_or("Operation completed.");
-    let mut lines = vec![format!("{command}: {status}"), message.to_string()];
+    let mut lines = vec![
+        format!("Action: {command}"),
+        String::new(),
+        format!("Status: {status}"),
+        message.to_string(),
+    ];
     if let Some(action) = response.result.get("action") {
         if let Some(outcome) = str_value(action.get("outcome")) {
             lines.push(format!("Outcome: {outcome}"));
@@ -709,7 +765,7 @@ pub(super) fn render_write_result(response: &OpsExecuteResponse, command: &str) 
             lines.push(format!("Schedule: {schedule_id}"));
         }
     }
-    lines.push(format!("Ops job: {}", response.execution_id));
+    lines.push(format!("\nOps job: {}", response.execution_id));
     lines.join("\n")
 }
 
