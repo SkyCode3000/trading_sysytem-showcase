@@ -467,6 +467,28 @@ impl ScriptRepository {
         Ok(row.map(row_to_script_with_code).transpose()?)
     }
 
+    pub async fn get_current_inputs_schema(
+        &self,
+        id: Uuid,
+    ) -> Result<Option<serde_json::Value>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT v.inputs_schema
+            FROM scripts s
+            JOIN script_versions v
+              ON v.script_id = s.id AND v.version = s.current_version
+            WHERE s.id = $1
+              AND s.deleted_at IS NULL
+            LIMIT 1
+            "#,
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(|row| row.get("inputs_schema")))
+    }
+
     pub async fn is_absolutely_ready_strategy(&self, id: Uuid) -> Result<bool, sqlx::Error> {
         let query = format!(
             r#"
