@@ -56,6 +56,18 @@ pub(crate) enum TelegramParsedCommand {
         script_id: Option<String>,
     },
     Stats,
+    Price {
+        symbol: Option<String>,
+    },
+    Quote {
+        symbol: Option<String>,
+    },
+    Ticker24h {
+        symbol: Option<String>,
+    },
+    SymbolSearch {
+        query: Option<String>,
+    },
     Jobs {
         limit: i64,
     },

@@ -137,6 +137,33 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
         ));
     }
 
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_market_quote(&text) {
+        return Some(route_market_symbol_request(
+            request,
+            "market.quote",
+            "Show bid/ask market quote",
+            0.88,
+        ));
+    }
+
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_market_ticker_24h(&text) {
+        return Some(route_market_symbol_request(
+            request,
+            "market.ticker_24h",
+            "Show 24h market ticker",
+            0.88,
+        ));
+    }
+
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_market_price(&text) {
+        return Some(route_market_symbol_request(
+            request,
+            "market.price",
+            "Show current market price",
+            0.88,
+        ));
+    }
+
     if matches!(request.surface, AiSurface::Telegram) && asks_for_ai_usage(&text) {
         return Some(AiIntentResult::route(
             "system.ai_usage",
@@ -192,14 +219,41 @@ pub(crate) fn build_intent_messages(request: &AiGatewayRequest, context: Value) 
 
 pub(crate) fn parse_intent_result(content: &str) -> Result<AiIntentResult, serde_json::Error> {
     let trimmed = content.trim();
-    serde_json::from_str(trimmed).or_else(|_| {
-        let start = trimmed.find('{').unwrap_or(0);
-        let end = trimmed
-            .rfind('}')
-            .map(|index| index + 1)
-            .unwrap_or(trimmed.len());
-        serde_json::from_str(&trimmed[start..end])
-    })
+    serde_json::from_str(trimmed)
+        .map(normalize_intent_result)
+        .or_else(|_| {
+            let start = trimmed.find('{').unwrap_or(0);
+            let end = trimmed
+                .rfind('}')
+                .map(|index| index + 1)
+                .unwrap_or(trimmed.len());
+            serde_json::from_str(&trimmed[start..end]).map(normalize_intent_result)
+        })
+}
+
+fn normalize_intent_result(mut result: AiIntentResult) -> AiIntentResult {
+    if let Some(capability_id) = result.proposed_capability_id.as_deref() {
+        if let Some(canonical) = canonical_capability_alias(capability_id) {
+            result.proposed_capability_id = Some(canonical.to_string());
+        }
+    }
+    result
+}
+
+fn canonical_capability_alias(capability_id: &str) -> Option<&'static str> {
+    match capability_id.trim() {
+        "market_get_price" | "get_market_price" | "ticker_price" | "price_now" => {
+            Some("market.price")
+        }
+        "market_get_quote" | "get_market_quote" | "quote_now" => Some("market.quote"),
+        "market_get_ticker" | "get_market_ticker" | "ticker_24h" => Some("market.ticker_24h"),
+        "get_candles" => Some("market.candles"),
+        "latest_news" => Some("news.latest"),
+        "strategy_review" => Some("strategy.audit"),
+        "bot_positions" => Some("bot.open_positions"),
+        "ai_costs" => Some("system.ai_usage"),
+        _ => None,
+    }
 }
 
 pub(crate) fn validate_intent_result(
@@ -252,7 +306,7 @@ fn ai_surface_to_ops_surface(surface: &AiSurface) -> OpsSurface {
 }
 
 fn normalize_text(value: &str) -> String {
-    value.trim().to_ascii_lowercase()
+    value.trim().to_lowercase()
 }
 
 fn asks_for_bot_list(text: &str) -> bool {
@@ -374,6 +428,121 @@ fn asks_for_ai_usage(text: &str) -> bool {
         || text.contains("токен")
         || text.contains("расход")
         || text.contains("стоимост")
+}
+
+fn route_market_symbol_request(
+    request: &AiGatewayRequest,
+    capability_id: &'static str,
+    preview: &'static str,
+    confidence: f32,
+) -> AiIntentResult {
+    if let Some(symbol) = extract_market_symbol(&request.text) {
+        return AiIntentResult::route(
+            capability_id,
+            json!({ "symbol": symbol }),
+            confidence,
+            false,
+            preview,
+        );
+    }
+    AiIntentResult::route(
+        "market.symbol_search",
+        json!({ "query": request.text, "limit": 5 }),
+        0.7,
+        false,
+        "Search market symbol",
+    )
+}
+
+fn asks_for_market_quote(text: &str) -> bool {
+    text.contains("quote")
+        || text.contains("bid/ask")
+        || text.contains("bid ask")
+        || (text.contains("bid") && text.contains("ask"))
+        || text.contains("spread")
+        || text.contains("СЃРїСЂРµРґ")
+}
+
+fn asks_for_market_ticker_24h(text: &str) -> bool {
+    text.contains("ticker")
+        || text.contains("24h")
+        || text.contains("24 h")
+        || text.contains("volume")
+        || text.contains("high")
+        || text.contains("low")
+        || text.contains("change")
+        || text.contains("РѕР±СЉРµРј")
+        || text.contains("РјР°РєСЃРёРјСѓРј")
+        || text.contains("РјРёРЅРёРјСѓРј")
+}
+
+fn asks_for_market_price(text: &str) -> bool {
+    text.contains("price")
+        || text.contains("курс")
+        || text.contains("цена")
+        || text.contains("стоит")
+}
+
+fn extract_market_symbol(text: &str) -> Option<String> {
+    let tokens = text
+        .split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == ':' || ch == '@'))
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(normalize_symbol_token)
+        .filter(|value| !value.is_empty())
+        .collect::<Vec<_>>();
+
+    for token in &tokens {
+        if looks_like_market_pair(token) {
+            return Some(token.clone());
+        }
+    }
+
+    for pair in tokens.windows(2) {
+        let base = pair[0].as_str();
+        let quote = pair[1].as_str();
+        if is_common_quote(quote) && (2..=12).contains(&base.len()) {
+            return Some(format!("{base}{quote}"));
+        }
+    }
+
+    tokens
+        .iter()
+        .find(|token| {
+            (2..=8).contains(&token.len())
+                && token.chars().all(|ch| ch.is_ascii_alphabetic())
+                && !is_common_quote(token)
+        })
+        .map(|base| format!("{base}USDT"))
+}
+
+fn normalize_symbol_token(token: &str) -> String {
+    token
+        .split_once(':')
+        .map(|(_, symbol)| symbol)
+        .unwrap_or(token)
+        .split('@')
+        .next()
+        .unwrap_or(token)
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric())
+        .map(|ch| ch.to_ascii_uppercase())
+        .collect()
+}
+
+fn looks_like_market_pair(token: &str) -> bool {
+    (5..=24).contains(&token.len())
+        && token.chars().all(|ch| ch.is_ascii_alphanumeric())
+        && ["USDT", "USDC", "BUSD", "BTC", "ETH", "BNB", "USD"]
+            .iter()
+            .any(|quote| token.ends_with(quote) && token.len() > quote.len())
+}
+
+fn is_common_quote(token: &str) -> bool {
+    matches!(
+        token,
+        "USDT" | "USDC" | "BUSD" | "BTC" | "ETH" | "BNB" | "USD"
+    )
 }
 
 fn extract_uuid(text: &str) -> Option<String> {
@@ -584,6 +753,36 @@ mod tests {
             Some("system.ai_usage")
         );
         validate_intent_result(AiSurface::Telegram, &usage).unwrap();
+
+        let price = local_intent_fallback(&telegram_request("what is SOLUSDT price now")).unwrap();
+        assert_eq!(
+            price.proposed_capability_id.as_deref(),
+            Some("market.price")
+        );
+        assert_eq!(
+            price
+                .proposed_payload
+                .as_ref()
+                .and_then(|payload| payload.get("symbol"))
+                .and_then(Value::as_str),
+            Some("SOLUSDT")
+        );
+        validate_intent_result(AiSurface::Telegram, &price).unwrap();
+
+        let quote = local_intent_fallback(&telegram_request("SOLUSDT bid ask spread")).unwrap();
+        assert_eq!(
+            quote.proposed_capability_id.as_deref(),
+            Some("market.quote")
+        );
+        validate_intent_result(AiSurface::Telegram, &quote).unwrap();
+
+        let ticker =
+            local_intent_fallback(&telegram_request("SOLUSDT 24h volume high low")).unwrap();
+        assert_eq!(
+            ticker.proposed_capability_id.as_deref(),
+            Some("market.ticker_24h")
+        );
+        validate_intent_result(AiSurface::Telegram, &ticker).unwrap();
     }
 
     #[test]
@@ -627,6 +826,31 @@ mod tests {
         .unwrap();
 
         assert_eq!(result.proposed_capability_id.as_deref(), Some("bot.list"));
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+    }
+
+    #[test]
+    fn parses_known_capability_aliases_to_catalog_ids() {
+        let result = parse_intent_result(
+            r#"{"mode":"route","confidence":0.8,"answer":null,"proposed_capability_id":"market_get_price","proposed_payload":{"symbol":"SOLUSDT"},"requires_confirmation":false,"safety_flags":[],"source_refs":[],"redacted_preview":"price"}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            result.proposed_capability_id.as_deref(),
+            Some("market.price")
+        );
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+
+        let result = parse_intent_result(
+            r#"{"mode":"route","confidence":0.8,"answer":null,"proposed_capability_id":"get_market_quote","proposed_payload":{"symbol":"SOLUSDT"},"requires_confirmation":false,"safety_flags":[],"source_refs":[],"redacted_preview":"quote"}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            result.proposed_capability_id.as_deref(),
+            Some("market.quote")
+        );
         validate_intent_result(AiSurface::Telegram, &result).unwrap();
     }
 

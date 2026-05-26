@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::data::{normalize_binance_symbol, SymbolMarketStat};
 use crate::error::ApiError;
 use crate::handlers::{
     execute_strategy_control_action, load_strategy_control_snapshot, StrategyControlActionRequest,
@@ -349,6 +350,121 @@ pub(super) async fn execute_delivery_latest_events(
     })
 }
 
+pub(super) async fn execute_market_price(
+    state: &AppState,
+    _user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let stat = load_market_stat(state, params).await?;
+
+    Ok(json!({
+        "symbol": stat.symbol,
+        "exchange": "binance",
+        "market_type": "spot",
+        "source": "binance_spot_ticker_24h_book_ticker",
+        "fetched_at": chrono::Utc::now().to_rfc3339(),
+        "price": stat.last_price,
+        "bid": stat.bid_price,
+        "ask": stat.ask_price,
+        "spread_percent": stat.spread_percent,
+        "change_percent_24h": stat.price_change_percent,
+        "high_24h": stat.high_price,
+        "low_24h": stat.low_price,
+        "open_24h": stat.open_price,
+        "quote_volume_24h": stat.quote_volume,
+        "volatility_percent_24h": stat.volatility_percent,
+        "tick_size": stat.tick_size,
+        "min_notional": stat.min_notional,
+    }))
+}
+
+pub(super) async fn execute_market_quote(
+    state: &AppState,
+    _user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let stat = load_market_stat(state, params).await?;
+    let mid = match (stat.bid_price, stat.ask_price) {
+        (Some(bid), Some(ask)) if bid > 0.0 && ask > 0.0 => Some((bid + ask) / 2.0),
+        _ => None,
+    };
+    let spread = match (stat.bid_price, stat.ask_price) {
+        (Some(bid), Some(ask)) if bid > 0.0 && ask > 0.0 => Some(ask - bid),
+        _ => None,
+    };
+
+    Ok(json!({
+        "symbol": stat.symbol,
+        "exchange": "binance",
+        "market_type": "spot",
+        "source": "binance_spot_book_ticker",
+        "fetched_at": chrono::Utc::now().to_rfc3339(),
+        "bid": stat.bid_price,
+        "ask": stat.ask_price,
+        "mid": mid,
+        "spread": spread,
+        "spread_percent": stat.spread_percent,
+        "last_price": stat.last_price,
+        "tick_size": stat.tick_size,
+        "min_notional": stat.min_notional,
+    }))
+}
+
+pub(super) async fn execute_market_ticker_24h(
+    state: &AppState,
+    _user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let stat = load_market_stat(state, params).await?;
+
+    Ok(json!({
+        "symbol": stat.symbol,
+        "exchange": "binance",
+        "market_type": "spot",
+        "source": "binance_spot_ticker_24h",
+        "fetched_at": chrono::Utc::now().to_rfc3339(),
+        "open_24h": stat.open_price,
+        "high_24h": stat.high_price,
+        "low_24h": stat.low_price,
+        "last_price": stat.last_price,
+        "change_percent_24h": stat.price_change_percent,
+        "quote_volume_24h": stat.quote_volume,
+        "volatility_percent_24h": stat.volatility_percent,
+    }))
+}
+
+pub(super) async fn execute_market_symbol_search(
+    state: &AppState,
+    _user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let query = optional_param(params, "query")
+        .or_else(|| optional_param(params, "symbol"))
+        .ok_or_else(|| ApiError::invalid_request("query is required."))?;
+    let limit = params
+        .get("limit")
+        .and_then(Value::as_i64)
+        .unwrap_or(10)
+        .clamp(1, 25) as usize;
+    let normalized = normalize_binance_symbol(&query);
+    if normalized.is_empty() {
+        return Err(ApiError::invalid_request("query is empty."));
+    }
+
+    let stats = state
+        .data_provider()
+        .get_symbol_market_stats()
+        .await
+        .map_err(ApiError::from)?;
+    let candidates = market_symbol_candidates(&stats, &normalized, limit);
+
+    Ok(json!({
+        "query": query,
+        "normalized_query": normalized,
+        "candidates": candidates,
+    }))
+}
+
 pub(super) async fn execute_system_ai_usage(
     state: &AppState,
     user_id: Uuid,
@@ -368,4 +484,115 @@ pub(super) async fn execute_system_ai_usage(
 
     serde_json::to_value(summary)
         .map_err(|error| ApiError::internal(format!("Failed to serialize AI usage: {error}")))
+}
+
+async fn load_market_stat(state: &AppState, params: &Value) -> Result<SymbolMarketStat, ApiError> {
+    let symbol = required_market_symbol(params)?;
+    let stats = state
+        .data_provider()
+        .get_symbol_market_stats()
+        .await
+        .map_err(ApiError::from)?;
+    if let Some(stat) = stats.iter().find(|item| item.symbol == symbol).cloned() {
+        return Ok(stat);
+    }
+
+    let candidates = market_symbol_candidates(&stats, &symbol, 5);
+    Err(ApiError::invalid_request(format!(
+        "Market symbol '{symbol}' was not found. Closest candidates: {}",
+        if candidates.is_empty() {
+            "-".to_string()
+        } else {
+            candidates.join(", ")
+        }
+    )))
+}
+
+fn required_market_symbol(params: &Value) -> Result<String, ApiError> {
+    let symbol = optional_param(params, "symbol")
+        .or_else(|| optional_param(params, "ticker"))
+        .ok_or_else(|| ApiError::invalid_request("symbol is required."))?;
+    let symbol = normalize_binance_symbol(&symbol);
+    if symbol.is_empty() {
+        return Err(ApiError::invalid_request("symbol is empty."));
+    }
+    Ok(symbol)
+}
+
+fn market_symbol_candidates(
+    stats: &[SymbolMarketStat],
+    normalized_query: &str,
+    limit: usize,
+) -> Vec<String> {
+    let mut exact = Vec::new();
+    let mut prefix = Vec::new();
+    let mut contains = Vec::new();
+    let mut fuzzy = Vec::new();
+    for stat in stats {
+        if stat.symbol == normalized_query {
+            exact.push(stat.symbol.clone());
+        } else if stat.symbol.starts_with(normalized_query) {
+            prefix.push(stat.symbol.clone());
+        } else if stat.symbol.contains(normalized_query) {
+            contains.push(stat.symbol.clone());
+        } else if symbol_distance(&stat.symbol, normalized_query) <= 2 {
+            fuzzy.push(stat.symbol.clone());
+        }
+    }
+    exact
+        .into_iter()
+        .chain(prefix)
+        .chain(contains)
+        .chain(fuzzy)
+        .take(limit)
+        .collect()
+}
+
+fn symbol_distance(left: &str, right: &str) -> usize {
+    let left = left.as_bytes();
+    let right = right.as_bytes();
+    let mut previous = (0..=right.len()).collect::<Vec<_>>();
+    let mut current = vec![0; right.len() + 1];
+
+    for (i, left_ch) in left.iter().enumerate() {
+        current[0] = i + 1;
+        for (j, right_ch) in right.iter().enumerate() {
+            let substitution = previous[j] + usize::from(left_ch != right_ch);
+            let insertion = current[j] + 1;
+            let deletion = previous[j + 1] + 1;
+            current[j + 1] = substitution.min(insertion).min(deletion);
+        }
+        std::mem::swap(&mut previous, &mut current);
+    }
+
+    previous[right.len()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn market_symbol_candidates_include_close_voice_misses() {
+        let stats = vec![SymbolMarketStat {
+            symbol: "SOLUSDT".to_string(),
+            open_price: None,
+            high_price: None,
+            low_price: None,
+            last_price: None,
+            price_change_percent: None,
+            quote_volume: None,
+            volatility_percent: None,
+            bid_price: None,
+            ask_price: None,
+            spread_percent: None,
+            tick_size: None,
+            min_notional: None,
+        }];
+
+        assert_eq!(
+            market_symbol_candidates(&stats, "SOLOUSDT", 5),
+            vec!["SOLUSDT".to_string()]
+        );
+    }
 }

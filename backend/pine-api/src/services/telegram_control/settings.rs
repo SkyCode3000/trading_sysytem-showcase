@@ -33,6 +33,7 @@ impl Default for TelegramControlSettings {
                 "bots".to_string(),
                 "strategies".to_string(),
                 "scan".to_string(),
+                "market".to_string(),
                 "jobs".to_string(),
                 "delivery".to_string(),
             ],
@@ -144,10 +145,11 @@ pub fn command_group_for_capability(capability_id: &str) -> &'static str {
         "bot.list" | "bot.status" | "bot.start" | "bot.stop" => "bots",
         "strategy.list" | "strategy.status" => "strategies",
         "scan.status" | "optimizer.run" | "optimizer.latest_run" => "scan",
+        "market.price" | "market.quote" | "market.ticker_24h" | "market.symbol_search" => "market",
         "ops.jobs" | "ops.job_status" => "jobs",
         "delivery.events" | "delivery.latest_events" => "delivery",
         "stats.summary" | "workspace.stats" | "telegram.help" | "telegram.session"
-        | "health.summary" | "paper.summary" => "status",
+        | "health.summary" | "paper.summary" | "system.ai_usage" => "status",
         "ai.answer" => "ai",
         _ => "other",
     }
@@ -174,6 +176,16 @@ pub fn command_group_catalog() -> Vec<TelegramControlCommandGroup> {
             id: "scan",
             label: "Scans",
             capabilities: &["scan.status", "optimizer.run"],
+        },
+        TelegramControlCommandGroup {
+            id: "market",
+            label: "Market",
+            capabilities: &[
+                "market.price",
+                "market.quote",
+                "market.ticker_24h",
+                "market.symbol_search",
+            ],
         },
         TelegramControlCommandGroup {
             id: "jobs",
@@ -361,6 +373,8 @@ mod tests {
         assert!(!settings.voice_enabled);
         assert!(settings.group_chats_read_only);
         assert!(command_group_allowed(&settings, "bot.status"));
+        assert!(command_group_allowed(&settings, "market.price"));
+        assert!(command_group_allowed(&settings, "system.ai_usage"));
         assert!(ai_mode_allowed(&settings, "route"));
     }
 

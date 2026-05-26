@@ -24,6 +24,10 @@ pub(super) fn telegram_help_commands() -> Vec<&'static str> {
         "/scan_status <script_id> - read latest scan status",
         "/scan_run <script_id> - request an optimizer scan run",
         "/stats - workspace operations summary",
+        "/price <symbol> - current market price, bid/ask, 24h change",
+        "/quote <symbol> - bid/ask, midpoint, and spread",
+        "/ticker <symbol> - 24h high/low/change/volume",
+        "/symbol_search <query> - find available market symbols",
         "/jobs [limit] - recent Telegram Ops jobs",
         "/job <job_id> - read one Ops job",
         "/ai_usage [hours] - AI token usage and latency report",
@@ -366,6 +370,154 @@ pub(super) fn render_ai_usage_result(response: &OpsExecuteResponse) -> String {
     )
 }
 
+pub(super) fn render_market_price_result(response: &OpsExecuteResponse) -> String {
+    let value = &response.result;
+    let symbol = str_value(value.get("symbol")).unwrap_or("-");
+    let exchange = str_value(value.get("exchange")).unwrap_or("binance");
+    let fetched_at = str_value(value.get("fetched_at")).unwrap_or("-");
+    let price = value
+        .get("price")
+        .and_then(Value::as_f64)
+        .map(format_price)
+        .unwrap_or_else(|| "-".to_string());
+    let bid = value
+        .get("bid")
+        .and_then(Value::as_f64)
+        .map(format_price)
+        .unwrap_or_else(|| "-".to_string());
+    let ask = value
+        .get("ask")
+        .and_then(Value::as_f64)
+        .map(format_price)
+        .unwrap_or_else(|| "-".to_string());
+    let change = value
+        .get("change_percent_24h")
+        .and_then(Value::as_f64)
+        .map(format_percent)
+        .unwrap_or_else(|| "-".to_string());
+    let spread = value
+        .get("spread_percent")
+        .and_then(Value::as_f64)
+        .map(format_percent)
+        .unwrap_or_else(|| "-".to_string());
+    let volume = value
+        .get("quote_volume_24h")
+        .and_then(Value::as_f64)
+        .map(format_volume)
+        .unwrap_or_else(|| "-".to_string());
+
+    format!(
+        "{symbol} price: {price} ({exchange} spot)\n24h: {change}, volume={volume}\nBid/ask: {bid} / {ask}, spread={spread}\nFetched: {fetched_at}"
+    )
+}
+
+pub(super) fn render_market_quote_result(response: &OpsExecuteResponse) -> String {
+    let value = &response.result;
+    let symbol = str_value(value.get("symbol")).unwrap_or("-");
+    let exchange = str_value(value.get("exchange")).unwrap_or("binance");
+    let fetched_at = str_value(value.get("fetched_at")).unwrap_or("-");
+    let bid = value
+        .get("bid")
+        .and_then(Value::as_f64)
+        .map(format_price)
+        .unwrap_or_else(|| "-".to_string());
+    let ask = value
+        .get("ask")
+        .and_then(Value::as_f64)
+        .map(format_price)
+        .unwrap_or_else(|| "-".to_string());
+    let mid = value
+        .get("mid")
+        .and_then(Value::as_f64)
+        .map(format_price)
+        .unwrap_or_else(|| "-".to_string());
+    let spread = value
+        .get("spread")
+        .and_then(Value::as_f64)
+        .map(format_price)
+        .unwrap_or_else(|| "-".to_string());
+    let spread_percent = value
+        .get("spread_percent")
+        .and_then(Value::as_f64)
+        .map(format_percent)
+        .unwrap_or_else(|| "-".to_string());
+    let last_price = value
+        .get("last_price")
+        .and_then(Value::as_f64)
+        .map(format_price)
+        .unwrap_or_else(|| "-".to_string());
+
+    format!(
+        "{symbol} quote ({exchange} spot)\nBid/ask: {bid} / {ask}\nMid: {mid}, spread={spread} ({spread_percent})\nLast: {last_price}\nFetched: {fetched_at}"
+    )
+}
+
+pub(super) fn render_market_ticker_24h_result(response: &OpsExecuteResponse) -> String {
+    let value = &response.result;
+    let symbol = str_value(value.get("symbol")).unwrap_or("-");
+    let exchange = str_value(value.get("exchange")).unwrap_or("binance");
+    let fetched_at = str_value(value.get("fetched_at")).unwrap_or("-");
+    let last = value
+        .get("last_price")
+        .and_then(Value::as_f64)
+        .map(format_price)
+        .unwrap_or_else(|| "-".to_string());
+    let open = value
+        .get("open_24h")
+        .and_then(Value::as_f64)
+        .map(format_price)
+        .unwrap_or_else(|| "-".to_string());
+    let high = value
+        .get("high_24h")
+        .and_then(Value::as_f64)
+        .map(format_price)
+        .unwrap_or_else(|| "-".to_string());
+    let low = value
+        .get("low_24h")
+        .and_then(Value::as_f64)
+        .map(format_price)
+        .unwrap_or_else(|| "-".to_string());
+    let change = value
+        .get("change_percent_24h")
+        .and_then(Value::as_f64)
+        .map(format_percent)
+        .unwrap_or_else(|| "-".to_string());
+    let volume = value
+        .get("quote_volume_24h")
+        .and_then(Value::as_f64)
+        .map(format_volume)
+        .unwrap_or_else(|| "-".to_string());
+    let volatility = value
+        .get("volatility_percent_24h")
+        .and_then(Value::as_f64)
+        .map(format_percent)
+        .unwrap_or_else(|| "-".to_string());
+
+    format!(
+        "{symbol} 24h ticker ({exchange} spot)\nLast: {last}, change={change}\nRange: low={low}, high={high}, open={open}\nVolume={volume}, volatility={volatility}\nFetched: {fetched_at}"
+    )
+}
+
+pub(super) fn render_market_symbol_search_result(response: &OpsExecuteResponse) -> String {
+    let query = str_value(response.result.get("query")).unwrap_or("-");
+    let candidates = response
+        .result
+        .get("candidates")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    if candidates.is_empty() {
+        return format!("No market symbols found for '{query}'.");
+    }
+    let symbols = candidates
+        .iter()
+        .filter_map(Value::as_str)
+        .take(10)
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("Market symbols for '{query}': {symbols}")
+}
+
 pub(super) fn render_strategy_list_result(response: &OpsExecuteResponse) -> String {
     let strategies = response
         .result
@@ -480,6 +632,10 @@ pub(super) fn render_capability_result(
         "strategy.list" => render_strategy_list_result(response),
         "scan.status" => render_scan_status_result(response),
         "workspace.stats" => render_workspace_stats_result(response),
+        "market.price" => render_market_price_result(response),
+        "market.quote" => render_market_quote_result(response),
+        "market.ticker_24h" => render_market_ticker_24h_result(response),
+        "market.symbol_search" => render_market_symbol_search_result(response),
         "ops.jobs" => render_jobs_result(response),
         "ops.job_status" => render_job_status_result(response),
         "telegram.help" => render_telegram_help_result(response),
@@ -563,6 +719,10 @@ pub(super) fn command_for_capability(capability_id: &str) -> &'static str {
         "strategy.list" => "strategies",
         "scan.status" => "scan_status",
         "workspace.stats" => "stats",
+        "market.price" => "price",
+        "market.quote" => "quote",
+        "market.ticker_24h" => "ticker",
+        "market.symbol_search" => "symbol_search",
         "ops.jobs" => "jobs",
         "ops.job_status" => "job",
         "system.ai_usage" => "ai_usage",
@@ -572,6 +732,50 @@ pub(super) fn command_for_capability(capability_id: &str) -> &'static str {
         "bot.start" => "bot_start",
         "bot.stop" => "bot_stop",
         _ => "confirm",
+    }
+}
+
+fn format_price(value: f64) -> String {
+    let formatted = if value.abs() >= 1000.0 {
+        format!("{value:.2}")
+    } else if value.abs() >= 1.0 {
+        format!("{value:.4}")
+    } else if value.abs() >= 0.01 {
+        format!("{value:.6}")
+    } else {
+        format!("{value:.8}")
+    };
+    trim_number(&formatted)
+}
+
+fn format_percent(value: f64) -> String {
+    format!("{}%", trim_number(&format!("{value:.2}")))
+}
+
+fn format_volume(value: f64) -> String {
+    if value.abs() >= 1_000_000_000.0 {
+        format!(
+            "{}B",
+            trim_number(&format!("{:.2}", value / 1_000_000_000.0))
+        )
+    } else if value.abs() >= 1_000_000.0 {
+        format!("{}M", trim_number(&format!("{:.2}", value / 1_000_000.0)))
+    } else if value.abs() >= 1_000.0 {
+        format!("{}K", trim_number(&format!("{:.2}", value / 1_000.0)))
+    } else {
+        trim_number(&format!("{value:.2}"))
+    }
+}
+
+fn trim_number(value: &str) -> String {
+    let trimmed = value
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .to_string();
+    if trimmed.is_empty() || trimmed == "-" {
+        "0".to_string()
+    } else {
+        trimmed
     }
 }
 

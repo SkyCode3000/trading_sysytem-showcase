@@ -39,6 +39,24 @@ fn parses_deterministic_read_only_commands() {
         Some(TelegramParsedCommand::Stats)
     );
     assert_eq!(
+        parse_telegram_command("/price SOLUSDT"),
+        Some(TelegramParsedCommand::Price {
+            symbol: Some("SOLUSDT".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("/quote SOLUSDT"),
+        Some(TelegramParsedCommand::Quote {
+            symbol: Some("SOLUSDT".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("/ticker SOLUSDT"),
+        Some(TelegramParsedCommand::Ticker24h {
+            symbol: Some("SOLUSDT".to_string())
+        })
+    );
+    assert_eq!(
         parse_telegram_command("/jobs 4"),
         Some(TelegramParsedCommand::Jobs { limit: 4 })
     );
@@ -381,6 +399,9 @@ fn ai_request_ids_use_safe_capability_segments() {
     assert_eq!(command_for_capability("strategy.list"), "strategies");
     assert_eq!(command_for_capability("scan.status"), "scan_status");
     assert_eq!(command_for_capability("workspace.stats"), "stats");
+    assert_eq!(command_for_capability("market.price"), "price");
+    assert_eq!(command_for_capability("market.quote"), "quote");
+    assert_eq!(command_for_capability("market.ticker_24h"), "ticker");
     assert_eq!(command_for_capability("ops.jobs"), "jobs");
     assert_eq!(command_for_capability("ops.job_status"), "job");
     assert_eq!(command_for_capability("system.ai_usage"), "ai_usage");
@@ -601,6 +622,79 @@ fn renders_stats_and_jobs_for_telegram() {
     let rendered = render_ai_usage_result(&usage);
     assert!(rendered.contains("AI usage, last 24h"));
     assert!(rendered.contains("Tokens: 1200 total"));
+}
+
+#[test]
+fn renders_market_price_for_telegram() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "market.price".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "symbol": "SOLUSDT",
+            "exchange": "binance",
+            "fetched_at": "2026-05-26T12:00:00Z",
+            "price": 181.234567,
+            "bid": 181.2,
+            "ask": 181.25,
+            "spread_percent": 0.0275,
+            "change_percent_24h": 3.456,
+            "quote_volume_24h": 123456789.0
+        }),
+    };
+
+    let rendered = render_market_price_result(&response);
+
+    assert!(rendered.contains("SOLUSDT price: 181.2346"));
+    assert!(rendered.contains("24h: 3.46%"));
+    assert!(rendered.contains("volume=123.46M"));
+    assert!(rendered.contains("Bid/ask: 181.2 / 181.25"));
+}
+
+#[test]
+fn renders_market_quote_and_ticker_for_telegram() {
+    let quote = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "market.quote".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "symbol": "SOLUSDT",
+            "exchange": "binance",
+            "fetched_at": "2026-05-26T12:00:00Z",
+            "bid": 181.2,
+            "ask": 181.25,
+            "mid": 181.225,
+            "spread": 0.05,
+            "spread_percent": 0.0275,
+            "last_price": 181.234567
+        }),
+    };
+    let rendered_quote = render_market_quote_result(&quote);
+    assert!(rendered_quote.contains("SOLUSDT quote"));
+    assert!(rendered_quote.contains("Bid/ask: 181.2 / 181.25"));
+    assert!(rendered_quote.contains("spread=0.05 (0.03%)"));
+
+    let ticker = OpsExecuteResponse {
+        execution_id: "exec-2".to_string(),
+        capability_id: "market.ticker_24h".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "symbol": "SOLUSDT",
+            "exchange": "binance",
+            "fetched_at": "2026-05-26T12:00:00Z",
+            "last_price": 181.234567,
+            "open_24h": 175.0,
+            "high_24h": 183.0,
+            "low_24h": 170.0,
+            "change_percent_24h": 3.456,
+            "quote_volume_24h": 123456789.0,
+            "volatility_percent_24h": 7.4285
+        }),
+    };
+    let rendered_ticker = render_market_ticker_24h_result(&ticker);
+    assert!(rendered_ticker.contains("SOLUSDT 24h ticker"));
+    assert!(rendered_ticker.contains("change=3.46%"));
+    assert!(rendered_ticker.contains("Volume=123.46M"));
 }
 
 #[test]

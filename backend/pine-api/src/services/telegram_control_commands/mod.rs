@@ -29,10 +29,12 @@ pub(crate) use parser::{parse_telegram_callback, parse_telegram_command};
 use renderers::{
     command_for_capability, render_ai_usage_result, render_bot_status_result, render_bots_result,
     render_capability_result, render_confirmation_required, render_delivery_events_result,
-    render_job_status_result, render_jobs_result, render_scan_status_result,
-    render_strategy_list_result, render_strategy_status_result, render_telegram_help_result,
-    render_telegram_session_result, render_workspace_stats_result, render_write_result,
-    strategy_list_params, telegram_help_commands, telegram_session_params,
+    render_job_status_result, render_jobs_result, render_market_price_result,
+    render_market_quote_result, render_market_symbol_search_result,
+    render_market_ticker_24h_result, render_scan_status_result, render_strategy_list_result,
+    render_strategy_status_result, render_telegram_help_result, render_telegram_session_result,
+    render_workspace_stats_result, render_write_result, strategy_list_params,
+    telegram_help_commands, telegram_session_params,
 };
 pub use types::TelegramControlCommandPreview;
 pub(crate) use types::{TelegramCommandOrigin, TelegramParsedCommand};
@@ -146,6 +148,28 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 json!({}),
                 command_request_id(update_id, message.message_id, "stats"),
                 render_workspace_stats_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::Price { symbol } => {
+            execute_market_price_command(state, user_id, update_id, message.message_id, symbol)
+                .await
+        }
+        TelegramParsedCommand::Quote { symbol } => {
+            execute_market_quote_command(state, user_id, update_id, message.message_id, symbol)
+                .await
+        }
+        TelegramParsedCommand::Ticker24h { symbol } => {
+            execute_market_ticker_24h_command(state, user_id, update_id, message.message_id, symbol)
+                .await
+        }
+        TelegramParsedCommand::SymbolSearch { query } => {
+            execute_market_symbol_search_command(
+                state,
+                user_id,
+                update_id,
+                message.message_id,
+                query,
             )
             .await
         }
@@ -486,6 +510,135 @@ async fn execute_scan_status_command(
     .await
 }
 
+async fn execute_market_price_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    symbol: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    execute_market_symbol_command(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        "price",
+        "market.price",
+        symbol,
+        "Command 'price' needs a symbol. Use: /price SOLUSDT",
+        render_market_price_result,
+    )
+    .await
+}
+
+async fn execute_market_quote_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    symbol: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    execute_market_symbol_command(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        "quote",
+        "market.quote",
+        symbol,
+        "Command 'quote' needs a symbol. Use: /quote SOLUSDT",
+        render_market_quote_result,
+    )
+    .await
+}
+
+async fn execute_market_ticker_24h_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    symbol: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    execute_market_symbol_command(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        "ticker",
+        "market.ticker_24h",
+        symbol,
+        "Command 'ticker' needs a symbol. Use: /ticker SOLUSDT",
+        render_market_ticker_24h_result,
+    )
+    .await
+}
+
+async fn execute_market_symbol_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    command: &'static str,
+    capability_id: &'static str,
+    symbol: Option<String>,
+    missing_params_message: &'static str,
+    render: fn(&OpsExecuteResponse) -> String,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(symbol) = symbol
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+    else {
+        return Ok(render_static_command(
+            command,
+            "missing_params",
+            Some(capability_id),
+            json!({}),
+            missing_params_message.to_string(),
+        ));
+    };
+    execute_read_only_command(
+        state,
+        user_id,
+        command,
+        capability_id,
+        json!({ "symbol": symbol }),
+        command_request_id(update_id, message_id, command),
+        render,
+    )
+    .await
+}
+
+async fn execute_market_symbol_search_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    query: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(query) = query
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+    else {
+        return Ok(render_static_command(
+            "symbol_search",
+            "missing_params",
+            Some("market.symbol_search"),
+            json!({}),
+            "Command 'symbol_search' needs a query. Use: /symbol_search SOL".to_string(),
+        ));
+    };
+    execute_read_only_command(
+        state,
+        user_id,
+        "symbol_search",
+        "market.symbol_search",
+        json!({ "query": query, "limit": 10 }),
+        command_request_id(update_id, message_id, "symbol_search"),
+        render_market_symbol_search_result,
+    )
+    .await
+}
+
 async fn execute_job_status_command(
     state: &AppState,
     user_id: Uuid,
@@ -698,6 +851,10 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::BotStatus { .. } => Some("bot.status"),
         TelegramParsedCommand::ScanStatus { .. } => Some("scan.status"),
         TelegramParsedCommand::Stats => Some("workspace.stats"),
+        TelegramParsedCommand::Price { .. } => Some("market.price"),
+        TelegramParsedCommand::Quote { .. } => Some("market.quote"),
+        TelegramParsedCommand::Ticker24h { .. } => Some("market.ticker_24h"),
+        TelegramParsedCommand::SymbolSearch { .. } => Some("market.symbol_search"),
         TelegramParsedCommand::Jobs { .. } => Some("ops.jobs"),
         TelegramParsedCommand::AiUsage { .. } => Some("system.ai_usage"),
         TelegramParsedCommand::JobStatus { .. } => Some("ops.job_status"),

@@ -100,6 +100,20 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             script_id: args.get(1).map(|value| value.to_string()),
         }),
         "stats" => Some(TelegramParsedCommand::Stats),
+        "price" => Some(TelegramParsedCommand::Price {
+            symbol: args.first().map(|value| value.to_string()),
+        }),
+        "quote" => Some(TelegramParsedCommand::Quote {
+            symbol: args.first().map(|value| value.to_string()),
+        }),
+        "ticker" | "ticker_24h" => Some(TelegramParsedCommand::Ticker24h {
+            symbol: args.first().map(|value| value.to_string()),
+        }),
+        "symbol_search" | "symbols_search" | "market_search" => {
+            Some(TelegramParsedCommand::SymbolSearch {
+                query: (!args.is_empty()).then(|| args.join(" ")),
+            })
+        }
         "jobs" => Some(TelegramParsedCommand::Jobs {
             limit: parse_limit(args.first().copied(), 10, 25),
         }),
@@ -198,6 +212,18 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             bot_id: None,
         }),
         "stats" => Some(TelegramParsedCommand::Stats),
+        "price" => Some(TelegramParsedCommand::Price {
+            symbol: parts.next().map(ToOwned::to_owned),
+        }),
+        "quote" => Some(TelegramParsedCommand::Quote {
+            symbol: parts.next().map(ToOwned::to_owned),
+        }),
+        "ticker" | "ticker_24h" => Some(TelegramParsedCommand::Ticker24h {
+            symbol: parts.next().map(ToOwned::to_owned),
+        }),
+        "symbol_search" => Some(TelegramParsedCommand::SymbolSearch {
+            query: parts.next().map(ToOwned::to_owned),
+        }),
         "jobs" => Some(TelegramParsedCommand::Jobs {
             limit: parse_limit(parts.next(), 10, 25),
         }),

@@ -6,10 +6,12 @@ use crate::error::ApiError;
 use crate::state::AppState;
 
 use super::executors::{
-    execute_bot_list, execute_bot_status, execute_delivery_latest_events, execute_ops_job_status,
-    execute_ops_jobs, execute_scan_status, execute_strategy_control_command, execute_strategy_list,
-    execute_strategy_status, execute_system_ai_usage, execute_telegram_help,
-    execute_telegram_session, execute_workspace_stats,
+    execute_bot_list, execute_bot_status, execute_delivery_latest_events, execute_market_price,
+    execute_market_quote, execute_market_symbol_search, execute_market_ticker_24h,
+    execute_ops_job_status, execute_ops_jobs, execute_scan_status,
+    execute_strategy_control_command, execute_strategy_list, execute_strategy_status,
+    execute_system_ai_usage, execute_telegram_help, execute_telegram_session,
+    execute_workspace_stats,
 };
 
 pub(super) type OpsExecutorFuture<'a> =
@@ -86,6 +88,22 @@ pub(super) const EXECUTORS: &[OpsExecutor] = &[
     OpsExecutor {
         capability_id: "delivery.latest_events",
         execute: delivery_latest_events_executor,
+    },
+    OpsExecutor {
+        capability_id: "market.price",
+        execute: market_price_executor,
+    },
+    OpsExecutor {
+        capability_id: "market.quote",
+        execute: market_quote_executor,
+    },
+    OpsExecutor {
+        capability_id: "market.ticker_24h",
+        execute: market_ticker_24h_executor,
+    },
+    OpsExecutor {
+        capability_id: "market.symbol_search",
+        execute: market_symbol_search_executor,
     },
     OpsExecutor {
         capability_id: "system.ai_usage",
@@ -242,6 +260,38 @@ fn delivery_latest_events_executor<'a>(
     params: &'a Value,
 ) -> OpsExecutorFuture<'a> {
     Box::pin(execute_delivery_latest_events(state, user_id, params))
+}
+
+fn market_price_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_market_price(state, user_id, params))
+}
+
+fn market_quote_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_market_quote(state, user_id, params))
+}
+
+fn market_ticker_24h_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_market_ticker_24h(state, user_id, params))
+}
+
+fn market_symbol_search_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_market_symbol_search(state, user_id, params))
 }
 
 fn system_ai_usage_executor<'a>(

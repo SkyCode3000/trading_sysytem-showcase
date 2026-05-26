@@ -87,6 +87,37 @@ pub(super) fn response_buttons(
             callback_button("Jobs", "tgctl:jobs:10"),
             callback_button("Menu", "tgctl:menu"),
         ],
+        "price" => str_value(params.get("symbol"))
+            .map(|symbol| {
+                vec![
+                    callback_button("Refresh", format!("tgctl:price:{symbol}")),
+                    callback_button("Quote", format!("tgctl:quote:{symbol}")),
+                    callback_button("24h", format!("tgctl:ticker:{symbol}")),
+                    callback_button("Menu", "tgctl:menu"),
+                ]
+            })
+            .unwrap_or_else(menu_buttons),
+        "quote" => str_value(params.get("symbol"))
+            .map(|symbol| {
+                vec![
+                    callback_button("Refresh", format!("tgctl:quote:{symbol}")),
+                    callback_button("Price", format!("tgctl:price:{symbol}")),
+                    callback_button("24h", format!("tgctl:ticker:{symbol}")),
+                    callback_button("Menu", "tgctl:menu"),
+                ]
+            })
+            .unwrap_or_else(menu_buttons),
+        "ticker" => str_value(params.get("symbol"))
+            .map(|symbol| {
+                vec![
+                    callback_button("Refresh", format!("tgctl:ticker:{symbol}")),
+                    callback_button("Price", format!("tgctl:price:{symbol}")),
+                    callback_button("Quote", format!("tgctl:quote:{symbol}")),
+                    callback_button("Stats", "tgctl:stats"),
+                    callback_button("Menu", "tgctl:menu"),
+                ]
+            })
+            .unwrap_or_else(menu_buttons),
         "jobs" => vec![
             callback_button(
                 "Refresh",
@@ -122,6 +153,7 @@ fn menu_buttons() -> Vec<DeliveryButton> {
         callback_button("Strategies", "tgctl:strategies:10"),
         callback_button("Stats", "tgctl:stats"),
         callback_button("Jobs", "tgctl:jobs:10"),
+        callback_button("AI usage", "tgctl:ai_usage:24"),
         callback_button("Delivery", "tgctl:events:5"),
     ]
 }
