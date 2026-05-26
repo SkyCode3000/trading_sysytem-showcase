@@ -166,6 +166,32 @@ export interface TelegramControlAiPreviewResponse {
   }
 }
 
+export interface TelegramControlAiRunSummary {
+  id: string
+  surface: string
+  task: string
+  provider: string
+  model?: string | null
+  request_id?: string | null
+  conversation_id?: string | null
+  context_hash?: string | null
+  source: string
+  status: string
+  intent_mode?: string | null
+  proposed_capability_id?: string | null
+  requires_confirmation: boolean
+  safety_flags: Record<string, unknown>
+  usage?: Record<string, unknown> | null
+  latency_ms?: number | null
+  error?: string | null
+  redacted_preview?: string | null
+  created_at: string
+}
+
+export interface TelegramControlAiRunsResponse {
+  runs: TelegramControlAiRunSummary[]
+}
+
 export interface TelegramControlSettings {
   enabled: boolean
   voice_enabled: boolean

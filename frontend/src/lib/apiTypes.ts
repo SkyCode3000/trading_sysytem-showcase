@@ -25,6 +25,8 @@ export type {
   TelegramBotLinkResponse,
   TelegramControlAiPreviewRequest,
   TelegramControlAiPreviewResponse,
+  TelegramControlAiRunSummary,
+  TelegramControlAiRunsResponse,
   TelegramControlAiIntentResult,
   TelegramControlAiSourceRef,
   TelegramControlCallbackQueryPreview,

@@ -104,6 +104,44 @@ impl AiGatewayRunRepository {
 
         row_to_ai_gateway_run(row)
     }
+
+    pub async fn list_recent_for_user(
+        &self,
+        user_id: Uuid,
+        limit: i64,
+        status: Option<&str>,
+        source: Option<&str>,
+        provider: Option<&str>,
+        surface: Option<&str>,
+    ) -> Result<Vec<AiGatewayRunRecord>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT
+                id, user_id, surface, task, provider, model, request_id,
+                conversation_id, context_hash, source, status, intent_mode,
+                proposed_capability_id, requires_confirmation, safety_flags,
+                usage, latency_ms, error, redacted_preview, created_at
+            FROM ai_gateway_runs
+            WHERE user_id = $1
+              AND ($3::text IS NULL OR status = $3)
+              AND ($4::text IS NULL OR source = $4)
+              AND ($5::text IS NULL OR provider = $5)
+              AND ($6::text IS NULL OR surface = $6)
+            ORDER BY created_at DESC
+            LIMIT $2
+            "#,
+        )
+        .bind(user_id)
+        .bind(limit.clamp(1, 100))
+        .bind(status)
+        .bind(source)
+        .bind(provider)
+        .bind(surface)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_ai_gateway_run).collect()
+    }
 }
 
 fn row_to_ai_gateway_run(row: sqlx::postgres::PgRow) -> Result<AiGatewayRunRecord, sqlx::Error> {

@@ -17,6 +17,7 @@ import type {
   ClearTelegramControlContextResponse,
   TelegramControlAiPreviewRequest,
   TelegramControlAiPreviewResponse,
+  TelegramControlAiRunsResponse,
   TelegramControlInboundEventResponse,
   TelegramControlInboundEventsResponse,
   TelegramControlInboundPreviewRequest,
@@ -127,6 +128,21 @@ export const notificationApi = {
     const res = await client.post<TelegramControlAiPreviewResponse>(
       '/v1/telegram/control/ai/preview',
       payload,
+    )
+    return res.data
+  },
+
+  async listTelegramControlAiRuns(
+    limit = 20,
+    filters: { status?: string; source?: string; provider?: string; surface?: string } = {},
+  ): Promise<TelegramControlAiRunsResponse> {
+    const params = new URLSearchParams({ limit: String(limit) })
+    if (filters.status) params.set('status', filters.status)
+    if (filters.source) params.set('source', filters.source)
+    if (filters.provider) params.set('provider', filters.provider)
+    if (filters.surface) params.set('surface', filters.surface)
+    const res = await client.get<TelegramControlAiRunsResponse>(
+      `/v1/telegram/control/ai/runs?${params.toString()}`,
     )
     return res.data
   },

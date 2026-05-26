@@ -1,4 +1,5 @@
 mod ai_preview;
+mod ai_runs;
 mod auth;
 mod context;
 mod delivery;
@@ -11,6 +12,7 @@ mod types;
 mod voice;
 
 pub use ai_preview::preview_ai;
+pub use ai_runs::{list_ai_runs, TelegramControlAiRunsQuery, TelegramControlAiRunsResponse};
 pub use context::{
     clear_control_context, ClearTelegramControlContextRequest, ClearTelegramControlContextResponse,
 };

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type {
   TelegramBotLinkResponse,
+  TelegramControlAiRunSummary,
   TelegramControlInboundEventDetail,
   TelegramControlInboundEventSummary,
   TelegramControlInboundPreviewResponse,
@@ -32,6 +33,12 @@ export function useTelegramSettingsController() {
   const [previewingAi, setPreviewingAi] = useState(false)
   const [aiPreview, setAiPreview] = useState<TelegramControlAiPreviewResponse | null>(null)
   const [aiPreviewError, setAiPreviewError] = useState<string | null>(null)
+  const [aiRuns, setAiRuns] = useState<TelegramControlAiRunSummary[]>([])
+  const [loadingAiRuns, setLoadingAiRuns] = useState(false)
+  const [aiRunsError, setAiRunsError] = useState<string | null>(null)
+  const [aiRunStatusFilter, setAiRunStatusFilter] = useState('all')
+  const [aiRunSourceFilter, setAiRunSourceFilter] = useState('all')
+  const [aiRunProviderFilter, setAiRunProviderFilter] = useState('all')
   const [inboundPreviewText, setInboundPreviewText] = useState('/help')
   const [previewingInbound, setPreviewingInbound] = useState(false)
   const [inboundPreview, setInboundPreview] = useState<TelegramControlInboundPreviewResponse | null>(null)
@@ -271,6 +278,24 @@ export function useTelegramSettingsController() {
     }
   }, [inboundEventChatFilter, inboundEventKindFilter, inboundEventStatusFilter, selectedInboundEventId])
 
+  const refreshAiRuns = useCallback(async () => {
+    setLoadingAiRuns(true)
+    setAiRunsError(null)
+    try {
+      const response = await api.listTelegramControlAiRuns(20, {
+        status: aiRunStatusFilter,
+        source: aiRunSourceFilter,
+        provider: aiRunProviderFilter,
+        surface: 'telegram_control',
+      })
+      setAiRuns(response.runs)
+    } catch (error) {
+      setAiRunsError(error instanceof Error ? error.message : 'Failed to load AI Gateway runs')
+    } finally {
+      setLoadingAiRuns(false)
+    }
+  }, [aiRunProviderFilter, aiRunSourceFilter, aiRunStatusFilter])
+
   const loadInboundEventDetail = useCallback(async (eventId: string) => {
     setSelectedInboundEventId(eventId)
     setLoadingInboundEventDetail(true)
@@ -385,6 +410,15 @@ export function useTelegramSettingsController() {
     previewingAi,
     aiPreview,
     aiPreviewError,
+    aiRuns,
+    loadingAiRuns,
+    aiRunsError,
+    aiRunStatusFilter,
+    setAiRunStatusFilter,
+    aiRunSourceFilter,
+    setAiRunSourceFilter,
+    aiRunProviderFilter,
+    setAiRunProviderFilter,
     inboundPreviewText,
     setInboundPreviewText,
     previewingInbound,
@@ -421,6 +455,7 @@ export function useTelegramSettingsController() {
     handlePrepareBotLink,
     handleCompleteBotLink,
     handlePreviewTelegramAi,
+    refreshAiRuns,
     handlePreviewTelegramInbound,
     refreshInboundEvents,
     loadInboundEventDetail,

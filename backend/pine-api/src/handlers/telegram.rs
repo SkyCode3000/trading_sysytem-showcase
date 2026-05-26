@@ -18,11 +18,12 @@ use crate::state::AppState;
 pub use crate::telegram_settings::TelegramSettingsResponse;
 pub use telegram_control_service::{
     ClearTelegramControlContextRequest, ClearTelegramControlContextResponse,
-    TelegramControlAiPreviewRequest, TelegramControlAiPreviewResponse,
-    TelegramControlInboundEventResponse, TelegramControlInboundEventsQuery,
-    TelegramControlInboundEventsResponse, TelegramControlInboundPreviewRequest,
-    TelegramControlInboundPreviewResponse, TelegramControlSettingsResponse, TelegramControlUpdate,
-    TelegramControlWebhookResponse, UpdateTelegramControlSettingsRequest,
+    TelegramControlAiPreviewRequest, TelegramControlAiPreviewResponse, TelegramControlAiRunsQuery,
+    TelegramControlAiRunsResponse, TelegramControlInboundEventResponse,
+    TelegramControlInboundEventsQuery, TelegramControlInboundEventsResponse,
+    TelegramControlInboundPreviewRequest, TelegramControlInboundPreviewResponse,
+    TelegramControlSettingsResponse, TelegramControlUpdate, TelegramControlWebhookResponse,
+    UpdateTelegramControlSettingsRequest,
 };
 pub use telegram_message_template_service::{
     CreateTelegramMessageTemplateRequest, TelegramMessageTemplateMutationResponse,
@@ -111,6 +112,17 @@ pub async fn preview_telegram_control_ai(
     Json(req): Json<TelegramControlAiPreviewRequest>,
 ) -> Result<Json<TelegramControlAiPreviewResponse>, (StatusCode, Json<ErrorResponse>)> {
     telegram_control_service::preview_ai(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn list_telegram_control_ai_runs(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(query): Query<TelegramControlAiRunsQuery>,
+) -> Result<Json<TelegramControlAiRunsResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_control_service::list_ai_runs(&state, auth.id, query)
         .await
         .map(Json)
         .map_err(error_response)
