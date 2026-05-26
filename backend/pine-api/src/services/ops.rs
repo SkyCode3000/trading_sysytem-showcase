@@ -17,6 +17,7 @@ use crate::repositories::ops_execution_repo::{
     CompleteOpsExecutionParams, CreateOpsExecutionParams, OpsExecutionRecord,
     OpsExecutionRepository,
 };
+use crate::repositories::script_repo::SavedScriptSummary;
 use crate::services::delivery_audit::{self, DeliveryEventsQuery};
 use crate::state::AppState;
 
@@ -37,6 +38,10 @@ const EXECUTORS: &[OpsExecutor] = &[
     OpsExecutor {
         capability_id: "strategy.status",
         execute: strategy_status_executor,
+    },
+    OpsExecutor {
+        capability_id: "strategy.list",
+        execute: strategy_list_executor,
     },
     OpsExecutor {
         capability_id: "optimizer.run",
@@ -370,6 +375,14 @@ fn strategy_status_executor<'a>(
     Box::pin(execute_strategy_status(state, user_id, params))
 }
 
+fn strategy_list_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_list(state, user_id, params))
+}
+
 fn optimizer_run_executor<'a>(
     state: &'a AppState,
     user_id: Uuid,
@@ -451,6 +464,49 @@ async fn execute_strategy_status(
             serde_json::to_value(snapshot)
                 .map_err(|error| ApiError::internal(format!("Failed to serialize status: {error}")))
         })
+}
+
+async fn execute_strategy_list(
+    state: &AppState,
+    user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let limit = params
+        .get("limit")
+        .and_then(Value::as_i64)
+        .unwrap_or(10)
+        .clamp(1, 50);
+    let offset = params
+        .get("offset")
+        .and_then(Value::as_i64)
+        .unwrap_or(0)
+        .max(0);
+    let query = optional_param(params, "query");
+
+    let strategies = state
+        .script_repo()
+        .list_owned_summaries_windowed(
+            user_id,
+            query.as_deref(),
+            Some("strategy"),
+            false,
+            limit,
+            offset,
+        )
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let items = strategies
+        .into_iter()
+        .map(strategy_summary_json)
+        .collect::<Vec<_>>();
+
+    Ok(json!({
+        "strategies": items,
+        "limit": limit,
+        "offset": offset,
+        "query": query,
+        "scope": "owned",
+    }))
 }
 
 async fn execute_strategy_control_command(
@@ -580,6 +636,18 @@ fn bot_json(
         })),
         "latest_run_started_at": latest_run.as_ref().map(|run| run.started_at.timestamp_millis()),
         "first_run_started_at": first_run_started_at.map(|value| value.timestamp_millis()),
+    })
+}
+
+fn strategy_summary_json(strategy: SavedScriptSummary) -> Value {
+    json!({
+        "id": strategy.script.id.to_string(),
+        "name": strategy.script.name,
+        "kind": strategy.script.kind,
+        "is_public": strategy.script.is_public,
+        "version": strategy.version,
+        "created_at": strategy.script.created_at.timestamp_millis(),
+        "updated_at": strategy.script.updated_at.timestamp_millis(),
     })
 }
 

@@ -36,6 +36,16 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
         ));
     }
 
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_strategy_list(&text) {
+        return Some(AiIntentResult::route(
+            "strategy.list",
+            json!({ "limit": 10 }),
+            0.9,
+            false,
+            "Show saved strategies",
+        ));
+    }
+
     if matches!(request.surface, AiSurface::Telegram) && asks_for_delivery_events(&text) {
         return Some(AiIntentResult::route(
             "delivery.latest_events",
@@ -172,6 +182,14 @@ fn asks_for_bot_list(text: &str) -> bool {
         || text.contains("show bots")
 }
 
+fn asks_for_strategy_list(text: &str) -> bool {
+    matches!(
+        text,
+        "/strategies" | "strategies" | "strategy list" | "стратегии" | "список стратегий"
+    ) || text.contains("покажи стратегии")
+        || text.contains("show strategies")
+}
+
 fn asks_for_delivery_events(text: &str) -> bool {
     matches!(
         text,
@@ -222,6 +240,27 @@ mod tests {
 
         assert_eq!(result.mode, AiIntentMode::Route);
         assert_eq!(result.proposed_capability_id.as_deref(), Some("bot.list"));
+        assert!(!result.requires_confirmation);
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+    }
+
+    #[test]
+    fn local_fallback_routes_strategy_list_for_telegram() {
+        let result = local_intent_fallback(&telegram_request("покажи стратегии")).unwrap();
+
+        assert_eq!(result.mode, AiIntentMode::Route);
+        assert_eq!(
+            result.proposed_capability_id.as_deref(),
+            Some("strategy.list")
+        );
+        assert_eq!(
+            result
+                .proposed_payload
+                .as_ref()
+                .and_then(|payload| payload.get("limit"))
+                .and_then(Value::as_i64),
+            Some(10)
+        );
         assert!(!result.requires_confirmation);
         validate_intent_result(AiSurface::Telegram, &result).unwrap();
     }

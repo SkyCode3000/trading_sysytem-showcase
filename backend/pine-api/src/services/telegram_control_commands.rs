@@ -34,6 +34,10 @@ pub(crate) enum TelegramParsedCommand {
     DeliveryEvents {
         limit: i64,
     },
+    Strategies {
+        limit: i64,
+        query: Option<String>,
+    },
     StrategyStatus {
         script_id: Option<String>,
     },
@@ -116,6 +120,18 @@ pub(crate) async fn execute_telegram_command(
                 json!({ "limit": limit, "channel": "telegram" }),
                 command_request_id(update_id, message.message_id, "events"),
                 render_delivery_events_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::Strategies { limit, query } => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "strategies",
+                "strategy.list",
+                strategy_list_params(limit, query),
+                command_request_id(update_id, message.message_id, "strategies"),
+                render_strategy_list_result,
             )
             .await
         }
@@ -466,6 +482,14 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "events" | "delivery" => Some(TelegramParsedCommand::DeliveryEvents {
             limit: parse_limit(args.first().copied(), 5, 25),
         }),
+        "strategies" | "strategy_list" => {
+            let (limit, query) = parse_list_limit_and_query(&args, 10, 25);
+            Some(TelegramParsedCommand::Strategies { limit, query })
+        }
+        "strategy" if is_strategy_list_args(&args) => {
+            let (limit, query) = parse_list_limit_and_query(&args[1..], 10, 25);
+            Some(TelegramParsedCommand::Strategies { limit, query })
+        }
         "status" | "strategy_status" | "strategy" => Some(TelegramParsedCommand::StrategyStatus {
             script_id: parse_strategy_status_script_id(&args),
         }),
@@ -507,6 +531,26 @@ fn parse_limit(value: Option<&str>, default: i64, max: i64) -> i64 {
         .clamp(1, max)
 }
 
+fn is_strategy_list_args(args: &[&str]) -> bool {
+    args.first()
+        .is_some_and(|value| matches!(*value, "list" | "ls"))
+}
+
+fn parse_list_limit_and_query(args: &[&str], default: i64, max: i64) -> (i64, Option<String>) {
+    let (limit, query_start) = match args.first().and_then(|value| value.parse::<i64>().ok()) {
+        Some(limit) => (limit.clamp(1, max), 1),
+        None => (default, 0),
+    };
+    let query = args
+        .get(query_start..)
+        .unwrap_or(&[])
+        .join(" ")
+        .trim()
+        .to_string();
+    let query = if query.is_empty() { None } else { Some(query) };
+    (limit, query)
+}
+
 fn parse_strategy_status_script_id(args: &[&str]) -> Option<String> {
     args.iter()
         .copied()
@@ -524,6 +568,7 @@ fn telegram_help_text() -> String {
         "Telegram Control commands:",
         "/help - show commands",
         "/whoami - show linked chat and user",
+        "/strategies [limit] [query] - list saved strategies",
         "/bots [limit] - list bots",
         "/events [limit] - latest Telegram delivery events",
         "/status <script_id> - read strategy control status",
@@ -600,6 +645,44 @@ fn render_delivery_events_result(response: &OpsExecuteResponse) -> String {
     lines.join("\n")
 }
 
+fn render_strategy_list_result(response: &OpsExecuteResponse) -> String {
+    let strategies = response
+        .result
+        .get("strategies")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    if strategies.is_empty() {
+        return "Strategies: none found.".to_string();
+    }
+
+    let mut lines = vec![format!("Strategies: {}", strategies.len())];
+    for strategy in strategies.iter().take(10) {
+        let id = short_value(strategy.get("id"));
+        let name = str_value(strategy.get("name")).unwrap_or("-");
+        let version = strategy
+            .get("version")
+            .and_then(Value::as_i64)
+            .map(|value| format!("v{value}"))
+            .unwrap_or_else(|| "v?".to_string());
+        let visibility = if strategy
+            .get("is_public")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+        {
+            "public"
+        } else {
+            "private"
+        };
+        lines.push(format!("{id}: {name} {version} {visibility}"));
+    }
+    if strategies.len() > 10 {
+        lines.push("More strategies exist; narrow with /strategies <limit> <query>.".to_string());
+    }
+    lines.push("Use /status <script_id> for compile and health.".to_string());
+    lines.join("\n")
+}
+
 fn render_strategy_status_result(response: &OpsExecuteResponse) -> String {
     let result = &response.result;
     let script = result.get("script");
@@ -673,6 +756,7 @@ fn render_capability_result(
     }
     match response.capability_id.as_str() {
         "strategy.status" => render_strategy_status_result(response),
+        "strategy.list" => render_strategy_list_result(response),
         "bot.list" => render_bots_result(response),
         "delivery.latest_events" => render_delivery_events_result(response),
         "bot.start" | "bot.stop" => render_write_result(response, command),
@@ -728,10 +812,19 @@ fn render_write_result(response: &OpsExecuteResponse, command: &str) -> String {
 fn command_for_capability(capability_id: &str) -> &'static str {
     match capability_id {
         "strategy.status" => "status",
+        "strategy.list" => "strategies",
         "bot.start" => "bot_start",
         "bot.stop" => "bot_stop",
         _ => "confirm",
     }
+}
+
+fn strategy_list_params(limit: i64, query: Option<String>) -> Value {
+    let mut params = json!({ "limit": limit });
+    if let Some(query) = query {
+        params["query"] = json!(query);
+    }
+    params
 }
 
 fn is_uuid(value: &str) -> bool {
@@ -791,6 +884,20 @@ mod tests {
         assert_eq!(
             parse_telegram_command("/events 3"),
             Some(TelegramParsedCommand::DeliveryEvents { limit: 3 })
+        );
+        assert_eq!(
+            parse_telegram_command("/strategies 7 mean reversion"),
+            Some(TelegramParsedCommand::Strategies {
+                limit: 7,
+                query: Some("mean reversion".to_string())
+            })
+        );
+        assert_eq!(
+            parse_telegram_command("/strategy list 5 btc"),
+            Some(TelegramParsedCommand::Strategies {
+                limit: 5,
+                query: Some("btc".to_string())
+            })
         );
         assert_eq!(
             parse_telegram_command("/status 12345678-1234-1234-1234-123456789abc"),
@@ -880,6 +987,7 @@ mod tests {
         );
         assert_eq!(command_for_capability("bot.start"), "bot_start");
         assert_eq!(command_for_capability("strategy.status"), "status");
+        assert_eq!(command_for_capability("strategy.list"), "strategies");
         assert_eq!(command_for_capability("bot.unknown"), "confirm");
     }
 
@@ -926,6 +1034,30 @@ mod tests {
 
         assert!(rendered.contains("Telegram delivery events: 1"));
         assert!(rendered.contains("aaaaaaaa: sent manual_test, attempts=1"));
+    }
+
+    #[test]
+    fn renders_strategy_list_result_for_telegram() {
+        let response = OpsExecuteResponse {
+            execution_id: "exec-1".to_string(),
+            capability_id: "strategy.list".to_string(),
+            status: "succeeded".to_string(),
+            result: json!({
+                "strategies": [{
+                    "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                    "name": "Mean Reversion",
+                    "kind": "strategy",
+                    "is_public": false,
+                    "version": 4
+                }]
+            }),
+        };
+
+        let rendered = render_strategy_list_result(&response);
+
+        assert!(rendered.contains("Strategies: 1"));
+        assert!(rendered.contains("12345678: Mean Reversion v4 private"));
+        assert!(rendered.contains("Use /status <script_id>"));
     }
 
     #[test]

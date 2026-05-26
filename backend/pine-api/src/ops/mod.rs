@@ -87,6 +87,13 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             true,
         ),
         query(
+            "strategy.list",
+            "Strategy list",
+            "Read the user's saved strategies with compact identifiers for follow-up status commands.",
+            vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
+            true,
+        ),
+        query(
             "bot.list",
             "Bot list",
             "Read the user's bots, runtime modes, latest stats, and operational state.",
