@@ -24,6 +24,7 @@ pub mod strategy_certification_event_repo;
 pub mod strategy_certification_job_repo;
 pub mod strategy_control_action_repo;
 pub mod strategy_passport_artifact_repo;
+pub mod telegram_bot_link_session_repo;
 pub mod telegram_control_context_repo;
 pub mod telegram_control_inbound_repo;
 pub mod telegram_message_template_repo;

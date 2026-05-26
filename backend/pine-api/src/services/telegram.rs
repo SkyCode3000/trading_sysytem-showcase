@@ -3,11 +3,16 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::notification_types::{merge_notification_preferences, parse_notification_preferences};
+use crate::repositories::telegram_bot_link_session_repo::{
+    TelegramBotLinkSessionRecord, TelegramBotLinkSessionRepository,
+};
 use crate::repositories::user_repo::{UserProfileRecord, UserRepository};
 use crate::state::AppState;
 use crate::telegram_settings::{
     merge_telegram_settings, parse_telegram_settings, redact_secret, TelegramSettingsResponse,
 };
+
+const BOT_LINK_TTL_MINUTES: i64 = 15;
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateTelegramSettingsRequest {
@@ -78,7 +83,9 @@ pub struct TelegramSetupPreset {
 
 #[derive(Debug, Serialize)]
 pub struct TelegramBotLinkResponse {
+    pub session_id: Option<Uuid>,
     pub code: String,
+    pub code_expires_at: Option<i64>,
     pub start_url: Option<String>,
     pub linked: bool,
     pub chat_id: Option<String>,
@@ -423,7 +430,21 @@ async fn build_bot_link_status(
         can_read_all_group_messages: bot_profile.can_read_all_group_messages,
         supports_inline_queries: bot_profile.supports_inline_queries,
     };
-    let code = bot_link_code(user_id);
+    let link_repo = TelegramBotLinkSessionRepository::new(state.db().pool().clone());
+    let session = if complete {
+        link_repo
+            .latest_pending_for_user(user_id)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?
+            .ok_or_else(|| {
+                ApiError::invalid_request(
+                    "No active Telegram link session. Open the bot link first.",
+                )
+            })?
+    } else {
+        create_bot_link_session(&link_repo, user_id).await?
+    };
+    let code = session.code.clone();
     let start_url = bot
         .username
         .as_ref()
@@ -431,7 +452,9 @@ async fn build_bot_link_status(
 
     if !complete {
         return Ok(TelegramBotLinkResponse {
+            session_id: Some(session.id),
             code,
+            code_expires_at: Some(session.expires_at.timestamp_millis()),
             start_url,
             linked: preferences.telegram_chat_id.is_some(),
             chat_id: preferences.telegram_chat_id,
@@ -456,6 +479,18 @@ async fn build_bot_link_status(
         ));
     };
 
+    if let Some(existing) = UserRepository::new(state.db().pool().clone())
+        .find_profile_by_telegram_chat_id(&update.chat.id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    {
+        if existing.user_id != user_id {
+            return Err(ApiError::conflict(
+                "Telegram chat is already linked to another Stratix user.",
+            ));
+        }
+    }
+
     let mut next_preferences = preferences;
     next_preferences.telegram_enabled = true;
     next_preferences.telegram_chat_id = Some(update.chat.id.clone());
@@ -476,6 +511,11 @@ async fn build_bot_link_status(
         .map_err(|error| ApiError::internal(error.to_string()))?
         .ok_or_else(|| ApiError::not_found("Profile not found"))?;
 
+    let session = link_repo
+        .consume(session.id, &update.chat.id, update.update_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+
     let chat = TelegramSetupChat {
         id: update.chat.id.clone(),
         kind: update.chat.kind,
@@ -484,7 +524,9 @@ async fn build_bot_link_status(
     };
 
     Ok(TelegramBotLinkResponse {
+        session_id: Some(session.id),
         code,
+        code_expires_at: Some(session.expires_at.timestamp_millis()),
         start_url,
         linked: true,
         chat_id: Some(update.chat.id),
@@ -604,9 +646,18 @@ fn resolve_setup_token(
     }
 }
 
-fn bot_link_code(user_id: Uuid) -> String {
-    let compact = user_id.simple().to_string();
-    format!("pine_{}", &compact[..12])
+async fn create_bot_link_session(
+    repo: &TelegramBotLinkSessionRepository,
+    user_id: Uuid,
+) -> Result<TelegramBotLinkSessionRecord, ApiError> {
+    repo.create_pending(user_id, &new_bot_link_code(), BOT_LINK_TTL_MINUTES)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))
+}
+
+fn new_bot_link_code() -> String {
+    let compact = Uuid::new_v4().simple().to_string();
+    format!("pine_{}", &compact[..16])
 }
 
 fn update_matches_link_code(text: Option<&str>, code: &str) -> bool {
@@ -777,10 +828,10 @@ mod tests {
 
     #[test]
     fn telegram_link_code_matches_start_messages() {
-        let user_id = Uuid::parse_str("11111111-2222-3333-4444-555555555555").unwrap();
-        let code = bot_link_code(user_id);
+        let code = new_bot_link_code();
 
-        assert_eq!(code, "pine_111111112222");
+        assert_eq!(code.len(), "pine_".len() + 16);
+        assert!(code.starts_with("pine_"));
         assert!(update_matches_link_code(Some(&code), &code));
         assert!(update_matches_link_code(
             Some(&format!("/start {code}")),
