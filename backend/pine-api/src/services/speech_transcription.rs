@@ -101,6 +101,16 @@ struct SpeechSidecarResponse {
     model: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+struct SpeechSidecarHealthResponse {
+    #[serde(default)]
+    ready: bool,
+    #[serde(default)]
+    ffmpeg_available: Option<bool>,
+    #[serde(default)]
+    faster_whisper_available: Option<bool>,
+}
+
 pub async fn transcribe_audio(
     config: &SpeechTranscriptionConfig,
     input: SpeechTranscriptionInput,
@@ -284,21 +294,40 @@ async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTrans
         .await;
 
     match result {
-        Ok(response) if response.status().is_success() => SpeechTranscriptionHealth {
-            enabled: true,
-            provider: config.provider.as_str().to_string(),
-            model: config.model.clone(),
-            sidecar_url: Some(config.sidecar_url.clone()),
-            max_duration_seconds: config.max_duration_seconds,
-            max_bytes: config.max_bytes,
-            timeout_seconds: config.timeout_seconds,
-            max_concurrent: config.max_concurrent,
-            temp_dir: config.temp_dir.to_string_lossy().to_string(),
-            temp_dir_ready: temp_dir_ready(config),
-            ffmpeg_available: Some(ffmpeg_available()),
-            ready: true,
-            message: "local faster-whisper sidecar is ready".to_string(),
-        },
+        Ok(response) if response.status().is_success() => {
+            let sidecar_health = response.json::<SpeechSidecarHealthResponse>().await.ok();
+            let sidecar_ready = sidecar_health
+                .as_ref()
+                .map(|health| health.ready)
+                .unwrap_or(true);
+            let sidecar_ffmpeg = sidecar_health
+                .as_ref()
+                .and_then(|health| health.ffmpeg_available)
+                .or_else(|| Some(ffmpeg_available()));
+            let faster_whisper_ready = sidecar_health
+                .as_ref()
+                .and_then(|health| health.faster_whisper_available)
+                .unwrap_or(sidecar_ready);
+            SpeechTranscriptionHealth {
+                enabled: true,
+                provider: config.provider.as_str().to_string(),
+                model: config.model.clone(),
+                sidecar_url: Some(config.sidecar_url.clone()),
+                max_duration_seconds: config.max_duration_seconds,
+                max_bytes: config.max_bytes,
+                timeout_seconds: config.timeout_seconds,
+                max_concurrent: config.max_concurrent,
+                temp_dir: config.temp_dir.to_string_lossy().to_string(),
+                temp_dir_ready: temp_dir_ready(config),
+                ffmpeg_available: sidecar_ffmpeg,
+                ready: sidecar_ready && faster_whisper_ready,
+                message: if sidecar_ready && faster_whisper_ready {
+                    "local faster-whisper sidecar is ready".to_string()
+                } else {
+                    "local faster-whisper sidecar is not ready".to_string()
+                },
+            }
+        }
         Ok(response) => SpeechTranscriptionHealth {
             enabled: true,
             provider: config.provider.as_str().to_string(),
