@@ -2,6 +2,9 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::error::ApiError;
+use crate::repositories::telegram_control_context_repo::{
+    TelegramControlContextRecord, TelegramControlContextRepository,
+};
 use crate::repositories::telegram_control_inbound_repo::{
     CompleteTelegramControlInboundEventParams, CreateTelegramControlInboundEventParams,
     TelegramControlInboundEventRecord, TelegramControlInboundRepository,
@@ -571,6 +574,7 @@ async fn resolve_text_decision(
             })
         }
         ControlInputDecision::Ai { text, request } => {
+            let request = enrich_ai_request_with_context(state, user_id, chat_id, request).await?;
             let ai = preview_ai_gateway_request(state, user_id, request).await?;
             let (reply_text, command) =
                 resolve_ai_reply(state, user_id, update_id, message.message_id, &ai.intent).await?;
@@ -633,6 +637,7 @@ async fn resolve_voice_decision(
             })
         }
         ControlInputDecision::Ai { text, request } => {
+            let request = enrich_ai_request_with_context(state, user_id, chat_id, request).await?;
             let ai = preview_ai_gateway_request(state, user_id, request).await?;
             let (reply_text, command) =
                 resolve_ai_reply(state, user_id, update_id, message.message_id, &ai.intent).await?;
@@ -658,6 +663,42 @@ async fn resolve_voice_decision(
             })
         }
     }
+}
+
+async fn enrich_ai_request_with_context(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    mut request: crate::services::ai::intent::AiGatewayRequest,
+) -> Result<crate::services::ai::intent::AiGatewayRequest, ApiError> {
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    let context = repo
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    request.safe_context = Some(telegram_ai_safe_context(
+        request.safe_context.take(),
+        context.as_ref(),
+    ));
+    Ok(request)
+}
+
+pub(super) fn telegram_ai_safe_context(
+    existing: Option<Value>,
+    context: Option<&TelegramControlContextRecord>,
+) -> Value {
+    json!({
+        "request": existing,
+        "telegram_control_context": context.map(|context| json!({
+            "last_command": context.last_command.as_deref(),
+            "last_message_id": context.last_message_id,
+            "last_strategy_id": context.last_strategy_id.map(|id| id.to_string()),
+            "last_bot_id": context.last_bot_id.map(|id| id.to_string()),
+            "last_ops_job_id": context.last_ops_job_id.map(|id| id.to_string()),
+            "locale": context.locale.as_deref(),
+            "last_result_summary": context.last_result_summary.clone(),
+        })),
+    })
 }
 
 fn telegram_text_control_request(

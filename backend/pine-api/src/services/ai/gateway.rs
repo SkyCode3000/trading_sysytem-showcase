@@ -22,6 +22,19 @@ pub enum AiGatewayValidationError {
 pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiIntentResult> {
     let text = normalize_text(&request.text);
 
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_capabilities_answer(&text) {
+        return Some(AiIntentResult::answer(
+            "Telegram Control can show bots, strategies, scan status, workspace stats, recent jobs and delivery events. Risky actions are drafted through Ops confirmation before execution.",
+            request.source_refs.clone(),
+        ));
+    }
+
+    if matches!(request.surface, AiSurface::Telegram) && asks_about_last_context(&text) {
+        if let Some(answer) = local_context_answer(request) {
+            return Some(AiIntentResult::answer(answer, request.source_refs.clone()));
+        }
+    }
+
     if text.is_empty() {
         return Some(AiIntentResult::clarify("Что показать или выполнить?"));
     }
@@ -238,6 +251,59 @@ fn asks_for_bot_list(text: &str) -> bool {
         || text.contains("show bots")
 }
 
+fn asks_for_capabilities_answer(text: &str) -> bool {
+    matches!(
+        text,
+        "what can you do" | "help me" | "what commands are available" | "capabilities"
+    ) || text.contains("what can telegram control do")
+}
+
+fn asks_about_last_context(text: &str) -> bool {
+    matches!(
+        text,
+        "last" | "latest" | "what was that" | "what did you show" | "explain last"
+    ) || text.contains("last result")
+        || text.contains("last command")
+}
+
+fn local_context_answer(request: &AiGatewayRequest) -> Option<String> {
+    let context = request
+        .safe_context
+        .as_ref()?
+        .get("telegram_control_context")?
+        .as_object()?;
+    let command = context
+        .get("last_command")
+        .and_then(Value::as_str)
+        .unwrap_or("unknown");
+    let summary = context
+        .get("last_result_summary")
+        .and_then(Value::as_object);
+    let status = summary
+        .and_then(|summary| summary.get("status"))
+        .and_then(Value::as_str)
+        .unwrap_or("unknown");
+    let capability = summary
+        .and_then(|summary| summary.get("capability_id"))
+        .and_then(Value::as_str)
+        .unwrap_or("-");
+    let strategy = context
+        .get("last_strategy_id")
+        .and_then(Value::as_str)
+        .unwrap_or("-");
+    let bot = context
+        .get("last_bot_id")
+        .and_then(Value::as_str)
+        .unwrap_or("-");
+    let job = context
+        .get("last_ops_job_id")
+        .and_then(Value::as_str)
+        .unwrap_or("-");
+    Some(format!(
+        "Last Telegram Control context: command={command}, status={status}, capability={capability}, strategy={strategy}, bot={bot}, job={job}."
+    ))
+}
+
 fn asks_for_bot_status(text: &str) -> bool {
     matches!(text, "/bot_status" | "bot status")
         || (text.contains("bot") && text.contains("status"))
@@ -318,6 +384,44 @@ mod tests {
             }],
             safe_context: None,
         }
+    }
+
+    #[test]
+    fn local_fallback_answers_capabilities_for_telegram() {
+        let result = local_intent_fallback(&telegram_request("what can you do")).unwrap();
+
+        assert_eq!(result.mode, AiIntentMode::Answer);
+        assert!(result
+            .answer
+            .as_deref()
+            .is_some_and(|answer| answer.contains("Telegram Control can show bots")));
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+    }
+
+    #[test]
+    fn local_fallback_answers_last_context_for_telegram() {
+        let mut request = telegram_request("explain last");
+        request.safe_context = Some(json!({
+            "telegram_control_context": {
+                "last_command": "scan_run",
+                "last_strategy_id": "12345678-1234-1234-1234-123456789abc",
+                "last_bot_id": null,
+                "last_ops_job_id": "aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb",
+                "last_result_summary": {
+                    "status": "succeeded",
+                    "capability_id": "optimizer.run"
+                }
+            }
+        }));
+
+        let result = local_intent_fallback(&request).unwrap();
+
+        assert_eq!(result.mode, AiIntentMode::Answer);
+        assert!(result
+            .answer
+            .as_deref()
+            .is_some_and(|answer| answer.contains("command=scan_run")));
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
     }
 
     #[test]
