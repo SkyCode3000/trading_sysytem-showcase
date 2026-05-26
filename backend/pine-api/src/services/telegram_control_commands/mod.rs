@@ -208,6 +208,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 state,
                 user_id,
                 update_id,
+                chat_id,
                 message.message_id,
                 &command,
                 capability_id,
@@ -220,13 +221,13 @@ pub(crate) async fn execute_telegram_command_from_origin(
             if !origin.allows_confirmation_execution() {
                 return Ok(render_confirmation_origin_blocked(origin));
             }
-            execute_confirmation_token(state, user_id, &message.chat.kind, &token).await
+            execute_confirmation_token(state, user_id, chat_id, &message.chat.kind, &token).await
         }
         TelegramParsedCommand::CancelConfirmation { token } => {
             if !origin.allows_confirmation_execution() {
                 return Ok(render_confirmation_origin_blocked(origin));
             }
-            execute_cancel_confirmation_token(state, user_id, &token).await
+            execute_cancel_confirmation_token(state, user_id, chat_id, &token).await
         }
         TelegramParsedCommand::Unsupported { command } => Ok(render_static_command(
             &command,
@@ -247,6 +248,7 @@ pub(crate) async fn execute_ai_intent_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message: &TelegramControlMessage,
     intent: &AiIntentResult,
 ) -> Result<Option<TelegramControlCommandPreview>, ApiError> {
@@ -300,6 +302,7 @@ pub(crate) async fn execute_ai_intent_command(
             surface: Some("telegram".to_string()),
             request_id: Some(request_id),
             confirmation_token: None,
+            confirmation_chat_id: Some(chat_id.to_string()),
             params: params.clone(),
         },
     )
@@ -321,6 +324,7 @@ async fn execute_write_confirmation_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     command: &str,
     capability_id: &str,
@@ -363,6 +367,7 @@ async fn execute_write_confirmation_command(
             surface: Some("telegram".to_string()),
             request_id: Some(request_id),
             confirmation_token: None,
+            confirmation_chat_id: Some(chat_id.to_string()),
             params: params.clone(),
         },
     )
@@ -500,6 +505,7 @@ async fn execute_job_status_command(
 async fn execute_confirmation_token(
     state: &AppState,
     user_id: Uuid,
+    chat_id: &str,
     chat_kind: &str,
     token: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
@@ -537,6 +543,15 @@ async fn execute_confirmation_token(
             "This confirmation token does not belong to Telegram Control.".to_string(),
         ));
     }
+    if record.chat_id.as_deref() != Some(chat_id) {
+        return Ok(render_static_command(
+            "confirm",
+            "invalid_confirmation_chat",
+            Some(&record.capability_id),
+            json!({ "request_id": record.request_id }),
+            "This confirmation token belongs to a different Telegram chat.".to_string(),
+        ));
+    }
     if is_group_chat_kind(chat_kind) && is_write_capability(&record.capability_id) {
         return Ok(render_static_command(
             "confirm",
@@ -556,6 +571,7 @@ async fn execute_confirmation_token(
             surface: Some("telegram".to_string()),
             request_id: Some(record.request_id.clone()),
             confirmation_token: Some(token.to_string()),
+            confirmation_chat_id: Some(chat_id.to_string()),
             params: record.params_preview.clone(),
         },
     )
@@ -577,6 +593,7 @@ async fn execute_confirmation_token(
 async fn execute_cancel_confirmation_token(
     state: &AppState,
     user_id: Uuid,
+    chat_id: &str,
     token: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let token = token.trim();
@@ -592,7 +609,7 @@ async fn execute_cancel_confirmation_token(
 
     let repo = OpsConfirmationRepository::new(state.db().pool().clone());
     let Some(record) = repo
-        .cancel_pending_by_token(user_id, "telegram", token)
+        .cancel_pending_by_token(user_id, "telegram", token, Some(chat_id))
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?
     else {
@@ -1005,6 +1022,7 @@ async fn execute_read_only_command(
             surface: Some("telegram".to_string()),
             request_id: Some(request_id),
             confirmation_token: None,
+            confirmation_chat_id: None,
             params: params.clone(),
         },
     )

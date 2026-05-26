@@ -1,4 +1,5 @@
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -18,17 +19,28 @@ pub(super) async fn ensure_confirmed(
     surface: &str,
     request_id: &str,
     confirmation_token: Option<&str>,
+    confirmation_chat_id: Option<&str>,
     params_preview: &Value,
 ) -> Result<Option<OpsExecuteResponse>, ApiError> {
     const CONFIRMATION_TTL_MINUTES: i64 = 10;
 
     let repo = OpsConfirmationRepository::new(state.db().pool().clone());
+    let params_hash = confirmation_params_hash(params_preview);
+    let confirmation_chat_id = clean_confirmation_chat_id(confirmation_chat_id);
     if let Some(token) = confirmation_token
         .map(str::trim)
         .filter(|value| !value.is_empty())
     {
         let Some(_record) = repo
-            .consume_pending(user_id, capability.id, surface, request_id, token)
+            .consume_pending(
+                user_id,
+                capability.id,
+                surface,
+                request_id,
+                token,
+                confirmation_chat_id.as_deref(),
+                &params_hash,
+            )
             .await
             .map_err(|error| ApiError::internal(error.to_string()))?
         else {
@@ -48,7 +60,10 @@ pub(super) async fn ensure_confirmed(
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?
     {
-        Some(record) => record,
+        Some(record) => {
+            validate_confirmation_binding(&record, confirmation_chat_id.as_deref(), &params_hash)?;
+            record
+        }
         None => {
             let token = Uuid::new_v4().to_string();
             repo.create_pending(CreateOpsConfirmationParams {
@@ -57,6 +72,8 @@ pub(super) async fn ensure_confirmed(
                 surface,
                 request_id,
                 token: &token,
+                chat_id: confirmation_chat_id.as_deref(),
+                params_hash: &params_hash,
                 params_preview,
                 ttl_minutes: CONFIRMATION_TTL_MINUTES,
             })
@@ -65,6 +82,37 @@ pub(super) async fn ensure_confirmed(
         }
     };
     confirmation_response(capability, surface, record).map(Some)
+}
+
+pub(super) fn confirmation_params_hash(params_preview: &Value) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(params_preview.to_string().as_bytes());
+    hex::encode(hasher.finalize())
+}
+
+fn clean_confirmation_chat_id(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+}
+
+fn validate_confirmation_binding(
+    record: &OpsConfirmationRecord,
+    chat_id: Option<&str>,
+    params_hash: &str,
+) -> Result<(), ApiError> {
+    if record.chat_id.as_deref() != chat_id {
+        return Err(ApiError::invalid_request(
+            "Ops request_id is already awaiting confirmation for a different Telegram chat.",
+        ));
+    }
+    if record.params_hash.as_deref() != Some(params_hash) {
+        return Err(ApiError::invalid_request(
+            "Ops request_id is already awaiting confirmation for different parameters.",
+        ));
+    }
+    Ok(())
 }
 
 pub(super) fn confirmation_response(
@@ -95,6 +143,8 @@ pub(super) fn confirmation_response(
             "risk_level": capability.risk.as_str(),
             "surface": record.surface,
             "request_id": record.request_id,
+            "chat_id": record.chat_id,
+            "params_hash": record.params_hash,
             "message": format!("Confirm '{}' to execute this operation.", capability.id),
         }),
     })

@@ -71,6 +71,7 @@ pub async fn execute(
             surface,
             request_id,
             request.confirmation_token.as_deref(),
+            request.confirmation_chat_id.as_deref(),
             &params_preview,
         )
         .await?;

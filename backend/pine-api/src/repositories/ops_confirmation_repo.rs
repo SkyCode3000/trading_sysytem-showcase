@@ -11,6 +11,8 @@ pub struct OpsConfirmationRecord {
     pub surface: String,
     pub request_id: String,
     pub token: String,
+    pub chat_id: Option<String>,
+    pub params_hash: Option<String>,
     pub params_preview: Value,
     pub status: String,
     pub expires_at: DateTime<Utc>,
@@ -29,6 +31,8 @@ pub struct CreateOpsConfirmationParams<'a> {
     pub surface: &'a str,
     pub request_id: &'a str,
     pub token: &'a str,
+    pub chat_id: Option<&'a str>,
+    pub params_hash: &'a str,
     pub params_preview: &'a Value,
     pub ttl_minutes: i64,
 }
@@ -52,6 +56,8 @@ impl OpsConfirmationRepository {
                 surface,
                 request_id,
                 token,
+                chat_id,
+                params_hash,
                 params_preview,
                 status,
                 expires_at,
@@ -88,6 +94,8 @@ impl OpsConfirmationRepository {
                 surface,
                 request_id,
                 token,
+                chat_id,
+                params_hash,
                 params_preview,
                 status,
                 expires_at,
@@ -148,11 +156,13 @@ impl OpsConfirmationRepository {
                 surface,
                 request_id,
                 token,
+                chat_id,
+                params_hash,
                 params_preview,
                 status,
                 expires_at
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', now() + ($8::text || ' minutes')::interval)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending', now() + ($10::text || ' minutes')::interval)
             RETURNING
                 id,
                 user_id,
@@ -160,6 +170,8 @@ impl OpsConfirmationRepository {
                 surface,
                 request_id,
                 token,
+                chat_id,
+                params_hash,
                 params_preview,
                 status,
                 expires_at,
@@ -174,6 +186,8 @@ impl OpsConfirmationRepository {
         .bind(params.surface)
         .bind(params.request_id)
         .bind(params.token)
+        .bind(params.chat_id)
+        .bind(params.params_hash)
         .bind(params.params_preview)
         .bind(params.ttl_minutes)
         .fetch_one(&self.pool)
@@ -189,6 +203,8 @@ impl OpsConfirmationRepository {
         surface: &str,
         request_id: &str,
         token: &str,
+        chat_id: Option<&str>,
+        params_hash: &str,
     ) -> Result<Option<OpsConfirmationRecord>, sqlx::Error> {
         let row = sqlx::query(
             r#"
@@ -202,6 +218,8 @@ impl OpsConfirmationRepository {
               AND surface = $3
               AND request_id = $4
               AND token = $5
+              AND chat_id IS NOT DISTINCT FROM $6
+              AND params_hash = $7
               AND status = 'pending'
               AND expires_at > now()
             RETURNING
@@ -211,6 +229,8 @@ impl OpsConfirmationRepository {
                 surface,
                 request_id,
                 token,
+                chat_id,
+                params_hash,
                 params_preview,
                 status,
                 expires_at,
@@ -224,6 +244,8 @@ impl OpsConfirmationRepository {
         .bind(surface)
         .bind(request_id)
         .bind(token)
+        .bind(chat_id)
+        .bind(params_hash)
         .fetch_optional(&self.pool)
         .await?;
 
@@ -235,6 +257,7 @@ impl OpsConfirmationRepository {
         user_id: Uuid,
         surface: &str,
         token: &str,
+        chat_id: Option<&str>,
     ) -> Result<Option<OpsConfirmationRecord>, sqlx::Error> {
         let row = sqlx::query(
             r#"
@@ -245,6 +268,7 @@ impl OpsConfirmationRepository {
             WHERE user_id = $1
               AND surface = $2
               AND token = $3
+              AND chat_id IS NOT DISTINCT FROM $4
               AND status = 'pending'
               AND expires_at > now()
             RETURNING
@@ -254,6 +278,8 @@ impl OpsConfirmationRepository {
                 surface,
                 request_id,
                 token,
+                chat_id,
+                params_hash,
                 params_preview,
                 status,
                 expires_at,
@@ -265,6 +291,7 @@ impl OpsConfirmationRepository {
         .bind(user_id)
         .bind(surface)
         .bind(token)
+        .bind(chat_id)
         .fetch_optional(&self.pool)
         .await?;
 
@@ -282,6 +309,8 @@ fn row_to_ops_confirmation(
         surface: row.get("surface"),
         request_id: row.get("request_id"),
         token: row.get("token"),
+        chat_id: row.get("chat_id"),
+        params_hash: row.get("params_hash"),
         params_preview: row.get("params_preview"),
         status: row.get("status"),
         expires_at: row.get("expires_at"),

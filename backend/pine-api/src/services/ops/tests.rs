@@ -7,7 +7,9 @@ use crate::ops::capability_catalog;
 use crate::repositories::ops_confirmation_repo::OpsConfirmationRecord;
 use crate::repositories::ops_execution_repo::OpsExecutionRecord;
 
-use super::confirmation::{confirmation_response, response_from_existing_execution};
+use super::confirmation::{
+    confirmation_params_hash, confirmation_response, response_from_existing_execution,
+};
 use super::registry::EXECUTORS;
 
 #[test]
@@ -83,6 +85,11 @@ fn confirmation_response_exposes_token_without_executing() {
     assert_eq!(response.result["confirmation_token"], "token-1");
     assert_eq!(response.result["request_id"], "request-1");
     assert_eq!(response.result["surface"], "telegram");
+    assert_eq!(response.result["chat_id"], "42");
+    assert_eq!(
+        response.result["params_hash"],
+        confirmation_params_hash(&json!({"script_id": "script-1"}))
+    );
     assert_eq!(
         response.result["expires_at"],
         json!(expires_at.timestamp_millis())
@@ -127,7 +134,9 @@ fn confirmation_record(
         surface: surface.to_string(),
         request_id: "request-1".to_string(),
         token: "token-1".to_string(),
-        params_preview: json!({}),
+        chat_id: Some("42".to_string()),
+        params_hash: Some(confirmation_params_hash(&json!({"script_id": "script-1"}))),
+        params_preview: json!({"script_id": "script-1"}),
         status: "pending".to_string(),
         expires_at,
         consumed_at: None,

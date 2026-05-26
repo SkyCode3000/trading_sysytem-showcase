@@ -14,6 +14,7 @@ pub struct OpsExecuteRequest {
     pub surface: Option<String>,
     pub request_id: Option<String>,
     pub confirmation_token: Option<String>,
+    pub confirmation_chat_id: Option<String>,
     #[serde(default)]
     pub params: Value,
 }

@@ -794,7 +794,7 @@ async fn resolve_text_decision(
             let request = enrich_ai_request_with_context(state, user_id, chat_id, request).await?;
             let ai = preview_ai_gateway_request(state, user_id, request).await?;
             let (reply_text, command) =
-                resolve_ai_reply(state, user_id, update_id, message, &ai.intent).await?;
+                resolve_ai_reply(state, user_id, update_id, &chat_id, message, &ai.intent).await?;
             Ok(TelegramControlInboundPreviewResponse {
                 update_id,
                 chat_id: Some(chat_id.to_string()),
@@ -879,7 +879,7 @@ async fn resolve_voice_decision(
             let request = enrich_ai_request_with_context(state, user_id, chat_id, request).await?;
             let ai = preview_ai_gateway_request(state, user_id, request).await?;
             let (reply_text, command) =
-                resolve_ai_reply(state, user_id, update_id, message, &ai.intent).await?;
+                resolve_ai_reply(state, user_id, update_id, &chat_id, message, &ai.intent).await?;
             let next_step = command
                 .as_ref()
                 .map(|command| voice_next_step_for_command(command, "ai_preview"))
@@ -1036,11 +1036,12 @@ async fn resolve_ai_reply(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message: &TelegramControlMessage,
     intent: &AiIntentResult,
 ) -> Result<(Option<String>, Option<TelegramControlCommandPreview>), ApiError> {
     if let Some(command) =
-        execute_ai_intent_command(state, user_id, update_id, message, intent).await?
+        execute_ai_intent_command(state, user_id, update_id, chat_id, message, intent).await?
     {
         let reply_text = command.reply_text.clone();
         return Ok((Some(reply_text), Some(command)));
