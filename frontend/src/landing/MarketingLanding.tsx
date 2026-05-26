@@ -110,17 +110,17 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         </div>
         <div className="marketing-hero-shade" aria-hidden="true" />
 
-        <div className="mx-auto grid w-full max-w-7xl gap-12 px-5 pb-8 pt-16 sm:px-6 sm:pb-10 sm:pt-20 lg:grid-cols-[minmax(0,0.92fr)_minmax(320px,0.58fr)] lg:px-8">
-          <div className="max-w-3xl self-center">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-200/24 bg-emerald-300/10 px-3 py-1 text-sm font-medium text-emerald-100">
+        <div className="marketing-hero-inner mx-auto grid w-full max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[minmax(0,0.92fr)_minmax(280px,0.48fr)] lg:px-8">
+          <div className="marketing-hero-copy-column self-center">
+            <div className="marketing-hero-kicker mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-200/24 bg-emerald-300/10 px-3 py-1 text-sm font-medium text-emerald-100">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               {t('landing.hero.kicker')}
             </div>
 
-            <h1 className="max-w-4xl text-5xl font-semibold leading-[1.02] text-white sm:text-6xl lg:text-7xl">
+            <h1 className="marketing-hero-title font-semibold text-white">
               {t('landing.hero.title')}
             </h1>
-            <p className="mt-6 max-w-2xl text-xl leading-8 text-white/78">
+            <p className="marketing-hero-copy mt-6 text-white/78">
               {t('landing.hero.copy')}
             </p>
 
@@ -151,7 +151,7 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             </div>
           </div>
 
-          <div className="hidden self-end lg:block">
+          <div className="marketing-hero-outcome hidden lg:block">
             <div className="marketing-card-soft p-4">
               <div className="flex items-center justify-between border-b border-white/10 pb-3">
                 <div>
@@ -207,10 +207,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div className="grid gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:items-end">
             <div>
               <SectionLabel>{t('landing.section.workflow')}</SectionLabel>
-              <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
+              <h2 className="marketing-section-title mt-4 font-semibold text-white">
                 {t('landing.workflow.title')}
               </h2>
-              <p className="mt-5 text-lg leading-8 text-white/66">
+              <p className="marketing-section-copy mt-5 text-white/66">
                 {t('landing.workflow.copy')}
               </p>
             </div>
@@ -246,10 +246,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-5 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:px-8">
           <div>
             <SectionLabel>{t('landing.section.product')}</SectionLabel>
-            <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
+            <h2 className="marketing-section-title mt-4 font-semibold text-white">
               {t('landing.product.title')}
             </h2>
-            <p className="mt-5 text-lg leading-8 text-white/66">
+            <p className="marketing-section-copy mt-5 text-white/66">
               {t('landing.product.copy')}
             </p>
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -267,10 +267,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         <div className="mx-auto w-full max-w-7xl px-5 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
             <SectionLabel>{t('landing.section.engine')}</SectionLabel>
-            <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
+            <h2 className="marketing-section-title mt-4 font-semibold text-white">
               {t('landing.engine.title')}
             </h2>
-            <p className="mt-5 text-lg leading-8 text-white/66">
+            <p className="marketing-section-copy mt-5 text-white/66">
               {t('landing.engine.copy')}
             </p>
           </div>
@@ -301,10 +301,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-5 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
           <div>
             <SectionLabel>{t('landing.section.bots')}</SectionLabel>
-            <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
+            <h2 className="marketing-section-title mt-4 font-semibold text-white">
               {t('landing.bots.title')}
             </h2>
-            <p className="mt-5 text-lg leading-8 text-white/66">
+            <p className="marketing-section-copy mt-5 text-white/66">
               {t('landing.bots.copy')}
             </p>
             <div className="mt-8 space-y-4">
@@ -323,10 +323,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-end">
             <div>
               <SectionLabel>{t('landing.section.reports')}</SectionLabel>
-              <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
+              <h2 className="marketing-section-title mt-4 font-semibold text-white">
                 {t('landing.reports.title')}
               </h2>
-              <p className="mt-5 text-lg leading-8 text-white/66">
+              <p className="marketing-section-copy mt-5 text-white/66">
                 {t('landing.reports.copy')}
               </p>
             </div>
@@ -355,10 +355,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div className="mt-12 grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
             <div>
               <SectionLabel>{t('landing.section.reports')}</SectionLabel>
-              <h3 className="mt-4 text-3xl font-semibold leading-tight text-white sm:text-4xl">
+              <h3 className="marketing-section-subtitle mt-4 font-semibold text-white">
                 {t('landing.reports.auditTitle')}
               </h3>
-              <p className="mt-5 text-lg leading-8 text-white/66">
+              <p className="marketing-section-copy mt-5 text-white/66">
                 {t('landing.reports.auditCopy')}
               </p>
               <p className="mt-4 text-sm leading-6 text-white/44">
@@ -379,10 +379,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         <div className="mx-auto grid w-full max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:px-8">
           <div>
             <SectionLabel>{t('landing.section.comparison')}</SectionLabel>
-            <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
+            <h2 className="marketing-section-title mt-4 font-semibold text-white">
               {t('landing.comparison.title')}
             </h2>
-            <p className="mt-5 text-lg leading-8 text-white/62">
+            <p className="marketing-section-copy mt-5 text-white/62">
               {t('landing.comparison.copy')}
             </p>
             <div className="comparison-proof-list mt-8">
@@ -423,10 +423,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div className="max-w-3xl">
               <SectionLabel>{t('landing.section.packaging')}</SectionLabel>
-              <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
+              <h2 className="marketing-section-title mt-4 font-semibold text-white">
                 {t('landing.plans.title')}
               </h2>
-              <p className="mt-5 text-lg leading-8 text-white/62">
+              <p className="marketing-section-copy mt-5 text-white/62">
                 {t('landing.plans.copy')}
               </p>
             </div>
@@ -475,10 +475,10 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
         <div className="mx-auto grid w-full max-w-7xl items-start gap-12 px-5 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
           <div>
             <SectionLabel>{t('landing.section.privateDemo')}</SectionLabel>
-            <h2 className="mt-4 text-4xl font-semibold leading-tight text-white sm:text-5xl">
+            <h2 className="marketing-section-title mt-4 font-semibold text-white">
               {t('landing.demo.title')}
             </h2>
-            <p className="mt-5 text-lg leading-8 text-white/66">
+            <p className="marketing-section-copy mt-5 text-white/66">
               {t('landing.demo.copy')}
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
