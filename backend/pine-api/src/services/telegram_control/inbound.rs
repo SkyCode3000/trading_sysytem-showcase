@@ -20,6 +20,7 @@ use crate::services::control_input::{
 use crate::services::integration_events::telegram_update_to_inbound_event;
 use crate::services::speech_transcription::{
     transcribe_audio, transcription_audit_preview, SpeechAudioSource, SpeechTranscriptionInput,
+    SpeechTranscriptionResult,
 };
 use crate::services::telegram_control_commands::{
     execute_ai_intent_command, execute_telegram_command_from_origin, parse_telegram_callback,
@@ -52,7 +53,15 @@ pub async fn preview_inbound_update(
     let update_id = req.update.update_id;
 
     if let Some(message) = req.update.message {
-        return preview_inbound_message(state, user_id, update_id, message).await;
+        return preview_inbound_message(
+            state,
+            user_id,
+            update_id,
+            message,
+            req.synthetic_voice_transcript,
+            req.synthetic_voice_language,
+        )
+        .await;
     }
 
     if let Some(callback) = req.update.callback_query {
@@ -384,7 +393,11 @@ async fn process_webhook_update(
         let preview = preview_inbound_update(
             state,
             user_id,
-            TelegramControlInboundPreviewRequest { update },
+            TelegramControlInboundPreviewRequest {
+                update,
+                synthetic_voice_transcript: None,
+                synthetic_voice_language: None,
+            },
         )
         .await?;
         deliver_webhook_reply(
@@ -443,6 +456,8 @@ async fn preview_inbound_message(
     user_id: Uuid,
     update_id: i64,
     message: TelegramControlMessage,
+    synthetic_voice_transcript: Option<String>,
+    synthetic_voice_language: Option<String>,
 ) -> Result<TelegramControlInboundPreviewResponse, ApiError> {
     let chat_id = normalize_chat_id(&message.chat.id);
     let user_settings = load_user_settings(state, user_id).await?;
@@ -508,6 +523,37 @@ async fn preview_inbound_message(
                     next_step: "voice_disabled",
                 }),
             });
+        }
+        if let Some(transcript) = synthetic_voice_result(
+            &message,
+            synthetic_voice_transcript,
+            synthetic_voice_language,
+        ) {
+            let transcript_preview = transcript.clone();
+            let decision = resolve_speech_command_input(
+                SpeechCommandInput {
+                    control: telegram_voice_control_request(
+                        update_id,
+                        &chat_id,
+                        &message,
+                        &transcript,
+                    ),
+                    transcript,
+                },
+                parse_telegram_command,
+            )?;
+            return resolve_voice_decision(
+                state,
+                user_id,
+                update_id,
+                &chat_id,
+                &message,
+                voice.file_size,
+                transcript_preview,
+                &control_settings,
+                decision,
+            )
+            .await;
         }
         let downloaded = state
             .notification_service()
@@ -615,6 +661,31 @@ async fn preview_inbound_message(
         command: None,
         ai: None,
         voice: None,
+    })
+}
+
+fn synthetic_voice_result(
+    message: &TelegramControlMessage,
+    synthetic_voice_transcript: Option<String>,
+    synthetic_voice_language: Option<String>,
+) -> Option<SpeechTranscriptionResult> {
+    let text = synthetic_voice_transcript?.trim().to_string();
+    if text.is_empty() {
+        return None;
+    }
+    Some(SpeechTranscriptionResult {
+        text,
+        language: synthetic_voice_language
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty()),
+        duration_seconds: message
+            .voice
+            .as_ref()
+            .and_then(|voice| voice.duration)
+            .map(|value| value as f64),
+        provider: "synthetic_preview".to_string(),
+        model: None,
+        source: SpeechAudioSource::TelegramVoice,
     })
 }
 

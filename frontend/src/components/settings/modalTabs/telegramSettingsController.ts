@@ -4,6 +4,7 @@ import type {
   TelegramControlAiRunSummary,
   TelegramControlInboundEventDetail,
   TelegramControlInboundEventSummary,
+  TelegramControlInboundPreviewRequest,
   TelegramControlInboundPreviewResponse,
   TelegramControlAiPreviewResponse,
   TelegramControlSettingsResponse,
@@ -40,6 +41,7 @@ export function useTelegramSettingsController() {
   const [aiRunSourceFilter, setAiRunSourceFilter] = useState('all')
   const [aiRunProviderFilter, setAiRunProviderFilter] = useState('all')
   const [inboundPreviewText, setInboundPreviewText] = useState('/help')
+  const [inboundPreviewKind, setInboundPreviewKind] = useState<'text' | 'voice' | 'callback'>('text')
   const [previewingInbound, setPreviewingInbound] = useState(false)
   const [inboundPreview, setInboundPreview] = useState<TelegramControlInboundPreviewResponse | null>(null)
   const [inboundPreviewError, setInboundPreviewError] = useState<string | null>(null)
@@ -227,23 +229,22 @@ export function useTelegramSettingsController() {
     setInboundPreviewError(null)
     try {
       const now = Date.now()
+      const chat = {
+        id: linkedChatId ?? 'preview-chat',
+        type: 'private',
+      }
+      const from = {
+        id: 1,
+        username: 'preview_user',
+        first_name: 'Preview',
+      }
+      const message = {
+        message_id: now % 1_000_000,
+        chat,
+        from,
+      }
       const response = await api.previewTelegramControlInbound({
-        update: {
-          update_id: now,
-          message: {
-            message_id: now % 1_000_000,
-            chat: {
-              id: linkedChatId ?? 'preview-chat',
-              type: 'private',
-            },
-            from: {
-              id: 1,
-              username: 'preview_user',
-              first_name: 'Preview',
-            },
-            text,
-          },
-        },
+        ...buildInboundPreviewPayload(inboundPreviewKind, now, message, text),
       })
       setInboundPreview(response)
     } catch (error) {
@@ -421,6 +422,8 @@ export function useTelegramSettingsController() {
     setAiRunProviderFilter,
     inboundPreviewText,
     setInboundPreviewText,
+    inboundPreviewKind,
+    setInboundPreviewKind,
     previewingInbound,
     inboundPreview,
     inboundPreviewError,
@@ -476,4 +479,56 @@ function isRedactedToken(value: string) {
 function formatBotLabel(bot: TelegramBotLinkResponse['bot']) {
   if (!bot) return null
   return bot.username ? `@${bot.username}` : bot.first_name
+}
+
+type InboundPreviewKind = 'text' | 'voice' | 'callback'
+type PreviewMessage = NonNullable<TelegramControlInboundPreviewRequest['update']['message']>
+
+function buildInboundPreviewPayload(
+  kind: InboundPreviewKind,
+  updateId: number,
+  message: PreviewMessage,
+  text: string,
+): TelegramControlInboundPreviewRequest {
+  if (kind === 'callback') {
+    return {
+      update: {
+        update_id: updateId,
+        callback_query: {
+          id: `preview-callback-${updateId}`,
+          from: message.from,
+          data: text,
+          message,
+        },
+      },
+    }
+  }
+
+  if (kind === 'voice') {
+    return {
+      update: {
+        update_id: updateId,
+        message: {
+          ...message,
+          voice: {
+            file_id: `preview-voice-${updateId}`,
+            duration: 3,
+            mime_type: 'audio/ogg',
+            file_size: 0,
+          },
+        },
+      },
+      synthetic_voice_transcript: text,
+    }
+  }
+
+  return {
+    update: {
+      update_id: updateId,
+      message: {
+        ...message,
+        text,
+      },
+    },
+  }
 }

@@ -13,7 +13,8 @@ use super::inbound::{
 };
 use super::types::{
     TelegramControlAiPreviewRequest, TelegramControlCallbackQuery, TelegramControlChat,
-    TelegramControlMessage, TelegramControlUpdate, TelegramControlVoicePreview,
+    TelegramControlInboundPreviewRequest, TelegramControlMessage, TelegramControlUpdate,
+    TelegramControlVoicePreview,
 };
 use super::voice::{
     map_speech_error, speech_error_reply_text, telegram_file_name, telegram_voice_mime_type,
@@ -105,6 +106,27 @@ fn deserializes_voice_update() {
     let message = update.message.unwrap();
     assert_eq!(normalize_chat_id(&message.chat.id), "123");
     assert_eq!(message.voice.unwrap().file_id, "file-1");
+}
+
+#[test]
+fn deserializes_synthetic_voice_preview_request() {
+    let request: TelegramControlInboundPreviewRequest = serde_json::from_value(json!({
+        "synthetic_voice_transcript": "/help",
+        "synthetic_voice_language": "en",
+        "update": {
+            "update_id": 42,
+            "message": {
+                "message_id": 7,
+                "chat": {"id": 123, "type": "private"},
+                "voice": {"file_id": "preview-voice", "duration": 3}
+            }
+        }
+    }))
+    .unwrap();
+
+    assert_eq!(request.synthetic_voice_transcript.as_deref(), Some("/help"));
+    assert_eq!(request.synthetic_voice_language.as_deref(), Some("en"));
+    assert!(request.update.message.unwrap().voice.is_some());
 }
 
 #[test]

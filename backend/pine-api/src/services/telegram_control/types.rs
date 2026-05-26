@@ -26,6 +26,10 @@ pub struct TelegramControlAiPreviewRequest {
 #[derive(Debug, Deserialize)]
 pub struct TelegramControlInboundPreviewRequest {
     pub update: TelegramControlUpdate,
+    #[serde(default)]
+    pub synthetic_voice_transcript: Option<String>,
+    #[serde(default)]
+    pub synthetic_voice_language: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

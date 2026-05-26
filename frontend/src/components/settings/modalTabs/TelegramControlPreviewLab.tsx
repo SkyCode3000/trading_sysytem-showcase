@@ -167,12 +167,25 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
           Command preview
         </div>
 
-        <Textarea
-          value={controller.inboundPreviewText}
-          onChange={(event) => controller.setInboundPreviewText(event.target.value)}
-          rows={3}
-          className="mt-3 resize-none font-mono text-xs"
-        />
+        <div className="mt-3 grid gap-2 md:grid-cols-[180px_minmax(0,1fr)]">
+          <Select
+            value={controller.inboundPreviewKind}
+            onChange={(event) =>
+              controller.setInboundPreviewKind(event.target.value as 'text' | 'voice' | 'callback')
+            }
+            aria-label="Inbound preview kind"
+          >
+            <option value="text">Text command</option>
+            <option value="voice">Voice transcript</option>
+            <option value="callback">Callback data</option>
+          </Select>
+          <Textarea
+            value={controller.inboundPreviewText}
+            onChange={(event) => controller.setInboundPreviewText(event.target.value)}
+            rows={3}
+            className="resize-none font-mono text-xs"
+          />
+        </div>
 
         <Button
           type="button"
@@ -183,7 +196,7 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
           disabled={controller.previewingInbound || !controller.canPreviewInbound}
         >
           <PlayCircle size={13} />
-          {controller.previewingInbound ? 'Previewing...' : 'Preview command'}
+          {controller.previewingInbound ? 'Previewing...' : 'Preview input'}
         </Button>
 
         {controller.inboundPreviewError ? (
@@ -201,6 +214,9 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
               label="Status"
               value={controller.inboundPreview.command?.status ?? 'previewed'}
             />
+            {controller.inboundPreview.voice?.transcription ? (
+              <JsonBlock label="Voice transcript" value={controller.inboundPreview.voice.transcription} />
+            ) : null}
             <div className="max-h-40 overflow-y-auto border-t border-border/50 pt-2 text-muted-foreground">
               {controller.inboundPreview.reply_text ?? controller.inboundPreview.text ?? 'No reply'}
             </div>

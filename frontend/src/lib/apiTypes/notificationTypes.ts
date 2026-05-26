@@ -286,6 +286,8 @@ export interface TelegramControlUpdatePreview {
 
 export interface TelegramControlInboundPreviewRequest {
   update: TelegramControlUpdatePreview
+  synthetic_voice_transcript?: string | null
+  synthetic_voice_language?: string | null
 }
 
 export interface TelegramControlCommandPreview {
