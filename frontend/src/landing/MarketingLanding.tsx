@@ -31,6 +31,8 @@ type MarketingLandingProps = {
 function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: MarketingLandingProps) {
   const { language, languages, setLanguage, t } = useI18n()
   const content = useMemo(() => buildMarketingLandingContent(t), [t])
+  const heroTitle = t('landing.hero.title')
+  const heroTitleLines = useMemo(() => splitHeroTitle(heroTitle), [heroTitle])
   const authActionLabel = isAuthenticated ? t('landing.nav.workspace') : t('landing.nav.signIn')
   const handleAuthAction = isAuthenticated ? onOpenWorkspace : onSignIn
   const {
@@ -112,13 +114,25 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
 
         <div className="marketing-hero-inner mx-auto grid w-full max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[minmax(0,0.92fr)_minmax(280px,0.48fr)] lg:px-8">
           <div className="marketing-hero-copy-column self-center">
+            <div className="marketing-hero-data-field" aria-hidden="true">
+              <span className="marketing-hero-data-mesh" />
+              <span className="marketing-hero-data-trace" />
+              <span className="marketing-hero-data-scan" />
+              <span className="marketing-hero-data-bar marketing-hero-data-bar-a" />
+              <span className="marketing-hero-data-bar marketing-hero-data-bar-b" />
+              <span className="marketing-hero-data-bar marketing-hero-data-bar-c" />
+            </div>
             <div className="marketing-hero-kicker mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-200/24 bg-emerald-300/10 px-3 py-1 text-sm font-medium text-emerald-100">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               {t('landing.hero.kicker')}
             </div>
 
-            <h1 className="marketing-hero-title font-semibold text-white">
-              {t('landing.hero.title')}
+            <h1 className="marketing-hero-title font-semibold text-white" aria-label={heroTitle}>
+              {heroTitleLines.map((line) => (
+                <span key={line} className="marketing-hero-title-line" aria-hidden="true">
+                  {line}
+                </span>
+              ))}
             </h1>
             <p className="marketing-hero-copy mt-6 text-white/78">
               {t('landing.hero.copy')}
@@ -535,6 +549,17 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
       </footer>
     </main>
   )
+}
+
+function splitHeroTitle(title: string) {
+  const words = title.trim().split(/\s+/)
+  if (words.length < 8) return [title]
+  return [
+    words.slice(0, 2).join(' '),
+    words.slice(2, 4).join(' '),
+    words.slice(4, 7).join(' '),
+    words.slice(7).join(' '),
+  ]
 }
 
 type PreviewMetric = {
