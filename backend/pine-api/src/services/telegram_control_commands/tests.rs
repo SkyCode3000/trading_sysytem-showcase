@@ -574,6 +574,43 @@ fn strategy_status_buttons_link_refresh_and_scan() {
 }
 
 #[test]
+fn strategy_chart_buttons_offer_default_market_switches() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "strategy.status".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "passport": {
+                "evidence": {
+                    "symbols": ["DOGEUSDT"],
+                    "timeframes": ["1m"]
+                }
+            }
+        }),
+    };
+    let script_id = "12345678-1234-1234-1234-123456789abc";
+    let buttons = response_buttons(
+        "chart",
+        &json!({
+            "script_id": script_id,
+            "symbol": "DOGEUSDT",
+            "timeframe": "1m"
+        }),
+        &response,
+    );
+    let callbacks = buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+
+    assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:BTCUSDT:1m"));
+    assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:DOGEUSDT:5m"));
+    assert!(callbacks
+        .iter()
+        .all(|data| (1..=64).contains(&data.as_bytes().len())));
+}
+
+#[test]
 fn renders_strategy_cockpit_views_for_telegram() {
     let response = OpsExecuteResponse {
         execution_id: "exec-1".to_string(),

@@ -5,6 +5,11 @@ use crate::services::ops::OpsExecuteResponse;
 
 use super::helpers::{is_uuid, str_value};
 
+const DEFAULT_CHART_SYMBOLS: &[&str] = &[
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT", "XRPUSDT",
+];
+const DEFAULT_CHART_TIMEFRAMES: &[&str] = &["1m", "5m", "15m", "1h", "4h", "1d"];
+
 pub(super) fn confirmation_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
     str_value(response.result.get("confirmation_token"))
         .map(|token| {
@@ -292,6 +297,7 @@ fn chart_symbols(response: &OpsExecuteResponse) -> Vec<String> {
     {
         values.push(symbol.to_string());
     }
+    values.extend(DEFAULT_CHART_SYMBOLS.iter().map(|value| value.to_string()));
     dedupe(values)
 }
 
@@ -316,6 +322,11 @@ fn chart_timeframes(response: &OpsExecuteResponse) -> Vec<String> {
     {
         values.push(timeframe.to_string());
     }
+    values.extend(
+        DEFAULT_CHART_TIMEFRAMES
+            .iter()
+            .map(|value| value.to_string()),
+    );
     dedupe(values)
 }
 
