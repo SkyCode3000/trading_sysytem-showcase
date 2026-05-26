@@ -711,14 +711,15 @@ pub(super) fn render_strategy_param_edit_result(
     symbol: Option<&str>,
     timeframe: Option<&str>,
     input_overrides: Option<&Value>,
+    input_schema: Option<&Value>,
     param_index: usize,
 ) -> String {
     let Some(param) = strategy_grid_param(&response.result, param_index) else {
         return "Input is unavailable.".to_string();
     };
     let id = str_value(param.get("id")).unwrap_or("-");
-    let label = str_value(param.get("label")).unwrap_or(id);
-    let current = current_strategy_inputs(&response.result, input_overrides)
+    let label = strategy_param_label(param, input_schema).unwrap_or(id);
+    let current = current_strategy_inputs(&response.result, input_overrides, input_schema)
         .get(id)
         .map(telegram_value_label)
         .unwrap_or_else(|| "-".to_string());
@@ -735,14 +736,15 @@ pub(super) fn render_strategy_param_options_result(
     symbol: Option<&str>,
     timeframe: Option<&str>,
     input_overrides: Option<&Value>,
+    input_schema: Option<&Value>,
     param_index: usize,
 ) -> String {
     let Some(param) = strategy_grid_param(&response.result, param_index) else {
         return "Input is unavailable.".to_string();
     };
     let id = str_value(param.get("id")).unwrap_or("-");
-    let label = str_value(param.get("label")).unwrap_or(id);
-    let current = current_strategy_inputs(&response.result, input_overrides)
+    let label = strategy_param_label(param, input_schema).unwrap_or(id);
+    let current = current_strategy_inputs(&response.result, input_overrides, input_schema)
         .get(id)
         .map(telegram_value_label)
         .unwrap_or_else(|| "-".to_string());
@@ -763,10 +765,8 @@ fn strategy_grid_param(result: &Value, param_index: usize) -> Option<&Value> {
 fn current_strategy_inputs(
     result: &Value,
     input_overrides: Option<&Value>,
+    input_schema: Option<&Value>,
 ) -> serde_json::Map<String, Value> {
-    if let Some(object) = input_overrides.and_then(Value::as_object) {
-        return object.clone();
-    }
     let mut inputs = serde_json::Map::new();
     if let Some(best_inputs) = result
         .pointer("/opportunity_radar/best_opportunity/inputs")
@@ -781,7 +781,54 @@ fn current_strategy_inputs(
             }
         }
     }
+    if let Some(schema) = input_schema.and_then(Value::as_array) {
+        for input in schema {
+            let Some(id) = str_value(input.get("id")) else {
+                continue;
+            };
+            if inputs.contains_key(id) {
+                continue;
+            }
+            if let Some(default) = input.get("default").filter(|value| !value.is_null()) {
+                inputs.insert(id.to_string(), default.clone());
+            }
+        }
+    }
+    if let Some(object) = input_overrides.and_then(Value::as_object) {
+        for (id, value) in object {
+            if !value.is_null() {
+                inputs.insert(id.clone(), value.clone());
+            }
+        }
+    }
     inputs
+}
+
+fn strategy_param_label<'a>(param: &'a Value, input_schema: Option<&'a Value>) -> Option<&'a str> {
+    let id = str_value(param.get("id")).unwrap_or("");
+    schema_param(input_schema, id)
+        .and_then(|input| str_value(input.get("title")))
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && !is_generic_input_label(value))
+        .or_else(|| {
+            str_value(param.get("label"))
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        })
+}
+
+fn schema_param<'a>(input_schema: Option<&'a Value>, id: &str) -> Option<&'a Value> {
+    input_schema
+        .and_then(Value::as_array)?
+        .iter()
+        .find(|input| str_value(input.get("id")) == Some(id))
+}
+
+fn is_generic_input_label(value: &str) -> bool {
+    let Some(number) = value.trim().strip_prefix("Input ") else {
+        return false;
+    };
+    !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit())
 }
 
 fn telegram_value_label(value: &Value) -> String {

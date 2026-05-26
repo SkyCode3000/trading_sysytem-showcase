@@ -680,8 +680,8 @@ fn renders_strategy_cockpit_views_for_telegram() {
                     "timeframes": ["15m", "1h"],
                     "market_slots": 4,
                     "parameter_grid": [{
-                        "id": "len",
-                        "label": "Length",
+                        "id": "input_1",
+                        "label": "Input 1",
                         "kind": "integer",
                         "min": 10.0,
                         "max": 30.0,
@@ -700,7 +700,7 @@ fn renders_strategy_cockpit_views_for_telegram() {
                 "best_opportunity": {
                     "symbol": "SOLUSDT",
                     "timeframe": "15m",
-                    "inputs": [{"id": "len", "value": 20}, {"id": "mode", "value": "long"}]
+                    "inputs": [{"id": "input_1", "value": 20}, {"id": "mode", "value": "long"}]
                 }
             },
             "latest_optimizer_run": {
@@ -754,7 +754,17 @@ fn renders_strategy_cockpit_views_for_telegram() {
         &json!({
             "script_id": "12345678-aaaa-bbbb-cccc-123456789abc",
             "symbol": "SOLUSDT",
-            "timeframe": "15m"
+            "timeframe": "15m",
+            "input_schema": [{
+                "id": "input_1",
+                "title": "Squeeze Length",
+                "type": "int",
+                "input_kind": "int",
+                "default": 14,
+                "min": 10.0,
+                "max": 30.0,
+                "step": 5.0
+            }]
         }),
         &response,
     );
@@ -770,7 +780,7 @@ fn renders_strategy_cockpit_views_for_telegram() {
         .iter()
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
-    assert!(param_labels.contains(&"Length"));
+    assert!(param_labels.contains(&"Squeeze Length"));
     assert!(param_labels.contains(&"-"));
     assert!(param_labels.contains(&"20"));
     assert!(param_labels.contains(&"+"));

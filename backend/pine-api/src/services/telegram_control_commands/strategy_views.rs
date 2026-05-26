@@ -4,6 +4,7 @@ use uuid::Uuid;
 use crate::data::{normalize_binance_symbol, SymbolMarketStat};
 use crate::error::ApiError;
 use crate::repositories::telegram_control_context_repo::TelegramControlContextRepository;
+use crate::services::compile::{compile_script, CompileRequest};
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
 use crate::state::AppState;
 
@@ -45,6 +46,7 @@ pub(super) async fn execute_strategy_params_command(
     let Some(ops) = preview.ops.clone() else {
         return Ok(preview);
     };
+    attach_strategy_input_schema(state, user_id, &mut preview).await;
     preview.command = "params".to_string();
     preview.capability_id = Some("strategy.status".to_string());
     preview.reply_text = render_strategy_params_result(
@@ -66,50 +68,20 @@ pub(super) async fn execute_strategy_param_adjust_command(
     param_index: usize,
     direction: ParamAdjustDirection,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
-    let context = TelegramControlContextRepository::new(state.db().pool().clone())
-        .get(user_id, chat_id)
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
-    let Some(context) = context else {
-        return Ok(missing_strategy_command("params"));
-    };
-    let params = context
-        .last_result_summary
-        .get("params")
-        .and_then(Value::as_object);
-    let context_script_id = context.last_strategy_id.map(|id| id.to_string());
-    let script_id = params
-        .and_then(|value| value.get("script_id"))
-        .and_then(|value| str_value(Some(value)))
-        .or(context_script_id.as_deref())
-        .map(ToOwned::to_owned);
-    let symbol = params
-        .and_then(|value| value.get("symbol"))
-        .and_then(|value| str_value(Some(value)))
-        .map(ToOwned::to_owned);
-    let timeframe = params
-        .and_then(|value| value.get("timeframe"))
-        .and_then(|value| str_value(Some(value)))
-        .map(ToOwned::to_owned);
-    let existing_overrides = params
-        .and_then(|value| value.get("input_overrides"))
-        .cloned();
-    let Some(script_id) = valid_script_id(script_id) else {
-        return Ok(missing_strategy_command("params"));
-    };
-
+    let ctx = load_param_context(state, user_id, chat_id).await?;
     let ops = load_strategy_status(
         state,
         user_id,
         update_id,
         message_id,
         "params_adjust",
-        script_id.clone(),
+        ctx.script_id.clone(),
     )
     .await?;
     let input_overrides = adjust_input_overrides(
         &ops.result,
-        existing_overrides.as_ref(),
+        ctx.input_overrides.as_ref(),
+        ctx.input_schema.as_ref(),
         param_index,
         direction,
     );
@@ -118,9 +90,9 @@ pub(super) async fn execute_strategy_param_adjust_command(
         user_id,
         update_id,
         message_id,
-        Some(script_id),
-        symbol,
-        timeframe,
+        Some(ctx.script_id),
+        ctx.symbol,
+        ctx.timeframe,
         input_overrides,
     )
     .await
@@ -160,6 +132,7 @@ pub(super) async fn execute_strategy_param_edit_command(
         preview.params.get("symbol").and_then(Value::as_str),
         preview.params.get("timeframe").and_then(Value::as_str),
         preview.params.get("input_overrides"),
+        preview.params.get("input_schema"),
         param_index,
     );
     preview.buttons = response_buttons("params", &preview.params, &ops);
@@ -196,6 +169,7 @@ pub(super) async fn execute_strategy_param_options_command(
         preview.params.get("symbol").and_then(Value::as_str),
         preview.params.get("timeframe").and_then(Value::as_str),
         preview.params.get("input_overrides"),
+        preview.params.get("input_schema"),
         param_index,
     );
     preview.buttons = response_buttons("params_options", &preview.params, &ops);
@@ -224,6 +198,7 @@ pub(super) async fn execute_strategy_param_select_command(
     let input_overrides = select_input_override(
         &ops.result,
         ctx.input_overrides.as_ref(),
+        ctx.input_schema.as_ref(),
         param_index,
         option_index,
     );
@@ -262,6 +237,7 @@ pub(super) async fn execute_strategy_param_set_exact_command(
     let input_overrides = match set_exact_input_override(
         &ops.result,
         ctx.input_overrides.as_ref(),
+        ctx.input_schema.as_ref(),
         param_index,
         value,
     ) {
@@ -504,6 +480,7 @@ struct ParamContext {
     symbol: Option<String>,
     timeframe: Option<String>,
     input_overrides: Option<Value>,
+    input_schema: Option<Value>,
 }
 
 async fn load_param_context(
@@ -539,17 +516,20 @@ async fn load_param_context(
     let input_overrides = params
         .and_then(|value| value.get("input_overrides"))
         .cloned();
+    let input_schema = params.and_then(|value| value.get("input_schema")).cloned();
     Ok(ParamContext {
         script_id,
         symbol,
         timeframe,
         input_overrides,
+        input_schema,
     })
 }
 
 fn adjust_input_overrides(
     result: &Value,
     existing: Option<&Value>,
+    input_schema: Option<&Value>,
     param_index: usize,
     direction: ParamAdjustDirection,
 ) -> Option<Value> {
@@ -558,9 +538,9 @@ fn adjust_input_overrides(
         .and_then(Value::as_array)?;
     let param = grid.get(param_index)?;
     let id = str_value(param.get("id"))?;
-    let mut inputs = current_input_map(result, existing);
+    let mut inputs = current_input_map(result, existing, input_schema);
     let current = inputs.get(id);
-    let adjusted = adjusted_input_value(param, current, direction)?;
+    let adjusted = adjusted_input_value(param, schema_param(input_schema, id), current, direction)?;
     inputs.insert(id.to_string(), adjusted);
     Some(Value::Object(inputs))
 }
@@ -568,6 +548,7 @@ fn adjust_input_overrides(
 fn select_input_override(
     result: &Value,
     existing: Option<&Value>,
+    input_schema: Option<&Value>,
     param_index: usize,
     option_index: usize,
 ) -> Option<Value> {
@@ -580,7 +561,7 @@ fn select_input_override(
         .get("options")
         .and_then(Value::as_array)?
         .get(option_index)?;
-    let mut inputs = current_input_map(result, existing);
+    let mut inputs = current_input_map(result, existing, input_schema);
     inputs.insert(id.to_string(), option_value(option));
     Some(Value::Object(inputs))
 }
@@ -588,6 +569,7 @@ fn select_input_override(
 fn set_exact_input_override(
     result: &Value,
     existing: Option<&Value>,
+    input_schema: Option<&Value>,
     param_index: usize,
     raw_value: &str,
 ) -> Result<Option<Value>, String> {
@@ -600,28 +582,32 @@ fn set_exact_input_override(
         .ok_or_else(|| "This parameter is unavailable. Open Params again.".to_string())?;
     let id = str_value(param.get("id"))
         .ok_or_else(|| "This parameter has no stable input id.".to_string())?;
-    let value = parse_exact_input_value(param, raw_value)?;
-    let mut inputs = current_input_map(result, existing);
+    let value = parse_exact_input_value(param, schema_param(input_schema, id), raw_value)?;
+    let mut inputs = current_input_map(result, existing, input_schema);
     inputs.insert(id.to_string(), value);
     Ok(Some(Value::Object(inputs)))
 }
 
-fn parse_exact_input_value(param: &Value, raw_value: &str) -> Result<Value, String> {
+fn parse_exact_input_value(
+    param: &Value,
+    schema_param: Option<&Value>,
+    raw_value: &str,
+) -> Result<Value, String> {
     let raw_value = raw_value.trim();
     if raw_value.is_empty() {
         return Err("Send a non-empty value for this parameter.".to_string());
     }
-    let kind = str_value(param.get("kind")).unwrap_or("");
-    if let Some(options) = param.get("options").and_then(Value::as_array) {
+    let kind = param_kind(param, schema_param);
+    if let Some(options) = param_options(param, schema_param) {
         if !options.is_empty() {
-            return parse_select_value(options, raw_value);
+            return parse_select_value(&options, raw_value);
         }
     }
-    if matches!(kind, "bool" | "boolean") {
+    if matches!(kind.as_str(), "bool" | "boolean") {
         return parse_bool_value(raw_value);
     }
-    if is_numeric_param(param, kind) {
-        return parse_numeric_value(param, kind, raw_value);
+    if is_numeric_param(param, schema_param, &kind) {
+        return parse_numeric_value(param, schema_param, &kind, raw_value);
     }
     Ok(json!(raw_value))
 }
@@ -650,14 +636,31 @@ fn parse_bool_value(raw_value: &str) -> Result<Value, String> {
     }
 }
 
-fn is_numeric_param(param: &Value, kind: &str) -> bool {
+fn is_numeric_param(param: &Value, schema_param: Option<&Value>, kind: &str) -> bool {
     matches!(kind, "numeric" | "number" | "float" | "integer" | "int")
         || param.get("min").and_then(Value::as_f64).is_some()
         || param.get("max").and_then(Value::as_f64).is_some()
         || param.get("step").and_then(Value::as_f64).is_some()
+        || schema_param
+            .and_then(|value| value.get("min"))
+            .and_then(Value::as_f64)
+            .is_some()
+        || schema_param
+            .and_then(|value| value.get("max"))
+            .and_then(Value::as_f64)
+            .is_some()
+        || schema_param
+            .and_then(|value| value.get("step"))
+            .and_then(Value::as_f64)
+            .is_some()
 }
 
-fn parse_numeric_value(param: &Value, kind: &str, raw_value: &str) -> Result<Value, String> {
+fn parse_numeric_value(
+    param: &Value,
+    schema_param: Option<&Value>,
+    kind: &str,
+    raw_value: &str,
+) -> Result<Value, String> {
     let value = raw_value
         .replace(',', ".")
         .parse::<f64>()
@@ -665,12 +668,12 @@ fn parse_numeric_value(param: &Value, kind: &str, raw_value: &str) -> Result<Val
     if !value.is_finite() {
         return Err("Send a finite numeric value.".to_string());
     }
-    if let Some(min) = param.get("min").and_then(Value::as_f64) {
+    if let Some(min) = param_bound(param, schema_param, "min") {
         if value < min {
             return Err(format!("Value is below the minimum: {min}."));
         }
     }
-    if let Some(max) = param.get("max").and_then(Value::as_f64) {
+    if let Some(max) = param_bound(param, schema_param, "max") {
         if value > max {
             return Err(format!("Value is above the maximum: {max}."));
         }
@@ -709,10 +712,11 @@ fn option_label(option: &Value) -> String {
     }
 }
 
-fn current_input_map(result: &Value, existing: Option<&Value>) -> serde_json::Map<String, Value> {
-    if let Some(object) = existing.and_then(Value::as_object) {
-        return object.clone();
-    }
+fn current_input_map(
+    result: &Value,
+    existing: Option<&Value>,
+    input_schema: Option<&Value>,
+) -> serde_json::Map<String, Value> {
     let mut inputs = serde_json::Map::new();
     if let Some(best_inputs) = result
         .pointer("/opportunity_radar/best_opportunity/inputs")
@@ -727,32 +731,64 @@ fn current_input_map(result: &Value, existing: Option<&Value>) -> serde_json::Ma
             }
         }
     }
+    if let Some(schema) = input_schema.and_then(Value::as_array) {
+        for input in schema {
+            let Some(id) = str_value(input.get("id")) else {
+                continue;
+            };
+            if inputs.contains_key(id) {
+                continue;
+            }
+            if let Some(default) = input.get("default").filter(|value| !value.is_null()) {
+                inputs.insert(id.to_string(), default.clone());
+            }
+        }
+    }
+    if let Some(object) = existing.and_then(Value::as_object) {
+        for (id, value) in object {
+            if !value.is_null() {
+                inputs.insert(id.clone(), value.clone());
+            }
+        }
+    }
     inputs
 }
 
 fn adjusted_input_value(
     param: &Value,
+    schema_param: Option<&Value>,
     current: Option<&Value>,
     direction: ParamAdjustDirection,
 ) -> Option<Value> {
-    let kind = str_value(param.get("kind")).unwrap_or("");
-    if matches!(kind, "bool" | "boolean") {
+    let kind = param_kind(param, schema_param);
+    if matches!(kind.as_str(), "bool" | "boolean") {
         return Some(Value::Bool(
             !current.and_then(Value::as_bool).unwrap_or(false),
         ));
     }
 
     let current = current
-        .and_then(Value::as_f64)
+        .and_then(value_as_f64)
         .or_else(|| param.get("default").and_then(Value::as_f64))
-        .or_else(|| param.get("min").and_then(Value::as_f64))
+        .or_else(|| {
+            schema_param
+                .and_then(|value| value.get("default"))
+                .and_then(value_as_f64)
+        })
+        .or_else(|| param_bound(param, schema_param, "min"))
         .unwrap_or_default();
-    let min = param.get("min").and_then(Value::as_f64);
-    let max = param.get("max").and_then(Value::as_f64);
+    let min = param_bound(param, schema_param, "min");
+    let max = param_bound(param, schema_param, "max");
     let step = param
         .get("step")
         .and_then(Value::as_f64)
         .filter(|value| *value > 0.0)
+        .or_else(|| {
+            schema_param
+                .and_then(|value| value.get("step"))
+                .and_then(Value::as_f64)
+                .filter(|value| *value > 0.0)
+        })
         .or_else(|| {
             let points = param.get("points").and_then(Value::as_f64)?;
             let (Some(min), Some(max)) = (min, max) else {
@@ -772,9 +808,87 @@ fn adjusted_input_value(
     if let Some(max) = max {
         next = next.min(max);
     }
-    if matches!(kind, "integer" | "int") {
+    if matches!(kind.as_str(), "integer" | "int") {
         Some(json!(next.round() as i64))
     } else {
         serde_json::Number::from_f64(next).map(Value::Number)
     }
+}
+
+async fn attach_strategy_input_schema(
+    state: &AppState,
+    user_id: Uuid,
+    preview: &mut TelegramControlCommandPreview,
+) {
+    let Some(script_id) = preview.params.get("script_id").and_then(Value::as_str) else {
+        return;
+    };
+    let Ok(script_uuid) = Uuid::parse_str(script_id) else {
+        return;
+    };
+    let script = match state.script_repo().get(script_uuid).await {
+        Ok(Some(script)) if script.script.is_public || script.script.owner_id == user_id => script,
+        _ => return,
+    };
+    let compiled = compile_script(
+        state,
+        CompileRequest {
+            code: script.code,
+            pine_version: None,
+            compiler_flags: None,
+            library_paths: None,
+            source_path: Some(format!("telegram-control:{}", script.script.id)),
+        },
+    )
+    .await;
+    let Ok(compiled) = compiled else {
+        return;
+    };
+    if let Ok(schema) = serde_json::to_value(compiled.response.inputs_schema) {
+        preview.params["input_schema"] = schema;
+    }
+}
+
+fn schema_param<'a>(input_schema: Option<&'a Value>, id: &str) -> Option<&'a Value> {
+    input_schema
+        .and_then(Value::as_array)?
+        .iter()
+        .find(|input| str_value(input.get("id")) == Some(id))
+}
+
+fn param_kind(param: &Value, schema_param: Option<&Value>) -> String {
+    str_value(param.get("kind"))
+        .or_else(|| schema_param.and_then(|value| str_value(value.get("input_kind"))))
+        .or_else(|| schema_param.and_then(|value| str_value(value.get("type"))))
+        .unwrap_or("")
+        .to_ascii_lowercase()
+}
+
+fn param_bound(param: &Value, schema_param: Option<&Value>, key: &str) -> Option<f64> {
+    param.get(key).and_then(Value::as_f64).or_else(|| {
+        schema_param
+            .and_then(|value| value.get(key))
+            .and_then(Value::as_f64)
+    })
+}
+
+fn param_options(param: &Value, schema_param: Option<&Value>) -> Option<Vec<Value>> {
+    param
+        .get("options")
+        .and_then(Value::as_array)
+        .filter(|items| !items.is_empty())
+        .cloned()
+        .or_else(|| {
+            schema_param
+                .and_then(|value| value.get("options"))
+                .and_then(Value::as_array)
+                .filter(|items| !items.is_empty())
+                .cloned()
+        })
+}
+
+fn value_as_f64(value: &Value) -> Option<f64> {
+    value
+        .as_f64()
+        .or_else(|| value.as_str()?.trim().replace(',', ".").parse::<f64>().ok())
 }

@@ -326,9 +326,7 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
             .take(8)
             .enumerate()
             .flat_map(|(index, param)| {
-                let label = str_value(param.get("label"))
-                    .or_else(|| str_value(param.get("id")))
-                    .unwrap_or("Input");
+                let label = param_button_label(params, param);
                 let label = truncate_button_label(label, 16);
                 let value =
                     param_current_value(response, params, param).unwrap_or_else(|| "-".to_string());
@@ -401,6 +399,27 @@ fn param_is_select(param: &Value) -> bool {
             .is_some_and(|items| !items.is_empty())
 }
 
+fn param_button_label<'a>(params: &'a Value, param: &'a Value) -> &'a str {
+    let id = str_value(param.get("id")).unwrap_or("");
+    let schema_title = schema_param(params, id)
+        .and_then(|input| str_value(input.get("title")))
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && !is_generic_input_label(value));
+    schema_title
+        .or_else(|| {
+            str_value(param.get("label"))
+                .map(str::trim)
+                .filter(|value| !value.is_empty() && !is_generic_input_label(value))
+        })
+        .or_else(|| {
+            str_value(param.get("label"))
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        })
+        .or_else(|| (!id.is_empty()).then_some(id))
+        .unwrap_or("Input")
+}
+
 fn param_current_value(
     response: &OpsExecuteResponse,
     params: &Value,
@@ -421,6 +440,12 @@ fn param_current_value(
                 .and_then(|input| input.get("value"))
                 .map(button_value_label)
         })
+        .or_else(|| {
+            param
+                .get("default")
+                .or_else(|| schema_param(params, id).and_then(|input| input.get("default")))
+                .map(button_value_label)
+        })
 }
 
 fn button_value_label(value: &Value) -> String {
@@ -431,6 +456,21 @@ fn button_value_label(value: &Value) -> String {
         Value::Null => "-".to_string(),
         other => other.to_string(),
     }
+}
+
+fn schema_param<'a>(params: &'a Value, id: &str) -> Option<&'a Value> {
+    params
+        .get("input_schema")
+        .and_then(Value::as_array)?
+        .iter()
+        .find(|input| str_value(input.get("id")) == Some(id))
+}
+
+fn is_generic_input_label(value: &str) -> bool {
+    let Some(number) = value.trim().strip_prefix("Input ") else {
+        return false;
+    };
+    !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit())
 }
 
 fn chart_symbols(response: &OpsExecuteResponse) -> Vec<String> {
