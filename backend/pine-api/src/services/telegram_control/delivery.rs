@@ -1,7 +1,7 @@
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::delivery::{DeliveryAuditContext, DeliveryPayload};
+use crate::delivery::{DeliveryAuditContext, DeliveryPayload, DeliveryTelegramEditMode};
 use crate::error::ApiError;
 use crate::state::AppState;
 
@@ -29,17 +29,8 @@ pub(super) async fn deliver_webhook_reply(
         "telegram-control-reply-{update_id}-{}",
         preview.message_id.unwrap_or_default()
     );
-    let payload = preview
-        .command
-        .as_ref()
-        .and_then(|command| {
-            let has_buttons = !command.buttons.is_empty();
-            let photo = command.photo.clone();
-            (has_buttons || photo.is_some())
-                .then(|| DeliveryPayload::telegram_card(reply_text, command.buttons.clone(), photo))
-        })
-        .unwrap_or_else(|| DeliveryPayload::text(reply_text));
-    let delivery = state
+    let payload = webhook_reply_payload(preview, reply_text, false);
+    let mut delivery = state
         .notification_service()
         .send_telegram_payload_destination(
             state.db().pool(),
@@ -58,6 +49,29 @@ pub(super) async fn deliver_webhook_reply(
         )
         .await
         .map_err(ApiError::internal)?;
+    if !delivery.is_sent() && should_edit_callback_message(preview) {
+        let fallback_payload = webhook_reply_payload(preview, reply_text, true);
+        let fallback_idempotency_key = format!("{idempotency_key}-fallback");
+        delivery = state
+            .notification_service()
+            .send_telegram_payload_destination(
+                state.db().pool(),
+                settings,
+                user_id,
+                "chat",
+                chat_id,
+                fallback_payload,
+                DeliveryAuditContext {
+                    event_kind: "telegram_control_reply",
+                    source_kind: Some("telegram_control"),
+                    source_id: Some(&source_id),
+                    correlation_id: Some(&source_id),
+                    idempotency_key: Some(&fallback_idempotency_key),
+                },
+            )
+            .await
+            .map_err(ApiError::internal)?;
+    }
     if delivery.is_sent() {
         Ok(())
     } else {
@@ -65,6 +79,50 @@ pub(super) async fn deliver_webhook_reply(
             || "Telegram control reply delivery failed.".to_string(),
         )))
     }
+}
+
+fn webhook_reply_payload(
+    preview: &TelegramControlInboundPreviewResponse,
+    reply_text: &str,
+    force_new_message: bool,
+) -> DeliveryPayload {
+    let Some(command) = preview.command.as_ref() else {
+        return DeliveryPayload::text(reply_text);
+    };
+    let has_buttons = !command.buttons.is_empty();
+    let photo = command.photo.clone();
+    if !has_buttons && photo.is_none() {
+        return DeliveryPayload::text(reply_text);
+    }
+    if !force_new_message {
+        if let Some(message_id) = preview
+            .message_id
+            .filter(|_| should_edit_callback_message(preview))
+        {
+            if let Some(photo) = photo.clone() {
+                return DeliveryPayload::telegram_card_media_edit(
+                    reply_text,
+                    command.buttons.clone(),
+                    photo,
+                    message_id,
+                );
+            }
+            return DeliveryPayload::telegram_card_edit(
+                reply_text,
+                command.buttons.clone(),
+                message_id,
+                DeliveryTelegramEditMode::Text,
+            );
+        }
+    }
+    DeliveryPayload::telegram_card(reply_text, command.buttons.clone(), photo)
+}
+
+fn should_edit_callback_message(preview: &TelegramControlInboundPreviewResponse) -> bool {
+    matches!(
+        preview.kind,
+        super::types::TelegramControlInboundKind::Callback
+    ) && preview.message_id.is_some()
 }
 
 pub(super) async fn send_voice_processing_action(
@@ -119,5 +177,84 @@ pub(super) async fn send_voice_model_download_notice(
         tracing::warn!(
             "Failed to send Telegram voice model download notice for chat {chat_id}: {error}"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::delivery::{DeliveryButton, DeliveryPhoto};
+    use crate::services::telegram_control::types::{
+        TelegramControlInboundKind, TelegramControlInboundPreviewResponse,
+    };
+    use crate::services::telegram_control_commands::TelegramControlCommandPreview;
+
+    use super::*;
+
+    #[test]
+    fn callback_chart_reply_edits_media_in_same_message() {
+        let preview = callback_preview(Some(DeliveryPhoto {
+            bytes_base64: "aGVsbG8=".to_string(),
+            filename: "chart.png".to_string(),
+        }));
+
+        let payload = webhook_reply_payload(&preview, "Strategy chart", false);
+
+        let edit = payload.telegram_edit().expect("edit target");
+        assert_eq!(edit.message_id, 42);
+        assert_eq!(edit.mode, DeliveryTelegramEditMode::Media);
+        assert!(payload.photo().is_some());
+    }
+
+    #[test]
+    fn callback_text_reply_edits_text_in_same_message() {
+        let preview = callback_preview(None);
+
+        let payload = webhook_reply_payload(&preview, "Strategy status", false);
+
+        let edit = payload.telegram_edit().expect("edit target");
+        assert_eq!(edit.message_id, 42);
+        assert_eq!(edit.mode, DeliveryTelegramEditMode::Text);
+        assert!(payload.photo().is_none());
+    }
+
+    #[test]
+    fn forced_fallback_sends_new_card() {
+        let preview = callback_preview(Some(DeliveryPhoto {
+            bytes_base64: "aGVsbG8=".to_string(),
+            filename: "chart.png".to_string(),
+        }));
+
+        let payload = webhook_reply_payload(&preview, "Strategy chart", true);
+
+        assert!(payload.telegram_edit().is_none());
+        assert!(payload.photo().is_some());
+    }
+
+    fn callback_preview(photo: Option<DeliveryPhoto>) -> TelegramControlInboundPreviewResponse {
+        TelegramControlInboundPreviewResponse {
+            update_id: 100,
+            chat_id: Some("1000".to_string()),
+            message_id: Some(42),
+            kind: TelegramControlInboundKind::Callback,
+            text: Some("tgctl:chart:12345678-1234-1234-1234-123456789abc".to_string()),
+            reply_text: Some("Strategy chart".to_string()),
+            command: Some(TelegramControlCommandPreview {
+                command: "chart".to_string(),
+                status: "succeeded".to_string(),
+                capability_id: Some("strategy.status".to_string()),
+                params: json!({"script_id": "12345678-1234-1234-1234-123456789abc"}),
+                reply_text: "Strategy chart".to_string(),
+                buttons: vec![DeliveryButton::callback(
+                    "Refresh",
+                    "tgctl:chart:12345678-1234-1234-1234-123456789abc",
+                )],
+                photo,
+                ops: None,
+            }),
+            ai: None,
+            voice: None,
+        }
     }
 }

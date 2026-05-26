@@ -20,6 +20,7 @@ mod helpers;
 mod parser;
 mod renderers;
 mod strategy_chart;
+mod strategy_views;
 mod types;
 
 #[cfg(test)]
@@ -40,6 +41,10 @@ use renderers::{
     telegram_help_commands, telegram_session_params,
 };
 use strategy_chart::execute_strategy_chart_command;
+use strategy_views::{
+    execute_strategy_explain_command, execute_strategy_market_command,
+    execute_strategy_optimizer_command, execute_strategy_params_command,
+};
 pub use types::TelegramControlCommandPreview;
 pub(crate) use types::{TelegramCommandOrigin, TelegramParsedCommand};
 
@@ -251,6 +256,52 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 script_id,
                 symbol,
                 timeframe,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyParams { script_id } => {
+            execute_strategy_params_command(
+                state,
+                user_id,
+                update_id,
+                message.message_id,
+                script_id,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyOptimizer { script_id } => {
+            execute_strategy_optimizer_command(
+                state,
+                user_id,
+                update_id,
+                message.message_id,
+                script_id,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyMarket {
+            script_id,
+            symbol,
+            timeframe,
+        } => {
+            execute_strategy_market_command(
+                state,
+                user_id,
+                update_id,
+                message.message_id,
+                script_id,
+                symbol,
+                timeframe,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyExplain { script_id } => {
+            execute_strategy_explain_command(
+                state,
+                user_id,
+                update_id,
+                message.message_id,
+                script_id,
             )
             .await
         }
@@ -885,6 +936,10 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::Strategies { .. } => Some("strategy.list"),
         TelegramParsedCommand::StrategyStatus { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyChart { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyParams { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyOptimizer { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyMarket { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyExplain { .. } => Some("strategy.status"),
         TelegramParsedCommand::ProposedWrite { capability_id, .. } => Some(*capability_id),
         TelegramParsedCommand::Confirm { .. }
         | TelegramParsedCommand::CancelConfirmation { .. } => None,
@@ -949,6 +1004,13 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
                 script_id: None,
                 ..
             }
+            | TelegramParsedCommand::StrategyParams { script_id: None }
+            | TelegramParsedCommand::StrategyOptimizer { script_id: None }
+            | TelegramParsedCommand::StrategyMarket {
+                script_id: None,
+                ..
+            }
+            | TelegramParsedCommand::StrategyExplain { script_id: None }
             | TelegramParsedCommand::ProposedWrite {
                 capability_id: "optimizer.run",
                 script_id: None,
@@ -1015,6 +1077,30 @@ fn command_with_context(
             symbol,
             timeframe,
         },
+        TelegramParsedCommand::StrategyParams { script_id: None } => {
+            TelegramParsedCommand::StrategyParams {
+                script_id: context.last_strategy_id.map(|id| id.to_string()),
+            }
+        }
+        TelegramParsedCommand::StrategyOptimizer { script_id: None } => {
+            TelegramParsedCommand::StrategyOptimizer {
+                script_id: context.last_strategy_id.map(|id| id.to_string()),
+            }
+        }
+        TelegramParsedCommand::StrategyMarket {
+            script_id: None,
+            symbol,
+            timeframe,
+        } => TelegramParsedCommand::StrategyMarket {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol,
+            timeframe,
+        },
+        TelegramParsedCommand::StrategyExplain { script_id: None } => {
+            TelegramParsedCommand::StrategyExplain {
+                script_id: context.last_strategy_id.map(|id| id.to_string()),
+            }
+        }
         TelegramParsedCommand::RefreshContext => refresh_command_from_context(context),
         TelegramParsedCommand::DetailsContext => details_command_from_context(context),
         TelegramParsedCommand::LatestContext => latest_command_from_context(context),
@@ -1053,6 +1139,20 @@ fn refresh_command_from_context(context: &TelegramControlContextRecord) -> Teleg
             script_id: context.last_strategy_id.map(|id| id.to_string()),
             symbol: None,
             timeframe: None,
+        },
+        Some("params") => TelegramParsedCommand::StrategyParams {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+        },
+        Some("optimizer") => TelegramParsedCommand::StrategyOptimizer {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+        },
+        Some("market") => TelegramParsedCommand::StrategyMarket {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol: None,
+            timeframe: None,
+        },
+        Some("explain") => TelegramParsedCommand::StrategyExplain {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
         },
         _ => TelegramParsedCommand::MissingContext {
             command: "refresh".to_string(),

@@ -347,6 +347,89 @@ impl TelegramDeliveryClient {
         Ok(outcome)
     }
 
+    pub async fn edit_message_photo_with_markup(
+        &self,
+        bot_token: Option<&str>,
+        chat_id: &str,
+        message_id: i64,
+        photo_bytes: Vec<u8>,
+        filename: &str,
+        caption: &str,
+        reply_markup: Option<&Value>,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let started_at = Instant::now();
+        let Some(bot_token) = bot_token else {
+            return Err(TelegramSendError {
+                message: "Telegram bot token is not configured.".to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: 0,
+            });
+        };
+        let url = format!(
+            "{}/bot{}/editMessageMedia",
+            self.config.api_base_url.trim_end_matches('/'),
+            bot_token
+        );
+        let media = json!({
+            "type": "photo",
+            "media": "attach://photo",
+            "caption": caption,
+        });
+        let photo_part =
+            reqwest::multipart::Part::bytes(photo_bytes).file_name(filename.to_string());
+        let mut form = reqwest::multipart::Form::new()
+            .text("chat_id", chat_id.to_string())
+            .text("message_id", message_id.to_string())
+            .text("media", media.to_string())
+            .part("photo", photo_part);
+        if let Some(reply_markup) = reply_markup {
+            form = form.text("reply_markup", reply_markup.to_string());
+        }
+        let response = self
+            .client
+            .post(url)
+            .multipart(form)
+            .send()
+            .await
+            .map_err(|err| TelegramSendError {
+                message: err.to_string(),
+                provider_status: None,
+                provider_response: Value::Null,
+                latency_ms: started_at.elapsed().as_millis() as i64,
+            })?;
+        let status = response.status();
+        let provider_status = Some(status.as_u16() as i32);
+        let body: Value = response.json().await.map_err(|err| TelegramSendError {
+            message: err.to_string(),
+            provider_status,
+            provider_response: Value::Null,
+            latency_ms: started_at.elapsed().as_millis() as i64,
+        })?;
+        let latency_ms = started_at.elapsed().as_millis() as i64;
+        let ok = body.get("ok").and_then(Value::as_bool).unwrap_or(false);
+        if !status.is_success() || !ok {
+            let message = body
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or("Telegram API request failed.")
+                .to_string();
+            return Err(TelegramSendError {
+                message,
+                provider_status,
+                provider_response: body,
+                latency_ms,
+            });
+        }
+        Ok(TelegramSendOutcome {
+            provider_status,
+            provider_message_id: telegram_message_id(&body)
+                .or_else(|| Some(message_id.to_string())),
+            provider_response: body,
+            latency_ms,
+        })
+    }
+
     pub async fn get_me(
         &self,
         bot_token: Option<&str>,

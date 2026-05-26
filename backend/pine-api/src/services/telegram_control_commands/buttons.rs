@@ -51,13 +51,17 @@ pub(super) fn response_buttons(
                 vec![
                     callback_button("Refresh", format!("tgctl:status:{script_id}")),
                     callback_button("Chart", format!("tgctl:chart:{script_id}")),
+                    callback_button("Params", format!("tgctl:params:{script_id}")),
+                    callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
+                    callback_button("Market", format!("tgctl:market:{script_id}")),
+                    callback_button("Explain", format!("tgctl:explain:{script_id}")),
                     callback_button("Scan", format!("tgctl:scan:{script_id}")),
-                    callback_button("Run", format!("tgctl:scanrun:{script_id}")),
                     callback_button("Menu", "tgctl:menu"),
                 ]
             })
             .unwrap_or_else(menu_buttons),
         "chart" => strategy_chart_buttons(params, response),
+        "params" | "optimizer" | "market" | "explain" => strategy_cockpit_buttons(params),
         "scan_status" => id_param(params, "script_id")
             .map(|script_id| {
                 vec![
@@ -196,6 +200,13 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
             chart_callback(script_id, current_symbol, current_timeframe),
         ),
         callback_button("Status", format!("tgctl:status:{script_id}")),
+        callback_button("Params", format!("tgctl:params:{script_id}")),
+        callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
+        callback_button(
+            "Market",
+            market_callback(script_id, current_symbol, current_timeframe),
+        ),
+        callback_button("Explain", format!("tgctl:explain:{script_id}")),
     ];
     buttons.extend(
         chart_symbols(response)
@@ -223,6 +234,23 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
     );
     buttons.push(callback_button("Menu", "tgctl:menu"));
     buttons
+}
+
+fn strategy_cockpit_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let Some(script_id) = id_param(params, "script_id") else {
+        return menu_buttons();
+    };
+    let symbol = str_value(params.get("symbol")).unwrap_or("");
+    let timeframe = str_value(params.get("timeframe")).unwrap_or("");
+    vec![
+        callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
+        callback_button("Status", format!("tgctl:status:{script_id}")),
+        callback_button("Params", format!("tgctl:params:{script_id}")),
+        callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
+        callback_button("Market", market_callback(script_id, symbol, timeframe)),
+        callback_button("Explain", format!("tgctl:explain:{script_id}")),
+        callback_button("Menu", "tgctl:menu"),
+    ]
 }
 
 fn chart_symbols(response: &OpsExecuteResponse) -> Vec<String> {
@@ -305,6 +333,18 @@ fn chart_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
         callback
     } else {
         format!("tgctl:chart:{script_id}")
+    }
+}
+
+fn market_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
+    if symbol.is_empty() || timeframe.is_empty() {
+        return format!("tgctl:market:{script_id}");
+    }
+    let callback = format!("tgctl:market:{script_id}:{symbol}:{timeframe}");
+    if callback.as_bytes().len() <= 64 {
+        callback
+    } else {
+        format!("tgctl:market:{script_id}")
     }
 }
 

@@ -127,6 +127,7 @@ pub struct DeliveryEditTarget {
 pub enum DeliveryTelegramEditMode {
     Text,
     Caption,
+    Media,
 }
 
 impl DeliveryTelegramEditMode {
@@ -134,6 +135,7 @@ impl DeliveryTelegramEditMode {
         match self {
             Self::Text => "text",
             Self::Caption => "caption",
+            Self::Media => "media",
         }
     }
 
@@ -141,6 +143,7 @@ impl DeliveryTelegramEditMode {
         match value {
             "text" => Some(Self::Text),
             "caption" => Some(Self::Caption),
+            "media" => Some(Self::Media),
             _ => None,
         }
     }
@@ -192,6 +195,24 @@ impl DeliveryPayload {
             buttons,
             photo: None,
             edit: Some(DeliveryEditTarget { message_id, mode }),
+        }
+    }
+
+    pub fn telegram_card_media_edit(
+        text: impl Into<String>,
+        buttons: Vec<DeliveryButton>,
+        photo: DeliveryPhoto,
+        message_id: i64,
+    ) -> Self {
+        Self::TelegramCard {
+            text: text.into(),
+            parse_mode: None,
+            buttons,
+            photo: Some(photo),
+            edit: Some(DeliveryEditTarget {
+                message_id,
+                mode: DeliveryTelegramEditMode::Media,
+            }),
         }
     }
 
@@ -641,6 +662,27 @@ mod tests {
         assert_eq!(edit.mode, DeliveryTelegramEditMode::Caption);
         assert_eq!(restored.preview()["edit"]["mode"], "caption");
         assert!(restored.photo().is_none());
+    }
+
+    #[test]
+    fn telegram_card_media_edit_payload_round_trips_for_chart_updates() {
+        let payload = DeliveryPayload::telegram_card_media_edit(
+            "Strategy chart\n\nSOLUSDT / 15m",
+            vec![DeliveryButton::callback("1h", "tgctl:chart:id:SOLUSDT:1h")],
+            DeliveryPhoto {
+                bytes_base64: "aGVsbG8=".to_string(),
+                filename: "chart.png".to_string(),
+            },
+            77,
+        );
+        let restored = DeliveryPayload::from_json(&payload.to_json()).expect("media edit payload");
+
+        let edit = restored.telegram_edit().expect("edit target");
+        assert_eq!(edit.message_id, 77);
+        assert_eq!(edit.mode, DeliveryTelegramEditMode::Media);
+        assert!(restored.photo().is_some());
+        assert_eq!(restored.preview()["edit"]["mode"], "media");
+        assert_eq!(restored.preview()["has_photo"], true);
     }
 
     #[test]

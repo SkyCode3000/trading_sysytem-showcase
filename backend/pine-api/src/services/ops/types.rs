@@ -19,7 +19,7 @@ pub struct OpsExecuteRequest {
     pub params: Value,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct OpsExecuteResponse {
     pub execution_id: String,
     pub capability_id: String,

@@ -134,6 +134,28 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             let (limit, query) = parse_list_limit_and_query(&args[1..], 10, 25);
             Some(TelegramParsedCommand::Strategies { limit, query })
         }
+        "strategy" if is_strategy_params_args(&args) => {
+            Some(TelegramParsedCommand::StrategyParams {
+                script_id: args.get(1).map(|value| value.to_string()),
+            })
+        }
+        "strategy" if is_strategy_optimizer_args(&args) => {
+            Some(TelegramParsedCommand::StrategyOptimizer {
+                script_id: args.get(1).map(|value| value.to_string()),
+            })
+        }
+        "strategy" if is_strategy_market_args(&args) => {
+            Some(TelegramParsedCommand::StrategyMarket {
+                script_id: args.get(1).map(|value| value.to_string()),
+                symbol: args.get(2).map(|value| value.to_string()),
+                timeframe: args.get(3).map(|value| value.to_string()),
+            })
+        }
+        "strategy" if is_strategy_explain_args(&args) => {
+            Some(TelegramParsedCommand::StrategyExplain {
+                script_id: args.get(1).map(|value| value.to_string()),
+            })
+        }
         "status" | "strategy_status" | "strategy" => Some(TelegramParsedCommand::StrategyStatus {
             script_id: parse_strategy_status_script_id(&args),
         }),
@@ -141,6 +163,20 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             script_id: args.first().map(|value| value.to_string()),
             symbol: args.get(1).map(|value| value.to_string()),
             timeframe: args.get(2).map(|value| value.to_string()),
+        }),
+        "params" | "strategy_params" => Some(TelegramParsedCommand::StrategyParams {
+            script_id: args.first().map(|value| value.to_string()),
+        }),
+        "optimizer" | "strategy_optimizer" => Some(TelegramParsedCommand::StrategyOptimizer {
+            script_id: args.first().map(|value| value.to_string()),
+        }),
+        "market" | "strategy_market" => Some(TelegramParsedCommand::StrategyMarket {
+            script_id: args.first().map(|value| value.to_string()),
+            symbol: args.get(1).map(|value| value.to_string()),
+            timeframe: args.get(2).map(|value| value.to_string()),
+        }),
+        "explain" | "strategy_explain" => Some(TelegramParsedCommand::StrategyExplain {
+            script_id: args.first().map(|value| value.to_string()),
         }),
         "bot_start" | "start_bot" => Some(TelegramParsedCommand::ProposedWrite {
             command,
@@ -212,6 +248,20 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             symbol: parts.next().map(ToOwned::to_owned),
             timeframe: parts.next().map(ToOwned::to_owned),
         }),
+        "params" => Some(TelegramParsedCommand::StrategyParams {
+            script_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "optimizer" => Some(TelegramParsedCommand::StrategyOptimizer {
+            script_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "market" => Some(TelegramParsedCommand::StrategyMarket {
+            script_id: parts.next().map(ToOwned::to_owned),
+            symbol: parts.next().map(ToOwned::to_owned),
+            timeframe: parts.next().map(ToOwned::to_owned),
+        }),
+        "explain" => Some(TelegramParsedCommand::StrategyExplain {
+            script_id: parts.next().map(ToOwned::to_owned),
+        }),
         "scan" => Some(TelegramParsedCommand::ScanStatus {
             script_id: parts.next().map(ToOwned::to_owned),
         }),
@@ -275,6 +325,26 @@ fn is_scan_run_args(args: &[&str]) -> bool {
 fn is_strategy_list_args(args: &[&str]) -> bool {
     args.first()
         .is_some_and(|value| matches!(*value, "list" | "ls"))
+}
+
+fn is_strategy_params_args(args: &[&str]) -> bool {
+    args.first()
+        .is_some_and(|value| matches!(*value, "params" | "parameters"))
+}
+
+fn is_strategy_optimizer_args(args: &[&str]) -> bool {
+    args.first()
+        .is_some_and(|value| matches!(*value, "optimizer" | "optimization"))
+}
+
+fn is_strategy_market_args(args: &[&str]) -> bool {
+    args.first()
+        .is_some_and(|value| matches!(*value, "market" | "markets"))
+}
+
+fn is_strategy_explain_args(args: &[&str]) -> bool {
+    args.first()
+        .is_some_and(|value| matches!(*value, "explain" | "summary"))
 }
 
 fn asks_for_strategy_list(normalized: &str) -> bool {

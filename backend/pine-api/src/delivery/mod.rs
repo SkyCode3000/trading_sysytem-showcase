@@ -416,6 +416,42 @@ impl DeliveryService {
                         )
                         .await
                 }
+                DeliveryTelegramEditMode::Media => {
+                    let Some(photo) = request.payload.photo() else {
+                        return Err(TelegramSendError {
+                            message: "Telegram media edit requires a photo payload.".to_string(),
+                            provider_status: None,
+                            provider_response: Value::Null,
+                            latency_ms: 0,
+                        });
+                    };
+                    let photo_bytes = match base64::engine::general_purpose::STANDARD
+                        .decode(photo.bytes_base64.as_bytes())
+                    {
+                        Ok(bytes) => bytes,
+                        Err(error) => {
+                            return Err(TelegramSendError {
+                                message: format!(
+                                    "Telegram card photo is not valid base64: {error}"
+                                ),
+                                provider_status: None,
+                                provider_response: Value::Null,
+                                latency_ms: 0,
+                            });
+                        }
+                    };
+                    self.telegram
+                        .edit_message_photo_with_markup(
+                            bot_token.as_deref(),
+                            &request.destination.reference,
+                            edit.message_id,
+                            photo_bytes,
+                            &photo.filename,
+                            text,
+                            reply_markup.as_ref(),
+                        )
+                        .await
+                }
             };
         }
         if let Some(photo) = request.payload.photo() {

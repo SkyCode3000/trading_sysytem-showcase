@@ -2,6 +2,7 @@ use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::data::SymbolMarketStat;
 use crate::services::ops::OpsExecuteResponse;
 use crate::services::telegram_control::TelegramControlMessage;
 
@@ -21,6 +22,10 @@ pub(super) fn telegram_help_commands() -> Vec<&'static str> {
         "/strategies [limit] [query] - saved strategies",
         "/status <script_id> - strategy health and decision",
         "/chart <script_id> [symbol] [tf] - rendered strategy market chart",
+        "/params <script_id> - strategy parameters",
+        "/optimizer <script_id> - latest optimizer scope/result",
+        "/market <script_id> [symbol] [tf] - current market context",
+        "/explain <script_id> - concise strategy explanation",
         "/bots [limit] - trading bots",
         "/stats - workspace summary",
         "",
@@ -670,6 +675,171 @@ pub(super) fn render_strategy_chart_result(
     lines.join("\n")
 }
 
+pub(super) fn render_strategy_params_result(response: &OpsExecuteResponse) -> String {
+    let name = strategy_name(&response.result);
+    let params = response
+        .result
+        .pointer("/passport/evidence/parameter_grid")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let best_inputs = response
+        .result
+        .pointer("/opportunity_radar/best_opportunity/inputs")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+
+    let mut lines = vec![format!("Strategy params\n\n{name}")];
+    if !best_inputs.is_empty() {
+        lines.push("\nBest opportunity inputs".to_string());
+        for input in best_inputs.iter().take(8) {
+            let id = str_value(input.get("id")).unwrap_or("-");
+            let value = str_value(input.get("value")).unwrap_or("-");
+            lines.push(format!("• {id}: {value}"));
+        }
+    }
+    if params.is_empty() {
+        lines.push("\nNo parameter grid is stored for this strategy yet.".to_string());
+    } else {
+        lines.push("\nParameter grid".to_string());
+        for param in params.iter().take(10) {
+            let id = str_value(param.get("id")).unwrap_or("-");
+            let label = str_value(param.get("label")).unwrap_or(id);
+            let kind = str_value(param.get("kind")).unwrap_or("-");
+            let points = param
+                .get("points")
+                .and_then(Value::as_i64)
+                .map(|value| format!(" | {value} points"))
+                .unwrap_or_default();
+            let range = param_range_label(param);
+            lines.push(format!("• {label} ({id})\n  {kind}{range}{points}"));
+        }
+    }
+    lines.join("\n")
+}
+
+pub(super) fn render_strategy_optimizer_result(response: &OpsExecuteResponse) -> String {
+    let name = strategy_name(&response.result);
+    let Some(run) = response
+        .result
+        .get("latest_optimizer_run")
+        .filter(|value| !value.is_null())
+    else {
+        return format!("Optimizer\n\n{name}\nNo optimizer run is stored yet.");
+    };
+    let status = str_value(run.get("status")).unwrap_or("unknown");
+    let source = str_value(run.get("trigger_source")).unwrap_or("-");
+    let progress = run
+        .get("progress")
+        .and_then(Value::as_f64)
+        .map(|value| format!("{:.0}%", value * 100.0))
+        .unwrap_or_else(|| "-".to_string());
+    let processed = run.get("processed_configs").and_then(Value::as_i64);
+    let total = run.get("total_configs").and_then(Value::as_i64);
+    let configs = match (processed, total) {
+        (Some(processed), Some(total)) => format!("{processed}/{total} configs"),
+        _ => "-".to_string(),
+    };
+    let mut lines = vec![
+        format!("Optimizer\n\n{name}"),
+        format!("Status: {status} | {progress}"),
+        format!("Source: {source}"),
+        format!("Progress: {configs}"),
+    ];
+    if let Some(request) = run.get("request") {
+        let symbols = string_array_label(request.get("symbols"), 5);
+        let timeframes = string_array_label(request.get("timeframes"), 5);
+        let sort_by = str_value(request.get("sort_by")).unwrap_or("-");
+        let top_k = request
+            .get("top_k")
+            .and_then(Value::as_i64)
+            .map(|value| value.to_string())
+            .unwrap_or_else(|| "-".to_string());
+        lines.push(format!("\nScope: {symbols} / {timeframes}"));
+        lines.push(format!("Sort: {sort_by} | top {top_k}"));
+    }
+    if let Some(error) = str_value(run.get("error")) {
+        lines.push(format!("\nError: {}", truncate_text(error, 160)));
+    }
+    lines.join("\n")
+}
+
+pub(super) fn render_strategy_market_result(
+    response: &OpsExecuteResponse,
+    symbol: Option<&str>,
+    timeframe: Option<&str>,
+    market_stat: Option<&SymbolMarketStat>,
+) -> String {
+    let name = strategy_name(&response.result);
+    let symbol = symbol.unwrap_or("-");
+    let timeframe = timeframe.unwrap_or("-");
+    let mut lines = vec![
+        format!("Strategy market\n\n{name}"),
+        format!("Selected: {symbol} / {timeframe}"),
+    ];
+    if let Some(stat) = market_stat {
+        let price = stat
+            .last_price
+            .map(format_price)
+            .unwrap_or_else(|| "-".to_string());
+        let change = stat
+            .price_change_percent
+            .map(format_percent)
+            .unwrap_or_else(|| "-".to_string());
+        let volume = stat
+            .quote_volume
+            .map(format_volume)
+            .unwrap_or_else(|| "-".to_string());
+        let spread = stat
+            .spread_percent
+            .map(format_percent)
+            .unwrap_or_else(|| "-".to_string());
+        lines.push(format!("Price: {price} | 24h {change}"));
+        lines.push(format!("Volume: {volume} | spread {spread}"));
+    } else {
+        lines.push("Market stats are unavailable for the selected symbol.".to_string());
+    }
+    lines.join("\n")
+}
+
+pub(super) fn render_strategy_explain_result(response: &OpsExecuteResponse) -> String {
+    let result = &response.result;
+    let name = strategy_name(result);
+    let evidence = result.pointer("/passport/evidence");
+    let symbols = string_array_label(evidence.and_then(|value| value.get("symbols")), 6);
+    let timeframes = string_array_label(evidence.and_then(|value| value.get("timeframes")), 6);
+    let market_slots = evidence
+        .and_then(|value| value.get("market_slots"))
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let optimizer = result
+        .get("latest_optimizer_run")
+        .filter(|value| !value.is_null());
+    let optimizer_status = optimizer
+        .and_then(|value| str_value(value.get("status")))
+        .unwrap_or("not run");
+    let best = result.pointer("/opportunity_radar/best_opportunity");
+    let best_label = best
+        .and_then(|value| {
+            Some(format!(
+                "{} / {}",
+                str_value(value.get("symbol"))?,
+                str_value(value.get("timeframe"))?
+            ))
+        })
+        .unwrap_or_else(|| "not selected yet".to_string());
+    let bots = result
+        .get("bots")
+        .and_then(Value::as_array)
+        .map(Vec::len)
+        .unwrap_or_default();
+
+    format!(
+        "Strategy explain\n\n{name}\nMarkets: {symbols}\nTimeframes: {timeframes}\nMarket slots: {market_slots}\nOptimizer: {optimizer_status}\nBest candidate: {best_label}\nLinked bots: {bots}\n\nNext useful actions: open Chart, inspect Params, then run Optimizer when the market scope changes."
+    )
+}
+
 pub(super) fn render_capability_result(
     response: &OpsExecuteResponse,
     command: &str,
@@ -726,6 +896,42 @@ fn confirmation_expiry_label(response: &OpsExecuteResponse) -> Option<String> {
     let expires_at = response.result.get("expires_at")?.as_i64()?;
     let date = DateTime::<Utc>::from_timestamp_millis(expires_at)?;
     Some(date.format("%Y-%m-%d %H:%M UTC").to_string())
+}
+
+fn strategy_name(result: &Value) -> &str {
+    result
+        .get("script")
+        .and_then(|value| str_value(value.get("name")))
+        .unwrap_or("Strategy")
+}
+
+fn string_array_label(value: Option<&Value>, limit: usize) -> String {
+    let items = value
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .take(limit)
+        .collect::<Vec<_>>();
+    if items.is_empty() {
+        "-".to_string()
+    } else {
+        items.join(", ")
+    }
+}
+
+fn param_range_label(param: &Value) -> String {
+    let min = param.get("min").and_then(Value::as_f64).map(format_price);
+    let max = param.get("max").and_then(Value::as_f64).map(format_price);
+    let step = param.get("step").and_then(Value::as_f64).map(format_price);
+    match (min, max, step) {
+        (Some(min), Some(max), Some(step)) => format!(" | {min}-{max}, step {step}"),
+        (Some(min), Some(max), None) => format!(" | {min}-{max}"),
+        _ => String::new(),
+    }
 }
 
 pub(super) fn render_generic_result(response: &OpsExecuteResponse, command: &str) -> String {
