@@ -182,10 +182,28 @@ fn strategy_open_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
             str_value(strategy.get("id"))
                 .filter(|id| is_uuid(id))
                 .map(|id| {
-                    callback_button(format!("Open {}", index + 1), format!("tgctl:chart:{id}"))
+                    callback_button(
+                        strategy_open_label(index + 1, strategy),
+                        format!("tgctl:chart:{id}"),
+                    )
                 })
         })
         .collect()
+}
+
+fn strategy_open_label(index: usize, strategy: &Value) -> String {
+    let name = str_value(strategy.get("name")).unwrap_or("Strategy");
+    truncate_button_label(&format!("{index}. {name}"), 40)
+}
+
+fn truncate_button_label(value: &str, max_chars: usize) -> String {
+    let mut chars = value.chars();
+    let prefix = chars.by_ref().take(max_chars).collect::<String>();
+    if chars.next().is_some() {
+        format!("{prefix}...")
+    } else {
+        prefix
+    }
 }
 
 fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<DeliveryButton> {

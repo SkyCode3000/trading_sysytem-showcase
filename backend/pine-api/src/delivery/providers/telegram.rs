@@ -362,6 +362,7 @@ impl TelegramDeliveryClient {
         filename: &str,
         caption: &str,
         reply_markup: Option<&Value>,
+        parse_mode: Option<&str>,
     ) -> Result<TelegramSendOutcome, TelegramSendError> {
         let started_at = Instant::now();
         let Some(bot_token) = bot_token else {
@@ -377,11 +378,14 @@ impl TelegramDeliveryClient {
             self.config.api_base_url.trim_end_matches('/'),
             bot_token
         );
-        let media = json!({
+        let mut media = json!({
             "type": "photo",
             "media": "attach://photo",
             "caption": caption,
         });
+        if let Some(parse_mode) = telegram_parse_mode(parse_mode) {
+            media["parse_mode"] = Value::String(parse_mode.to_string());
+        }
         let photo_part =
             reqwest::multipart::Part::bytes(photo_bytes).file_name(filename.to_string());
         let mut form = reqwest::multipart::Form::new()

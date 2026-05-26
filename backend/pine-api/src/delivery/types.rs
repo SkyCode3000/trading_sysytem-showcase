@@ -198,6 +198,22 @@ impl DeliveryPayload {
         }
     }
 
+    pub fn telegram_card_edit_formatted(
+        text: impl Into<String>,
+        buttons: Vec<DeliveryButton>,
+        message_id: i64,
+        mode: DeliveryTelegramEditMode,
+        parse_mode: Option<String>,
+    ) -> Self {
+        Self::TelegramCard {
+            text: text.into(),
+            parse_mode,
+            buttons,
+            photo: None,
+            edit: Some(DeliveryEditTarget { message_id, mode }),
+        }
+    }
+
     pub fn telegram_card_media_edit(
         text: impl Into<String>,
         buttons: Vec<DeliveryButton>,
@@ -207,6 +223,25 @@ impl DeliveryPayload {
         Self::TelegramCard {
             text: text.into(),
             parse_mode: None,
+            buttons,
+            photo: Some(photo),
+            edit: Some(DeliveryEditTarget {
+                message_id,
+                mode: DeliveryTelegramEditMode::Media,
+            }),
+        }
+    }
+
+    pub fn telegram_card_media_edit_formatted(
+        text: impl Into<String>,
+        buttons: Vec<DeliveryButton>,
+        photo: DeliveryPhoto,
+        message_id: i64,
+        parse_mode: Option<String>,
+    ) -> Self {
+        Self::TelegramCard {
+            text: text.into(),
+            parse_mode,
             buttons,
             photo: Some(photo),
             edit: Some(DeliveryEditTarget {

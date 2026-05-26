@@ -94,28 +94,31 @@ fn webhook_reply_payload(
     if !has_buttons && photo.is_none() {
         return DeliveryPayload::text(reply_text);
     }
+    let parse_mode = telegram_control_parse_mode(reply_text);
     if !force_new_message {
         if let Some(message_id) = preview
             .message_id
             .filter(|_| should_edit_callback_message(preview))
         {
             if let Some(photo) = photo.clone() {
-                return DeliveryPayload::telegram_card_media_edit(
+                return DeliveryPayload::telegram_card_media_edit_formatted(
                     reply_text,
                     command.buttons.clone(),
                     photo,
                     message_id,
+                    parse_mode,
                 );
             }
-            return DeliveryPayload::telegram_card_edit(
+            return DeliveryPayload::telegram_card_edit_formatted(
                 reply_text,
                 command.buttons.clone(),
                 message_id,
                 DeliveryTelegramEditMode::Text,
+                parse_mode,
             );
         }
     }
-    DeliveryPayload::telegram_card(reply_text, command.buttons.clone(), photo)
+    DeliveryPayload::telegram_card_formatted(reply_text, command.buttons.clone(), photo, parse_mode)
 }
 
 fn should_edit_callback_message(preview: &TelegramControlInboundPreviewResponse) -> bool {
@@ -123,6 +126,13 @@ fn should_edit_callback_message(preview: &TelegramControlInboundPreviewResponse)
         preview.kind,
         super::types::TelegramControlInboundKind::Callback
     ) && preview.message_id.is_some()
+}
+
+fn telegram_control_parse_mode(text: &str) -> Option<String> {
+    ["<b>", "<i>", "<u>", "<s>", "<code>", "<pre>"]
+        .iter()
+        .any(|tag| text.contains(tag))
+        .then(|| "HTML".to_string())
 }
 
 pub(super) async fn send_voice_processing_action(

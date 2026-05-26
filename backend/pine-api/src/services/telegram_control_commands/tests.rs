@@ -933,7 +933,7 @@ fn renders_strategy_list_result_for_telegram() {
 
     assert!(rendered.contains("Strategies: 1"));
     assert!(rendered.contains("1. Mean Reversion"));
-    assert!(rendered.contains("v4 | private | id: 12345678"));
+    assert!(rendered.contains("v4 | private | id: <code>12345678"));
     assert!(rendered.contains("Open a strategy"));
 }
 
@@ -1002,12 +1002,18 @@ fn renders_strategy_status_result_for_telegram() {
 
     assert!(rendered.contains("Strategy"));
     assert!(rendered.contains("Mean Reversion"));
-    assert!(rendered.contains("Compile: ready | done"));
-    assert!(rendered.contains("Passport: Launch ready | risk low"));
-    assert!(rendered.contains("Decision: Run paper"));
-    assert!(rendered.contains("Bots: 1"));
-    assert!(rendered.contains("Health: healthy | score 0.87"));
-    assert!(rendered.contains("Reason: Good forward score."));
+    assert!(rendered.contains("Compile"));
+    assert!(rendered.contains("ready | done"));
+    assert!(rendered.contains("Passport"));
+    assert!(rendered.contains("Launch ready | risk low"));
+    assert!(rendered.contains("Decision"));
+    assert!(rendered.contains("Run paper"));
+    assert!(rendered.contains("Bots"));
+    assert!(rendered.contains("1"));
+    assert!(rendered.contains("Health"));
+    assert!(rendered.contains("healthy | score 0.87"));
+    assert!(rendered.contains("Reason"));
+    assert!(rendered.contains("Good forward score."));
 }
 
 #[test]
@@ -1030,10 +1036,21 @@ fn renders_strategy_chart_caption_for_telegram() {
         }),
     };
 
-    let rendered = render_strategy_chart_result(&response, Some("SOLUSDT"), Some("15m"), 180, None);
+    let rendered = render_strategy_chart_result(
+        &response,
+        Some("SOLUSDT"),
+        Some("15m"),
+        180,
+        None,
+        Some("strategy plots and trades"),
+    );
 
     assert!(rendered.contains("Strategy chart"));
     assert!(rendered.contains("Mean Reversion"));
-    assert!(rendered.contains("Market: SOLUSDT / 15m"));
-    assert!(rendered.contains("Bars: 180"));
+    assert!(rendered.contains("Market"));
+    assert!(rendered.contains("SOLUSDT / 15m"));
+    assert!(rendered.contains("Bars"));
+    assert!(rendered.contains("180"));
+    assert!(rendered.contains("Visuals"));
+    assert!(rendered.contains("strategy plots and trades"));
 }

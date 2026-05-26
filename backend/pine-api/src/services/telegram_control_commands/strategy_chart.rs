@@ -2,9 +2,14 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::data::normalize_binance_symbol;
+use crate::data::BarData;
 use crate::delivery::DeliveryPhoto;
 use crate::error::ApiError;
+use crate::handlers::{
+    build_run_hash, execute_backtest_response, BacktestOutputOptions, BacktestRequest,
+};
 use crate::services::chart_snapshots;
+use crate::services::compile::{compile_script, CompileRequest};
 use crate::services::ops::{self as ops_service, OpsExecuteRequest};
 use crate::state::AppState;
 
@@ -13,7 +18,7 @@ use super::helpers::{command_request_id, is_uuid, str_value};
 use super::renderers::render_strategy_chart_result;
 use super::types::TelegramControlCommandPreview;
 
-const CHART_BAR_LIMIT: u32 = 180;
+const CHART_BAR_LIMIT: u32 = 500;
 
 pub(super) async fn execute_strategy_chart_command(
     state: &AppState,
@@ -57,6 +62,7 @@ pub(super) async fn execute_strategy_chart_command(
 
     let mut bars_count = 0usize;
     let mut render_error = None;
+    let mut visuals_label = None;
     let mut photo = None;
     if let (Some(symbol), Some(timeframe)) =
         (selected.symbol.as_deref(), selected.timeframe.as_deref())
@@ -68,8 +74,19 @@ pub(super) async fn execute_strategy_chart_command(
         {
             Ok(bars) if !bars.is_empty() => {
                 bars_count = bars.len();
-                match chart_snapshots::render_market_chart_base64(symbol, timeframe, &bars).await {
+                match render_strategy_visual_chart(
+                    state,
+                    user_id,
+                    &selected.script_id,
+                    symbol,
+                    timeframe,
+                    &bars,
+                    &ops.result,
+                )
+                .await
+                {
                     Ok(bytes_base64) => {
+                        visuals_label = Some("strategy plots and trades".to_string());
                         photo = Some(DeliveryPhoto {
                             bytes_base64,
                             filename: format!(
@@ -80,7 +97,31 @@ pub(super) async fn execute_strategy_chart_command(
                         });
                     }
                     Err(error) => {
-                        render_error = Some(error.message);
+                        let strategy_error = error.message;
+                        match chart_snapshots::render_market_chart_base64(symbol, timeframe, &bars)
+                            .await
+                        {
+                            Ok(bytes_base64) => {
+                                visuals_label = Some("market candles fallback".to_string());
+                                render_error = Some(format!(
+                                    "Strategy visuals are unavailable: {strategy_error}"
+                                ));
+                                photo = Some(DeliveryPhoto {
+                                    bytes_base64,
+                                    filename: format!(
+                                        "stratix-chart-{}-{}.png",
+                                        symbol.to_ascii_lowercase(),
+                                        timeframe.to_ascii_lowercase()
+                                    ),
+                                });
+                            }
+                            Err(error) => {
+                                render_error = Some(format!(
+                                    "Strategy visuals are unavailable: {strategy_error}. Market fallback failed: {}",
+                                    error.message
+                                ));
+                            }
+                        }
                     }
                 }
             }
@@ -99,6 +140,7 @@ pub(super) async fn execute_strategy_chart_command(
         selected.timeframe.as_deref(),
         bars_count,
         render_error.as_deref(),
+        visuals_label.as_deref(),
     );
     let buttons = response_buttons("chart", &params, &ops);
     Ok(TelegramControlCommandPreview {
@@ -111,6 +153,108 @@ pub(super) async fn execute_strategy_chart_command(
         photo,
         ops: Some(ops),
     })
+}
+
+async fn render_strategy_visual_chart(
+    state: &AppState,
+    user_id: Uuid,
+    script_id: &str,
+    symbol: &str,
+    timeframe: &str,
+    bars: &[pine_runtime::interpreter::Bar],
+    status: &Value,
+) -> Result<String, ApiError> {
+    let script_uuid = Uuid::parse_str(script_id)
+        .map_err(|error| ApiError::invalid_request(format!("Invalid script_id: {error}")))?;
+    let script = state
+        .script_repo()
+        .get(script_uuid)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::not_found("Strategy script not found"))?;
+    if script.script.owner_id != user_id {
+        return Err(ApiError::not_found("Strategy script not found"));
+    }
+
+    let compiled = compile_script(
+        state,
+        CompileRequest {
+            code: script.code.clone(),
+            pine_version: None,
+            compiler_flags: None,
+            library_paths: None,
+            source_path: Some(format!("telegram-control:{}", script.script.id)),
+        },
+    )
+    .await?;
+    let ir_id = compiled.response.ir_id.clone();
+    let script_metadata = serde_json::to_value(&compiled.response.script_metadata)
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let program = state
+        .get_ir(&ir_id)
+        .await
+        .ok_or_else(|| ApiError::internal(format!("IR with id {ir_id} not found after compile")))?;
+    let req = BacktestRequest {
+        client_run_id: Some(format!("telegram-chart-{script_id}-{symbol}-{timeframe}")),
+        ir_id,
+        symbol: symbol.to_string(),
+        timeframe: timeframe.to_string(),
+        range: None,
+        bars: Some(bars.iter().map(BarData::from).collect()),
+        bar_index_offset: None,
+        engine: Some("cpu".to_string()),
+        inputs: strategy_best_inputs(status),
+        strategy_settings: None,
+        execution_model: None,
+        realtime: false,
+        external_data: Some(true),
+        external_bars: None,
+        output: Some(BacktestOutputOptions {
+            include_alerts: false,
+            include_logs: false,
+            include_visuals: true,
+        }),
+    };
+    let run_hash = build_run_hash(&req, &program, "cpu");
+    let backtest = execute_backtest_response(
+        state,
+        &req,
+        program,
+        false,
+        false,
+        true,
+        None,
+        Uuid::new_v4().to_string(),
+        run_hash,
+        None,
+    )
+    .await?;
+    let result =
+        serde_json::to_value(backtest).map_err(|error| ApiError::internal(error.to_string()))?;
+    chart_snapshots::render_strategy_chart_base64(symbol, timeframe, bars, result, script_metadata)
+        .await
+}
+
+fn strategy_best_inputs(status: &Value) -> Option<Value> {
+    let inputs = status
+        .pointer("/opportunity_radar/best_opportunity/inputs")
+        .and_then(Value::as_array)?;
+    let mut map = serde_json::Map::new();
+    for input in inputs {
+        let Some(id) = input
+            .get("id")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        else {
+            continue;
+        };
+        let value = input.get("value").cloned().unwrap_or(Value::Null);
+        if !value.is_null() {
+            map.insert(id.to_string(), value);
+        }
+    }
+    (!map.is_empty()).then(|| Value::Object(map))
 }
 
 #[derive(Debug)]

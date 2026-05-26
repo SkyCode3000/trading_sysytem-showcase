@@ -14,6 +14,25 @@ pub(super) fn telegram_help_text() -> String {
     telegram_help_commands().join("\n")
 }
 
+fn html_escape(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn html_bold(value: &str) -> String {
+    format!("<b>{}</b>", html_escape(value))
+}
+
+fn html_code(value: &str) -> String {
+    format!("<code>{}</code>", html_escape(value))
+}
+
+fn html_line(label: &str, value: &str) -> String {
+    format!("{}: {}", html_bold(label), html_escape(value))
+}
+
 pub(super) fn telegram_help_commands() -> Vec<&'static str> {
     vec![
         "Stratix Telegram Control",
@@ -539,7 +558,10 @@ pub(super) fn render_strategy_list_result(response: &OpsExecuteResponse) -> Stri
         return "Strategies: none found.".to_string();
     }
 
-    let mut lines = vec![format!("Strategies: {}\n", strategies.len())];
+    let mut lines = vec![format!(
+        "{}\n",
+        html_bold(&format!("Strategies: {}", strategies.len()))
+    )];
     for (index, strategy) in strategies.iter().take(10).enumerate() {
         let id = short_value(strategy.get("id"));
         let name = str_value(strategy.get("name")).unwrap_or("-");
@@ -558,14 +580,23 @@ pub(super) fn render_strategy_list_result(response: &OpsExecuteResponse) -> Stri
             "private"
         };
         lines.push(format!(
-            "{}. {name}\n   {version} | {visibility} | id: {id}",
-            index + 1
+            "{}\n{} | {} | id: {}",
+            html_bold(&format!("{}. {name}", index + 1)),
+            html_escape(&version),
+            html_escape(visibility),
+            html_code(&id)
         ));
     }
     if strategies.len() > 10 {
-        lines.push("\nMore strategies exist. Narrow with /strategies <limit> <query>.".to_string());
+        lines.push(format!(
+            "\nMore strategies exist. Narrow with {}.",
+            html_code("/strategies <limit> <query>")
+        ));
     }
-    lines.push("\nOpen a strategy with the buttons below or /status <script_id>.".to_string());
+    lines.push(format!(
+        "\nOpen a strategy below, or send {}.",
+        html_code("/status <script_id>")
+    ));
     lines.join("\n")
 }
 
@@ -608,13 +639,14 @@ pub(super) fn render_strategy_status_result(response: &OpsExecuteResponse) -> St
         .unwrap_or("unknown");
 
     let mut lines = vec![
-        format!("Strategy\n\n{name}"),
-        format!("id: {script_id}"),
+        html_bold("Strategy"),
+        html_bold(name),
+        format!("id: {}", html_code(&script_id)),
         String::new(),
-        format!("Compile: {compile_status} | {compile_stage}"),
-        format!("Passport: {readiness} | risk {risk}"),
-        format!("Decision: {decision_label}"),
-        format!("Bots: {}", bots.len()),
+        html_line("Compile", &format!("{compile_status} | {compile_stage}")),
+        html_line("Passport", &format!("{readiness} | risk {risk}")),
+        html_line("Decision", decision_label),
+        html_line("Bots", &bots.len().to_string()),
     ];
     if let Some(health) = health.and_then(Value::as_object) {
         let state = health
@@ -626,10 +658,14 @@ pub(super) fn render_strategy_status_result(response: &OpsExecuteResponse) -> St
             .and_then(Value::as_f64)
             .map(format_score)
             .unwrap_or_else(|| "-".to_string());
-        lines.push(format!("Health: {state} | score {score}"));
+        lines.push(html_line("Health", &format!("{state} | score {score}")));
     }
     if let Some(reason) = decision.and_then(|value| str_value(value.get("reason"))) {
-        lines.push(format!("\nReason: {}", truncate_text(reason, 180)));
+        lines.push(format!(
+            "\n{}: {}",
+            html_bold("Reason"),
+            html_escape(&truncate_text(reason, 180))
+        ));
     }
     lines.join("\n")
 }
@@ -640,6 +676,7 @@ pub(super) fn render_strategy_chart_result(
     timeframe: Option<&str>,
     bars_count: usize,
     render_error: Option<&str>,
+    visuals_label: Option<&str>,
 ) -> String {
     let script = response.result.get("script");
     let passport = response.result.get("passport");
@@ -658,18 +695,23 @@ pub(super) fn render_strategy_chart_result(
     let symbol = symbol.unwrap_or("-");
     let timeframe = timeframe.unwrap_or("-");
     let mut lines = vec![
-        format!("Strategy chart\n\n{name}"),
-        format!("Market: {symbol} / {timeframe}"),
-        format!("Passport: {readiness}"),
-        format!("Decision: {decision_label}"),
+        html_bold("Strategy chart"),
+        html_bold(name),
+        html_line("Market", &format!("{symbol} / {timeframe}")),
+        html_line("Passport", readiness),
+        html_line("Decision", decision_label),
     ];
+    if let Some(visuals_label) = visuals_label {
+        lines.push(html_line("Visuals", visuals_label));
+    }
     if bars_count > 0 {
-        lines.push(format!("Bars: {bars_count}"));
+        lines.push(html_line("Bars", &bars_count.to_string()));
     }
     if let Some(error) = render_error {
         lines.push(format!(
-            "\nChart image is unavailable: {}",
-            truncate_text(error, 160)
+            "\n{}: {}",
+            html_bold("Chart image is unavailable"),
+            html_escape(&truncate_text(error, 160))
         ));
     }
     lines.join("\n")

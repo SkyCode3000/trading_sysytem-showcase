@@ -35,6 +35,23 @@ pub async fn render_market_chart_base64(
     render_chart_payload_base64(market_chart_payload(symbol, timeframe, bars)).await
 }
 
+pub async fn render_strategy_chart_base64(
+    symbol: &str,
+    timeframe: &str,
+    bars: &[Bar],
+    result: Value,
+    script_metadata: Value,
+) -> Result<String, ApiError> {
+    render_chart_payload_base64(strategy_chart_payload(
+        symbol,
+        timeframe,
+        bars,
+        result,
+        script_metadata,
+    ))
+    .await
+}
+
 pub fn market_chart_payload(symbol: &str, timeframe: &str, bars: &[Bar]) -> Value {
     let len = bars.len();
     let from_index = len.saturating_sub(96);
@@ -63,6 +80,47 @@ pub fn market_chart_payload(symbol: &str, timeframe: &str, bars: &[Bar]) -> Valu
             "fromIndex": from_index,
             "toIndex": to_index,
             "rightOffset": 3,
+            "barSpacing": 10
+        },
+        "priceScaleMargins": {
+            "top": 0.08,
+            "bottom": 0.22
+        }
+    })
+}
+
+pub fn strategy_chart_payload(
+    symbol: &str,
+    timeframe: &str,
+    bars: &[Bar],
+    result: Value,
+    script_metadata: Value,
+) -> Value {
+    let len = bars.len();
+    let from_index = len.saturating_sub(96);
+    let to_index = len.saturating_sub(1);
+    json!({
+        "symbol": symbol,
+        "timeframe": timeframe,
+        "showVolume": true,
+        "hideLabels": false,
+        "backgroundTopColor": "#101827",
+        "backgroundBottomColor": "#071018",
+        "gridColor": "rgba(148, 163, 184, 0.16)",
+        "bars": bars.iter().map(|bar| json!({
+            "time": bar.time,
+            "open": bar.open,
+            "high": bar.high,
+            "low": bar.low,
+            "close": bar.close,
+            "volume": bar.volume,
+        })).collect::<Vec<_>>(),
+        "result": result,
+        "scriptMetadata": script_metadata,
+        "viewRange": {
+            "fromIndex": from_index,
+            "toIndex": to_index,
+            "rightOffset": 4,
             "barSpacing": 10
         },
         "priceScaleMargins": {
@@ -186,5 +244,33 @@ mod tests {
         assert_eq!(payload["bars"].as_array().unwrap().len(), 120);
         assert_eq!(payload["viewRange"]["fromIndex"], 24);
         assert_eq!(payload["viewRange"]["toIndex"], 119);
+    }
+
+    #[test]
+    fn strategy_chart_payload_includes_runtime_visuals() {
+        let bars = (0_i64..120)
+            .map(|index| Bar {
+                time: 1_710_000_000_000 + index * 60_000,
+                open: 100.0,
+                high: 101.0,
+                low: 99.0,
+                close: 100.5,
+                close_time: None,
+                volume: 10.0,
+            })
+            .collect::<Vec<_>>();
+
+        let payload = strategy_chart_payload(
+            "SOLUSDT",
+            "15m",
+            &bars,
+            json!({"run_id": "run-1", "plot_definitions": [{"id": "p1"}]}),
+            json!({"overlay": true, "title": "Mean Reversion"}),
+        );
+
+        assert_eq!(payload["result"]["run_id"], "run-1");
+        assert_eq!(payload["scriptMetadata"]["title"], "Mean Reversion");
+        assert_eq!(payload["hideLabels"], false);
+        assert_eq!(payload["viewRange"]["fromIndex"], 24);
     }
 }

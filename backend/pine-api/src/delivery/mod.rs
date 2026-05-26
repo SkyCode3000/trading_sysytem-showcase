@@ -451,6 +451,7 @@ impl DeliveryService {
                             &photo.filename,
                             text,
                             reply_markup.as_ref(),
+                            parse_mode,
                         )
                         .await
                 }
@@ -590,11 +591,30 @@ fn retry_delay_seconds(attempt_count: i32) -> i64 {
 }
 
 fn telegram_reply_markup(buttons: &[DeliveryButton]) -> Option<Value> {
-    let rows = buttons
-        .iter()
-        .filter_map(telegram_inline_button)
-        .map(|button| serde_json::json!([button]))
-        .collect::<Vec<_>>();
+    let mut rows = Vec::new();
+    let mut row = Vec::new();
+    for button in buttons.iter().filter_map(telegram_inline_button) {
+        let label_len = button
+            .get("text")
+            .and_then(Value::as_str)
+            .map(str::chars)
+            .map(Iterator::count)
+            .unwrap_or_default();
+        if label_len > 24 {
+            if !row.is_empty() {
+                rows.push(Value::Array(std::mem::take(&mut row)));
+            }
+            rows.push(serde_json::json!([button]));
+            continue;
+        }
+        row.push(button);
+        if row.len() == 2 {
+            rows.push(Value::Array(std::mem::take(&mut row)));
+        }
+    }
+    if !row.is_empty() {
+        rows.push(Value::Array(row));
+    }
     if rows.is_empty() {
         None
     } else {
@@ -689,7 +709,7 @@ mod tests {
                 "inline_keyboard": [[{
                     "text": "Open Chart",
                     "url": "https://example.test/chart"
-                }], [{
+                }, {
                     "text": "Confirm",
                     "callback_data": "ops_confirm:token-123"
                 }]]
