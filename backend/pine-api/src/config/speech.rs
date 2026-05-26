@@ -11,6 +11,7 @@ pub struct SpeechTranscriptionConfig {
     pub temp_dir: PathBuf,
     pub sidecar_url: String,
     pub model: String,
+    pub language: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,6 +35,7 @@ impl Default for SpeechTranscriptionConfig {
             temp_dir: PathBuf::from(".tmp/speech_transcription"),
             sidecar_url: "http://127.0.0.1:5555".to_string(),
             model: "small".to_string(),
+            language: None,
         }
     }
 }
@@ -109,6 +111,15 @@ impl SpeechTranscriptionConfig {
         if let Some(value) = first_env(&get, &["SPEECH_TRANSCRIPTION_MODEL", "WHISPER_MODEL"]) {
             if !value.trim().is_empty() {
                 config.model = value;
+            }
+        }
+        if let Some(value) = first_env(
+            &get,
+            &["SPEECH_TRANSCRIPTION_LANGUAGE", "TELEGRAM_VOICE_LANGUAGE"],
+        ) {
+            let value = value.trim();
+            if !value.is_empty() && !value.eq_ignore_ascii_case("auto") {
+                config.language = Some(value.to_string());
             }
         }
         config
@@ -201,6 +212,7 @@ mod tests {
             "SPEECH_TRANSCRIPTION_TEMP_DIR" => Some("tmp/speech".to_string()),
             "SPEECH_TRANSCRIPTION_SIDECAR_URL" => Some("http://127.0.0.1:7777".to_string()),
             "SPEECH_TRANSCRIPTION_MODEL" => Some("base".to_string()),
+            "SPEECH_TRANSCRIPTION_LANGUAGE" => Some("ru".to_string()),
             _ => None,
         });
 
@@ -213,6 +225,7 @@ mod tests {
         assert_eq!(config.temp_dir, PathBuf::from("tmp/speech"));
         assert_eq!(config.sidecar_url, "http://127.0.0.1:7777");
         assert_eq!(config.model, "base");
+        assert_eq!(config.language.as_deref(), Some("ru"));
     }
 
     #[test]
@@ -222,6 +235,7 @@ mod tests {
             "TELEGRAM_VOICE_PROVIDER" => Some("mock".to_string()),
             "WHISPER_SERVER_URL" => Some("http://127.0.0.1:7777".to_string()),
             "WHISPER_MODEL" => Some("base".to_string()),
+            "TELEGRAM_VOICE_LANGUAGE" => Some("ru".to_string()),
             _ => None,
         });
 
@@ -229,5 +243,16 @@ mod tests {
         assert_eq!(config.provider, SpeechTranscriptionProvider::Mock);
         assert_eq!(config.sidecar_url, "http://127.0.0.1:7777");
         assert_eq!(config.model, "base");
+        assert_eq!(config.language.as_deref(), Some("ru"));
+    }
+
+    #[test]
+    fn speech_config_allows_auto_language_detection() {
+        let config = SpeechTranscriptionConfig::from_env_with(|name| match name {
+            "SPEECH_TRANSCRIPTION_LANGUAGE" => Some("auto".to_string()),
+            _ => None,
+        });
+
+        assert_eq!(config.language, None);
     }
 }

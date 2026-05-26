@@ -53,6 +53,7 @@ pub struct SpeechTranscriptionHealth {
     pub enabled: bool,
     pub provider: String,
     pub model: String,
+    pub language: Option<String>,
     pub sidecar_url: Option<String>,
     pub max_duration_seconds: u64,
     pub max_bytes: u64,
@@ -139,6 +140,7 @@ pub async fn check_transcription_health(
             enabled: false,
             provider: config.provider.as_str().to_string(),
             model: config.model.clone(),
+            language: config.language.clone(),
             sidecar_url: None,
             max_duration_seconds: config.max_duration_seconds,
             max_bytes: config.max_bytes,
@@ -157,6 +159,7 @@ pub async fn check_transcription_health(
             enabled: true,
             provider: config.provider.as_str().to_string(),
             model: config.model.clone(),
+            language: config.language.clone(),
             sidecar_url: None,
             max_duration_seconds: config.max_duration_seconds,
             max_bytes: config.max_bytes,
@@ -174,6 +177,7 @@ pub async fn check_transcription_health(
                 enabled: true,
                 provider: config.provider.as_str().to_string(),
                 model: config.model.clone(),
+                language: config.language.clone(),
                 sidecar_url: None,
                 max_duration_seconds: config.max_duration_seconds,
                 max_bytes: config.max_bytes,
@@ -258,7 +262,11 @@ async fn transcribe_with_sidecar(
         .part("file", part)
         .text("model", config.model.clone())
         .text("source", source.as_str().to_string());
-    if let Some(language) = input.language.filter(|value| !value.trim().is_empty()) {
+    if let Some(language) = input
+        .language
+        .or_else(|| config.language.clone())
+        .filter(|value| !value.trim().is_empty())
+    {
         form = form.text("language", language);
     }
 
@@ -312,6 +320,7 @@ async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTrans
                 enabled: true,
                 provider: config.provider.as_str().to_string(),
                 model: config.model.clone(),
+                language: config.language.clone(),
                 sidecar_url: Some(config.sidecar_url.clone()),
                 max_duration_seconds: config.max_duration_seconds,
                 max_bytes: config.max_bytes,
@@ -332,6 +341,7 @@ async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTrans
             enabled: true,
             provider: config.provider.as_str().to_string(),
             model: config.model.clone(),
+            language: config.language.clone(),
             sidecar_url: Some(config.sidecar_url.clone()),
             max_duration_seconds: config.max_duration_seconds,
             max_bytes: config.max_bytes,
@@ -347,6 +357,7 @@ async fn check_sidecar_health(config: &SpeechTranscriptionConfig) -> SpeechTrans
             enabled: true,
             provider: config.provider.as_str().to_string(),
             model: config.model.clone(),
+            language: config.language.clone(),
             sidecar_url: Some(config.sidecar_url.clone()),
             max_duration_seconds: config.max_duration_seconds,
             max_bytes: config.max_bytes,
@@ -423,6 +434,7 @@ mod tests {
             temp_dir: ".tmp/speech_transcription".into(),
             sidecar_url: "http://127.0.0.1:5555".to_string(),
             model: "small".to_string(),
+            language: Some("ru".to_string()),
         }
     }
 
