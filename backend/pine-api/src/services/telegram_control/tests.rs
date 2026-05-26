@@ -8,13 +8,16 @@ use super::auth::validate_webhook_secret;
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
 use super::inbound::{
     inbound_event_kind, inbound_rate_limit, inbound_text_preview, redacted_preview,
+    redacted_voice_audit_preview,
 };
 use super::types::{
     TelegramControlAiPreviewRequest, TelegramControlCallbackQuery, TelegramControlChat,
-    TelegramControlMessage, TelegramControlUpdate,
+    TelegramControlMessage, TelegramControlUpdate, TelegramControlVoicePreview,
 };
 use super::voice::{speech_error_reply_text, telegram_file_name, telegram_voice_mime_type};
-use crate::services::speech_transcription::SpeechTranscriptionError;
+use crate::services::speech_transcription::{
+    SpeechAudioSource, SpeechTranscriptionError, SpeechTranscriptionResult,
+};
 
 #[test]
 fn converts_text_request_to_telegram_gateway_request() {
@@ -222,4 +225,36 @@ fn inbound_audit_helpers_redact_and_classify_updates() {
     );
     assert_eq!(redacted_preview("a   b   c", 3), "a b");
     assert!(inbound_rate_limit("voice") < inbound_rate_limit("text"));
+}
+
+#[test]
+fn voice_audit_preview_omits_file_path_and_bounds_transcript() {
+    let voice = TelegramControlVoicePreview {
+        file_id: "telegram-file-id-with-sensitive-tail".to_string(),
+        duration_seconds: Some(3),
+        mime_type: Some("audio/ogg".to_string()),
+        file_size: Some(128),
+        file_path: Some("voice/private/path/file.oga".to_string()),
+        transcription: Some(SpeechTranscriptionResult {
+            text: "run bot_token now".to_string(),
+            language: Some("en".to_string()),
+            duration_seconds: Some(2.8),
+            provider: "mock".to_string(),
+            model: Some("mock".to_string()),
+            source: SpeechAudioSource::TelegramVoice,
+        }),
+        error: None,
+        next_step: "command",
+    };
+
+    let preview = redacted_voice_audit_preview(&voice);
+
+    assert!(preview.get("file_path").is_none());
+    assert_eq!(
+        preview
+            .get("transcription")
+            .and_then(|value| value.get("text_preview"))
+            .and_then(serde_json::Value::as_str),
+        Some("run bot_[redacted] now")
+    );
 }

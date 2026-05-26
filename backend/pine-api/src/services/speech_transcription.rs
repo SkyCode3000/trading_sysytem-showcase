@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use reqwest::multipart;
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use thiserror::Error;
 
 use crate::config::{SpeechTranscriptionConfig, SpeechTranscriptionProvider};
@@ -96,6 +97,29 @@ pub async fn transcribe_audio(
             })
         }
     }
+}
+
+pub fn transcript_text_preview(text: &str, max_chars: usize) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .replace("bot_token", "bot_[redacted]")
+        .replace("Authorization", "[redacted]")
+        .replace("authorization", "[redacted]")
+        .chars()
+        .take(max_chars)
+        .collect()
+}
+
+pub fn transcription_audit_preview(result: &SpeechTranscriptionResult) -> Value {
+    json!({
+        "text_preview": transcript_text_preview(&result.text, 240),
+        "language": result.language,
+        "duration_seconds": result.duration_seconds,
+        "provider": result.provider,
+        "model": result.model,
+        "source": result.source.as_str(),
+    })
 }
 
 fn validate_input(
@@ -302,5 +326,28 @@ mod tests {
         assert_eq!(result.provider, "mock");
         assert_eq!(result.duration_seconds, Some(3.0));
         assert_eq!(result.source, SpeechAudioSource::WebMicrophone);
+    }
+
+    #[test]
+    fn transcription_audit_preview_is_bounded_and_redacted() {
+        let result = SpeechTranscriptionResult {
+            text: "  run   bot_token Authorization secret now  ".to_string(),
+            language: Some("en".to_string()),
+            duration_seconds: Some(2.5),
+            provider: "mock".to_string(),
+            model: Some("mock".to_string()),
+            source: SpeechAudioSource::WebMicrophone,
+        };
+
+        let preview = transcription_audit_preview(&result);
+
+        assert_eq!(
+            preview.get("text_preview").and_then(Value::as_str),
+            Some("run bot_[redacted] [redacted] secret now")
+        );
+        assert_eq!(
+            preview.get("source").and_then(Value::as_str),
+            Some("web_microphone")
+        );
     }
 }

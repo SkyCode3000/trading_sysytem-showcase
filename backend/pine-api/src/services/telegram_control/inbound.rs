@@ -13,7 +13,7 @@ use crate::services::control_input::{
     ControlInputDecision, ControlInputRequest, SpeechCommandInput,
 };
 use crate::services::speech_transcription::{
-    transcribe_audio, SpeechAudioSource, SpeechTranscriptionInput,
+    transcribe_audio, transcription_audit_preview, SpeechAudioSource, SpeechTranscriptionInput,
 };
 use crate::services::telegram_control_commands::{
     execute_ai_intent_command, execute_telegram_command_from_origin, parse_telegram_callback,
@@ -354,7 +354,7 @@ async fn preview_inbound_message(
                         duration_seconds: voice.duration,
                         mime_type: voice.mime_type.clone(),
                         file_size: voice.file_size.or(downloaded.file_size),
-                        file_path: Some(downloaded.file_path),
+                        file_path: None,
                         transcription: None,
                         error: Some(error.to_string()),
                         next_step: "transcription_error",
@@ -376,7 +376,6 @@ async fn preview_inbound_message(
             update_id,
             &chat_id,
             &message,
-            downloaded.file_path,
             downloaded.file_size,
             transcript_preview,
             decision,
@@ -417,9 +416,7 @@ async fn complete_inbound_audit(
         .map_err(|error| ApiError::internal(error.to_string()))?;
     let voice_preview = preview
         .and_then(|preview| preview.voice.as_ref())
-        .map(serde_json::to_value)
-        .transpose()
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+        .map(redacted_voice_audit_preview);
 
     repo.complete(CompleteTelegramControlInboundEventParams {
         id,
@@ -432,6 +429,18 @@ async fn complete_inbound_audit(
     })
     .await
     .map_err(|error| ApiError::internal(error.to_string()))
+}
+
+pub(super) fn redacted_voice_audit_preview(voice: &TelegramControlVoicePreview) -> Value {
+    json!({
+        "file_id_preview": redacted_preview(&voice.file_id, 32),
+        "duration_seconds": voice.duration_seconds,
+        "mime_type": voice.mime_type.as_deref(),
+        "file_size": voice.file_size,
+        "transcription": voice.transcription.as_ref().map(transcription_audit_preview),
+        "error": voice.error.as_ref().map(|error| redacted_preview(error, 240)),
+        "next_step": voice.next_step,
+    })
 }
 
 pub(super) fn inbound_event_kind(update: &TelegramControlUpdate) -> &'static str {
@@ -586,7 +595,6 @@ async fn resolve_voice_decision(
     update_id: i64,
     chat_id: &str,
     message: &TelegramControlMessage,
-    file_path: String,
     downloaded_file_size: Option<u64>,
     transcript: crate::services::speech_transcription::SpeechTranscriptionResult,
     decision: ControlInputDecision<
@@ -618,7 +626,6 @@ async fn resolve_voice_decision(
                 ai: None,
                 voice: Some(voice_preview(
                     message,
-                    file_path,
                     downloaded_file_size,
                     transcript,
                     next_step,
@@ -644,7 +651,6 @@ async fn resolve_voice_decision(
                 ai: Some(ai),
                 voice: Some(voice_preview(
                     message,
-                    file_path,
                     downloaded_file_size,
                     transcript,
                     next_step,
@@ -715,7 +721,6 @@ fn telegram_voice_control_request(
 
 fn voice_preview(
     message: &TelegramControlMessage,
-    file_path: String,
     downloaded_file_size: Option<u64>,
     transcript: crate::services::speech_transcription::SpeechTranscriptionResult,
     next_step: &'static str,
@@ -729,7 +734,7 @@ fn voice_preview(
         duration_seconds: voice.duration,
         mime_type: voice.mime_type.clone(),
         file_size: voice.file_size.or(downloaded_file_size),
-        file_path: Some(file_path),
+        file_path: None,
         transcription: Some(transcript),
         error: None,
         next_step,
