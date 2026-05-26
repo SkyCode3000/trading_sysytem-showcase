@@ -257,8 +257,8 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
       </section>
 
       <section id="product" className="marketing-section py-24">
-        <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-5 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:px-8">
-          <div>
+        <div className="product-showcase mx-auto grid w-full max-w-7xl gap-10 px-5 sm:px-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(520px,1fr)] lg:px-8">
+          <div className="product-copy-panel">
             <SectionLabel>{t('landing.section.product')}</SectionLabel>
             <h2 className="marketing-section-title mt-4 font-semibold text-white">
               {t('landing.product.title')}
@@ -266,11 +266,16 @@ function MarketingLanding({ isAuthenticated, onOpenWorkspace, onSignIn }: Market
             <p className="marketing-section-copy mt-5 text-white/66">
               {t('landing.product.copy')}
             </p>
-            <div className="mt-8 grid gap-4 sm:grid-cols-2">
-              {productPillars.map((item) => (
-                <MiniFeature key={item.title} item={item} />
+
+            <div className="product-feature-grid mt-8">
+              {productPillars.slice(0, 4).map((item) => (
+                <MiniFeature key={item.title} item={item} variant="compact" />
               ))}
             </div>
+
+            {productPillars[4] ? (
+              <MiniFeature item={productPillars[4]} variant="highlight" />
+            ) : null}
           </div>
 
           <ValidationPreview preview={validationPreview} />
@@ -669,8 +674,8 @@ function LanguageSwitcher({
 
 function SectionLabel({ children }: { children: string }) {
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/22 bg-emerald-300/9 px-3 py-1 text-sm font-semibold text-emerald-100">
-      <span className="h-1.5 w-1.5 rounded-full bg-amber-300" aria-hidden="true" />
+    <div className="marketing-section-label">
+      <span className="marketing-section-label-line" aria-hidden="true" />
       {children}
     </div>
   )
@@ -688,10 +693,10 @@ function FeatureCard({ item }: { item: IconCard }) {
   )
 }
 
-function MiniFeature({ item }: { item: IconCard }) {
+function MiniFeature({ item, variant = 'default' }: { item: IconCard; variant?: 'default' | 'compact' | 'highlight' }) {
   return (
-    <div className="flex gap-4 rounded-lg border border-white/10 bg-white/[0.035] p-4">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-300/12 text-emerald-100">
+    <div className={`mini-feature mini-feature-${variant}`}>
+      <div className="mini-feature-icon">
         <item.icon className="h-5 w-5" aria-hidden="true" />
       </div>
       <div>
