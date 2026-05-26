@@ -129,6 +129,7 @@ pub struct TelegramControlWebhookResponse {
     pub update_id: i64,
     pub chat_id: Option<String>,
     pub user_id: Option<Uuid>,
+    pub processing_ms: u64,
     pub preview: Option<TelegramControlInboundPreviewResponse>,
     pub message: Option<String>,
 }

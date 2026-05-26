@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -117,6 +119,7 @@ pub async fn handle_webhook_update(
     provided_secret: Option<&str>,
     update: TelegramControlUpdate,
 ) -> Result<TelegramControlWebhookResponse, ApiError> {
+    let started_at = Instant::now();
     validate_webhook_secret(
         state.telegram_config().control_webhook_secret.as_deref(),
         provided_secret,
@@ -131,6 +134,7 @@ pub async fn handle_webhook_update(
             update_id,
             chat_id: None,
             user_id: None,
+            processing_ms: elapsed_ms(started_at),
             preview: None,
             message: Some("Telegram update does not include a supported chat context.".to_string()),
         });
@@ -162,10 +166,27 @@ pub async fn handle_webhook_update(
             update_id,
             chat_id: Some(chat_id),
             user_id: audit.user_id,
+            processing_ms: elapsed_ms(started_at),
             preview: None,
             message: Some("Telegram update was already processed.".to_string()),
         });
     }
+    let Some(audit) = inbound_repo
+        .mark_processing_if_received(audit.id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Ok(TelegramControlWebhookResponse {
+            accepted: true,
+            status: "duplicate_processing",
+            update_id,
+            chat_id: Some(chat_id),
+            user_id: audit.user_id,
+            processing_ms: elapsed_ms(started_at),
+            preview: None,
+            message: Some("Telegram update is already being processed.".to_string()),
+        });
+    };
 
     let Some(profile) = state
         .user_repo()
@@ -180,6 +201,7 @@ pub async fn handle_webhook_update(
             update_id,
             chat_id: Some(chat_id),
             user_id: None,
+            processing_ms: elapsed_ms(started_at),
             preview: None,
             message: Some("Telegram chat is not linked to a Stratix user.".to_string()),
         });
@@ -201,6 +223,7 @@ pub async fn handle_webhook_update(
             update_id,
             chat_id: Some(chat_id),
             user_id: Some(profile.user_id),
+            processing_ms: elapsed_ms(started_at),
             preview: None,
             message: Some("Telegram control is disabled for this linked chat.".to_string()),
         });
@@ -236,6 +259,7 @@ pub async fn handle_webhook_update(
             update_id,
             chat_id: Some(chat_id),
             user_id: Some(user_id),
+            processing_ms: elapsed_ms(started_at),
             preview: None,
             message: Some(message),
         });
@@ -292,6 +316,7 @@ pub async fn handle_webhook_update(
         update_id,
         chat_id: Some(chat_id),
         user_id: Some(user_id),
+        processing_ms: elapsed_ms(started_at),
         preview: Some(preview),
         message: None,
     })
@@ -525,6 +550,10 @@ pub(super) fn inbound_rate_limit(event_kind: &str) -> i32 {
         "text" => 30,
         _ => 20,
     }
+}
+
+fn elapsed_ms(started_at: Instant) -> u64 {
+    started_at.elapsed().as_millis().min(u128::from(u64::MAX)) as u64
 }
 
 fn inbound_message_id(update: &TelegramControlUpdate) -> Option<i64> {

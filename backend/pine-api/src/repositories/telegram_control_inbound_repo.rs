@@ -153,6 +153,29 @@ impl TelegramControlInboundRepository {
         row_to_inbound_event(row)
     }
 
+    pub async fn mark_processing_if_received(
+        &self,
+        id: Uuid,
+    ) -> Result<Option<TelegramControlInboundEventRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            UPDATE telegram_control_inbound_events
+            SET status = 'processing', updated_at = now()
+            WHERE id = $1
+              AND status = 'received'
+            RETURNING
+                id, user_id, chat_id, update_id, message_id, event_kind, status,
+                text_preview, payload_preview, command_preview, ai_preview, voice_preview,
+                error_message, created_at, updated_at, finished_at
+            "#,
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        row.map(row_to_inbound_event).transpose()
+    }
+
     pub async fn list_recent_for_user(
         &self,
         user_id: Uuid,
