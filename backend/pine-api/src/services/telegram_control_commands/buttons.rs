@@ -57,6 +57,7 @@ pub(super) fn response_buttons(
             .unwrap_or_else(menu_buttons),
         "chart" => strategy_chart_buttons(params, response),
         "params" => strategy_params_buttons(params, response),
+        "params_options" => strategy_param_options_buttons(params, response),
         "optimizer" | "market" | "explain" => strategy_cockpit_buttons(params),
         "scan_status" => id_param(params, "script_id")
             .map(|script_id| {
@@ -322,16 +323,25 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
             .map(Vec::as_slice)
             .unwrap_or(&[])
             .iter()
-            .take(4)
+            .take(8)
             .enumerate()
             .flat_map(|(index, param)| {
                 let label = str_value(param.get("label"))
                     .or_else(|| str_value(param.get("id")))
                     .unwrap_or("Input");
                 let label = truncate_button_label(label, 16);
+                let value =
+                    param_current_value(response, params, param).unwrap_or_else(|| "-".to_string());
+                let value_callback = if param_is_select(param) {
+                    format!("tgctl:psel:{index}")
+                } else {
+                    format!("tgctl:pedit:{index}")
+                };
                 [
-                    callback_button(format!("{label} -"), format!("tgctl:pdec:{index}")),
-                    callback_button(format!("{label} +"), format!("tgctl:pinc:{index}")),
+                    callback_button(label, format!("tgctl:pedit:{index}")),
+                    callback_button("-", format!("tgctl:pdec:{index}")),
+                    callback_button(truncate_button_label(&value, 16), value_callback),
+                    callback_button("+", format!("tgctl:pinc:{index}")),
                 ]
             }),
     );
@@ -341,6 +351,86 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
         callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
+}
+
+pub(super) fn strategy_param_options_buttons(
+    params: &Value,
+    response: &OpsExecuteResponse,
+) -> Vec<DeliveryButton> {
+    let Some(script_id) = id_param(params, "script_id") else {
+        return menu_buttons();
+    };
+    let symbol = str_value(params.get("symbol")).unwrap_or("");
+    let timeframe = str_value(params.get("timeframe")).unwrap_or("");
+    let param_index = params
+        .get("param_index")
+        .and_then(Value::as_u64)
+        .unwrap_or_default() as usize;
+    let mut buttons = response
+        .result
+        .pointer("/passport/evidence/parameter_grid")
+        .and_then(Value::as_array)
+        .and_then(|items| items.get(param_index))
+        .and_then(|param| param.get("options"))
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .take(12)
+        .enumerate()
+        .map(|(index, option)| {
+            callback_button(
+                truncate_button_label(&button_value_label(option), 24),
+                format!("tgctl:pval:{param_index}:{index}"),
+            )
+        })
+        .collect::<Vec<_>>();
+    buttons.push(callback_button(
+        "Back",
+        params_callback(script_id, symbol, timeframe),
+    ));
+    buttons.push(callback_button("Menu", "tgctl:menu"));
+    buttons
+}
+
+fn param_is_select(param: &Value) -> bool {
+    str_value(param.get("kind")).is_some_and(|kind| kind == "select")
+        || param
+            .get("options")
+            .and_then(Value::as_array)
+            .is_some_and(|items| !items.is_empty())
+}
+
+fn param_current_value(
+    response: &OpsExecuteResponse,
+    params: &Value,
+    param: &Value,
+) -> Option<String> {
+    let id = str_value(param.get("id"))?;
+    params
+        .get("input_overrides")
+        .and_then(|value| value.get(id))
+        .map(button_value_label)
+        .or_else(|| {
+            response
+                .result
+                .pointer("/opportunity_radar/best_opportunity/inputs")
+                .and_then(Value::as_array)?
+                .iter()
+                .find(|input| str_value(input.get("id")) == Some(id))
+                .and_then(|input| input.get("value"))
+                .map(button_value_label)
+        })
+}
+
+fn button_value_label(value: &Value) -> String {
+    match value {
+        Value::String(value) => value.clone(),
+        Value::Number(value) => value.to_string(),
+        Value::Bool(value) => value.to_string(),
+        Value::Null => "-".to_string(),
+        other => other.to_string(),
+    }
 }
 
 fn chart_symbols(response: &OpsExecuteResponse) -> Vec<String> {

@@ -104,6 +104,20 @@ pub(crate) enum TelegramParsedCommand {
         param_index: usize,
         direction: ParamAdjustDirection,
     },
+    StrategyParamEdit {
+        param_index: usize,
+    },
+    StrategyParamOptions {
+        param_index: usize,
+    },
+    StrategyParamSelect {
+        param_index: usize,
+        option_index: usize,
+    },
+    StrategyParamSetExact {
+        param_index: usize,
+        value: String,
+    },
     StrategyOptimizer {
         script_id: Option<String>,
     },

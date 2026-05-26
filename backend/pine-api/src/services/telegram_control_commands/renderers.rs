@@ -690,51 +690,76 @@ pub(super) fn render_strategy_params_result(
     input_overrides: Option<&Value>,
 ) -> String {
     let name = strategy_name(&response.result);
-    let params = response
+    let has_params = response
         .result
         .pointer("/passport/evidence/parameter_grid")
         .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or(&[]);
-    let current_inputs = current_strategy_inputs(&response.result, input_overrides);
-
+        .is_some_and(|items| !items.is_empty());
+    let _ = input_overrides;
     let mut lines = vec![html_bold(&format!("{name} params"))];
     if let (Some(symbol), Some(timeframe)) = (symbol, timeframe) {
         lines.push(html_code(&format!("{symbol} / {timeframe}")));
     }
-    if !current_inputs.is_empty() {
-        lines.push(format!("\n{}", html_bold("Current inputs")));
-        for (id, value) in current_inputs.iter().take(8) {
-            lines.push(format!(
-                "- {}: {}",
-                html_escape(id),
-                html_code(&telegram_value_label(value))
-            ));
-        }
-    }
-    if params.is_empty() {
+    if !has_params {
         lines.push("\nNo editable parameter grid is stored for this strategy yet.".to_string());
-    } else {
-        lines.push(format!("\n{}", html_bold("Editable grid")));
-        for param in params.iter().take(10) {
-            let id = str_value(param.get("id")).unwrap_or("-");
-            let label = str_value(param.get("label")).unwrap_or(id);
-            let kind = str_value(param.get("kind")).unwrap_or("-");
-            let points = param
-                .get("points")
-                .and_then(Value::as_i64)
-                .map(|value| format!(" | {value} points"))
-                .unwrap_or_default();
-            let range = param_range_label(param);
-            if let Some(current) = current_inputs.get(id).map(telegram_value_label) {
-                lines.push(format!("  Current: {}", html_code(&current)));
-            }
-            lines.push(format!("• {label} ({id})\n  {kind}{range}{points}"));
-        }
     }
     lines.join("\n")
 }
 
+pub(super) fn render_strategy_param_edit_result(
+    response: &OpsExecuteResponse,
+    symbol: Option<&str>,
+    timeframe: Option<&str>,
+    input_overrides: Option<&Value>,
+    param_index: usize,
+) -> String {
+    let Some(param) = strategy_grid_param(&response.result, param_index) else {
+        return "Input is unavailable.".to_string();
+    };
+    let id = str_value(param.get("id")).unwrap_or("-");
+    let label = str_value(param.get("label")).unwrap_or(id);
+    let current = current_strategy_inputs(&response.result, input_overrides)
+        .get(id)
+        .map(telegram_value_label)
+        .unwrap_or_else(|| "-".to_string());
+    let mut lines = vec![html_bold(label), html_code(&current)];
+    if let (Some(symbol), Some(timeframe)) = (symbol, timeframe) {
+        lines.push(html_code(&format!("{symbol} / {timeframe}")));
+    }
+    lines.push("\nSend an exact value as the next message.".to_string());
+    lines.join("\n")
+}
+
+pub(super) fn render_strategy_param_options_result(
+    response: &OpsExecuteResponse,
+    symbol: Option<&str>,
+    timeframe: Option<&str>,
+    input_overrides: Option<&Value>,
+    param_index: usize,
+) -> String {
+    let Some(param) = strategy_grid_param(&response.result, param_index) else {
+        return "Input is unavailable.".to_string();
+    };
+    let id = str_value(param.get("id")).unwrap_or("-");
+    let label = str_value(param.get("label")).unwrap_or(id);
+    let current = current_strategy_inputs(&response.result, input_overrides)
+        .get(id)
+        .map(telegram_value_label)
+        .unwrap_or_else(|| "-".to_string());
+    let mut lines = vec![html_bold(label), html_line("Selected", &current)];
+    if let (Some(symbol), Some(timeframe)) = (symbol, timeframe) {
+        lines.push(html_code(&format!("{symbol} / {timeframe}")));
+    }
+    lines.push("\nChoose a value below.".to_string());
+    lines.join("\n")
+}
+
+fn strategy_grid_param(result: &Value, param_index: usize) -> Option<&Value> {
+    result
+        .pointer("/passport/evidence/parameter_grid")
+        .and_then(Value::as_array)
+        .and_then(|items| items.get(param_index))
+}
 fn current_strategy_inputs(
     result: &Value,
     input_overrides: Option<&Value>,

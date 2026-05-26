@@ -12,7 +12,8 @@ use super::helpers::{command_request_id, is_uuid, str_value};
 use super::render_static_command;
 use super::renderers::{
     render_strategy_explain_result, render_strategy_market_result,
-    render_strategy_optimizer_result, render_strategy_params_result,
+    render_strategy_optimizer_result, render_strategy_param_edit_result,
+    render_strategy_param_options_result, render_strategy_params_result,
 };
 use super::strategy_chart::execute_strategy_chart_command;
 use super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
@@ -120,6 +121,169 @@ pub(super) async fn execute_strategy_param_adjust_command(
         Some(script_id),
         symbol,
         timeframe,
+        input_overrides,
+    )
+    .await
+}
+
+pub(super) async fn execute_strategy_param_edit_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+    param_index: usize,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let ctx = load_param_context(state, user_id, chat_id).await?;
+    let mut preview = execute_strategy_params_command(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        Some(ctx.script_id),
+        ctx.symbol,
+        ctx.timeframe,
+        ctx.input_overrides,
+    )
+    .await?;
+    let Some(ops) = preview.ops.clone() else {
+        return Ok(preview);
+    };
+    preview.command = "params_edit".to_string();
+    preview.params["param_index"] = json!(param_index);
+    preview.params["pending_input"] = json!({
+        "kind": "strategy_param_exact",
+        "param_index": param_index,
+    });
+    preview.reply_text = render_strategy_param_edit_result(
+        &ops,
+        preview.params.get("symbol").and_then(Value::as_str),
+        preview.params.get("timeframe").and_then(Value::as_str),
+        preview.params.get("input_overrides"),
+        param_index,
+    );
+    preview.buttons = response_buttons("params", &preview.params, &ops);
+    Ok(preview)
+}
+
+pub(super) async fn execute_strategy_param_options_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+    param_index: usize,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let ctx = load_param_context(state, user_id, chat_id).await?;
+    let mut preview = execute_strategy_params_command(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        Some(ctx.script_id),
+        ctx.symbol,
+        ctx.timeframe,
+        ctx.input_overrides,
+    )
+    .await?;
+    let Some(ops) = preview.ops.clone() else {
+        return Ok(preview);
+    };
+    preview.command = "params_options".to_string();
+    preview.params["param_index"] = json!(param_index);
+    preview.reply_text = render_strategy_param_options_result(
+        &ops,
+        preview.params.get("symbol").and_then(Value::as_str),
+        preview.params.get("timeframe").and_then(Value::as_str),
+        preview.params.get("input_overrides"),
+        param_index,
+    );
+    preview.buttons = response_buttons("params_options", &preview.params, &ops);
+    Ok(preview)
+}
+
+pub(super) async fn execute_strategy_param_select_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+    param_index: usize,
+    option_index: usize,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let ctx = load_param_context(state, user_id, chat_id).await?;
+    let ops = load_strategy_status(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        "params_select",
+        ctx.script_id.clone(),
+    )
+    .await?;
+    let input_overrides = select_input_override(
+        &ops.result,
+        ctx.input_overrides.as_ref(),
+        param_index,
+        option_index,
+    );
+    execute_strategy_params_command(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        Some(ctx.script_id),
+        ctx.symbol,
+        ctx.timeframe,
+        input_overrides,
+    )
+    .await
+}
+
+pub(super) async fn execute_strategy_param_set_exact_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+    param_index: usize,
+    value: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let ctx = load_param_context(state, user_id, chat_id).await?;
+    let ops = load_strategy_status(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        "params_exact",
+        ctx.script_id.clone(),
+    )
+    .await?;
+    let input_overrides = match set_exact_input_override(
+        &ops.result,
+        ctx.input_overrides.as_ref(),
+        param_index,
+        value,
+    ) {
+        Ok(input_overrides) => input_overrides,
+        Err(message) => {
+            return Ok(render_static_command(
+                "params",
+                "invalid_params",
+                Some("strategy.status"),
+                json!({ "param_index": param_index }),
+                message,
+            ));
+        }
+    };
+    execute_strategy_params_command(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        Some(ctx.script_id),
+        ctx.symbol,
+        ctx.timeframe,
         input_overrides,
     )
     .await
@@ -335,6 +499,54 @@ fn first_string(value: Option<&Value>) -> Option<&str> {
         .find(|value| !value.is_empty())
 }
 
+struct ParamContext {
+    script_id: String,
+    symbol: Option<String>,
+    timeframe: Option<String>,
+    input_overrides: Option<Value>,
+}
+
+async fn load_param_context(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<ParamContext, ApiError> {
+    let context = TelegramControlContextRepository::new(state.db().pool().clone())
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::invalid_request("Open strategy params first."))?;
+    let params = context
+        .last_result_summary
+        .get("params")
+        .and_then(Value::as_object);
+    let context_script_id = context.last_strategy_id.map(|id| id.to_string());
+    let script_id = params
+        .and_then(|value| value.get("script_id"))
+        .and_then(|value| str_value(Some(value)))
+        .or(context_script_id.as_deref())
+        .map(ToOwned::to_owned)
+        .filter(|value| is_uuid(value))
+        .ok_or_else(|| ApiError::invalid_request("Open strategy params first."))?;
+    let symbol = params
+        .and_then(|value| value.get("symbol"))
+        .and_then(|value| str_value(Some(value)))
+        .map(ToOwned::to_owned);
+    let timeframe = params
+        .and_then(|value| value.get("timeframe"))
+        .and_then(|value| str_value(Some(value)))
+        .map(ToOwned::to_owned);
+    let input_overrides = params
+        .and_then(|value| value.get("input_overrides"))
+        .cloned();
+    Ok(ParamContext {
+        script_id,
+        symbol,
+        timeframe,
+        input_overrides,
+    })
+}
+
 fn adjust_input_overrides(
     result: &Value,
     existing: Option<&Value>,
@@ -351,6 +563,150 @@ fn adjust_input_overrides(
     let adjusted = adjusted_input_value(param, current, direction)?;
     inputs.insert(id.to_string(), adjusted);
     Some(Value::Object(inputs))
+}
+
+fn select_input_override(
+    result: &Value,
+    existing: Option<&Value>,
+    param_index: usize,
+    option_index: usize,
+) -> Option<Value> {
+    let grid = result
+        .pointer("/passport/evidence/parameter_grid")
+        .and_then(Value::as_array)?;
+    let param = grid.get(param_index)?;
+    let id = str_value(param.get("id"))?;
+    let option = param
+        .get("options")
+        .and_then(Value::as_array)?
+        .get(option_index)?;
+    let mut inputs = current_input_map(result, existing);
+    inputs.insert(id.to_string(), option_value(option));
+    Some(Value::Object(inputs))
+}
+
+fn set_exact_input_override(
+    result: &Value,
+    existing: Option<&Value>,
+    param_index: usize,
+    raw_value: &str,
+) -> Result<Option<Value>, String> {
+    let grid = result
+        .pointer("/passport/evidence/parameter_grid")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "No editable parameter grid is stored for this strategy yet.".to_string())?;
+    let param = grid
+        .get(param_index)
+        .ok_or_else(|| "This parameter is unavailable. Open Params again.".to_string())?;
+    let id = str_value(param.get("id"))
+        .ok_or_else(|| "This parameter has no stable input id.".to_string())?;
+    let value = parse_exact_input_value(param, raw_value)?;
+    let mut inputs = current_input_map(result, existing);
+    inputs.insert(id.to_string(), value);
+    Ok(Some(Value::Object(inputs)))
+}
+
+fn parse_exact_input_value(param: &Value, raw_value: &str) -> Result<Value, String> {
+    let raw_value = raw_value.trim();
+    if raw_value.is_empty() {
+        return Err("Send a non-empty value for this parameter.".to_string());
+    }
+    let kind = str_value(param.get("kind")).unwrap_or("");
+    if let Some(options) = param.get("options").and_then(Value::as_array) {
+        if !options.is_empty() {
+            return parse_select_value(options, raw_value);
+        }
+    }
+    if matches!(kind, "bool" | "boolean") {
+        return parse_bool_value(raw_value);
+    }
+    if is_numeric_param(param, kind) {
+        return parse_numeric_value(param, kind, raw_value);
+    }
+    Ok(json!(raw_value))
+}
+
+fn parse_select_value(options: &[Value], raw_value: &str) -> Result<Value, String> {
+    for option in options {
+        let label = option_label(option);
+        if label.eq_ignore_ascii_case(raw_value) {
+            return Ok(option_value(option));
+        }
+    }
+    let choices = options
+        .iter()
+        .take(8)
+        .map(option_label)
+        .collect::<Vec<_>>()
+        .join(", ");
+    Err(format!("Choose one of the available values: {choices}"))
+}
+
+fn parse_bool_value(raw_value: &str) -> Result<Value, String> {
+    match raw_value.to_ascii_lowercase().as_str() {
+        "true" | "1" | "yes" | "y" | "on" => Ok(Value::Bool(true)),
+        "false" | "0" | "no" | "n" | "off" => Ok(Value::Bool(false)),
+        _ => Err("Send true/false, yes/no, on/off, or 1/0.".to_string()),
+    }
+}
+
+fn is_numeric_param(param: &Value, kind: &str) -> bool {
+    matches!(kind, "numeric" | "number" | "float" | "integer" | "int")
+        || param.get("min").and_then(Value::as_f64).is_some()
+        || param.get("max").and_then(Value::as_f64).is_some()
+        || param.get("step").and_then(Value::as_f64).is_some()
+}
+
+fn parse_numeric_value(param: &Value, kind: &str, raw_value: &str) -> Result<Value, String> {
+    let value = raw_value
+        .replace(',', ".")
+        .parse::<f64>()
+        .map_err(|_| "Send a numeric value, for example 12.5.".to_string())?;
+    if !value.is_finite() {
+        return Err("Send a finite numeric value.".to_string());
+    }
+    if let Some(min) = param.get("min").and_then(Value::as_f64) {
+        if value < min {
+            return Err(format!("Value is below the minimum: {min}."));
+        }
+    }
+    if let Some(max) = param.get("max").and_then(Value::as_f64) {
+        if value > max {
+            return Err(format!("Value is above the maximum: {max}."));
+        }
+    }
+    if matches!(kind, "integer" | "int") {
+        if value.fract().abs() > f64::EPSILON {
+            return Err("Send an integer value for this parameter.".to_string());
+        }
+        return Ok(json!(value as i64));
+    }
+    serde_json::Number::from_f64(value)
+        .map(Value::Number)
+        .ok_or_else(|| "Send a valid numeric value.".to_string())
+}
+
+fn option_value(option: &Value) -> Value {
+    option
+        .as_str()
+        .map_or_else(|| option.clone(), |value| json!(value))
+}
+
+fn option_label(option: &Value) -> String {
+    match option {
+        Value::String(value) => value.clone(),
+        Value::Number(value) => value.to_string(),
+        Value::Bool(value) => value.to_string(),
+        Value::Object(object) => object
+            .get("label")
+            .or_else(|| object.get("name"))
+            .or_else(|| object.get("value"))
+            .and_then(|value| str_value(Some(value)))
+            .map(ToOwned::to_owned)
+            .unwrap_or_else(|| option.to_string()),
+        Value::Null => "-".to_string(),
+        other => other.to_string(),
+    }
 }
 
 fn current_input_map(result: &Value, existing: Option<&Value>) -> serde_json::Map<String, Value> {

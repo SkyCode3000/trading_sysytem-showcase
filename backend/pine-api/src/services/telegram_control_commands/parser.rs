@@ -269,6 +269,11 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         }),
         "pdec" => parse_param_adjust(parts.next(), ParamAdjustDirection::Decrease),
         "pinc" => parse_param_adjust(parts.next(), ParamAdjustDirection::Increase),
+        "pedit" => parse_param_index(parts.next())
+            .map(|param_index| TelegramParsedCommand::StrategyParamEdit { param_index }),
+        "psel" => parse_param_index(parts.next())
+            .map(|param_index| TelegramParsedCommand::StrategyParamOptions { param_index }),
+        "pval" => parse_param_value(parts.next(), parts.next()),
         "optimizer" => Some(TelegramParsedCommand::StrategyOptimizer {
             script_id: parts.next().map(ToOwned::to_owned),
         }),
@@ -322,10 +327,24 @@ fn parse_param_adjust(
     index: Option<&str>,
     direction: ParamAdjustDirection,
 ) -> Option<TelegramParsedCommand> {
-    let param_index = index?.trim().parse::<usize>().ok()?;
+    let param_index = parse_param_index(index)?;
     Some(TelegramParsedCommand::StrategyParamAdjust {
         param_index,
         direction,
+    })
+}
+
+fn parse_param_index(index: Option<&str>) -> Option<usize> {
+    index?.trim().parse::<usize>().ok()
+}
+
+fn parse_param_value(
+    param_index: Option<&str>,
+    option_index: Option<&str>,
+) -> Option<TelegramParsedCommand> {
+    Some(TelegramParsedCommand::StrategyParamSelect {
+        param_index: parse_param_index(param_index)?,
+        option_index: parse_param_index(option_index)?,
     })
 }
 

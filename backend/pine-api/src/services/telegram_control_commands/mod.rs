@@ -44,6 +44,8 @@ use strategy_chart::execute_strategy_chart_command;
 use strategy_views::{
     execute_strategy_explain_command, execute_strategy_market_command,
     execute_strategy_optimizer_command, execute_strategy_param_adjust_command,
+    execute_strategy_param_edit_command, execute_strategy_param_options_command,
+    execute_strategy_param_select_command, execute_strategy_param_set_exact_command,
     execute_strategy_params_command,
 };
 #[cfg(test)]
@@ -296,6 +298,55 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 message.message_id,
                 param_index,
                 direction,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyParamEdit { param_index } => {
+            execute_strategy_param_edit_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                param_index,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyParamOptions { param_index } => {
+            execute_strategy_param_options_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                param_index,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyParamSelect {
+            param_index,
+            option_index,
+        } => {
+            execute_strategy_param_select_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                param_index,
+                option_index,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyParamSetExact { param_index, value } => {
+            execute_strategy_param_set_exact_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                param_index,
+                &value,
             )
             .await
         }
@@ -968,6 +1019,10 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::StrategyChart { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParams { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamAdjust { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyParamEdit { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyParamOptions { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyParamSelect { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyParamSetExact { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyOptimizer { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyMarket { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyExplain { .. } => Some("strategy.status"),
@@ -1040,6 +1095,10 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
                 ..
             }
             | TelegramParsedCommand::StrategyParamAdjust { .. }
+            | TelegramParsedCommand::StrategyParamEdit { .. }
+            | TelegramParsedCommand::StrategyParamOptions { .. }
+            | TelegramParsedCommand::StrategyParamSelect { .. }
+            | TelegramParsedCommand::StrategyParamSetExact { .. }
             | TelegramParsedCommand::StrategyOptimizer { script_id: None }
             | TelegramParsedCommand::StrategyMarket {
                 script_id: None,

@@ -25,6 +25,7 @@ use crate::services::speech_transcription::{
 use crate::services::telegram_control_commands::{
     execute_ai_intent_command, execute_telegram_command_from_origin, parse_telegram_callback,
     parse_telegram_command, TelegramCommandOrigin, TelegramControlCommandPreview,
+    TelegramParsedCommand,
 };
 use crate::state::AppState;
 
@@ -517,6 +518,34 @@ async fn preview_inbound_message(
         .map(str::trim)
         .filter(|value| !value.is_empty())
     {
+        if !text.starts_with('/') {
+            if let Some(command) =
+                pending_exact_param_command(state, user_id, &chat_id, text).await?
+            {
+                let command = execute_telegram_command_from_origin(
+                    state,
+                    user_id,
+                    update_id,
+                    &chat_id,
+                    &message,
+                    TelegramCommandOrigin::Text,
+                    command,
+                )
+                .await?;
+                let reply_text = command.reply_text.clone();
+                return Ok(TelegramControlInboundPreviewResponse {
+                    update_id,
+                    chat_id: Some(chat_id),
+                    message_id: Some(message.message_id),
+                    kind: TelegramControlInboundKind::Text,
+                    text: Some(text.to_string()),
+                    reply_text: Some(reply_text),
+                    command: Some(command),
+                    ai: None,
+                    voice: None,
+                });
+            }
+        }
         let decision = resolve_control_input(
             telegram_text_control_request(update_id, &chat_id, &message, text),
             parse_telegram_command,
@@ -891,6 +920,41 @@ pub(super) fn redacted_preview(value: &str, max_chars: usize) -> String {
         .join(" ")
         .replace("bot_token", "bot_[redacted]");
     sanitized.chars().take(max_chars).collect()
+}
+
+async fn pending_exact_param_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    value: &str,
+) -> Result<Option<TelegramParsedCommand>, ApiError> {
+    let context = TelegramControlContextRepository::new(state.db().pool().clone())
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let Some(context) = context else {
+        return Ok(None);
+    };
+    let pending = context
+        .last_result_summary
+        .pointer("/params/pending_input")
+        .and_then(Value::as_object);
+    let Some(param_index) = pending
+        .and_then(|pending| {
+            pending
+                .get("kind")
+                .and_then(Value::as_str)
+                .filter(|kind| *kind == "strategy_param_exact")?;
+            pending.get("param_index").and_then(Value::as_u64)
+        })
+        .map(|value| value as usize)
+    else {
+        return Ok(None);
+    };
+    Ok(Some(TelegramParsedCommand::StrategyParamSetExact {
+        param_index,
+        value: value.to_string(),
+    }))
 }
 
 async fn resolve_text_decision(

@@ -268,6 +268,21 @@ fn parses_confirm_commands_and_callbacks() {
         })
     );
     assert_eq!(
+        parse_telegram_callback("tgctl:pedit:3"),
+        Some(TelegramParsedCommand::StrategyParamEdit { param_index: 3 })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:psel:4"),
+        Some(TelegramParsedCommand::StrategyParamOptions { param_index: 4 })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:pval:4:2"),
+        Some(TelegramParsedCommand::StrategyParamSelect {
+            param_index: 4,
+            option_index: 2
+        })
+    );
+    assert_eq!(
         parse_telegram_callback("tgctl:optimizer:12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::StrategyOptimizer {
             script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
@@ -672,6 +687,12 @@ fn renders_strategy_cockpit_views_for_telegram() {
                         "max": 30.0,
                         "step": 5.0,
                         "points": 5
+                    }, {
+                        "id": "mode",
+                        "label": "Mode",
+                        "kind": "select",
+                        "options": ["long", "short"],
+                        "points": 2
                     }]
                 }
             },
@@ -679,7 +700,7 @@ fn renders_strategy_cockpit_views_for_telegram() {
                 "best_opportunity": {
                     "symbol": "SOLUSDT",
                     "timeframe": "15m",
-                    "inputs": [{"id": "len", "value": 20}]
+                    "inputs": [{"id": "len", "value": 20}, {"id": "mode", "value": "long"}]
                 }
             },
             "latest_optimizer_run": {
@@ -727,7 +748,7 @@ fn renders_strategy_cockpit_views_for_telegram() {
 
     assert!(params.contains("HF Pulse params"));
     assert!(params.contains("SOLUSDT / 15m"));
-    assert!(params.contains("Length"));
+    assert!(!params.contains("Length"));
     let param_buttons = response_buttons(
         "params",
         &json!({
@@ -743,6 +764,32 @@ fn renders_strategy_cockpit_views_for_telegram() {
         .collect::<Vec<_>>();
     assert!(param_callbacks.contains(&"tgctl:pdec:0"));
     assert!(param_callbacks.contains(&"tgctl:pinc:0"));
+    assert!(param_callbacks.contains(&"tgctl:pedit:0"));
+    assert!(param_callbacks.contains(&"tgctl:psel:1"));
+    let param_labels = param_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert!(param_labels.contains(&"Length"));
+    assert!(param_labels.contains(&"-"));
+    assert!(param_labels.contains(&"20"));
+    assert!(param_labels.contains(&"+"));
+    let option_buttons = response_buttons(
+        "params_options",
+        &json!({
+            "script_id": "12345678-aaaa-bbbb-cccc-123456789abc",
+            "symbol": "SOLUSDT",
+            "timeframe": "15m",
+            "param_index": 1
+        }),
+        &response,
+    );
+    let option_callbacks = option_buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+    assert!(option_callbacks.contains(&"tgctl:pval:1:0"));
+    assert!(option_callbacks.contains(&"tgctl:pval:1:1"));
     assert!(optimizer.contains("Optimizer"));
     assert!(optimizer.contains("48/48 configs"));
     assert!(market.contains("Strategy market"));

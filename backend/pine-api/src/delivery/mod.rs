@@ -626,6 +626,7 @@ fn telegram_reply_markup(buttons: &[DeliveryButton]) -> Option<Value> {
 enum TelegramButtonLayout {
     Normal,
     Market,
+    Param,
     Timeframe,
     Full,
 }
@@ -633,6 +634,7 @@ enum TelegramButtonLayout {
 impl TelegramButtonLayout {
     fn max_buttons_per_row(self) -> usize {
         match self {
+            Self::Param => 4,
             Self::Market | Self::Timeframe => 3,
             Self::Normal => 3,
             Self::Full => 1,
@@ -653,6 +655,9 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
     }
     if is_chart_timeframe_button(button, label) {
         return TelegramButtonLayout::Timeframe;
+    }
+    if is_strategy_param_button(button) {
+        return TelegramButtonLayout::Param;
     }
     TelegramButtonLayout::Normal
 }
@@ -688,6 +693,18 @@ fn is_chart_callback(button: &Value) -> bool {
         .get("callback_data")
         .and_then(Value::as_str)
         .is_some_and(|value| value.starts_with("tgctl:chart:"))
+}
+
+fn is_strategy_param_button(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| {
+            value.starts_with("tgctl:pedit:")
+                || value.starts_with("tgctl:pdec:")
+                || value.starts_with("tgctl:pinc:")
+                || value.starts_with("tgctl:psel:")
+        })
 }
 
 fn telegram_inline_button(button: &DeliveryButton) -> Option<Value> {
