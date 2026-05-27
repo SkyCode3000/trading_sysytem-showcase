@@ -628,6 +628,7 @@ enum TelegramButtonLayout {
     Market,
     Param,
     ParamBool,
+    PairManage,
     Timeframe,
     Full,
 }
@@ -637,6 +638,7 @@ impl TelegramButtonLayout {
         match self {
             Self::Param => 4,
             Self::ParamBool => 1,
+            Self::PairManage => 2,
             Self::Market | Self::Timeframe => 3,
             Self::Normal => 3,
             Self::Full => 1,
@@ -658,13 +660,26 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
     if is_chart_timeframe_button(button, label) {
         return TelegramButtonLayout::Timeframe;
     }
+    if is_market_timeframe_settings_button(button) {
+        return TelegramButtonLayout::Timeframe;
+    }
     if is_strategy_param_button(button) {
         if is_strategy_bool_param_button(button) {
             return TelegramButtonLayout::ParamBool;
         }
         return TelegramButtonLayout::Param;
     }
+    if is_market_pair_manage_button(button) {
+        return TelegramButtonLayout::PairManage;
+    }
     TelegramButtonLayout::Normal
+}
+
+fn is_market_pair_manage_button(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.starts_with("tgctl:msnoop:") || value.starts_with("tgctl:msrm:"))
 }
 
 fn is_chart_market_button(button: &Value, label: &str) -> bool {
@@ -691,6 +706,13 @@ fn is_chart_timeframe_button(button: &Value, label: &str) -> bool {
             .chars()
             .last()
             .is_some_and(|ch| matches!(ch, 's' | 'm' | 'h' | 'd' | 'w' | 'M'))
+}
+
+fn is_market_timeframe_settings_button(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.starts_with("tgctl:mtog:"))
 }
 
 fn is_chart_callback(button: &Value) -> bool {
@@ -887,9 +909,9 @@ mod tests {
         let markup = telegram_reply_markup(&[
             DeliveryButton::callback("Short Mode: Off", "tgctl:pbool:0"),
             DeliveryButton::callback("Entry Offset %", "tgctl:pedit:1"),
-            DeliveryButton::callback("◀", "tgctl:pdec:1"),
+            DeliveryButton::callback("‹", "tgctl:pdec:1"),
             DeliveryButton::callback("1.2", "tgctl:pedit:1"),
-            DeliveryButton::callback("▶", "tgctl:pinc:1"),
+            DeliveryButton::callback("›", "tgctl:pinc:1"),
             DeliveryButton::callback("Close-Based Stop: On", "tgctl:pbool:7"),
         ])
         .expect("reply markup");
@@ -905,18 +927,72 @@ mod tests {
                     "text": "Entry Offset %",
                     "callback_data": "tgctl:pedit:1"
                 }, {
-                    "text": "◀",
+                    "text": "‹",
                     "callback_data": "tgctl:pdec:1"
                 }, {
                     "text": "1.2",
                     "callback_data": "tgctl:pedit:1"
                 }, {
-                    "text": "▶",
+                    "text": "›",
                     "callback_data": "tgctl:pinc:1"
                 }],
                 [{
                     "text": "Close-Based Stop: On",
                     "callback_data": "tgctl:pbool:7"
+                }]
+            ])
+        );
+    }
+
+    #[test]
+    fn telegram_reply_markup_keeps_market_settings_rows_readable() {
+        let markup = telegram_reply_markup(&[
+            DeliveryButton::callback("Add pair", "tgctl:msadd"),
+            DeliveryButton::callback("BTCUSDT", "tgctl:msnoop:BTCUSDT"),
+            DeliveryButton::callback("Remove", "tgctl:msrm:BTCUSDT"),
+            DeliveryButton::callback("ETHUSDT", "tgctl:msnoop:ETHUSDT"),
+            DeliveryButton::callback("Remove", "tgctl:msrm:ETHUSDT"),
+            DeliveryButton::callback("Reset pairs", "tgctl:mclr:symbols"),
+            DeliveryButton::callback("[x] 1m", "tgctl:mtog:1m"),
+            DeliveryButton::callback("[ ] 3m", "tgctl:mtog:3m"),
+            DeliveryButton::callback("[x] 5m", "tgctl:mtog:5m"),
+        ])
+        .expect("reply markup");
+
+        assert_eq!(
+            markup["inline_keyboard"],
+            json!([
+                [{
+                    "text": "Add pair",
+                    "callback_data": "tgctl:msadd"
+                }],
+                [{
+                    "text": "BTCUSDT",
+                    "callback_data": "tgctl:msnoop:BTCUSDT"
+                }, {
+                    "text": "Remove",
+                    "callback_data": "tgctl:msrm:BTCUSDT"
+                }],
+                [{
+                    "text": "ETHUSDT",
+                    "callback_data": "tgctl:msnoop:ETHUSDT"
+                }, {
+                    "text": "Remove",
+                    "callback_data": "tgctl:msrm:ETHUSDT"
+                }],
+                [{
+                    "text": "Reset pairs",
+                    "callback_data": "tgctl:mclr:symbols"
+                }],
+                [{
+                    "text": "[x] 1m",
+                    "callback_data": "tgctl:mtog:1m"
+                }, {
+                    "text": "[ ] 3m",
+                    "callback_data": "tgctl:mtog:3m"
+                }, {
+                    "text": "[x] 5m",
+                    "callback_data": "tgctl:mtog:5m"
                 }]
             ])
         );

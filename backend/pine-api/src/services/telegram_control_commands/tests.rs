@@ -246,6 +246,52 @@ fn parses_confirm_commands_and_callbacks() {
         })
     );
     assert_eq!(
+        parse_telegram_callback("tgctl:cmkt:12345678-1234-1234-1234-123456789abc:SOLUSDT:15m"),
+        Some(TelegramParsedCommand::StrategyChartMarket {
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            symbol: Some("SOLUSDT".to_string()),
+            timeframe: Some("15m".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:mset"),
+        Some(TelegramParsedCommand::StrategyMarketSettings)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:msadd"),
+        Some(TelegramParsedCommand::StrategyMarketSymbolAddPrompt)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:msrm:BNBUSDT"),
+        Some(TelegramParsedCommand::StrategyMarketSymbolRemove {
+            symbol: "BNBUSDT".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:mtog:4h"),
+        Some(TelegramParsedCommand::StrategyMarketTimeframeToggle {
+            timeframe: "4h".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:msym"),
+        Some(TelegramParsedCommand::StrategyMarketListEdit {
+            list: "symbols".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:mtf"),
+        Some(TelegramParsedCommand::StrategyMarketListEdit {
+            list: "timeframes".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:mclr:timeframes"),
+        Some(TelegramParsedCommand::StrategyMarketListReset {
+            list: "timeframes".to_string()
+        })
+    );
+    assert_eq!(
         parse_telegram_callback("tgctl:params:12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::StrategyParams {
             script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
@@ -653,18 +699,86 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
 
-    assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:BTCUSDT:1m"));
-    assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:DOGEUSDT:5m"));
-    assert_eq!(labels.first().copied(), Some("BTCUSDT"));
-    assert!(labels.contains(&"5m"));
+    assert!(callbacks.contains(&"tgctl:cmkt:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m"));
+    assert_eq!(labels.first().copied(), Some("Market"));
     assert!(!labels.contains(&"Refresh"));
-    assert!(!labels.contains(&"Market"));
     assert!(!labels.contains(&"Optimizer"));
     assert!(!labels.contains(&"Explain"));
     assert!(callbacks.contains(&"tgctl:params:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m"));
     assert!(callbacks
         .iter()
         .all(|data| (1..=64).contains(&data.as_bytes().len())));
+
+    let market_buttons = response_buttons(
+        "chart_market",
+        &json!({
+            "script_id": script_id,
+            "symbol": "DOGEUSDT",
+            "timeframe": "1m"
+        }),
+        &response,
+    );
+    let market_callbacks = market_buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+    let market_labels = market_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert!(
+        market_callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:BTCUSDT:1m")
+    );
+    assert!(
+        market_callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:DOGEUSDT:5m")
+    );
+    assert!(market_labels.contains(&"* DOGEUSDT"));
+    assert!(market_labels.contains(&"* 1m"));
+    assert!(market_labels.contains(&"Settings"));
+
+    let custom_market_buttons = response_buttons(
+        "chart_market",
+        &json!({
+            "script_id": script_id,
+            "symbol": "BNBUSDT",
+            "timeframe": "4h",
+            "market_symbols": ["BNBUSDT", "AVAXUSDT"],
+            "market_timeframes": ["4h", "1d"]
+        }),
+        &response,
+    );
+    let custom_labels = custom_market_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert!(custom_labels.contains(&"* BNBUSDT"));
+    assert!(custom_labels.contains(&"AVAXUSDT"));
+    assert!(custom_labels.contains(&"* 4h"));
+    assert!(custom_labels.contains(&"1d"));
+    assert!(!custom_labels.contains(&"BTCUSDT"));
+
+    let settings_buttons = response_buttons(
+        "chart_market_settings",
+        &json!({
+            "script_id": script_id,
+            "symbol": "BNBUSDT",
+            "timeframe": "4h",
+            "market_symbols": ["BNBUSDT", "AVAXUSDT"],
+            "market_timeframes": ["4h", "1d"]
+        }),
+        &response,
+    );
+    let settings_labels = settings_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert!(settings_labels.contains(&"Add pair"));
+    assert!(settings_labels.contains(&"BNBUSDT"));
+    assert!(settings_labels.contains(&"Remove"));
+    assert!(settings_labels.contains(&"Reset pairs"));
+    assert!(settings_labels.contains(&"Reset timeframes"));
+    assert!(settings_labels.contains(&"[x] 4h"));
+    assert!(settings_labels.contains(&"[ ] 3m"));
 }
 
 #[test]
@@ -790,9 +904,9 @@ fn renders_strategy_cockpit_views_for_telegram() {
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
     assert!(param_labels.contains(&"Squeeze Length"));
-    assert!(param_labels.contains(&"◀"));
+    assert!(param_labels.contains(&"‹"));
     assert!(param_labels.contains(&"20"));
-    assert!(param_labels.contains(&"▶"));
+    assert!(param_labels.contains(&"›"));
     let option_buttons = response_buttons(
         "params_options",
         &json!({

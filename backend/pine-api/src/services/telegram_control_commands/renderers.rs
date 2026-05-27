@@ -1020,6 +1020,58 @@ pub(super) fn render_strategy_market_result(
     lines.join("\n")
 }
 
+pub(super) fn render_strategy_chart_market_result(
+    response: &OpsExecuteResponse,
+    symbol: Option<&str>,
+    timeframe: Option<&str>,
+) -> String {
+    let name = strategy_name(&response.result);
+    let symbol = symbol.unwrap_or("-");
+    let timeframe = timeframe.unwrap_or("-");
+    [
+        html_bold("Market settings"),
+        html_bold(name),
+        html_code(&format!("{symbol} / {timeframe}")),
+        String::new(),
+        "Choose a symbol or timeframe below.".to_string(),
+    ]
+    .join("\n")
+}
+
+pub(super) fn render_strategy_chart_market_settings_result(
+    response: &OpsExecuteResponse,
+    params: &Value,
+) -> String {
+    let name = strategy_name(&response.result);
+    let symbol = str_value(params.get("symbol")).unwrap_or("-");
+    let timeframe = str_value(params.get("timeframe")).unwrap_or("-");
+    let symbols = market_setting_label(params, "market_symbols");
+    let timeframes = market_setting_label(params, "market_timeframes");
+    [
+        html_bold("Market button settings"),
+        html_bold(name),
+        html_code(&format!("{symbol} / {timeframe}")),
+        String::new(),
+        html_bold("Pairs"),
+        html_code(&symbols),
+        String::new(),
+        html_bold("Timeframes"),
+        html_code(&timeframes),
+        String::new(),
+        "Edit the lists that appear as quick buttons on the Market screen.".to_string(),
+    ]
+    .join("\n")
+}
+
+fn market_setting_label(params: &Value, key: &str) -> String {
+    let value = string_array_label(params.get(key), 12);
+    if value == "-" {
+        "Default list".to_string()
+    } else {
+        value
+    }
+}
+
 pub(super) fn render_strategy_explain_result(response: &OpsExecuteResponse) -> String {
     let result = &response.result;
     let name = strategy_name(result);

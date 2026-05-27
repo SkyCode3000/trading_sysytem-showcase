@@ -42,11 +42,17 @@ use renderers::{
 };
 use strategy_chart::execute_strategy_chart_command;
 use strategy_views::{
-    execute_strategy_explain_command, execute_strategy_market_command,
-    execute_strategy_optimizer_command, execute_strategy_param_adjust_command,
-    execute_strategy_param_edit_command, execute_strategy_param_options_command,
-    execute_strategy_param_select_command, execute_strategy_param_set_exact_command,
-    execute_strategy_param_toggle_command, execute_strategy_params_command,
+    execute_strategy_chart_market_command, execute_strategy_explain_command,
+    execute_strategy_market_command, execute_strategy_market_list_edit_command,
+    execute_strategy_market_list_reset_command, execute_strategy_market_list_set_command,
+    execute_strategy_market_settings_command, execute_strategy_market_symbol_add_command,
+    execute_strategy_market_symbol_add_prompt_command,
+    execute_strategy_market_symbol_remove_command,
+    execute_strategy_market_timeframe_toggle_command, execute_strategy_optimizer_command,
+    execute_strategy_param_adjust_command, execute_strategy_param_edit_command,
+    execute_strategy_param_options_command, execute_strategy_param_select_command,
+    execute_strategy_param_set_exact_command, execute_strategy_param_toggle_command,
+    execute_strategy_params_command,
 };
 #[cfg(test)]
 pub(crate) use types::ParamAdjustDirection;
@@ -266,6 +272,110 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 symbol,
                 timeframe,
                 None,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyMarketListEdit { list } => {
+            execute_strategy_market_list_edit_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                &list,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyMarketSettings => {
+            execute_strategy_market_settings_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyMarketSymbolAddPrompt => {
+            execute_strategy_market_symbol_add_prompt_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyMarketSymbolAdd { value } => {
+            execute_strategy_market_symbol_add_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                &value,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyMarketSymbolRemove { symbol } => {
+            execute_strategy_market_symbol_remove_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                &symbol,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyMarketTimeframeToggle { timeframe } => {
+            execute_strategy_market_timeframe_toggle_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                &timeframe,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyMarketListSet { list, value } => {
+            execute_strategy_market_list_set_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                &list,
+                &value,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyMarketListReset { list } => {
+            execute_strategy_market_list_reset_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                &list,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyChartMarket {
+            script_id,
+            symbol,
+            timeframe,
+        } => {
+            execute_strategy_chart_market_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                script_id,
+                symbol,
+                timeframe,
             )
             .await
         }
@@ -1028,6 +1138,15 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::Strategies { .. } => Some("strategy.list"),
         TelegramParsedCommand::StrategyStatus { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyChart { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyChartMarket { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyMarketSettings => Some("strategy.status"),
+        TelegramParsedCommand::StrategyMarketSymbolAddPrompt => Some("strategy.status"),
+        TelegramParsedCommand::StrategyMarketSymbolAdd { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyMarketSymbolRemove { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyMarketTimeframeToggle { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyMarketListEdit { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyMarketListSet { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyMarketListReset { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParams { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamAdjust { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamToggle { .. } => Some("strategy.status"),
@@ -1102,6 +1221,18 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
                 script_id: None,
                 ..
             }
+            | TelegramParsedCommand::StrategyChartMarket {
+                script_id: None,
+                ..
+            }
+            | TelegramParsedCommand::StrategyMarketSettings
+            | TelegramParsedCommand::StrategyMarketSymbolAddPrompt
+            | TelegramParsedCommand::StrategyMarketSymbolAdd { .. }
+            | TelegramParsedCommand::StrategyMarketSymbolRemove { .. }
+            | TelegramParsedCommand::StrategyMarketTimeframeToggle { .. }
+            | TelegramParsedCommand::StrategyMarketListEdit { .. }
+            | TelegramParsedCommand::StrategyMarketListSet { .. }
+            | TelegramParsedCommand::StrategyMarketListReset { .. }
             | TelegramParsedCommand::StrategyParams {
                 script_id: None,
                 ..
@@ -1144,6 +1275,22 @@ fn command_with_context(
             TelegramParsedCommand::LatestContext => TelegramParsedCommand::MissingContext {
                 command: "latest".to_string(),
             },
+            TelegramParsedCommand::StrategyMarketSettings => {
+                TelegramParsedCommand::MissingContext {
+                    command: "market_settings".to_string(),
+                }
+            }
+            TelegramParsedCommand::StrategyMarketSymbolAddPrompt
+            | TelegramParsedCommand::StrategyMarketSymbolAdd { .. }
+            | TelegramParsedCommand::StrategyMarketSymbolRemove { .. }
+            | TelegramParsedCommand::StrategyMarketTimeframeToggle { .. }
+            | TelegramParsedCommand::StrategyMarketListEdit { .. }
+            | TelegramParsedCommand::StrategyMarketListSet { .. }
+            | TelegramParsedCommand::StrategyMarketListReset { .. } => {
+                TelegramParsedCommand::MissingContext {
+                    command: "market_settings".to_string(),
+                }
+            }
             other => other,
         };
     };
@@ -1180,6 +1327,15 @@ fn command_with_context(
             symbol,
             timeframe,
         } => TelegramParsedCommand::StrategyChart {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol,
+            timeframe,
+        },
+        TelegramParsedCommand::StrategyChartMarket {
+            script_id: None,
+            symbol,
+            timeframe,
+        } => TelegramParsedCommand::StrategyChartMarket {
             script_id: context.last_strategy_id.map(|id| id.to_string()),
             symbol,
             timeframe,
@@ -1352,6 +1508,12 @@ async fn persist_command_context(
     }
 
     let ids = context_ids_from_preview(preview);
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    let previous = repo
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let params = merge_persistent_context_params(&preview.params, previous.as_ref());
     let summary = json!({
         "command": preview.command,
         "status": preview.status,
@@ -1359,9 +1521,8 @@ async fn persist_command_context(
         "last_strategy_id": ids.last_strategy_id.map(|id| id.to_string()),
         "last_bot_id": ids.last_bot_id.map(|id| id.to_string()),
         "last_ops_job_id": ids.last_ops_job_id.map(|id| id.to_string()),
-        "params": preview.params.clone(),
+        "params": params,
     });
-    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
     repo.upsert(UpsertTelegramControlContextParams {
         user_id,
         chat_id: chat_id.to_string(),
@@ -1376,6 +1537,28 @@ async fn persist_command_context(
     .await
     .map_err(|error| ApiError::internal(error.to_string()))?;
     Ok(())
+}
+
+fn merge_persistent_context_params(
+    params: &Value,
+    previous: Option<&TelegramControlContextRecord>,
+) -> Value {
+    let mut merged = params.clone();
+    let Some(object) = merged.as_object_mut() else {
+        return merged;
+    };
+    let previous_params = previous
+        .and_then(|context| context.last_result_summary.get("params"))
+        .and_then(Value::as_object);
+    for key in ["market_symbols", "market_timeframes"] {
+        if object.contains_key(key) {
+            continue;
+        }
+        if let Some(value) = previous_params.and_then(|params| params.get(key)).cloned() {
+            object.insert(key.to_string(), value);
+        }
+    }
+    merged
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]

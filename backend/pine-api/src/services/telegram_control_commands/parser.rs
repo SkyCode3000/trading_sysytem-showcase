@@ -262,6 +262,28 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             symbol: parts.next().map(ToOwned::to_owned),
             timeframe: parts.next().map(ToOwned::to_owned),
         }),
+        "chart_market" | "cmkt" => Some(TelegramParsedCommand::StrategyChartMarket {
+            script_id: parts.next().map(ToOwned::to_owned),
+            symbol: parts.next().map(ToOwned::to_owned),
+            timeframe: parts.next().map(ToOwned::to_owned),
+        }),
+        "mset" | "msnoop" => Some(TelegramParsedCommand::StrategyMarketSettings),
+        "msadd" => Some(TelegramParsedCommand::StrategyMarketSymbolAddPrompt),
+        "msrm" => Some(TelegramParsedCommand::StrategyMarketSymbolRemove {
+            symbol: parts.next().unwrap_or_default().to_string(),
+        }),
+        "mtog" => Some(TelegramParsedCommand::StrategyMarketTimeframeToggle {
+            timeframe: parts.next().unwrap_or_default().to_string(),
+        }),
+        "msym" => Some(TelegramParsedCommand::StrategyMarketListEdit {
+            list: "symbols".to_string(),
+        }),
+        "mtf" => Some(TelegramParsedCommand::StrategyMarketListEdit {
+            list: "timeframes".to_string(),
+        }),
+        "mclr" => Some(TelegramParsedCommand::StrategyMarketListReset {
+            list: parts.next().unwrap_or("symbols").to_string(),
+        }),
         "params" => Some(TelegramParsedCommand::StrategyParams {
             script_id: parts.next().map(ToOwned::to_owned),
             symbol: parts.next().map(ToOwned::to_owned),

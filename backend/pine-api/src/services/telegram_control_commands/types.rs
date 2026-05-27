@@ -95,6 +95,32 @@ pub(crate) enum TelegramParsedCommand {
         symbol: Option<String>,
         timeframe: Option<String>,
     },
+    StrategyChartMarket {
+        script_id: Option<String>,
+        symbol: Option<String>,
+        timeframe: Option<String>,
+    },
+    StrategyMarketSettings,
+    StrategyMarketSymbolAddPrompt,
+    StrategyMarketSymbolAdd {
+        value: String,
+    },
+    StrategyMarketSymbolRemove {
+        symbol: String,
+    },
+    StrategyMarketTimeframeToggle {
+        timeframe: String,
+    },
+    StrategyMarketListEdit {
+        list: String,
+    },
+    StrategyMarketListSet {
+        list: String,
+        value: String,
+    },
+    StrategyMarketListReset {
+        list: String,
+    },
     StrategyParams {
         script_id: Option<String>,
         symbol: Option<String>,

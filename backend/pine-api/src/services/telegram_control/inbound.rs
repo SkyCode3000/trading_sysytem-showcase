@@ -939,22 +939,40 @@ async fn pending_exact_param_command(
         .last_result_summary
         .pointer("/params/pending_input")
         .and_then(Value::as_object);
-    let Some(param_index) = pending
-        .and_then(|pending| {
-            pending
-                .get("kind")
-                .and_then(Value::as_str)
-                .filter(|kind| *kind == "strategy_param_exact")?;
-            pending.get("param_index").and_then(Value::as_u64)
-        })
-        .map(|value| value as usize)
-    else {
+    let Some(pending) = pending else {
         return Ok(None);
     };
-    Ok(Some(TelegramParsedCommand::StrategyParamSetExact {
-        param_index,
-        value: value.to_string(),
-    }))
+    match pending.get("kind").and_then(Value::as_str) {
+        Some("strategy_param_exact") => {
+            let Some(param_index) = pending
+                .get("param_index")
+                .and_then(Value::as_u64)
+                .map(|value| value as usize)
+            else {
+                return Ok(None);
+            };
+            Ok(Some(TelegramParsedCommand::StrategyParamSetExact {
+                param_index,
+                value: value.to_string(),
+            }))
+        }
+        Some("strategy_market_symbols") => Ok(Some(TelegramParsedCommand::StrategyMarketListSet {
+            list: "symbols".to_string(),
+            value: value.to_string(),
+        })),
+        Some("strategy_market_symbol_add") => {
+            Ok(Some(TelegramParsedCommand::StrategyMarketSymbolAdd {
+                value: value.to_string(),
+            }))
+        }
+        Some("strategy_market_timeframes") => {
+            Ok(Some(TelegramParsedCommand::StrategyMarketListSet {
+                list: "timeframes".to_string(),
+                value: value.to_string(),
+            }))
+        }
+        _ => Ok(None),
+    }
 }
 
 async fn resolve_text_decision(
