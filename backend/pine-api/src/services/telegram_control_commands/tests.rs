@@ -822,8 +822,8 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
     assert!(timeframe_labels.contains(&"Reset timeframes"));
-    assert!(timeframe_labels.contains(&"[x] 4h"));
-    assert!(timeframe_labels.contains(&"[ ] 3m"));
+    assert!(timeframe_labels.contains(&"✅ 4h"));
+    assert!(timeframe_labels.contains(&"⬜ 3m"));
 }
 
 #[test]

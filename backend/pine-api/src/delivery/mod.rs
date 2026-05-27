@@ -953,9 +953,9 @@ mod tests {
             DeliveryButton::callback("ETHUSDT", "tgctl:msnoop:ETHUSDT"),
             DeliveryButton::callback("Remove", "tgctl:msrm:ETHUSDT"),
             DeliveryButton::callback("Reset pairs", "tgctl:mclr:symbols"),
-            DeliveryButton::callback("[x] 1m", "tgctl:mtog:1m"),
-            DeliveryButton::callback("[ ] 3m", "tgctl:mtog:3m"),
-            DeliveryButton::callback("[x] 5m", "tgctl:mtog:5m"),
+            DeliveryButton::callback("✅ 1m", "tgctl:mtog:1m"),
+            DeliveryButton::callback("⬜ 3m", "tgctl:mtog:3m"),
+            DeliveryButton::callback("✅ 5m", "tgctl:mtog:5m"),
         ])
         .expect("reply markup");
 
@@ -985,13 +985,13 @@ mod tests {
                     "callback_data": "tgctl:mclr:symbols"
                 }],
                 [{
-                    "text": "[x] 1m",
+                    "text": "✅ 1m",
                     "callback_data": "tgctl:mtog:1m"
                 }, {
-                    "text": "[ ] 3m",
+                    "text": "⬜ 3m",
                     "callback_data": "tgctl:mtog:3m"
                 }, {
-                    "text": "[x] 5m",
+                    "text": "✅ 5m",
                     "callback_data": "tgctl:mtog:5m"
                 }]
             ])

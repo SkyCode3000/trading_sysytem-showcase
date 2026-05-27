@@ -410,9 +410,9 @@ fn strategy_chart_market_timeframe_buttons(params: &Value) -> Vec<DeliveryButton
             .iter()
             .any(|value| value == timeframe);
         let label = if selected {
-            format!("[x] {timeframe}")
+            format!("✅ {timeframe}")
         } else {
-            format!("[ ] {timeframe}")
+            format!("⬜ {timeframe}")
         };
         buttons.push(callback_button(label, format!("tgctl:mtog:{timeframe}")));
     }
