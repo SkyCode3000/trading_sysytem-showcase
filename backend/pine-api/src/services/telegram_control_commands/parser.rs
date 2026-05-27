@@ -172,6 +172,7 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             symbol: args.get(1).map(|value| value.to_string()),
             timeframe: args.get(2).map(|value| value.to_string()),
             page: 0,
+            view: "recent".to_string(),
         }),
         "optimizer" | "strategy_optimizer" => Some(TelegramParsedCommand::StrategyOptimizer {
             script_id: args.first().map(|value| value.to_string()),
@@ -253,6 +254,14 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             symbol: parts.next().map(ToOwned::to_owned),
             timeframe: parts.next().map(ToOwned::to_owned),
             page: parse_offset(parts.next()),
+            view: parts.next().unwrap_or("recent").to_string(),
+        }),
+        "t" => Some(TelegramParsedCommand::StrategyTrades {
+            script_id: parts.next().map(ToOwned::to_owned),
+            symbol: parts.next().map(ToOwned::to_owned),
+            timeframe: parts.next().map(ToOwned::to_owned),
+            page: parse_offset(parts.next()),
+            view: short_trade_view(parts.next()),
         }),
         "chart" => Some(TelegramParsedCommand::StrategyChart {
             script_id: parts.next().map(ToOwned::to_owned),
@@ -388,6 +397,15 @@ fn parse_offset(value: Option<&str>) -> i64 {
         .and_then(|value| value.parse::<i64>().ok())
         .unwrap_or(0)
         .max(0)
+}
+
+fn short_trade_view(value: Option<&str>) -> String {
+    match value.unwrap_or("r") {
+        "w" | "worst" => "worst",
+        "b" | "best" => "best",
+        _ => "recent",
+    }
+    .to_string()
 }
 
 fn is_bot_status_args(args: &[&str]) -> bool {

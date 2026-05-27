@@ -377,6 +377,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
             symbol,
             timeframe,
             page,
+            view,
         } => {
             execute_strategy_trades_command(
                 state,
@@ -388,6 +389,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 symbol,
                 timeframe,
                 page,
+                &view,
             )
             .await
         }
@@ -753,6 +755,7 @@ async fn execute_strategy_trades_command(
     symbol: Option<String>,
     timeframe: Option<String>,
     page: i64,
+    view: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let Some(script_id) = script_id.filter(|value| is_uuid(value)) else {
         return Ok(render_static_command(
@@ -779,19 +782,30 @@ async fn execute_strategy_trades_command(
         return Ok(preview);
     };
     preview.command = "trades".to_string();
-    let total_pages = strategy_trade_page_count(preview.params.get("backtest_summary"), 4).max(1);
+    let total_pages = strategy_trade_page_count(preview.params.get("backtest_summary"), 3).max(1);
     let page = page.max(0).min(total_pages - 1);
+    let view = normalized_trade_view(view);
     preview.reply_text = render_strategy_trades_result(
         &ops,
         preview.params.get("symbol").and_then(Value::as_str),
         preview.params.get("timeframe").and_then(Value::as_str),
         preview.params.get("backtest_summary"),
         page,
+        view,
     );
     preview.params["page"] = json!(page);
+    preview.params["trade_view"] = json!(view);
     preview.params["total_trade_pages"] = json!(total_pages);
     preview.buttons = response_buttons("trades", &preview.params, &ops);
     Ok(preview)
+}
+
+fn normalized_trade_view(value: &str) -> &'static str {
+    match value {
+        "worst" => "worst",
+        "best" => "best",
+        _ => "recent",
+    }
 }
 
 async fn execute_bot_status_command(

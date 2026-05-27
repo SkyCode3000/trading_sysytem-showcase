@@ -522,17 +522,19 @@ fn strategy_trades_buttons(params: &Value) -> Vec<DeliveryButton> {
     let timeframe = str_value(params.get("timeframe")).unwrap_or("");
     let page = int_param(params, "page", 0).max(0);
     let total_pages = int_param(params, "total_trade_pages", 1).max(1);
+    let view = str_value(params.get("trade_view")).unwrap_or("recent");
     let mut buttons = Vec::new();
+    buttons.extend(trade_view_buttons(script_id, symbol, timeframe, view));
     if page > 0 {
         buttons.push(callback_button(
             "Prev",
-            trades_page_callback(script_id, symbol, timeframe, page - 1),
+            trades_page_callback(script_id, symbol, timeframe, page - 1, view),
         ));
     }
     if page + 1 < total_pages {
         buttons.push(callback_button(
             "Next",
-            trades_page_callback(script_id, symbol, timeframe, page + 1),
+            trades_page_callback(script_id, symbol, timeframe, page + 1, view),
         ));
     }
     buttons.extend([
@@ -542,6 +544,24 @@ fn strategy_trades_buttons(params: &Value) -> Vec<DeliveryButton> {
         callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
+}
+
+fn trade_view_buttons(
+    script_id: &str,
+    symbol: &str,
+    timeframe: &str,
+    current_view: &str,
+) -> Vec<DeliveryButton> {
+    [("Recent", "recent"), ("Worst", "worst"), ("Best", "best")]
+        .into_iter()
+        .filter(|(_, view)| *view != current_view)
+        .map(|(label, view)| {
+            callback_button(
+                label,
+                trades_page_callback(script_id, symbol, timeframe, 0, view),
+            )
+        })
+        .collect()
 }
 
 pub(super) fn strategy_param_options_buttons(
@@ -789,16 +809,23 @@ fn status_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
 }
 
 fn trades_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
-    trades_page_callback(script_id, symbol, timeframe, 0)
+    trades_page_callback(script_id, symbol, timeframe, 0, "recent")
 }
 
-fn trades_page_callback(script_id: &str, symbol: &str, timeframe: &str, page: i64) -> String {
+fn trades_page_callback(
+    script_id: &str,
+    symbol: &str,
+    timeframe: &str,
+    page: i64,
+    view: &str,
+) -> String {
+    let view = match view {
+        "worst" => "w",
+        "best" => "b",
+        _ => "r",
+    };
     if symbol.is_empty() || timeframe.is_empty() {
-        let callback = if page <= 0 {
-            format!("tgctl:trades:{script_id}")
-        } else {
-            format!("tgctl:trades:{script_id}:::{page}")
-        };
+        let callback = format!("tgctl:t:{script_id}:::{page}:{view}");
         return if callback.as_bytes().len() <= 64 {
             callback
         } else {
@@ -806,15 +833,11 @@ fn trades_page_callback(script_id: &str, symbol: &str, timeframe: &str, page: i6
         };
     }
     let base = format!(
-        "tgctl:trades:{script_id}:{}:{}",
+        "tgctl:t:{script_id}:{}:{}",
         callback_symbol(symbol),
         callback_symbol(timeframe)
     );
-    let callback = if page <= 0 {
-        base
-    } else {
-        format!("{base}:{page}")
-    };
+    let callback = format!("{base}:{page}:{view}");
     if callback.as_bytes().len() <= 64 {
         callback
     } else {

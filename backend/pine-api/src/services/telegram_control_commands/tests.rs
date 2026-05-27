@@ -663,7 +663,7 @@ fn strategy_status_buttons_link_report_actions() {
 
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:params:12345678-1234-1234-1234-123456789abc"));
-    assert!(callbacks.contains(&"tgctl:trades:12345678-1234-1234-1234-123456789abc"));
+    assert!(callbacks.contains(&"tgctl:t:12345678-1234-1234-1234-123456789abc:::0:r"));
     assert!(!callbacks.contains(&"tgctl:status:12345678-1234-1234-1234-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:optimizer:12345678-1234-1234-1234-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:market:12345678-1234-1234-1234-123456789abc"));
@@ -719,7 +719,7 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:BTCUSDT:1m"));
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:DOGEUSDT:5m"));
     assert!(callbacks.contains(&"tgctl:params:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m"));
-    assert!(callbacks.contains(&"tgctl:trades:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m"));
+    assert!(callbacks.contains(&"tgctl:t:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m:0:r"));
     assert!(callbacks
         .iter()
         .all(|data| (1..=64).contains(&data.as_bytes().len())));
@@ -748,7 +748,7 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         market_callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:DOGEUSDT:5m")
     );
     assert!(
-        market_callbacks.contains(&"tgctl:trades:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m")
+        market_callbacks.contains(&"tgctl:t:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m:0:r")
     );
     assert!(market_labels.contains(&"* DOGEUSDT"));
     assert!(market_labels.contains(&"* 1m"));
@@ -990,7 +990,7 @@ fn renders_strategy_cockpit_views_for_telegram() {
     assert!(param_callbacks.contains(&"tgctl:pedit:0"));
     assert!(param_callbacks.contains(&"tgctl:psel:1"));
     assert!(
-        param_callbacks.contains(&"tgctl:trades:12345678-aaaa-bbbb-cccc-123456789abc:SOLUSDT:15m")
+        param_callbacks.contains(&"tgctl:t:12345678-aaaa-bbbb-cccc-123456789abc:SOLUSDT:15m:0:r")
     );
     let param_labels = param_buttons
         .iter()

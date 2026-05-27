@@ -149,20 +149,22 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
     timeframe: Option<&str>,
     backtest_summary: Option<&Value>,
     page: i64,
+    view: &str,
 ) -> String {
     let name = strategy_name(&response.result);
     let symbol = symbol.unwrap_or("-");
     let timeframe = timeframe.unwrap_or("-");
-    let page_size = 4usize;
+    let page_size = 3usize;
     let mut lines = vec![
         html_bold(&format!("{name} trades")),
         chart_caption_row("Market", &format!("{symbol} / {timeframe}")),
     ];
-    let trades = backtest_summary
+    let source_trades = backtest_summary
         .and_then(|summary| summary.get("trades"))
         .and_then(Value::as_array)
         .map(Vec::as_slice)
         .unwrap_or(&[]);
+    let trades = trade_view_items(source_trades, view);
     if trades.is_empty() {
         lines.push(String::new());
         lines.push("No closed trades are available for this backtest.".to_string());
@@ -175,14 +177,14 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
     lines.extend([
         String::new(),
         format!(
-            "{} {}-{}/{}",
-            html_bold("Closed"),
+            "{} {}-{} of {}",
+            html_bold(trade_view_title(view)),
             start + 1,
             end,
             trades.len()
         ),
     ]);
-    for (offset, trade) in trades[start..end].iter().enumerate() {
+    for (offset, trade) in trades[start..end].iter().copied().enumerate() {
         let number = start + offset + 1;
         let direction = str_value(trade.get("direction")).unwrap_or("-");
         let pnl = trade
@@ -226,16 +228,23 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
         let exit_time = str_value(trade.get("exit_time_label"))
             .map(compact_trade_time)
             .unwrap_or_else(|| "-".to_string());
+        lines.push(String::new());
         lines.push(format!(
-            "\n{pnl_circle} {}  {} -> {}",
-            html_bold(&format!("#{number} {direction} {pnl}")),
-            html_escape(&entry),
+            "{pnl_circle} {}",
+            html_bold(&format!("#{number} {direction} | PnL {pnl}"))
+        ));
+        lines.push(format!(
+            "Open  {}  @ {}",
+            html_escape(&entry_time),
+            html_escape(&entry)
+        ));
+        lines.push(format!(
+            "Close {}  @ {}",
+            html_escape(&exit_time),
             html_escape(&exit)
         ));
         lines.push(format!(
-            "{} -> {} | RU {}% | DD {}% | {} bars",
-            html_escape(&entry_time),
-            html_escape(&exit_time),
+            "RU {}% | DD {}% | {} bars",
             html_escape(&runup),
             html_escape(&drawdown),
             html_escape(&bars)
@@ -252,6 +261,36 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
         }
     }
     lines.join("\n")
+}
+
+fn trade_view_items<'a>(trades: &'a [Value], view: &str) -> Vec<&'a Value> {
+    let mut items = trades.iter().collect::<Vec<_>>();
+    match view {
+        "worst" => items.sort_by(|left, right| {
+            trade_pnl_value(left)
+                .partial_cmp(&trade_pnl_value(right))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        }),
+        "best" => items.sort_by(|left, right| {
+            trade_pnl_value(right)
+                .partial_cmp(&trade_pnl_value(left))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        }),
+        _ => {}
+    }
+    items
+}
+
+fn trade_view_title(view: &str) -> &'static str {
+    match view {
+        "worst" => "Worst trades",
+        "best" => "Best trades",
+        _ => "Recent trades",
+    }
+}
+
+fn trade_pnl_value(trade: &Value) -> f64 {
+    trade.get("pnl").and_then(Value::as_f64).unwrap_or(0.0)
 }
 
 pub(in crate::services::telegram_control_commands) fn strategy_trade_page_count(
