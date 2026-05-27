@@ -175,8 +175,8 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
     lines.extend([
         String::new(),
         format!(
-            "{} {}-{} of {}",
-            html_bold("Closed trades"),
+            "{} {}-{}/{}",
+            html_bold("Closed"),
             start + 1,
             end,
             trades.len()
@@ -185,11 +185,6 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
     for (offset, trade) in trades[start..end].iter().enumerate() {
         let number = start + offset + 1;
         let direction = str_value(trade.get("direction")).unwrap_or("-");
-        let direction_arrow = if direction.eq_ignore_ascii_case("short") {
-            "↘"
-        } else {
-            "↗"
-        };
         let pnl = trade
             .get("pnl")
             .and_then(Value::as_f64)
@@ -213,35 +208,34 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
         let runup = trade
             .get("max_runup_percent")
             .and_then(Value::as_f64)
-            .map(|value| format!("RU {}%", format_metric(value)))
-            .unwrap_or_else(|| "RU -".to_string());
+            .map(format_metric)
+            .unwrap_or_else(|| "-".to_string());
         let drawdown = trade
             .get("max_drawdown_percent")
             .and_then(Value::as_f64)
-            .map(|value| format!("DD {}%", format_metric(value)))
-            .unwrap_or_else(|| "DD -".to_string());
+            .map(format_metric)
+            .unwrap_or_else(|| "-".to_string());
         let bars = trade
             .get("bars")
             .and_then(Value::as_u64)
             .map(|value| value.to_string())
             .unwrap_or_else(|| "-".to_string());
-        let entry_time = str_value(trade.get("entry_time_label")).unwrap_or("-");
-        let exit_time = str_value(trade.get("exit_time_label")).unwrap_or("-");
+        let entry_time = str_value(trade.get("entry_time_label"))
+            .map(compact_trade_time)
+            .unwrap_or_else(|| "-".to_string());
+        let exit_time = str_value(trade.get("exit_time_label"))
+            .map(compact_trade_time)
+            .unwrap_or_else(|| "-".to_string());
         lines.push(format!(
-            "\n{pnl_circle} {}",
-            html_bold(&format!(
-                "#{number} {direction_arrow} {direction} | PnL {pnl}"
-            ))
+            "\n{pnl_circle} {}  {} -> {}",
+            html_bold(&format!("#{number} {direction} {pnl}")),
+            html_escape(&entry),
+            html_escape(&exit)
         ));
         lines.push(format!(
-            "Entry {} @ {}",
-            html_escape(entry_time),
-            html_escape(&entry)
-        ));
-        lines.push(format!(
-            "Exit  {} @ {} | {} | {} | {} bars",
-            html_escape(exit_time),
-            html_escape(&exit),
+            "{} -> {} | RU {}% | DD {}% | {} bars",
+            html_escape(&entry_time),
+            html_escape(&exit_time),
             html_escape(&runup),
             html_escape(&drawdown),
             html_escape(&bars)
@@ -270,6 +264,14 @@ pub(in crate::services::telegram_control_commands) fn strategy_trade_page_count(
         .map(Vec::len)
         .unwrap_or_default();
     count.div_ceil(page_size).max(1) as i64
+}
+
+fn compact_trade_time(value: &str) -> String {
+    value
+        .strip_prefix("2026-")
+        .or_else(|| value.strip_prefix("2025-"))
+        .unwrap_or(value)
+        .to_string()
 }
 
 fn trade_pnl_circle(value: f64) -> &'static str {

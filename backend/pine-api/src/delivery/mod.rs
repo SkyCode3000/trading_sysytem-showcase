@@ -659,6 +659,9 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
     if is_menu_navigation_button(button) {
         return TelegramButtonLayout::MenuNav;
     }
+    if is_full_row_control_button(button) {
+        return TelegramButtonLayout::Full;
+    }
     if is_chart_market_button(button, label) {
         return TelegramButtonLayout::Market;
     }
@@ -678,6 +681,13 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
         return TelegramButtonLayout::PairManage;
     }
     TelegramButtonLayout::Normal
+}
+
+fn is_full_row_control_button(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value == "tgctl:msadd")
 }
 
 fn is_menu_navigation_button(button: &Value) -> bool {

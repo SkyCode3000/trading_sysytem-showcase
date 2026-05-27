@@ -21,6 +21,8 @@ use super::common::{
     select_symbol, select_timeframe, strategy_view_preview, valid_script_id,
 };
 
+const DEFAULT_MARKET_TIMEFRAMES: &[&str] = &["1m", "5m", "15m", "1h", "4h", "1d"];
+
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_chart_market_command(
     state: &AppState,
     user_id: Uuid,
@@ -296,7 +298,11 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
     } else {
         "market_symbols"
     };
-    preview.params[key] = json!([]);
+    preview.params[key] = if list == "timeframes" {
+        json!(DEFAULT_MARKET_TIMEFRAMES)
+    } else {
+        json!([])
+    };
     save_market_settings(state, user_id, chat_id, &preview.params).await?;
     render_market_list(&mut preview, list);
     Ok(preview)

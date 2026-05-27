@@ -5,6 +5,7 @@ use crate::error::ApiError;
 use crate::state::AppState;
 
 use super::super::buttons::response_buttons;
+use super::super::market_preferences::save_strategy_input_overrides;
 use super::super::render_static_command;
 use super::super::renderers::{
     render_strategy_param_edit_result, render_strategy_param_options_result,
@@ -35,6 +36,9 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_par
     let Some(script_id) = valid_script_id(script_id) else {
         return Ok(missing_strategy_command("params"));
     };
+    if let Some(overrides) = input_overrides.as_ref().filter(|value| value.is_object()) {
+        save_strategy_input_overrides(state, user_id, chat_id, &script_id, overrides).await?;
+    }
     let mut preview = execute_strategy_chart_command(
         state,
         user_id,

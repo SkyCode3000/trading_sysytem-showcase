@@ -17,7 +17,7 @@ use crate::state::AppState;
 
 use super::buttons::response_buttons;
 use super::helpers::{command_request_id, is_uuid, str_value};
-use super::market_preferences::apply_market_settings_from_storage;
+use super::market_preferences::apply_chart_preferences_from_storage;
 use super::renderers::render_strategy_chart_result;
 use super::types::TelegramControlCommandPreview;
 
@@ -67,7 +67,7 @@ pub(super) async fn execute_strategy_chart_command(
     if let Some(input_overrides) = input_overrides.filter(|value| !value.is_null()) {
         params["input_overrides"] = input_overrides;
     }
-    apply_market_settings_from_storage(state, user_id, chat_id, &mut params).await?;
+    apply_chart_preferences_from_storage(state, user_id, chat_id, &mut params).await?;
 
     let mut range_label = None;
     let mut render_error = None;
