@@ -6,11 +6,11 @@ use uuid::Uuid;
 use crate::delivery::DeliveryPhoto;
 use crate::error::ApiError;
 use crate::repositories::ops_confirmation_repo::OpsConfirmationRepository;
+#[cfg(test)]
+use crate::repositories::telegram_control_context_repo::TelegramControlContextRecord;
 use crate::repositories::telegram_control_context_repo::{
     empty_context_summary, TelegramControlContextRepository,
 };
-#[cfg(test)]
-use crate::repositories::telegram_control_context_repo::TelegramControlContextRecord;
 use crate::services::ai::intent::{AiIntentMode, AiIntentResult};
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
 use crate::services::telegram_control::settings::{
