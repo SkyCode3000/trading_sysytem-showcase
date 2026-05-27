@@ -695,6 +695,14 @@ async fn execute_write_confirmation_command(
         },
     )
     .await?;
+    if let Some(bot) = ops.result.get("bot") {
+        if let Some(status) = bot.get("status").and_then(Value::as_str) {
+            params["bot_status"] = Value::String(status.to_string());
+        }
+        if let Some(mode) = bot.get("mode").and_then(Value::as_str) {
+            params["bot_mode"] = Value::String(mode.to_string());
+        }
+    }
     let reply_text = if ops.status == "confirmation_required" {
         render_confirmation_required(&ops, command, &params)
     } else {

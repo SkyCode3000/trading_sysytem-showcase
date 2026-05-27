@@ -328,6 +328,139 @@ pub(super) async fn execute_bot_status(
     }))
 }
 
+pub(super) async fn execute_bot_start(
+    state: &AppState,
+    user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let bot_id = required_uuid_param(params, "bot_id")?;
+    let repo = BotRepository::new(state.db().pool().clone());
+    let bot = load_owned_bot(&repo, user_id, bot_id).await?;
+    if matches!(bot.status.as_str(), "running" | "starting") {
+        return bot_action_response(&repo, bot, "start_bot", "noop", "Bot is already running.")
+            .await;
+    }
+
+    repo.update_status(bot_id, user_id, "starting")
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    match state
+        .bot_manager()
+        .start_bot(state.clone(), bot_id, user_id)
+        .await
+    {
+        Ok(()) => {
+            let _ = repo
+                .insert_log(
+                    bot_id,
+                    None,
+                    "info",
+                    "Telegram Control started paper bot",
+                    json!({ "source": "telegram_control" }),
+                )
+                .await;
+            let bot = load_owned_bot(&repo, user_id, bot_id).await?;
+            bot_action_response(
+                &repo,
+                bot,
+                "start_bot",
+                "accepted",
+                "Paper bot start requested.",
+            )
+            .await
+        }
+        Err(error) => {
+            let _ = repo.update_status(bot_id, user_id, "error").await;
+            Err(ApiError::internal(format!(
+                "Failed to start paper bot: {error}"
+            )))
+        }
+    }
+}
+
+pub(super) async fn execute_bot_stop(
+    state: &AppState,
+    user_id: Uuid,
+    params: &Value,
+) -> Result<Value, ApiError> {
+    let bot_id = required_uuid_param(params, "bot_id")?;
+    let repo = BotRepository::new(state.db().pool().clone());
+    let bot = load_owned_bot(&repo, user_id, bot_id).await?;
+    if matches!(bot.status.as_str(), "stopped") {
+        return bot_action_response(&repo, bot, "stop_bot", "noop", "Bot is already stopped.")
+            .await;
+    }
+
+    repo.update_status(bot_id, user_id, "stopping")
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    state.bot_manager().stop_bot(bot_id).await;
+    repo.update_status(bot_id, user_id, "stopped")
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let _ = repo
+        .stop_active_runs(bot_id, "stopped", Some("stopped_by_telegram_control"))
+        .await;
+    let _ = repo
+        .insert_log(
+            bot_id,
+            None,
+            "info",
+            "Telegram Control stopped paper bot",
+            json!({ "source": "telegram_control" }),
+        )
+        .await;
+    let bot = load_owned_bot(&repo, user_id, bot_id).await?;
+    bot_action_response(&repo, bot, "stop_bot", "accepted", "Paper bot stopped.").await
+}
+
+async fn load_owned_bot(
+    repo: &BotRepository,
+    user_id: Uuid,
+    bot_id: Uuid,
+) -> Result<crate::repositories::bot_repo::BotRecord, ApiError> {
+    let Some(bot) = repo
+        .get(bot_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Err(ApiError::not_found("Bot not found."));
+    };
+    if bot.owner_id != user_id {
+        return Err(ApiError::not_found("Bot not found."));
+    }
+    Ok(bot)
+}
+
+async fn bot_action_response(
+    repo: &BotRepository,
+    bot: crate::repositories::bot_repo::BotRecord,
+    action: &str,
+    outcome: &str,
+    message: &str,
+) -> Result<Value, ApiError> {
+    let latest_run = repo
+        .latest_run(bot.id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let first_run_started_at = repo
+        .first_run_started_at(bot.id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let bot_id = bot.id;
+    Ok(json!({
+        "message": message,
+        "bot": bot_json(bot, latest_run, first_run_started_at),
+        "action": {
+            "action": action,
+            "outcome": outcome,
+            "applied": outcome != "noop",
+            "reason": message,
+            "bot_id": bot_id.to_string()
+        }
+    }))
+}
+
 pub(super) async fn execute_delivery_latest_events(
     state: &AppState,
     user_id: Uuid,

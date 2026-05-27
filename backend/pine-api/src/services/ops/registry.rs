@@ -6,12 +6,12 @@ use crate::error::ApiError;
 use crate::state::AppState;
 
 use super::executors::{
-    execute_bot_list, execute_bot_status, execute_delivery_latest_events, execute_market_price,
-    execute_market_quote, execute_market_symbol_search, execute_market_ticker_24h,
-    execute_ops_job_status, execute_ops_jobs, execute_scan_status,
-    execute_strategy_control_command, execute_strategy_list, execute_strategy_status,
-    execute_system_ai_usage, execute_telegram_help, execute_telegram_session,
-    execute_workspace_stats,
+    execute_bot_list, execute_bot_start, execute_bot_status, execute_bot_stop,
+    execute_delivery_latest_events, execute_market_price, execute_market_quote,
+    execute_market_symbol_search, execute_market_ticker_24h, execute_ops_job_status,
+    execute_ops_jobs, execute_scan_status, execute_strategy_control_command, execute_strategy_list,
+    execute_strategy_status, execute_system_ai_usage, execute_telegram_help,
+    execute_telegram_session, execute_workspace_stats,
 };
 
 pub(super) type OpsExecutorFuture<'a> =
@@ -236,12 +236,7 @@ fn bot_start_executor<'a>(
     user_id: Uuid,
     params: &'a Value,
 ) -> OpsExecutorFuture<'a> {
-    Box::pin(execute_strategy_control_command(
-        state,
-        user_id,
-        params,
-        "start_bot",
-    ))
+    Box::pin(execute_bot_start(state, user_id, params))
 }
 
 fn bot_stop_executor<'a>(
@@ -249,9 +244,7 @@ fn bot_stop_executor<'a>(
     user_id: Uuid,
     params: &'a Value,
 ) -> OpsExecutorFuture<'a> {
-    Box::pin(execute_strategy_control_command(
-        state, user_id, params, "stop_bot",
-    ))
+    Box::pin(execute_bot_stop(state, user_id, params))
 }
 
 fn delivery_latest_events_executor<'a>(

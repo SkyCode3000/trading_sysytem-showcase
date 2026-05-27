@@ -78,7 +78,7 @@ pub(super) fn response_buttons(
                 ]
             })
             .unwrap_or_else(menu_buttons),
-        "bot_chart" | "bot_details" | "bot_trades" | "bot_status" => {
+        "bot_chart" | "bot_details" | "bot_trades" | "bot_status" | "bot_start" | "bot_stop" => {
             bot_cockpit_buttons(command, params)
         }
         "stats" => vec![
