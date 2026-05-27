@@ -49,7 +49,6 @@ pub(super) fn response_buttons(
                     callback_button("Chart", format!("tgctl:chart:{script_id}")),
                     callback_button("Params", format!("tgctl:params:{script_id}")),
                     callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
-                    callback_button("Market", format!("tgctl:market:{script_id}")),
                     callback_button("Explain", format!("tgctl:explain:{script_id}")),
                     callback_button("Scan", format!("tgctl:scan:{script_id}")),
                     callback_button("Menu", "tgctl:menu"),
@@ -160,14 +159,14 @@ pub(super) fn response_buttons(
 
 fn menu_buttons() -> Vec<DeliveryButton> {
     vec![
-        callback_button("Bots", "tgctl:bots:10"),
-        callback_button("Strategies", "tgctl:strategies:10"),
-        callback_button("Market", "tgctl:price:BTCUSDT"),
-        callback_button("Settings", "tgctl:mset"),
-        callback_button("Stats", "tgctl:stats"),
-        callback_button("Jobs", "tgctl:jobs:10"),
-        callback_button("AI usage", "tgctl:ai_usage:24"),
-        callback_button("Delivery", "tgctl:events:5"),
+        callback_button("Bots", "tgctl:mnav:bots:10"),
+        callback_button("Strategies", "tgctl:mnav:strategies:10"),
+        callback_button("Market", "tgctl:mnav:price:BTCUSDT"),
+        callback_button("Settings", "tgctl:mnav:mset"),
+        callback_button("Stats", "tgctl:mnav:stats"),
+        callback_button("Jobs", "tgctl:mnav:jobs:10"),
+        callback_button("AI usage", "tgctl:mnav:ai_usage:24"),
+        callback_button("Delivery", "tgctl:mnav:events:5"),
     ]
 }
 
@@ -527,10 +526,6 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
     );
     buttons.extend([
         callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
-        callback_button(
-            "Market",
-            chart_market_callback(script_id, symbol, timeframe),
-        ),
         callback_button("Status", format!("tgctl:status:{script_id}")),
         callback_button("Menu", "tgctl:menu"),
     ]);
@@ -762,18 +757,6 @@ fn chart_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
         callback
     } else {
         format!("tgctl:chart:{script_id}")
-    }
-}
-
-fn chart_market_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
-    if symbol.is_empty() || timeframe.is_empty() {
-        return format!("tgctl:cmkt:{script_id}");
-    }
-    let callback = format!("tgctl:cmkt:{script_id}:{symbol}:{timeframe}");
-    if callback.as_bytes().len() <= 64 {
-        callback
-    } else {
-        format!("tgctl:cmkt:{script_id}")
     }
 }
 

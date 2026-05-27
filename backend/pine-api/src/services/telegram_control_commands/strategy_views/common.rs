@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::data::{normalize_binance_symbol, SymbolMarketStat};
+use crate::data::normalize_binance_symbol;
 use crate::error::ApiError;
 use crate::repositories::telegram_control_context_repo::TelegramControlContextRepository;
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
@@ -77,19 +77,6 @@ pub(in crate::services::telegram_control_commands) fn strategy_view_preview(
         photo: None,
         ops: Some(ops.clone()),
     })
-}
-
-pub(in crate::services::telegram_control_commands) async fn load_market_stat(
-    state: &AppState,
-    symbol: &str,
-) -> Result<Option<SymbolMarketStat>, ApiError> {
-    let symbol = normalize_binance_symbol(symbol);
-    let stats = state
-        .data_provider()
-        .get_symbol_market_stats()
-        .await
-        .map_err(ApiError::from)?;
-    Ok(stats.into_iter().find(|item| item.symbol == symbol))
 }
 
 pub(in crate::services::telegram_control_commands) fn script_id_from_ops(

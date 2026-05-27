@@ -1,6 +1,5 @@
 use serde_json::Value;
 
-use crate::data::SymbolMarketStat;
 use crate::services::ops::OpsExecuteResponse;
 
 use super::super::helpers::{
@@ -9,10 +8,7 @@ use super::super::helpers::{
 use super::super::metric_cards::{
     render_chart_backtest_summary, render_chart_period_lines, render_compact_backtest_summary,
 };
-use super::{
-    format_percent, format_price, html_bold, html_code, html_escape, html_line, strategy_name,
-    string_array_label,
-};
+use super::{html_bold, html_code, html_escape, html_line, strategy_name, string_array_label};
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_list_result(
     response: &OpsExecuteResponse,
@@ -173,13 +169,13 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_params_res
     let _ = input_overrides;
     let mut lines = vec![html_bold(&format!("{name} params"))];
     if let (Some(symbol), Some(timeframe)) = (symbol, timeframe) {
-        let summary = render_compact_backtest_summary(backtest_summary)
-            .map(|summary| format!(" {}", html_escape(&summary)))
-            .unwrap_or_default();
-        lines.push(format!(
-            "{}{summary}",
-            chart_caption_row("Market", &format!("{symbol} / {timeframe}"))
+        lines.push(chart_caption_row(
+            "Market",
+            &format!("{symbol} / {timeframe}"),
         ));
+        if let Some(summary) = render_compact_backtest_summary(backtest_summary) {
+            lines.push(chart_caption_row("Backtest", &summary));
+        }
     }
     if !has_params {
         lines.push("\nNo editable parameter grid is stored for this strategy yet.".to_string());
@@ -376,44 +372,6 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_optimizer_
     }
     if let Some(error) = str_value(run.get("error")) {
         lines.push(format!("\nError: {}", truncate_text(error, 160)));
-    }
-    lines.join("\n")
-}
-
-pub(in crate::services::telegram_control_commands) fn render_strategy_market_result(
-    response: &OpsExecuteResponse,
-    symbol: Option<&str>,
-    timeframe: Option<&str>,
-    market_stat: Option<&SymbolMarketStat>,
-) -> String {
-    let name = strategy_name(&response.result);
-    let symbol = symbol.unwrap_or("-");
-    let timeframe = timeframe.unwrap_or("-");
-    let mut lines = vec![
-        format!("Strategy market\n\n{name}"),
-        format!("Selected: {symbol} / {timeframe}"),
-    ];
-    if let Some(stat) = market_stat {
-        let price = stat
-            .last_price
-            .map(format_price)
-            .unwrap_or_else(|| "-".to_string());
-        let change = stat
-            .price_change_percent
-            .map(format_percent)
-            .unwrap_or_else(|| "-".to_string());
-        let volume = stat
-            .quote_volume
-            .map(super::format_volume)
-            .unwrap_or_else(|| "-".to_string());
-        let spread = stat
-            .spread_percent
-            .map(format_percent)
-            .unwrap_or_else(|| "-".to_string());
-        lines.push(format!("Price: {price} | 24h {change}"));
-        lines.push(format!("Volume: {volume} | spread {spread}"));
-    } else {
-        lines.push("Market stats are unavailable for the selected symbol.".to_string());
     }
     lines.join("\n")
 }

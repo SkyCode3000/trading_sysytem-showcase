@@ -13,10 +13,7 @@ pub(super) use market_settings::{
     execute_strategy_market_symbol_remove_command,
     execute_strategy_market_timeframe_toggle_command,
 };
-pub(super) use overview::{
-    execute_strategy_explain_command, execute_strategy_market_command,
-    execute_strategy_optimizer_command,
-};
+pub(super) use overview::{execute_strategy_explain_command, execute_strategy_optimizer_command};
 pub(super) use params::{
     execute_strategy_param_adjust_command, execute_strategy_param_edit_command,
     execute_strategy_param_options_command, execute_strategy_param_select_command,

@@ -21,7 +21,6 @@ pub(in crate::services::telegram_control_commands) fn telegram_help_commands() -
         "/chart <script_id> [symbol] [tf] - rendered strategy market chart",
         "/params <script_id> - strategy parameters",
         "/optimizer <script_id> - latest optimizer scope/result",
-        "/market <script_id> [symbol] [tf] - current market context",
         "/explain <script_id> - concise strategy explanation",
         "/bots [limit] - trading bots",
         "/stats - workspace summary",

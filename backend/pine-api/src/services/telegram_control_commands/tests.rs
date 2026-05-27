@@ -137,14 +137,6 @@ fn parses_deterministic_read_only_commands() {
         })
     );
     assert_eq!(
-        parse_telegram_command("/market 12345678-1234-1234-1234-123456789abc BTCUSDT 1h"),
-        Some(TelegramParsedCommand::StrategyMarket {
-            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
-            symbol: Some("BTCUSDT".to_string()),
-            timeframe: Some("1h".to_string())
-        })
-    );
-    assert_eq!(
         parse_telegram_command("/strategy explain 12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::StrategyExplain {
             script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
@@ -347,11 +339,11 @@ fn parses_confirm_commands_and_callbacks() {
         })
     );
     assert_eq!(
-        parse_telegram_callback("tgctl:market:12345678-1234-1234-1234-123456789abc:SOLUSDT:15m"),
-        Some(TelegramParsedCommand::StrategyMarket {
-            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
-            symbol: Some("SOLUSDT".to_string()),
-            timeframe: Some("15m".to_string())
+        parse_telegram_callback("tgctl:mnav:strategies:10"),
+        Some(TelegramParsedCommand::Strategies {
+            limit: 10,
+            offset: 0,
+            query: None
         })
     );
     assert_eq!(
@@ -494,21 +486,6 @@ fn context_fills_missing_followup_entity_ids() {
             script_id: Some(strategy_id.to_string()),
             symbol: None,
             timeframe: None
-        }
-    );
-    assert_eq!(
-        command_with_context(
-            TelegramParsedCommand::StrategyMarket {
-                script_id: None,
-                symbol: Some("SOLUSDT".to_string()),
-                timeframe: Some("15m".to_string())
-            },
-            Some(&context)
-        ),
-        TelegramParsedCommand::StrategyMarket {
-            script_id: Some(strategy_id.to_string()),
-            symbol: Some("SOLUSDT".to_string()),
-            timeframe: Some("15m".to_string())
         }
     );
 }
@@ -659,7 +636,7 @@ fn menu_and_help_have_separate_surfaces() {
     assert!(menu
         .buttons
         .iter()
-        .any(|button| button.callback_data.as_deref() == Some("tgctl:strategies:10")));
+        .any(|button| button.callback_data.as_deref() == Some("tgctl:mnav:strategies:10")));
 
     let response = OpsExecuteResponse {
         execution_id: "exec-1".to_string(),
@@ -697,7 +674,7 @@ fn strategy_status_buttons_link_refresh_and_scan() {
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:params:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:optimizer:12345678-1234-1234-1234-123456789abc"));
-    assert!(callbacks.contains(&"tgctl:market:12345678-1234-1234-1234-123456789abc"));
+    assert!(!callbacks.contains(&"tgctl:market:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:explain:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:scan:12345678-1234-1234-1234-123456789abc"));
 }
@@ -919,22 +896,6 @@ fn renders_strategy_cockpit_views_for_telegram() {
             "bots": [{ "id": "87654321-aaaa-bbbb-cccc-123456789abc" }]
         }),
     };
-    let market_stat = crate::data::SymbolMarketStat {
-        symbol: "SOLUSDT".to_string(),
-        open_price: Some(100.0),
-        high_price: Some(110.0),
-        low_price: Some(90.0),
-        last_price: Some(105.25),
-        price_change_percent: Some(5.25),
-        quote_volume: Some(1_250_000.0),
-        volatility_percent: Some(20.0),
-        bid_price: Some(105.2),
-        ask_price: Some(105.3),
-        spread_percent: Some(0.095),
-        tick_size: Some(0.01),
-        min_notional: Some(5.0),
-    };
-
     let params = renderers::render_strategy_params_result(
         &response,
         Some("SOLUSDT"),
@@ -951,12 +912,6 @@ fn renders_strategy_cockpit_views_for_telegram() {
         })),
     );
     let optimizer = renderers::render_strategy_optimizer_result(&response);
-    let market = renderers::render_strategy_market_result(
-        &response,
-        Some("SOLUSDT"),
-        Some("15m"),
-        Some(&market_stat),
-    );
     let explain = renderers::render_strategy_explain_result(&response);
 
     assert!(params.contains("HF Pulse params"));
@@ -1016,8 +971,6 @@ fn renders_strategy_cockpit_views_for_telegram() {
     assert!(option_callbacks.contains(&"tgctl:pval:1:1"));
     assert!(optimizer.contains("Optimizer"));
     assert!(optimizer.contains("48/48 configs"));
-    assert!(market.contains("Strategy market"));
-    assert!(market.contains("105.25"));
     assert!(explain.contains("Strategy explain"));
     assert!(explain.contains("Best candidate: SOLUSDT / 15m"));
 }

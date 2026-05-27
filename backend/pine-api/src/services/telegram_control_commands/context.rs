@@ -113,10 +113,6 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
             | TelegramParsedCommand::StrategyParamSelect { .. }
             | TelegramParsedCommand::StrategyParamSetExact { .. }
             | TelegramParsedCommand::StrategyOptimizer { script_id: None }
-            | TelegramParsedCommand::StrategyMarket {
-                script_id: None,
-                ..
-            }
             | TelegramParsedCommand::StrategyExplain { script_id: None }
             | TelegramParsedCommand::ProposedWrite {
                 capability_id: "optimizer.run",
@@ -196,15 +192,6 @@ pub(super) fn command_with_context(
                 script_id: context.last_strategy_id.map(|id| id.to_string()),
             }
         }
-        TelegramParsedCommand::StrategyMarket {
-            script_id: None,
-            symbol,
-            timeframe,
-        } => TelegramParsedCommand::StrategyMarket {
-            script_id: context.last_strategy_id.map(|id| id.to_string()),
-            symbol,
-            timeframe,
-        },
         TelegramParsedCommand::StrategyExplain { script_id: None } => {
             TelegramParsedCommand::StrategyExplain {
                 script_id: context.last_strategy_id.map(|id| id.to_string()),
@@ -287,11 +274,6 @@ fn refresh_command_from_context(context: &TelegramControlContextRecord) -> Teleg
         },
         Some("optimizer") => TelegramParsedCommand::StrategyOptimizer {
             script_id: context.last_strategy_id.map(|id| id.to_string()),
-        },
-        Some("market") => TelegramParsedCommand::StrategyMarket {
-            script_id: context.last_strategy_id.map(|id| id.to_string()),
-            symbol: None,
-            timeframe: None,
         },
         Some("explain") => TelegramParsedCommand::StrategyExplain {
             script_id: context.last_strategy_id.map(|id| id.to_string()),

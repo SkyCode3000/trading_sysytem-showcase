@@ -52,10 +52,9 @@ use renderers::{
 use strategy_chart::execute_strategy_chart_command;
 use strategy_views::{
     execute_strategy_chart_market_command, execute_strategy_explain_command,
-    execute_strategy_market_command, execute_strategy_market_list_edit_command,
-    execute_strategy_market_list_reset_command, execute_strategy_market_list_set_command,
-    execute_strategy_market_settings_command, execute_strategy_market_symbol_add_command,
-    execute_strategy_market_symbol_add_prompt_command,
+    execute_strategy_market_list_edit_command, execute_strategy_market_list_reset_command,
+    execute_strategy_market_list_set_command, execute_strategy_market_settings_command,
+    execute_strategy_market_symbol_add_command, execute_strategy_market_symbol_add_prompt_command,
     execute_strategy_market_symbol_remove_command,
     execute_strategy_market_timeframe_toggle_command, execute_strategy_optimizer_command,
     execute_strategy_param_adjust_command, execute_strategy_param_edit_command,
@@ -490,22 +489,6 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 update_id,
                 message.message_id,
                 script_id,
-            )
-            .await
-        }
-        TelegramParsedCommand::StrategyMarket {
-            script_id,
-            symbol,
-            timeframe,
-        } => {
-            execute_strategy_market_command(
-                state,
-                user_id,
-                update_id,
-                message.message_id,
-                script_id,
-                symbol,
-                timeframe,
             )
             .await
         }
@@ -1168,7 +1151,6 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::StrategyParamSelect { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamSetExact { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyOptimizer { .. } => Some("strategy.status"),
-        TelegramParsedCommand::StrategyMarket { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyExplain { .. } => Some("strategy.status"),
         TelegramParsedCommand::ProposedWrite { capability_id, .. } => Some(*capability_id),
         TelegramParsedCommand::Confirm { .. }
