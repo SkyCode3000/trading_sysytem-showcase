@@ -9,6 +9,7 @@ use crate::state::AppState;
 use super::super::buttons::{
     chart_symbols_for_params, chart_timeframes_for_params, response_buttons,
 };
+use super::super::market_preferences::{apply_market_settings_from_storage, save_market_settings};
 use super::super::renderers::{
     render_strategy_chart_market_pairs_settings_result, render_strategy_chart_market_result,
     render_strategy_chart_market_settings_result,
@@ -16,9 +17,8 @@ use super::super::renderers::{
 };
 use super::super::types::TelegramControlCommandPreview;
 use super::common::{
-    apply_market_settings_from_context, load_param_context, load_strategy_status,
-    missing_strategy_command, script_id_from_ops, select_symbol, select_timeframe,
-    strategy_view_preview, valid_script_id,
+    load_param_context, load_strategy_status, missing_strategy_command, script_id_from_ops,
+    select_symbol, select_timeframe, strategy_view_preview, valid_script_id,
 };
 
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_chart_market_command(
@@ -52,7 +52,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_cha
     if let Some(timeframe) = selected_timeframe.as_deref() {
         params["timeframe"] = Value::String(timeframe.to_string());
     }
-    apply_market_settings_from_context(state, user_id, chat_id, &mut params).await?;
+    apply_market_settings_from_storage(state, user_id, chat_id, &mut params).await?;
     strategy_view_preview(
         "chart_market",
         &ops,
@@ -156,6 +156,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
         symbols.push(symbol);
     }
     preview.params["market_symbols"] = json!(symbols);
+    save_market_settings(state, user_id, chat_id, &preview.params).await?;
     if let Some(ops) = preview.ops.as_ref() {
         preview.command = "chart_market_pairs".to_string();
         preview.reply_text =
@@ -182,6 +183,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
         .filter(|candidate| candidate != &symbol)
         .collect::<Vec<_>>();
     preview.params["market_symbols"] = json!(symbols);
+    save_market_settings(state, user_id, chat_id, &preview.params).await?;
     if let Some(ops) = preview.ops.as_ref() {
         preview.command = "chart_market_pairs".to_string();
         preview.reply_text =
@@ -223,6 +225,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
         });
     }
     preview.params["market_timeframes"] = json!(timeframes);
+    save_market_settings(state, user_id, chat_id, &preview.params).await?;
     if let Some(ops) = preview.ops.as_ref() {
         preview.command = "chart_market_timeframes".to_string();
         preview.reply_text =
@@ -272,6 +275,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
         "market_symbols"
     };
     preview.params[key] = json!(items);
+    save_market_settings(state, user_id, chat_id, &preview.params).await?;
     render_market_list(&mut preview, list);
     Ok(preview)
 }
@@ -293,6 +297,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
         "market_symbols"
     };
     preview.params[key] = json!([]);
+    save_market_settings(state, user_id, chat_id, &preview.params).await?;
     render_market_list(&mut preview, list);
     Ok(preview)
 }

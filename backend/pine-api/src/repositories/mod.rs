@@ -28,6 +28,7 @@ pub mod strategy_passport_artifact_repo;
 pub mod telegram_bot_link_session_repo;
 pub mod telegram_control_context_repo;
 pub mod telegram_control_inbound_repo;
+pub mod telegram_control_user_settings_repo;
 pub mod telegram_message_template_repo;
 pub mod tradingview_collector_repo;
 pub mod tradingview_ignored_attempt_repo;

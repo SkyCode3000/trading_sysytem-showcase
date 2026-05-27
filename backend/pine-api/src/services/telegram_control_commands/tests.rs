@@ -810,10 +810,16 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .iter()
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
-    assert!(settings_labels.contains(&"Add pair"));
+    assert_eq!(
+        settings_labels
+            .iter()
+            .filter(|label| **label == "Add pair")
+            .count(),
+        1
+    );
     assert!(settings_labels.contains(&"BNBUSDT"));
     assert!(settings_labels.contains(&"Remove"));
-    assert!(settings_labels.contains(&"Reset pairs"));
+    assert!(!settings_labels.contains(&"Reset pairs"));
     assert!(!settings_labels.contains(&"Reset timeframes"));
 
     let timeframe_settings = response_buttons(
@@ -831,7 +837,7 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .iter()
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
-    assert!(timeframe_labels.contains(&"Reset timeframes"));
+    assert!(timeframe_labels.contains(&"Reset"));
     assert!(timeframe_labels.contains(&"✅ 4h"));
     assert!(timeframe_labels.contains(&"⬜ 3m"));
 }

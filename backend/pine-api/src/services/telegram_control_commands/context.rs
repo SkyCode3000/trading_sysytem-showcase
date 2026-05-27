@@ -198,10 +198,12 @@ pub(super) fn command_with_context(
             script_id: None,
             symbol,
             timeframe,
+            page,
         } => TelegramParsedCommand::StrategyTrades {
             script_id: context.last_strategy_id.map(|id| id.to_string()),
             symbol,
             timeframe,
+            page,
         },
         TelegramParsedCommand::StrategyOptimizer { script_id: None } => {
             TelegramParsedCommand::StrategyOptimizer {

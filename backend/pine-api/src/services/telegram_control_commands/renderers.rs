@@ -25,7 +25,7 @@ pub(super) use strategy::{
     render_strategy_details_result, render_strategy_explain_result, render_strategy_list_result,
     render_strategy_optimizer_result, render_strategy_param_edit_result,
     render_strategy_param_options_result, render_strategy_params_result,
-    render_strategy_status_result, render_strategy_trades_result,
+    render_strategy_status_result, render_strategy_trades_result, strategy_trade_page_count,
 };
 pub(super) use telegram::{
     render_telegram_help_result, render_telegram_menu_text, render_telegram_session_result,

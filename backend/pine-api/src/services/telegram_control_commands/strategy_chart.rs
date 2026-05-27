@@ -8,9 +8,8 @@ use crate::delivery::DeliveryPhoto;
 use crate::error::ApiError;
 use crate::handlers::{
     build_run_hash, execute_backtest_response, BacktestOutputOptions, BacktestRequest,
-    BacktestResponse,
+    BacktestResponse, TradeResponse,
 };
-use crate::repositories::telegram_control_context_repo::TelegramControlContextRepository;
 use crate::services::chart_snapshots;
 use crate::services::compile::{compile_script, CompileRequest};
 use crate::services::ops::{self as ops_service, OpsExecuteRequest};
@@ -18,6 +17,7 @@ use crate::state::AppState;
 
 use super::buttons::response_buttons;
 use super::helpers::{command_request_id, is_uuid, str_value};
+use super::market_preferences::apply_market_settings_from_storage;
 use super::renderers::render_strategy_chart_result;
 use super::types::TelegramControlCommandPreview;
 
@@ -67,7 +67,7 @@ pub(super) async fn execute_strategy_chart_command(
     if let Some(input_overrides) = input_overrides.filter(|value| !value.is_null()) {
         params["input_overrides"] = input_overrides;
     }
-    apply_market_settings_from_context(state, user_id, chat_id, &mut params).await?;
+    apply_market_settings_from_storage(state, user_id, chat_id, &mut params).await?;
 
     let mut range_label = None;
     let mut render_error = None;
@@ -165,34 +165,6 @@ pub(super) async fn execute_strategy_chart_command(
         photo,
         ops: Some(ops),
     })
-}
-
-async fn apply_market_settings_from_context(
-    state: &AppState,
-    user_id: Uuid,
-    chat_id: &str,
-    params: &mut Value,
-) -> Result<(), ApiError> {
-    let context = TelegramControlContextRepository::new(state.db().pool().clone())
-        .get(user_id, chat_id)
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
-    let Some(context) = context else {
-        return Ok(());
-    };
-    let stored_params = context
-        .last_result_summary
-        .get("params")
-        .and_then(Value::as_object);
-    for key in ["market_symbols", "market_timeframes"] {
-        if params.get(key).is_some() {
-            continue;
-        }
-        if let Some(value) = stored_params.and_then(|object| object.get(key)).cloned() {
-            params[key] = value;
-        }
-    }
-    Ok(())
 }
 
 async fn render_strategy_visual_chart(
@@ -321,28 +293,29 @@ fn chart_backtest_summary(backtest: &BacktestResponse) -> Option<Value> {
         "largest_losing_trade": finite_metric_value(trade_stats.largest_losing_trade),
         "largest_trade_runup_percent": finite_metric_value(trade_stats.largest_trade_runup_percent),
         "largest_trade_drawdown_percent": finite_metric_value(trade_stats.largest_trade_drawdown_percent),
-        "trades_sample": backtest
-            .trades
-            .iter()
-            .rev()
-            .take(8)
-            .map(|trade| json!({
-                "direction": trade.direction,
-                "entry_price": finite_metric_value(trade.entry_price),
-                "exit_price": finite_metric_value(trade.exit_price),
-                "pnl": finite_metric_value(trade.pnl),
-                "commission": finite_metric_value(trade.commission),
-                "max_drawdown_percent": finite_metric_value(trade.max_drawdown_percent),
-                "max_runup_percent": finite_metric_value(trade.max_runup_percent),
-                "entry_time": trade.entry_time,
-                "exit_time": trade.exit_time,
-                "entry_time_label": timestamp_label(trade.entry_time),
-                "exit_time_label": timestamp_label(trade.exit_time),
-                "entry_id": trade.entry_id,
-                "exit_id": trade.exit_id,
-            }))
-            .collect::<Vec<_>>(),
+        "trades": backtest.trades.iter().rev().map(trade_summary_value).collect::<Vec<_>>(),
     }))
+}
+
+fn trade_summary_value(trade: &TradeResponse) -> Value {
+    json!({
+        "direction": trade.direction,
+        "entry_price": finite_metric_value(trade.entry_price),
+        "exit_price": finite_metric_value(trade.exit_price),
+        "pnl": finite_metric_value(trade.pnl),
+        "commission": finite_metric_value(trade.commission),
+        "max_drawdown_percent": finite_metric_value(trade.max_drawdown_percent),
+        "max_runup_percent": finite_metric_value(trade.max_runup_percent),
+        "bars": trade.exit_bar.saturating_sub(trade.entry_bar),
+        "entry_time": trade.entry_time,
+        "exit_time": trade.exit_time,
+        "entry_time_label": timestamp_label(trade.entry_time),
+        "exit_time_label": timestamp_label(trade.exit_time),
+        "entry_id": trade.entry_id,
+        "exit_id": trade.exit_id,
+        "entry_comment": trade.entry_comment,
+        "exit_comment": trade.exit_comment,
+    })
 }
 
 #[derive(Debug, Default)]

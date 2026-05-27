@@ -107,6 +107,7 @@ pub(crate) enum TelegramParsedCommand {
         script_id: Option<String>,
         symbol: Option<String>,
         timeframe: Option<String>,
+        page: i64,
     },
     StrategyMarketSettings,
     StrategyMarketSymbolAddPrompt,

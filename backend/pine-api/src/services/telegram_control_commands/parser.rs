@@ -171,6 +171,7 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             script_id: args.first().map(|value| value.to_string()),
             symbol: args.get(1).map(|value| value.to_string()),
             timeframe: args.get(2).map(|value| value.to_string()),
+            page: 0,
         }),
         "optimizer" | "strategy_optimizer" => Some(TelegramParsedCommand::StrategyOptimizer {
             script_id: args.first().map(|value| value.to_string()),
@@ -251,6 +252,7 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             script_id: parts.next().map(ToOwned::to_owned),
             symbol: parts.next().map(ToOwned::to_owned),
             timeframe: parts.next().map(ToOwned::to_owned),
+            page: parse_offset(parts.next()),
         }),
         "chart" => Some(TelegramParsedCommand::StrategyChart {
             script_id: parts.next().map(ToOwned::to_owned),

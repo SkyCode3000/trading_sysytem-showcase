@@ -22,6 +22,7 @@ use crate::state::AppState;
 mod buttons;
 mod context;
 mod helpers;
+mod market_preferences;
 mod metric_cards;
 mod parser;
 mod renderers;
@@ -46,7 +47,7 @@ use renderers::{
     render_strategy_details_result, render_strategy_list_result, render_strategy_trades_result,
     render_telegram_help_result, render_telegram_menu_text, render_telegram_session_result,
     render_workspace_stats_result, render_write_result, strategy_list_params,
-    telegram_help_commands, telegram_session_params,
+    strategy_trade_page_count, telegram_help_commands, telegram_session_params,
 };
 use strategy_chart::execute_strategy_chart_command;
 use strategy_views::{
@@ -375,6 +376,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
             script_id,
             symbol,
             timeframe,
+            page,
         } => {
             execute_strategy_trades_command(
                 state,
@@ -385,6 +387,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 script_id,
                 symbol,
                 timeframe,
+                page,
             )
             .await
         }
@@ -749,6 +752,7 @@ async fn execute_strategy_trades_command(
     script_id: Option<String>,
     symbol: Option<String>,
     timeframe: Option<String>,
+    page: i64,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let Some(script_id) = script_id.filter(|value| is_uuid(value)) else {
         return Ok(render_static_command(
@@ -775,12 +779,17 @@ async fn execute_strategy_trades_command(
         return Ok(preview);
     };
     preview.command = "trades".to_string();
+    let total_pages = strategy_trade_page_count(preview.params.get("backtest_summary"), 4).max(1);
+    let page = page.max(0).min(total_pages - 1);
     preview.reply_text = render_strategy_trades_result(
         &ops,
         preview.params.get("symbol").and_then(Value::as_str),
         preview.params.get("timeframe").and_then(Value::as_str),
         preview.params.get("backtest_summary"),
+        page,
     );
+    preview.params["page"] = json!(page);
+    preview.params["total_trade_pages"] = json!(total_pages);
     preview.buttons = response_buttons("trades", &preview.params, &ops);
     Ok(preview)
 }

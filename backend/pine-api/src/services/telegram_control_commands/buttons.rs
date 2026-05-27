@@ -61,7 +61,7 @@ pub(super) fn response_buttons(
         "chart_market_timeframes" => strategy_chart_market_timeframe_buttons(params),
         "params" => strategy_params_buttons(params, response),
         "params_options" => strategy_param_options_buttons(params, response),
-        "trades" => strategy_details_buttons(params),
+        "trades" => strategy_trades_buttons(params),
         "optimizer" | "market" | "explain" => strategy_cockpit_buttons(params),
         "scan_status" => id_param(params, "script_id")
             .map(|script_id| {
@@ -348,7 +348,7 @@ fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
     if id_param(params, "script_id").is_none() {
         return menu_buttons();
     };
-    let mut buttons = vec![callback_button("Add pair", "tgctl:msadd")];
+    let mut buttons = Vec::new();
     for symbol in string_array_param(params, "market_symbols")
         .into_iter()
         .take(12)
@@ -362,7 +362,7 @@ fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
             format!("tgctl:msrm:{}", callback_symbol(&symbol)),
         ));
     }
-    buttons.push(callback_button("Reset pairs", "tgctl:mclr:symbols"));
+    buttons.push(callback_button("Add pair", "tgctl:msadd"));
     buttons.extend([
         callback_button("Back", "tgctl:mset"),
         callback_button("Menu", "tgctl:menu"),
@@ -387,7 +387,7 @@ fn strategy_chart_market_timeframe_buttons(params: &Value) -> Vec<DeliveryButton
         buttons.push(callback_button(label, format!("tgctl:mtog:{timeframe}")));
     }
     buttons.extend([
-        callback_button("Reset timeframes", "tgctl:mclr:timeframes"),
+        callback_button("Reset", "tgctl:mclr:timeframes"),
         callback_button("Back", "tgctl:mset"),
         callback_button("Menu", "tgctl:menu"),
     ]);
@@ -512,6 +512,36 @@ fn strategy_details_buttons(params: &Value) -> Vec<DeliveryButton> {
         callback_button("Trades", trades_callback(script_id, symbol, timeframe)),
         callback_button("Menu", "tgctl:menu"),
     ]
+}
+
+fn strategy_trades_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let Some(script_id) = id_param(params, "script_id") else {
+        return menu_buttons();
+    };
+    let symbol = str_value(params.get("symbol")).unwrap_or("");
+    let timeframe = str_value(params.get("timeframe")).unwrap_or("");
+    let page = int_param(params, "page", 0).max(0);
+    let total_pages = int_param(params, "total_trade_pages", 1).max(1);
+    let mut buttons = Vec::new();
+    if page > 0 {
+        buttons.push(callback_button(
+            "Prev",
+            trades_page_callback(script_id, symbol, timeframe, page - 1),
+        ));
+    }
+    if page + 1 < total_pages {
+        buttons.push(callback_button(
+            "Next",
+            trades_page_callback(script_id, symbol, timeframe, page + 1),
+        ));
+    }
+    buttons.extend([
+        callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
+        callback_button("Params", params_callback(script_id, symbol, timeframe)),
+        callback_button("Details", status_callback(script_id, symbol, timeframe)),
+        callback_button("Menu", "tgctl:menu"),
+    ]);
+    buttons
 }
 
 pub(super) fn strategy_param_options_buttons(
@@ -759,14 +789,32 @@ fn status_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
 }
 
 fn trades_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
+    trades_page_callback(script_id, symbol, timeframe, 0)
+}
+
+fn trades_page_callback(script_id: &str, symbol: &str, timeframe: &str, page: i64) -> String {
     if symbol.is_empty() || timeframe.is_empty() {
-        return format!("tgctl:trades:{script_id}");
+        let callback = if page <= 0 {
+            format!("tgctl:trades:{script_id}")
+        } else {
+            format!("tgctl:trades:{script_id}:::{page}")
+        };
+        return if callback.as_bytes().len() <= 64 {
+            callback
+        } else {
+            format!("tgctl:trades:{script_id}")
+        };
     }
-    let callback = format!(
+    let base = format!(
         "tgctl:trades:{script_id}:{}:{}",
         callback_symbol(symbol),
         callback_symbol(timeframe)
     );
+    let callback = if page <= 0 {
+        base
+    } else {
+        format!("{base}:{page}")
+    };
     if callback.as_bytes().len() <= 64 {
         callback
     } else {

@@ -148,33 +148,58 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
     symbol: Option<&str>,
     timeframe: Option<&str>,
     backtest_summary: Option<&Value>,
+    page: i64,
 ) -> String {
     let name = strategy_name(&response.result);
     let symbol = symbol.unwrap_or("-");
     let timeframe = timeframe.unwrap_or("-");
+    let page_size = 4usize;
     let mut lines = vec![
         html_bold(&format!("{name} trades")),
         chart_caption_row("Market", &format!("{symbol} / {timeframe}")),
-        String::new(),
-        html_bold("Recent closed trades"),
     ];
     let trades = backtest_summary
-        .and_then(|summary| summary.get("trades_sample"))
+        .and_then(|summary| summary.get("trades"))
         .and_then(Value::as_array)
         .map(Vec::as_slice)
         .unwrap_or(&[]);
     if trades.is_empty() {
+        lines.push(String::new());
         lines.push("No closed trades are available for this backtest.".to_string());
         return lines.join("\n");
     }
-    for (index, trade) in trades.iter().take(8).enumerate() {
-        let number = index + 1;
+    let total_pages = trades.len().div_ceil(page_size).max(1);
+    let page = page.max(0).min(total_pages.saturating_sub(1) as i64) as usize;
+    let start = page * page_size;
+    let end = (start + page_size).min(trades.len());
+    lines.extend([
+        String::new(),
+        format!(
+            "{} {}-{} of {}",
+            html_bold("Closed trades"),
+            start + 1,
+            end,
+            trades.len()
+        ),
+    ]);
+    for (offset, trade) in trades[start..end].iter().enumerate() {
+        let number = start + offset + 1;
         let direction = str_value(trade.get("direction")).unwrap_or("-");
+        let direction_arrow = if direction.eq_ignore_ascii_case("short") {
+            "↘"
+        } else {
+            "↗"
+        };
         let pnl = trade
             .get("pnl")
             .and_then(Value::as_f64)
             .map(format_signed_metric)
             .unwrap_or_else(|| "-".to_string());
+        let pnl_circle = trade
+            .get("pnl")
+            .and_then(Value::as_f64)
+            .map(trade_pnl_circle)
+            .unwrap_or("⚪");
         let entry = trade
             .get("entry_price")
             .and_then(Value::as_f64)
@@ -185,17 +210,76 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
             .and_then(Value::as_f64)
             .map(format_metric)
             .unwrap_or_else(|| "-".to_string());
+        let runup = trade
+            .get("max_runup_percent")
+            .and_then(Value::as_f64)
+            .map(|value| format!("RU {}%", format_metric(value)))
+            .unwrap_or_else(|| "RU -".to_string());
+        let drawdown = trade
+            .get("max_drawdown_percent")
+            .and_then(Value::as_f64)
+            .map(|value| format!("DD {}%", format_metric(value)))
+            .unwrap_or_else(|| "DD -".to_string());
+        let bars = trade
+            .get("bars")
+            .and_then(Value::as_u64)
+            .map(|value| value.to_string())
+            .unwrap_or_else(|| "-".to_string());
+        let entry_time = str_value(trade.get("entry_time_label")).unwrap_or("-");
         let exit_time = str_value(trade.get("exit_time_label")).unwrap_or("-");
         lines.push(format!(
-            "{number}. {} | PnL {} | {} -> {}\n   {}",
-            html_escape(direction),
-            html_escape(&pnl),
-            html_escape(&entry),
-            html_escape(&exit),
-            html_escape(exit_time)
+            "\n{pnl_circle} {}",
+            html_bold(&format!(
+                "#{number} {direction_arrow} {direction} | PnL {pnl}"
+            ))
         ));
+        lines.push(format!(
+            "Entry {} @ {}",
+            html_escape(entry_time),
+            html_escape(&entry)
+        ));
+        lines.push(format!(
+            "Exit  {} @ {} | {} | {} | {} bars",
+            html_escape(exit_time),
+            html_escape(&exit),
+            html_escape(&runup),
+            html_escape(&drawdown),
+            html_escape(&bars)
+        ));
+        if let Some(comment) = str_value(trade.get("exit_comment"))
+            .or_else(|| str_value(trade.get("entry_comment")))
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            lines.push(format!(
+                "Note  {}",
+                html_escape(&truncate_text(comment, 48))
+            ));
+        }
     }
     lines.join("\n")
+}
+
+pub(in crate::services::telegram_control_commands) fn strategy_trade_page_count(
+    backtest_summary: Option<&Value>,
+    page_size: usize,
+) -> i64 {
+    let count = backtest_summary
+        .and_then(|summary| summary.get("trades"))
+        .and_then(Value::as_array)
+        .map(Vec::len)
+        .unwrap_or_default();
+    count.div_ceil(page_size).max(1) as i64
+}
+
+fn trade_pnl_circle(value: f64) -> &'static str {
+    if value > 0.0 {
+        "🟢"
+    } else if value < 0.0 {
+        "🔴"
+    } else {
+        "🟡"
+    }
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_chart_result(
@@ -660,17 +744,12 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_chart_market_pairs_settings_result(
-    response: &OpsExecuteResponse,
+    _response: &OpsExecuteResponse,
     params: &Value,
 ) -> String {
-    let name = strategy_name(&response.result);
-    let symbol = str_value(params.get("symbol")).unwrap_or("-");
-    let timeframe = str_value(params.get("timeframe")).unwrap_or("-");
     let symbols = market_setting_label(params, "market_symbols");
     [
         html_bold("Trading pairs"),
-        html_bold(name),
-        html_code(&format!("{symbol} / {timeframe}")),
         String::new(),
         html_code(&symbols),
         String::new(),
@@ -680,17 +759,12 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_chart_market_timeframes_settings_result(
-    response: &OpsExecuteResponse,
+    _response: &OpsExecuteResponse,
     params: &Value,
 ) -> String {
-    let name = strategy_name(&response.result);
-    let symbol = str_value(params.get("symbol")).unwrap_or("-");
-    let timeframe = str_value(params.get("timeframe")).unwrap_or("-");
     let timeframes = market_setting_label(params, "market_timeframes");
     [
         html_bold("Timeframes"),
-        html_bold(name),
-        html_code(&format!("{symbol} / {timeframe}")),
         String::new(),
         html_code(&timeframes),
         String::new(),
