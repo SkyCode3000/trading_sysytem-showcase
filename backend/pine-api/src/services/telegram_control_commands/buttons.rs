@@ -128,6 +128,9 @@ fn bot_cockpit_buttons(command: &str, params: &Value) -> Vec<DeliveryButton> {
     let page = int_param(params, "page", 0).max(0);
     let total_pages = int_param(params, "total_pages", 1).max(1);
     let mut buttons = Vec::new();
+    if !script_id.is_empty() {
+        buttons.push(bot_toggle_button(bot_id, params));
+    }
     if command != "bot_chart" {
         buttons.push(callback_button("Chart", format!("tgctl:bchart:{bot_id}")));
     }
@@ -151,13 +154,20 @@ fn bot_cockpit_buttons(command: &str, params: &Value) -> Vec<DeliveryButton> {
             ));
         }
     }
-    if !script_id.is_empty() {
-        buttons.push(callback_button("Start", format!("tgctl:bstart:{bot_id}")));
-        buttons.push(callback_button("Stop", format!("tgctl:bstop:{bot_id}")));
-    }
     buttons.push(callback_button("Bots", "tgctl:bots:10"));
     buttons.push(callback_button("Menu", "tgctl:menu"));
     buttons
+}
+
+fn bot_toggle_button(bot_id: &str, params: &Value) -> DeliveryButton {
+    let status = str_value(params.get("bot_status"))
+        .unwrap_or("stopped")
+        .to_ascii_lowercase();
+    if matches!(status.as_str(), "running" | "starting" | "stopping") {
+        callback_button("Stop paper bot", format!("tgctl:bstop:{bot_id}"))
+    } else {
+        callback_button("Start paper bot", format!("tgctl:bstart:{bot_id}"))
+    }
 }
 
 fn menu_buttons() -> Vec<DeliveryButton> {

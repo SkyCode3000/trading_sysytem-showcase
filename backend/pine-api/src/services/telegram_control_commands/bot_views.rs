@@ -246,6 +246,8 @@ fn bot_params(context: &BotViewContext, page: Option<i64>, total_pages: Option<i
     let mut params = json!({
         "bot_id": str_value(bot.get("id")),
         "script_id": str_value(bot.get("script_id")),
+        "bot_status": str_value(bot.get("status")),
+        "bot_mode": str_value(bot.get("mode")),
         "orders_count": context.orders.len(),
         "fills_count": context.total_fills,
     });

@@ -1171,7 +1171,8 @@ fn renders_bot_status_result_for_telegram() {
         "bot_chart",
         &json!({
             "bot_id": "12345678-aaaa-bbbb-cccc-123456789abc",
-            "script_id": "87654321-aaaa-bbbb-cccc-123456789abc"
+            "script_id": "87654321-aaaa-bbbb-cccc-123456789abc",
+            "bot_status": "running"
         }),
         &response,
     );
@@ -1179,8 +1180,12 @@ fn renders_bot_status_result_for_telegram() {
         .iter()
         .filter_map(|button| button.callback_data.as_deref())
         .collect::<Vec<_>>();
-    assert!(callbacks.contains(&"tgctl:bstart:12345678-aaaa-bbbb-cccc-123456789abc"));
+    assert_eq!(
+        callbacks.first().copied(),
+        Some("tgctl:bstop:12345678-aaaa-bbbb-cccc-123456789abc")
+    );
     assert!(callbacks.contains(&"tgctl:bstop:12345678-aaaa-bbbb-cccc-123456789abc"));
+    assert!(!callbacks.contains(&"tgctl:bstart:12345678-aaaa-bbbb-cccc-123456789abc"));
     assert!(callbacks
         .iter()
         .all(|data| (1..=64).contains(&data.as_bytes().len())));

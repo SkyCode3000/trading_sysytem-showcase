@@ -687,7 +687,11 @@ fn is_full_row_control_button(button: &Value) -> bool {
     button
         .get("callback_data")
         .and_then(Value::as_str)
-        .is_some_and(|value| value == "tgctl:msadd")
+        .is_some_and(|value| {
+            value == "tgctl:msadd"
+                || value.starts_with("tgctl:bstart:")
+                || value.starts_with("tgctl:bstop:")
+        })
 }
 
 fn is_menu_navigation_button(button: &Value) -> bool {
@@ -1017,6 +1021,40 @@ mod tests {
                 }, {
                     "text": "✅ 5m",
                     "callback_data": "tgctl:mtog:5m"
+                }]
+            ])
+        );
+    }
+
+    #[test]
+    fn telegram_reply_markup_keeps_bot_toggle_as_full_width_first_row() {
+        let markup = telegram_reply_markup(&[
+            DeliveryButton::callback(
+                "Stop paper bot",
+                "tgctl:bstop:12345678-aaaa-bbbb-cccc-123456789abc",
+            ),
+            DeliveryButton::callback("Details", "tgctl:bdet:12345678-aaaa-bbbb-cccc-123456789abc"),
+            DeliveryButton::callback("Fills", "tgctl:btr:12345678-aaaa-bbbb-cccc-123456789abc:0"),
+            DeliveryButton::callback("Menu", "tgctl:menu"),
+        ])
+        .expect("reply markup");
+
+        assert_eq!(
+            markup["inline_keyboard"],
+            json!([
+                [{
+                    "text": "Stop paper bot",
+                    "callback_data": "tgctl:bstop:12345678-aaaa-bbbb-cccc-123456789abc"
+                }],
+                [{
+                    "text": "Details",
+                    "callback_data": "tgctl:bdet:12345678-aaaa-bbbb-cccc-123456789abc"
+                }, {
+                    "text": "Fills",
+                    "callback_data": "tgctl:btr:12345678-aaaa-bbbb-cccc-123456789abc:0"
+                }, {
+                    "text": "Menu",
+                    "callback_data": "tgctl:menu"
                 }]
             ])
         );
