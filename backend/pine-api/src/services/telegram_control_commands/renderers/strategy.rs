@@ -93,8 +93,8 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_status_res
         html_bold(name),
         format!("id: {}", html_code(&script_id)),
         String::new(),
-        html_line("Compile", &format!("{compile_status} | {compile_stage}")),
-        html_line("Passport", &format!("{readiness} | risk {risk}")),
+        html_line("Compile", &format!("{compile_status} • {compile_stage}")),
+        html_line("Passport", &format!("{readiness} • risk {risk}")),
         html_line("Decision", decision_label),
         html_line("Bots", &bots.len().to_string()),
     ];
@@ -108,7 +108,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_status_res
             .and_then(Value::as_f64)
             .map(format_score)
             .unwrap_or_else(|| "-".to_string());
-        lines.push(html_line("Health", &format!("{state} | score {score}")));
+        lines.push(html_line("Health", &format!("{state} • score {score}")));
     }
     if let Some(reason) = decision.and_then(|value| str_value(value.get("reason"))) {
         lines.push(format!(
@@ -231,7 +231,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
         lines.push(String::new());
         lines.push(format!(
             "{pnl_circle} {}",
-            html_bold(&format!("#{number} {direction} | PnL {pnl}"))
+            html_bold(&format!("#{number} {direction} • PnL {pnl}"))
         ));
         lines.push(format!(
             "Open  {}  @ {}",
@@ -244,7 +244,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
             html_escape(&exit)
         ));
         lines.push(format!(
-            "RU {}% | DD {}% | {} bars",
+            "RU {}% • DD {}% • {} bars",
             html_escape(&runup),
             html_escape(&drawdown),
             html_escape(&bars)
@@ -436,7 +436,7 @@ fn render_report_details_lines(backtest_summary: Option<&Value>) -> Vec<String> 
         (
             "Closed / open",
             format!(
-                "{} / {} | W {} / L {}",
+                "{} / {} • W {} / L {}",
                 summary_metric_int(summary, "total_trades"),
                 summary_metric_int(summary, "open_trades"),
                 summary_metric_int(summary, "winning_trades"),
@@ -725,7 +725,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_optimizer_
     };
     let mut lines = vec![
         format!("Optimizer\n\n{name}"),
-        format!("Status: {status} | {progress}"),
+        format!("Status: {status} • {progress}"),
         format!("Source: {source}"),
         format!("Progress: {configs}"),
     ];
@@ -739,7 +739,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_optimizer_
             .map(|value| value.to_string())
             .unwrap_or_else(|| "-".to_string());
         lines.push(format!("\nScope: {symbols} / {timeframes}"));
-        lines.push(format!("Sort: {sort_by} | top {top_k}"));
+        lines.push(format!("Sort: {sort_by} • top {top_k}"));
     }
     if let Some(error) = str_value(run.get("error")) {
         lines.push(format!("\nError: {}", truncate_text(error, 160)));

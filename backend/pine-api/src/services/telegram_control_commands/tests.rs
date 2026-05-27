@@ -598,7 +598,9 @@ fn renders_bots_result_for_telegram() {
 
     assert!(rendered.contains("Trading bots"));
     assert!(rendered.contains("BTCUSDT / 1m"));
-    assert!(rendered.contains("running | paper | net +12.345 | pos 0.25"));
+    assert!(rendered.contains("running • paper"));
+    assert!(rendered.contains("Net +12.345"));
+    assert!(rendered.contains("Pos 0.25"));
     let buttons = response_buttons("bots", &json!({"limit": 10}), &response);
     assert_eq!(
         buttons
@@ -963,8 +965,8 @@ fn renders_strategy_cockpit_views_for_telegram() {
 
     assert!(params.contains("HF Pulse params"));
     assert!(params.contains("SOLUSDT / 15m"));
-    assert!(params.contains("Net -0.15% | PF 0.31"));
-    assert!(params.contains("Win 24.24% | Trades 33"));
+    assert!(params.contains("Net -0.15% • PF 0.31"));
+    assert!(params.contains("Win 24.24% • Trades 33"));
     assert!(!params.contains("Length"));
     assert!(details.contains("HF Pulse report"));
     assert!(details.contains("Performance"));
@@ -1162,11 +1164,12 @@ fn renders_bot_status_result_for_telegram() {
     let rendered = render_bot_status_result(&response);
 
     assert!(rendered.contains("BTCUSDT 1m bot"));
-    assert!(rendered.contains("BTCUSDT / 1m | running | paper"));
-    assert!(rendered.contains("Net +12.345 | Position 0.25"));
-    assert!(rendered.contains("Realized +10 | Unrealized +2.345"));
-    assert!(rendered.contains("Avg 65000 | Last 65100"));
-    assert!(rendered.contains("Fees 0.25 | Recorded trades 1"));
+    assert!(rendered.contains("BTCUSDT / 1m • running • paper"));
+    assert!(rendered.contains("Net +12.345"));
+    assert!(rendered.contains("Position 0.25"));
+    assert!(rendered.contains("Realized +10 • Unrealized +2.345"));
+    assert!(rendered.contains("Avg 65000 • Last 65100"));
+    assert!(rendered.contains("Fees 0.25 • Recorded trades 1"));
     assert!(rendered.contains("Latest run running"));
     let buttons = response_buttons(
         "bot_chart",
@@ -1192,6 +1195,59 @@ fn renders_bot_status_result_for_telegram() {
     assert!(callbacks
         .iter()
         .all(|data| (1..=64).contains(&data.as_bytes().len())));
+}
+
+#[test]
+fn renders_bot_params_with_strategy_input_labels() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "bot.status".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "bot": {
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "strategy_name": "Squeeze Regime Strategy",
+                "status": "running",
+                "symbol": "BTCUSDT",
+                "timeframe": "1h",
+                "mode": "paper",
+                "config": {
+                    "inputs": {
+                        "input_0": false,
+                        "input_1": 1.2,
+                        "input_3": "hl2"
+                    }
+                }
+            }
+        }),
+    };
+    let params = json!({
+        "strategy_name": "Squeeze Regime Strategy",
+        "input_overrides": {
+            "input_0": false,
+            "input_1": 1.2,
+            "input_3": "hl2"
+        },
+        "input_schema": [
+            { "id": "isShort", "title": "Short Mode", "type": "bool", "input_kind": "bool", "default": true },
+            { "id": "percentEnter", "title": "Entry Offset %", "type": "float", "input_kind": "float", "default": 1.0 },
+            { "id": "unused", "title": "Unused", "type": "float", "input_kind": "float", "default": 2.0 },
+            { "id": "bindingMode", "title": "Binding Mode", "type": "string", "input_kind": "select", "default": "close" }
+        ]
+    });
+
+    let rendered = renderers::render_bot_params_result(&response, &params);
+
+    assert!(rendered.contains("Squeeze Regime Strategy parameters"));
+    assert!(rendered.contains("Parameters"));
+    assert!(!rendered.contains("Inputs"));
+    assert!(rendered.contains("Short Mode"));
+    assert!(rendered.contains("Off"));
+    assert!(rendered.contains("Entry Offset %"));
+    assert!(rendered.contains("1.2"));
+    assert!(rendered.contains("Binding Mode"));
+    assert!(rendered.contains("hl2"));
+    assert!(!rendered.contains("input_0"));
 }
 
 #[test]
@@ -1231,9 +1287,9 @@ fn renders_scan_status_result_for_telegram() {
 
     assert!(rendered.contains("Scan status"));
     assert!(rendered.contains("Mean Reversion"));
-    assert!(rendered.contains("Certification: running | Optimizer scan | 25%"));
-    assert!(rendered.contains("Optimizer: running | certification | 50%"));
-    assert!(rendered.contains("Health: healthy | score 0.91"));
+    assert!(rendered.contains("Certification: running • Optimizer scan • 25%"));
+    assert!(rendered.contains("Optimizer: running • certification • 50%"));
+    assert!(rendered.contains("Health: healthy • score 0.91"));
 }
 
 #[test]
@@ -1501,15 +1557,15 @@ fn renders_strategy_status_result_for_telegram() {
     assert!(rendered.contains("Strategy"));
     assert!(rendered.contains("Mean Reversion"));
     assert!(rendered.contains("Compile"));
-    assert!(rendered.contains("ready | done"));
+    assert!(rendered.contains("ready • done"));
     assert!(rendered.contains("Passport"));
-    assert!(rendered.contains("Launch ready | risk low"));
+    assert!(rendered.contains("Launch ready • risk low"));
     assert!(rendered.contains("Decision"));
     assert!(rendered.contains("Run paper"));
     assert!(rendered.contains("Bots"));
     assert!(rendered.contains("1"));
     assert!(rendered.contains("Health"));
-    assert!(rendered.contains("healthy | score 0.87"));
+    assert!(rendered.contains("healthy • score 0.87"));
     assert!(rendered.contains("Reason"));
     assert!(rendered.contains("Good forward score."));
 }
@@ -1560,7 +1616,7 @@ fn renders_strategy_chart_caption_for_telegram() {
     assert!(rendered.contains("2026-05-08 00:00"));
     assert!(rendered.contains("Backtest"));
     assert!(rendered.contains("+128.5 (3.25%)"));
-    assert!(rendered.contains("12 | Win 58.33%"));
+    assert!(rendered.contains("12 • Win 58.33%"));
     assert!(rendered.contains("1.84 / 4.2%"));
     assert!(rendered.contains("Sharpe"));
     assert!(!rendered.contains("Strategy chart"));

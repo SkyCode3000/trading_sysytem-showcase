@@ -28,7 +28,7 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
         let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
         let mode = str_value(bot.get("mode")).unwrap_or("-");
         lines.push(format!(
-            "• {symbol} / {timeframe} | {status} | {mode}\n  id: {id}"
+            "• {symbol} / {timeframe} • {status} • {mode}\n  id: {id}"
         ));
     }
     lines.join("\n")
@@ -101,7 +101,7 @@ pub(in crate::services::telegram_control_commands) fn render_scan_status_result(
             .and_then(Value::as_f64)
             .map(|value| format!("{:.0}%", value * 100.0))
             .unwrap_or_else(|| "-".to_string());
-        lines.push(format!("Certification: {status} | {stage} | {progress}"));
+        lines.push(format!("Certification: {status} • {stage} • {progress}"));
         if let Some(message) = str_value(job.get("message")) {
             lines.push(format!("Message: {}", truncate_text(message, 140)));
         }
@@ -121,7 +121,7 @@ pub(in crate::services::telegram_control_commands) fn render_scan_status_result(
             .and_then(Value::as_f64)
             .map(|value| format!("{:.0}%", value * 100.0))
             .unwrap_or_else(|| "-".to_string());
-        lines.push(format!("Optimizer: {status} | {source} | {progress}"));
+        lines.push(format!("Optimizer: {status} • {source} • {progress}"));
         if let Some(error) = str_value(run.get("error")) {
             lines.push(format!("Error: {}", truncate_text(error, 140)));
         }
@@ -140,7 +140,7 @@ pub(in crate::services::telegram_control_commands) fn render_scan_status_result(
             .and_then(Value::as_f64)
             .map(format_score)
             .unwrap_or_else(|| "-".to_string());
-        lines.push(format!("Health: {state} | score {score}"));
+        lines.push(format!("Health: {state} • score {score}"));
     }
     if let Some(passport) = response
         .result
@@ -243,7 +243,7 @@ fn render_ai_usage_lines(value: &Value) -> Vec<String> {
         format!(
             "Requests: {}",
             html_code(&format!(
-                "{total_runs} total | {succeeded} ok | {failed} failed"
+                "{total_runs} total • {succeeded} ok • {failed} failed"
             ))
         ),
         format!("Tokens: {}", html_code(&total_tokens.to_string())),
@@ -254,7 +254,7 @@ fn render_ai_usage_lines(value: &Value) -> Vec<String> {
         format!("Reasoning: {}", html_code(&reasoning_tokens.to_string())),
         format!(
             "Latency: {}",
-            html_code(&format!("avg {avg_latency} | total {total_latency} ms"))
+            html_code(&format!("avg {avg_latency} • total {total_latency} ms"))
         ),
     ]
 }

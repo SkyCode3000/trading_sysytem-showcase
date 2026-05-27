@@ -281,6 +281,7 @@ pub(super) async fn execute_bot_list(
 
     let mut items = Vec::with_capacity(bots.len());
     for bot in bots {
+        let strategy_name = load_bot_strategy_name(state, user_id, &bot).await?;
         let latest_run = repo
             .latest_run(bot.id)
             .await
@@ -289,7 +290,12 @@ pub(super) async fn execute_bot_list(
             .first_run_started_at(bot.id)
             .await
             .map_err(|error| ApiError::internal(error.to_string()))?;
-        items.push(bot_json(bot, latest_run, first_run_started_at));
+        items.push(bot_json(
+            bot,
+            latest_run,
+            first_run_started_at,
+            strategy_name,
+        ));
     }
 
     Ok(json!({
@@ -324,8 +330,9 @@ pub(super) async fn execute_bot_status(
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
 
+    let strategy_name = load_bot_strategy_name(state, user_id, &bot).await?;
     Ok(json!({
-        "bot": bot_json(bot, latest_run, first_run_started_at),
+        "bot": bot_json(bot, latest_run, first_run_started_at, strategy_name),
     }))
 }
 
@@ -338,8 +345,16 @@ pub(super) async fn execute_bot_start(
     let repo = BotRepository::new(state.db().pool().clone());
     let bot = load_owned_bot(&repo, user_id, bot_id).await?;
     if matches!(bot.status.as_str(), "running" | "starting") {
-        return bot_action_response(&repo, bot, "start_bot", "noop", "Bot is already running.")
-            .await;
+        return bot_action_response(
+            state,
+            user_id,
+            &repo,
+            bot,
+            "start_bot",
+            "noop",
+            "Bot is already running.",
+        )
+        .await;
     }
 
     repo.update_status(bot_id, user_id, "starting")
@@ -366,6 +381,8 @@ pub(super) async fn execute_bot_start(
                 .await;
             let bot = wait_for_bot_status(&repo, user_id, bot_id, &["running", "error"]).await?;
             bot_action_response(
+                state,
+                user_id,
                 &repo,
                 bot,
                 "start_bot",
@@ -392,8 +409,16 @@ pub(super) async fn execute_bot_stop(
     let repo = BotRepository::new(state.db().pool().clone());
     let bot = load_owned_bot(&repo, user_id, bot_id).await?;
     if matches!(bot.status.as_str(), "stopped") {
-        return bot_action_response(&repo, bot, "stop_bot", "noop", "Bot is already stopped.")
-            .await;
+        return bot_action_response(
+            state,
+            user_id,
+            &repo,
+            bot,
+            "stop_bot",
+            "noop",
+            "Bot is already stopped.",
+        )
+        .await;
     }
 
     repo.update_status(bot_id, user_id, "stopping")
@@ -420,7 +445,16 @@ pub(super) async fn execute_bot_stop(
         )
         .await;
     let bot = load_owned_bot(&repo, user_id, bot_id).await?;
-    bot_action_response(&repo, bot, "stop_bot", "accepted", "Paper bot stopped.").await
+    bot_action_response(
+        state,
+        user_id,
+        &repo,
+        bot,
+        "stop_bot",
+        "accepted",
+        "Paper bot stopped.",
+    )
+    .await
 }
 
 async fn wait_for_bot_status(
@@ -459,6 +493,8 @@ async fn load_owned_bot(
 }
 
 async fn bot_action_response(
+    state: &AppState,
+    user_id: Uuid,
     repo: &BotRepository,
     bot: crate::repositories::bot_repo::BotRecord,
     action: &str,
@@ -473,10 +509,11 @@ async fn bot_action_response(
         .first_run_started_at(bot.id)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
+    let strategy_name = load_bot_strategy_name(state, user_id, &bot).await?;
     let bot_id = bot.id;
     Ok(json!({
         "message": message,
-        "bot": bot_json(bot, latest_run, first_run_started_at),
+        "bot": bot_json(bot, latest_run, first_run_started_at, strategy_name),
         "action": {
             "action": action,
             "outcome": outcome,
@@ -485,6 +522,32 @@ async fn bot_action_response(
             "bot_id": bot_id.to_string()
         }
     }))
+}
+
+async fn load_bot_strategy_name(
+    state: &AppState,
+    user_id: Uuid,
+    bot: &crate::repositories::bot_repo::BotRecord,
+) -> Result<Option<String>, ApiError> {
+    let config_name = bot
+        .config
+        .pointer("/script_name")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned);
+    let Some(script_id) = bot.script_id else {
+        return Ok(config_name);
+    };
+    let script = state
+        .script_repo()
+        .get(script_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(match script {
+        Some(script) if script.script.owner_id == user_id => Some(script.script.name),
+        _ => config_name,
+    })
 }
 
 pub(super) async fn execute_delivery_latest_events(

@@ -5,6 +5,7 @@ mod market_settings;
 mod overview;
 mod params;
 
+pub(in crate::services::telegram_control_commands) use input_schema::load_strategy_input_schema;
 pub(super) use market_settings::{
     execute_strategy_chart_market_command, execute_strategy_market_list_edit_command,
     execute_strategy_market_list_reset_command, execute_strategy_market_list_set_command,

@@ -222,26 +222,13 @@ fn bot_list_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
         .collect()
 }
 
-fn bot_open_label(index: usize, bot: &Value) -> String {
-    let status = str_value(bot.get("status")).unwrap_or("unknown");
+fn bot_open_label(_index: usize, bot: &Value) -> String {
     let symbol = str_value(bot.get("symbol")).unwrap_or("-");
     let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
-    let strategy = str_value(bot.pointer("/config/script_name")).unwrap_or("Strategy");
-    let net = bot
-        .pointer("/latest_run/stats/net_pnl")
-        .and_then(Value::as_f64)
-        .map(|value| {
-            if value > 0.0 {
-                format!("+{value:.2}")
-            } else {
-                format!("{value:.2}")
-            }
-        })
-        .unwrap_or_else(|| "-".to_string());
-    truncate_button_label(
-        &format!("{index}. {strategy} | {symbol} {timeframe} | {status} | {net}"),
-        40,
-    )
+    let strategy = str_value(bot.get("strategy_name"))
+        .or_else(|| str_value(bot.pointer("/config/script_name")))
+        .unwrap_or("Strategy");
+    truncate_button_label(&format!("{symbol} {timeframe} - {strategy}"), 40)
 }
 
 fn strategy_list_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<DeliveryButton> {

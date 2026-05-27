@@ -83,7 +83,7 @@ pub(super) fn render_chart_backtest_summary(
                     30.0,
                 ),
                 "Trades",
-                format!("{total_trades} | Win {win_rate}"),
+                format!("{total_trades} • Win {win_rate}"),
             ),
             (
                 metric_circle(
@@ -130,7 +130,7 @@ pub(super) fn render_compact_backtest_summary(summary: Option<&Value>) -> Option
         .and_then(Value::as_u64)
         .unwrap_or_default();
     Some(format!(
-        "{} Net {net_profit_percent} | PF {profit_factor} | Win {win_rate} | Trades {total_trades}",
+        "{} Net {net_profit_percent} • PF {profit_factor} • Win {win_rate} • Trades {total_trades}",
         backtest_quality_circle(summary)
     ))
 }
@@ -158,10 +158,10 @@ pub(super) fn render_two_line_backtest_summary(summary: Option<&Value>) -> Optio
         .unwrap_or_default();
     Some(vec![
         format!(
-            "{} Net {net_profit_percent} | PF {profit_factor}",
+            "{} Net {net_profit_percent} • PF {profit_factor}",
             backtest_quality_circle(summary)
         ),
-        format!("Win {win_rate} | Trades {total_trades}"),
+        format!("Win {win_rate} • Trades {total_trades}"),
     ])
 }
 

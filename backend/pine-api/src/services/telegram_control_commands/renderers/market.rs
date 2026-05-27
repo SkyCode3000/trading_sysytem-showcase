@@ -44,7 +44,7 @@ pub(in crate::services::telegram_control_commands) fn render_market_price_result
         .unwrap_or_else(|| "-".to_string());
 
     format!(
-        "Market price\n\n{symbol} | {exchange} spot\nPrice: {price}\n24h: {change} | volume {volume}\nBid/ask: {bid} / {ask}\nSpread: {spread}\nFetched: {fetched_at}"
+        "Market price\n\n{symbol} • {exchange} spot\nPrice: {price}\n24h: {change} • volume {volume}\nBid/ask: {bid} / {ask}\nSpread: {spread}\nFetched: {fetched_at}"
     )
 }
 
@@ -87,7 +87,7 @@ pub(in crate::services::telegram_control_commands) fn render_market_quote_result
         .unwrap_or_else(|| "-".to_string());
 
     format!(
-        "Market quote\n\n{symbol} | {exchange} spot\nBid/ask: {bid} / {ask}\nMid: {mid}\nSpread: {spread} ({spread_percent})\nLast: {last_price}\nFetched: {fetched_at}"
+        "Market quote\n\n{symbol} • {exchange} spot\nBid/ask: {bid} / {ask}\nMid: {mid}\nSpread: {spread} ({spread_percent})\nLast: {last_price}\nFetched: {fetched_at}"
     )
 }
 
@@ -135,7 +135,7 @@ pub(in crate::services::telegram_control_commands) fn render_market_ticker_24h_r
         .unwrap_or_else(|| "-".to_string());
 
     format!(
-        "24h ticker\n\n{symbol} | {exchange} spot\nLast: {last} | change {change}\nRange: {low} - {high}\nOpen: {open}\nVolume: {volume} | volatility {volatility}\nFetched: {fetched_at}"
+        "24h ticker\n\n{symbol} • {exchange} spot\nLast: {last} • change {change}\nRange: {low} - {high}\nOpen: {open}\nVolume: {volume} • volatility {volatility}\nFetched: {fetched_at}"
     )
 }
 

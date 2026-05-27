@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::services::ops::OpsExecuteResponse;
 
@@ -32,8 +32,14 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
         let mode = str_value(bot.get("mode")).unwrap_or("-");
         let strategy = strategy_name(&Value::Null, bot).unwrap_or_else(|| "Strategy".to_string());
         let stats = bot.pointer("/latest_run/stats");
+        let net = stats
+            .and_then(|stats| stats.get("net_pnl"))
+            .and_then(Value::as_f64);
+        let pos = stats
+            .and_then(|stats| stats.get("position_qty"))
+            .and_then(Value::as_f64);
         lines.push(format!(
-            "{}. {} {} / {}\n{}\n{} | {} | net {} | pos {}\nid: {}",
+            "{}. {} {} / {}\n{}\n{} • {}\n{} Net {}\n{} Pos {}\nid: {}",
             index + 1,
             bot_status_dot(status),
             html_escape(symbol),
@@ -41,7 +47,9 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
             html_escape(&truncate_text(&strategy, 54)),
             html_escape(status),
             html_escape(mode),
+            metric_dot(net),
             html_escape(&stat_metric(stats, "net_pnl", true)),
+            metric_dot(pos),
             html_escape(&stat_metric(stats, "position_qty", false)),
             html_code(&id)
         ));
@@ -105,7 +113,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
     lines.extend([
         html_bold(&title),
         format!(
-            "{} {} / {} | {} | {}",
+            "{} {} / {} • {} • {}",
             bot_status_dot(status),
             html_escape(symbol),
             html_escape(timeframe),
@@ -120,25 +128,38 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
         String::new(),
         html_bold("Runtime"),
         format!(
-            "Net {} | Position {}",
+            "{} Net {}",
+            metric_dot(
+                stats
+                    .and_then(|stats| stats.get("net_pnl"))
+                    .and_then(Value::as_f64)
+            ),
             html_escape(&stat_metric(stats, "net_pnl", true)),
+        ),
+        format!(
+            "{} Position {}",
+            metric_dot(
+                stats
+                    .and_then(|stats| stats.get("position_qty"))
+                    .and_then(Value::as_f64)
+            ),
             html_escape(&stat_metric(stats, "position_qty", false))
         ),
         format!(
-            "Realized {} | Unrealized {}",
+            "Realized {} • Unrealized {}",
             html_escape(&stat_metric(stats, "realized_pnl", true)),
             html_escape(&stat_metric(stats, "unrealized_pnl", true))
         ),
         format!(
-            "Avg {} | Last {}",
+            "Avg {} • Last {}",
             html_escape(&stat_metric(stats, "position_avg_price", false)),
             html_escape(&stat_metric(stats, "last_price", false))
         ),
         String::new(),
         html_bold("Execution"),
-        format!("Orders {orders_count} | Fills {fills_count}"),
+        format!("Orders {orders_count} • Fills {fills_count}"),
         format!(
-            "Fees {} | Recorded trades {}",
+            "Fees {} • Recorded trades {}",
             html_escape(&stat_metric(stats, "fees_paid", false)),
             html_escape(&stat_metric(stats, "trades", false))
         ),
@@ -183,7 +204,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_params_result(
     let mut lines = vec![
         html_bold(&format!("{title} parameters")),
         format!(
-            "{} {} / {} | {}",
+            "{} {} / {} • {}",
             bot_status_dot(status),
             html_escape(symbol),
             html_escape(timeframe),
@@ -195,12 +216,11 @@ pub(in crate::services::telegram_control_commands) fn render_bot_params_result(
         lines.push("No saved strategy parameters found for this bot.".to_string());
         return lines.join("\n");
     }
-    lines.push(html_bold("Inputs"));
+    lines.push(html_bold("Parameters"));
     for (index, input) in schema.iter().take(20).enumerate() {
         let id = input_id(input, index);
         let label = input_label(input, &id);
-        let value = overrides
-            .and_then(|values| values.get(&id))
+        let value = override_value(overrides, &id, index)
             .or_else(|| input.get("value"))
             .or_else(|| input.get("default"))
             .map(render_param_value)
@@ -216,10 +236,12 @@ pub(in crate::services::telegram_control_commands) fn render_bot_params_result(
     }
     if schema.is_empty() {
         if let Some(overrides) = overrides {
-            for (key, value) in overrides.iter().take(20) {
+            let mut values = overrides.iter().collect::<Vec<_>>();
+            values.sort_by_key(|(key, _)| input_key_index(key).unwrap_or(usize::MAX));
+            for (offset, (key, value)) in values.into_iter().take(20).enumerate() {
                 lines.push(format!(
                     "{}  {}",
-                    html_escape(&truncate_text(key, 28)),
+                    html_escape(&truncate_text(&fallback_param_label(key, offset), 28)),
                     html_code(&render_param_value(value))
                 ));
             }
@@ -292,7 +314,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_trades_result(
         ));
         lines.push(format!("Time  {}", html_escape(&time)));
         lines.push(format!(
-            "Qty   {} | Fee {}",
+            "Qty   {} • Fee {}",
             html_escape(&qty),
             html_escape(&fee)
         ));
@@ -308,18 +330,27 @@ fn bot_title(bot: &Value) -> String {
 
 fn strategy_name(params: &Value, bot: &Value) -> Option<String> {
     str_value(params.get("strategy_name"))
-        .or_else(|| str_value(bot.pointer("/config/script_name")))
         .or_else(|| str_value(bot.get("strategy_name")))
+        .or_else(|| str_value(bot.pointer("/config/script_name")))
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(ToOwned::to_owned)
+}
+
+fn metric_dot(value: Option<f64>) -> &'static str {
+    match value {
+        Some(value) if value > 0.0 => "\u{1F7E2}",
+        Some(value) if value < 0.0 => "\u{1F534}",
+        Some(_) => "\u{1F7E1}",
+        None => "\u{26AA}",
+    }
 }
 
 fn input_id(input: &Value, index: usize) -> String {
     str_value(input.get("id"))
         .or_else(|| str_value(input.get("name")))
         .map(ToOwned::to_owned)
-        .unwrap_or_else(|| format!("input_{}", index + 1))
+        .unwrap_or_else(|| format!("input_{index}"))
 }
 
 fn input_label(input: &Value, fallback: &str) -> String {
@@ -328,6 +359,28 @@ fn input_label(input: &Value, fallback: &str) -> String {
         .or_else(|| str_value(input.get("name")))
         .unwrap_or(fallback)
         .to_string()
+}
+
+fn override_value<'a>(
+    overrides: Option<&'a Map<String, Value>>,
+    id: &str,
+    index: usize,
+) -> Option<&'a Value> {
+    let values = overrides?;
+    values
+        .get(id)
+        .or_else(|| values.get(&format!("input_{index}")))
+        .or_else(|| values.get(&format!("input_{}", index + 1)))
+}
+
+fn fallback_param_label(key: &str, offset: usize) -> String {
+    input_key_index(key)
+        .map(|index| format!("Parameter {}", index + 1))
+        .unwrap_or_else(|| format!("Parameter {}", offset + 1))
+}
+
+fn input_key_index(key: &str) -> Option<usize> {
+    key.strip_prefix("input_")?.parse::<usize>().ok()
 }
 
 fn render_param_value(value: &Value) -> String {

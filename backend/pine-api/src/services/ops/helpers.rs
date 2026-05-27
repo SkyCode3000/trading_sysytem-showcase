@@ -13,10 +13,12 @@ pub(super) fn bot_json(
     bot: BotRecord,
     latest_run: Option<crate::repositories::bot_repo::BotRunRecord>,
     first_run_started_at: Option<chrono::DateTime<chrono::Utc>>,
+    strategy_name: Option<String>,
 ) -> Value {
     json!({
         "id": bot.id.to_string(),
         "script_id": bot.script_id.map(|id| id.to_string()),
+        "strategy_name": strategy_name,
         "status": bot.status,
         "symbol": bot.symbol,
         "timeframe": bot.timeframe,

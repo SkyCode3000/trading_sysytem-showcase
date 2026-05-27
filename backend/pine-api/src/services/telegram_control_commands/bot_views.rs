@@ -15,6 +15,7 @@ use super::renderers::{
     render_bot_details_result, render_bot_params_result, render_bot_trades_result,
 };
 use super::strategy_chart::{chart_range_label, render_strategy_visual_chart};
+use super::strategy_views::load_strategy_input_schema;
 use super::types::TelegramControlCommandPreview;
 
 const BOT_CHART_BAR_LIMIT: u32 = 260;
@@ -268,15 +269,13 @@ async fn load_bot_strategy_info(
         .get(script_uuid)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
-    let strategy_name = match script {
-        Some(script) if script.script.owner_id == user_id => Some(script.script.name),
-        _ => config_name,
+    let (strategy_name, input_schema) = match script {
+        Some(script) if script.script.owner_id == user_id => (
+            Some(script.script.name),
+            load_strategy_input_schema(state, script_uuid).await,
+        ),
+        _ => (config_name, None),
     };
-    let input_schema = state
-        .script_repo()
-        .get_current_inputs_schema(script_uuid)
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
     Ok((strategy_name, input_schema))
 }
 
