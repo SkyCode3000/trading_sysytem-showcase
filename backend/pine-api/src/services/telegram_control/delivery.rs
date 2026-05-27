@@ -50,8 +50,32 @@ pub(super) async fn deliver_webhook_reply(
         .await
         .map_err(ApiError::internal)?;
     if !delivery.is_sent() && should_edit_callback_message(preview) {
+        if let Some(caption_payload) = callback_caption_edit_payload(preview, reply_text) {
+            let caption_idempotency_key = format!("{idempotency_key}-caption-fallback");
+            delivery = state
+                .notification_service()
+                .send_telegram_payload_destination(
+                    state.db().pool(),
+                    settings,
+                    user_id,
+                    "chat",
+                    chat_id,
+                    caption_payload,
+                    DeliveryAuditContext {
+                        event_kind: "telegram_control_reply",
+                        source_kind: Some("telegram_control"),
+                        source_id: Some(&source_id),
+                        correlation_id: Some(&source_id),
+                        idempotency_key: Some(&caption_idempotency_key),
+                    },
+                )
+                .await
+                .map_err(ApiError::internal)?;
+        }
+    }
+    if !delivery.is_sent() && should_edit_callback_message(preview) {
         let fallback_payload = webhook_reply_payload(preview, reply_text, true);
-        let fallback_idempotency_key = format!("{idempotency_key}-fallback");
+        let fallback_idempotency_key = format!("{idempotency_key}-new-message-fallback");
         delivery = state
             .notification_service()
             .send_telegram_payload_destination(
@@ -119,6 +143,29 @@ fn webhook_reply_payload(
         }
     }
     DeliveryPayload::telegram_card_formatted(reply_text, command.buttons.clone(), photo, parse_mode)
+}
+
+fn callback_caption_edit_payload(
+    preview: &TelegramControlInboundPreviewResponse,
+    reply_text: &str,
+) -> Option<DeliveryPayload> {
+    let command = preview.command.as_ref()?;
+    if command.photo.is_some()
+        || command.buttons.is_empty()
+        || command.params.get("pending_input").is_some()
+    {
+        return None;
+    }
+    let message_id = preview
+        .message_id
+        .filter(|_| should_edit_callback_message(preview))?;
+    Some(DeliveryPayload::telegram_card_edit_formatted(
+        reply_text,
+        command.buttons.clone(),
+        message_id,
+        DeliveryTelegramEditMode::Caption,
+        telegram_control_parse_mode(reply_text),
+    ))
 }
 
 fn should_edit_callback_message(preview: &TelegramControlInboundPreviewResponse) -> bool {
@@ -255,6 +302,19 @@ mod tests {
         let payload = webhook_reply_payload(&preview, "Send the exact value.", false);
 
         assert!(payload.telegram_edit().is_none());
+    }
+
+    #[test]
+    fn callback_text_reply_can_fallback_to_caption_edit() {
+        let preview = callback_preview(None);
+
+        let payload =
+            callback_caption_edit_payload(&preview, "Settings").expect("caption fallback payload");
+
+        let edit = payload.telegram_edit().expect("edit target");
+        assert_eq!(edit.message_id, 42);
+        assert_eq!(edit.mode, DeliveryTelegramEditMode::Caption);
+        assert!(payload.photo().is_none());
     }
 
     fn callback_preview(photo: Option<DeliveryPhoto>) -> TelegramControlInboundPreviewResponse {

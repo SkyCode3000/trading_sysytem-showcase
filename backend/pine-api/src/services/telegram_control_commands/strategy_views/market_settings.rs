@@ -107,9 +107,8 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
     preview.command = "chart_market_edit".to_string();
     preview.params["pending_input"] = json!({ "kind": "strategy_market_symbol_add" });
     preview.reply_text = "Send one pair to add, for example: BTCUSDT".to_string();
-    if let Some(ops) = preview.ops.as_ref() {
-        preview.buttons = response_buttons("chart_market_pairs", &preview.params, ops);
-    }
+    preview.buttons.clear();
+    preview.photo = None;
     Ok(preview)
 }
 

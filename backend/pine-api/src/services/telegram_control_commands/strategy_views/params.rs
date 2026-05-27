@@ -181,7 +181,8 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_par
         preview.params.get("input_schema"),
         param_index,
     );
-    preview.buttons = response_buttons("params", &preview.params, &ops);
+    preview.buttons.clear();
+    preview.photo = None;
     Ok(preview)
 }
 
