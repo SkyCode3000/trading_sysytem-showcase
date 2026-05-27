@@ -30,13 +30,15 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
         let symbol = str_value(bot.get("symbol")).unwrap_or("-");
         let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
         let mode = str_value(bot.get("mode")).unwrap_or("-");
+        let strategy = strategy_name(&Value::Null, bot).unwrap_or_else(|| "Strategy".to_string());
         let stats = bot.pointer("/latest_run/stats");
         lines.push(format!(
-            "{}. {} {} / {}\n{} | {} | net {} | pos {}\nid: {}",
+            "{}. {} {} / {}\n{}\n{} | {} | net {} | pos {}\nid: {}",
             index + 1,
             bot_status_dot(status),
             html_escape(symbol),
             html_escape(timeframe),
+            html_escape(&truncate_text(&strategy, 54)),
             html_escape(status),
             html_escape(mode),
             html_escape(&stat_metric(stats, "net_pnl", true)),
@@ -52,7 +54,7 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
 pub(in crate::services::telegram_control_commands) fn render_bot_status_result(
     response: &OpsExecuteResponse,
 ) -> String {
-    render_bot_details_result(response, 0, 0)
+    render_bot_details_result(response, &Value::Null, 0, 0, None, None, None)
 }
 
 pub(in crate::services::telegram_control_commands) fn render_bot_chart_result(
@@ -62,39 +64,95 @@ pub(in crate::services::telegram_control_commands) fn render_bot_chart_result(
     fills_count: i64,
     render_error: Option<&str>,
 ) -> String {
+    render_bot_details_result(
+        response,
+        &Value::Null,
+        orders_count,
+        fills_count,
+        range_label,
+        render_error,
+        None,
+    )
+}
+
+pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
+    response: &OpsExecuteResponse,
+    params: &Value,
+    orders_count: usize,
+    fills_count: i64,
+    range_label: Option<&str>,
+    render_error: Option<&str>,
+    notice: Option<(bool, &str)>,
+) -> String {
     let Some(bot) = response.result.get("bot") else {
-        return "Bot: not found.".to_string();
+        return "Bot details: not found.".to_string();
     };
-    let title = bot_title(bot);
+    let title = strategy_name(params, bot).unwrap_or_else(|| bot_title(bot));
     let status = str_value(bot.get("status")).unwrap_or("unknown");
     let symbol = str_value(bot.get("symbol")).unwrap_or("-");
     let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
+    let mode = str_value(bot.get("mode")).unwrap_or("-");
     let stats = bot.pointer("/latest_run/stats");
-    let mut lines = vec![
+    let mut lines = Vec::new();
+    if let Some((ok, message)) = notice {
+        lines.push(format!(
+            "{} {}",
+            if ok { "\u{1F7E2}" } else { "\u{1F534}" },
+            html_bold(message)
+        ));
+        lines.push(String::new());
+    }
+    lines.extend([
         html_bold(&title),
         format!(
-            "{} Market: {} / {}",
+            "{} {} / {} | {} | {}",
             bot_status_dot(status),
             html_escape(symbol),
-            html_escape(timeframe)
+            html_escape(timeframe),
+            html_escape(status),
+            html_escape(mode)
         ),
-    ];
+    ]);
     if let Some(range_label) = range_label {
-        lines.push(format!("Period: {}", html_escape(range_label)));
+        lines.push(format!("Period {}", html_escape(range_label)));
     }
-    lines.push(String::new());
-    lines.push(html_bold("Runtime"));
-    lines.push(format!(
-        "Status {} | Mode {}",
-        html_escape(status),
-        html_escape(str_value(bot.get("mode")).unwrap_or("-"))
-    ));
-    lines.push(format!(
-        "Net {} | Position {}",
-        html_escape(&stat_metric(stats, "net_pnl", true)),
-        html_escape(&stat_metric(stats, "position_qty", false))
-    ));
-    lines.push(format!("Orders {orders_count} | Fills {fills_count}"));
+    lines.extend([
+        String::new(),
+        html_bold("Runtime"),
+        format!(
+            "Net {} | Position {}",
+            html_escape(&stat_metric(stats, "net_pnl", true)),
+            html_escape(&stat_metric(stats, "position_qty", false))
+        ),
+        format!(
+            "Realized {} | Unrealized {}",
+            html_escape(&stat_metric(stats, "realized_pnl", true)),
+            html_escape(&stat_metric(stats, "unrealized_pnl", true))
+        ),
+        format!(
+            "Avg {} | Last {}",
+            html_escape(&stat_metric(stats, "position_avg_price", false)),
+            html_escape(&stat_metric(stats, "last_price", false))
+        ),
+        String::new(),
+        html_bold("Execution"),
+        format!("Orders {orders_count} | Fills {fills_count}"),
+        format!(
+            "Fees {} | Recorded trades {}",
+            html_escape(&stat_metric(stats, "fees_paid", false)),
+            html_escape(&stat_metric(stats, "trades", false))
+        ),
+    ]);
+    if let Some(run) = bot.get("latest_run") {
+        let run_status = str_value(run.get("status")).unwrap_or("unknown");
+        lines.push(format!("Latest run {}", html_escape(run_status)));
+        if let Some(reason) = str_value(run.get("reason")).filter(|value| !value.is_empty()) {
+            lines.push(format!(
+                "Reason {}",
+                html_escape(&truncate_text(reason, 120))
+            ));
+        }
+    }
     if let Some(error) = render_error {
         lines.push(String::new());
         lines.push(format!(
@@ -105,21 +163,25 @@ pub(in crate::services::telegram_control_commands) fn render_bot_chart_result(
     lines.join("\n")
 }
 
-pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
+pub(in crate::services::telegram_control_commands) fn render_bot_params_result(
     response: &OpsExecuteResponse,
-    orders_count: usize,
-    fills_count: i64,
+    params: &Value,
 ) -> String {
     let Some(bot) = response.result.get("bot") else {
-        return "Bot details: not found.".to_string();
+        return "Bot parameters: not found.".to_string();
     };
-    let title = bot_title(bot);
-    let status = str_value(bot.get("status")).unwrap_or("unknown");
+    let title = strategy_name(params, bot).unwrap_or_else(|| bot_title(bot));
     let symbol = str_value(bot.get("symbol")).unwrap_or("-");
     let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
-    let stats = bot.pointer("/latest_run/stats");
+    let status = str_value(bot.get("status")).unwrap_or("unknown");
+    let overrides = params.get("input_overrides").and_then(Value::as_object);
+    let schema = params
+        .get("input_schema")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
     let mut lines = vec![
-        html_bold(&format!("{title} details")),
+        html_bold(&format!("{title} parameters")),
         format!(
             "{} {} / {} | {}",
             bot_status_dot(status),
@@ -128,42 +190,39 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
             html_escape(status)
         ),
         String::new(),
-        html_bold("P&L"),
-        format!(
-            "Net {} | Realized {}",
-            html_escape(&stat_metric(stats, "net_pnl", true)),
-            html_escape(&stat_metric(stats, "realized_pnl", true))
-        ),
-        format!(
-            "Unrealized {} | Fees {}",
-            html_escape(&stat_metric(stats, "unrealized_pnl", true)),
-            html_escape(&stat_metric(stats, "fees_paid", false))
-        ),
-        String::new(),
-        html_bold("Position"),
-        format!(
-            "Qty {} | Avg {} | Last {}",
-            html_escape(&stat_metric(stats, "position_qty", false)),
-            html_escape(&stat_metric(stats, "position_avg_price", false)),
-            html_escape(&stat_metric(stats, "last_price", false))
-        ),
-        String::new(),
-        html_bold("Execution"),
-        format!("Orders {orders_count} | Fills {fills_count}"),
-        format!(
-            "Recorded orders {} | recorded trades {}",
-            html_escape(&stat_metric(stats, "orders", false)),
-            html_escape(&stat_metric(stats, "trades", false))
-        ),
     ];
-    if let Some(run) = bot.get("latest_run") {
-        let run_status = str_value(run.get("status")).unwrap_or("unknown");
-        lines.push(format!("Latest run {}", html_escape(run_status)));
-        if let Some(reason) = str_value(run.get("reason")).filter(|value| !value.is_empty()) {
-            lines.push(format!(
-                "Reason {}",
-                html_escape(&truncate_text(reason, 120))
-            ));
+    if schema.is_empty() && overrides.is_none_or(|values| values.is_empty()) {
+        lines.push("No saved strategy parameters found for this bot.".to_string());
+        return lines.join("\n");
+    }
+    lines.push(html_bold("Inputs"));
+    for (index, input) in schema.iter().take(20).enumerate() {
+        let id = input_id(input, index);
+        let label = input_label(input, &id);
+        let value = overrides
+            .and_then(|values| values.get(&id))
+            .or_else(|| input.get("value"))
+            .or_else(|| input.get("default"))
+            .map(render_param_value)
+            .unwrap_or_else(|| "-".to_string());
+        lines.push(format!(
+            "{}  {}",
+            html_escape(&truncate_text(&label, 28)),
+            html_code(&value)
+        ));
+    }
+    if schema.len() > 20 {
+        lines.push(format!("Showing first 20 of {} inputs.", schema.len()));
+    }
+    if schema.is_empty() {
+        if let Some(overrides) = overrides {
+            for (key, value) in overrides.iter().take(20) {
+                lines.push(format!(
+                    "{}  {}",
+                    html_escape(&truncate_text(key, 28)),
+                    html_code(&render_param_value(value))
+                ));
+            }
         }
     }
     lines.join("\n")
@@ -245,6 +304,54 @@ fn bot_title(bot: &Value) -> String {
     let symbol = str_value(bot.get("symbol")).unwrap_or("Bot");
     let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
     format!("{symbol} {timeframe} bot")
+}
+
+fn strategy_name(params: &Value, bot: &Value) -> Option<String> {
+    str_value(params.get("strategy_name"))
+        .or_else(|| str_value(bot.pointer("/config/script_name")))
+        .or_else(|| str_value(bot.get("strategy_name")))
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+}
+
+fn input_id(input: &Value, index: usize) -> String {
+    str_value(input.get("id"))
+        .or_else(|| str_value(input.get("name")))
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| format!("input_{}", index + 1))
+}
+
+fn input_label(input: &Value, fallback: &str) -> String {
+    str_value(input.get("title"))
+        .or_else(|| str_value(input.get("label")))
+        .or_else(|| str_value(input.get("name")))
+        .unwrap_or(fallback)
+        .to_string()
+}
+
+fn render_param_value(value: &Value) -> String {
+    match value {
+        Value::Null => "-".to_string(),
+        Value::Bool(value) => {
+            if *value {
+                "On".to_string()
+            } else {
+                "Off".to_string()
+            }
+        }
+        Value::Number(value) => value
+            .as_f64()
+            .map(format_metric)
+            .unwrap_or_else(|| value.to_string()),
+        Value::String(value) => value.clone(),
+        Value::Array(values) => values
+            .iter()
+            .map(render_param_value)
+            .collect::<Vec<_>>()
+            .join(", "),
+        Value::Object(_) => "{...}".to_string(),
+    }
 }
 
 fn bot_status_dot(status: &str) -> &'static str {

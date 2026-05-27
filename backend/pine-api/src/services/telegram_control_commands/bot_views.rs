@@ -12,14 +12,21 @@ use crate::state::AppState;
 use super::buttons::response_buttons;
 use super::helpers::{command_request_id, is_uuid, str_value};
 use super::renderers::{
-    render_bot_chart_result, render_bot_details_result, render_bot_trades_result,
+    render_bot_details_result, render_bot_params_result, render_bot_trades_result,
 };
-use super::strategy_chart::{chart_range_label, CHART_BAR_LIMIT};
+use super::strategy_chart::{chart_range_label, render_strategy_visual_chart};
 use super::types::TelegramControlCommandPreview;
 
+const BOT_CHART_BAR_LIMIT: u32 = 260;
 const BOT_CONTEXT_ORDER_LIMIT: i64 = 300;
 const BOT_CONTEXT_FILL_LIMIT: i64 = 300;
 const BOT_FILL_PAGE_SIZE: usize = 4;
+
+#[derive(Debug, Clone)]
+pub(super) struct BotActionNotice {
+    pub(super) ok: bool,
+    pub(super) message: String,
+}
 
 pub(super) async fn execute_bot_chart_command(
     state: &AppState,
@@ -28,74 +35,7 @@ pub(super) async fn execute_bot_chart_command(
     message_id: i64,
     bot_id: Option<String>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
-    let Some(bot_id) = bot_id.filter(|value| is_uuid(value)) else {
-        return Ok(static_bot_command(
-            "bot_chart",
-            "missing_params",
-            "Command 'bot_chart' needs a bot_id.",
-        ));
-    };
-    let context = load_bot_context(state, user_id, update_id, message_id, &bot_id).await?;
-    let bot = &context.ops.result["bot"];
-    let symbol = str_value(bot.get("symbol")).unwrap_or("-");
-    let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
-    let overlays = bot_overlays(bot, &context.orders, &context.fills);
-
-    let mut photo = None;
-    let mut range_label = None;
-    let mut render_error = None;
-    match state
-        .data_provider()
-        .get_ohlcv(symbol, timeframe, None, None, Some(CHART_BAR_LIMIT))
-        .await
-    {
-        Ok(bars) if !bars.is_empty() => {
-            range_label = chart_range_label(&bars);
-            match chart_snapshots::render_market_bot_chart_base64(
-                symbol, timeframe, &bars, overlays,
-            )
-            .await
-            {
-                Ok(bytes_base64) => {
-                    photo = Some(DeliveryPhoto {
-                        bytes_base64,
-                        filename: format!(
-                            "stratix-bot-{}-{}.png",
-                            symbol.to_ascii_lowercase(),
-                            timeframe.to_ascii_lowercase()
-                        ),
-                    });
-                }
-                Err(error) => {
-                    render_error = Some(error.message);
-                }
-            }
-        }
-        Ok(_) => {
-            render_error = Some("No OHLCV bars were returned for this bot market.".to_string());
-        }
-        Err(error) => {
-            render_error = Some(error.to_string());
-        }
-    }
-
-    let params = bot_params(&context, None, None);
-    Ok(TelegramControlCommandPreview {
-        command: "bot_chart".to_string(),
-        status: context.ops.status.clone(),
-        capability_id: Some("bot.status".to_string()),
-        reply_text: render_bot_chart_result(
-            &context.ops,
-            range_label.as_deref(),
-            context.orders.len(),
-            context.total_fills,
-            render_error.as_deref(),
-        ),
-        buttons: response_buttons("bot_chart", &params, &context.ops),
-        params,
-        photo,
-        ops: Some(context.ops),
-    })
+    execute_bot_details_command(state, user_id, update_id, message_id, bot_id).await
 }
 
 pub(super) async fn execute_bot_details_command(
@@ -113,17 +53,50 @@ pub(super) async fn execute_bot_details_command(
         ));
     };
     let context = load_bot_context(state, user_id, update_id, message_id, &bot_id).await?;
+    bot_main_preview(state, user_id, context, None).await
+}
+
+pub(super) async fn execute_bot_details_command_with_notice(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    bot_id: Option<String>,
+    notice: Option<BotActionNotice>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(bot_id) = bot_id.filter(|value| is_uuid(value)) else {
+        return Ok(static_bot_command(
+            "bot_details",
+            "missing_params",
+            "Command 'bot_details' needs a bot_id.",
+        ));
+    };
+    let context = load_bot_context(state, user_id, update_id, message_id, &bot_id).await?;
+    bot_main_preview(state, user_id, context, notice).await
+}
+
+pub(super) async fn execute_bot_params_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    bot_id: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(bot_id) = bot_id.filter(|value| is_uuid(value)) else {
+        return Ok(static_bot_command(
+            "bot_params",
+            "missing_params",
+            "Command 'bot_params' needs a bot_id.",
+        ));
+    };
+    let context = load_bot_context(state, user_id, update_id, message_id, &bot_id).await?;
     let params = bot_params(&context, None, None);
     Ok(TelegramControlCommandPreview {
-        command: "bot_details".to_string(),
+        command: "bot_params".to_string(),
         status: context.ops.status.clone(),
         capability_id: Some("bot.status".to_string()),
-        reply_text: render_bot_details_result(
-            &context.ops,
-            context.orders.len(),
-            context.total_fills,
-        ),
-        buttons: response_buttons("bot_details", &params, &context.ops),
+        reply_text: render_bot_params_result(&context.ops, &params),
+        buttons: response_buttons("bot_params", &params, &context.ops),
         params,
         photo: None,
         ops: Some(context.ops),
@@ -195,6 +168,8 @@ struct BotViewContext {
     orders: Vec<BotOrderRecord>,
     fills: Vec<BotFillRecord>,
     total_fills: i64,
+    strategy_name: Option<String>,
+    input_schema: Option<Value>,
 }
 
 async fn load_bot_context(
@@ -233,11 +208,15 @@ async fn load_bot_context(
         .count_bot_fills(bot_uuid, since)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
+    let (strategy_name, input_schema) =
+        load_bot_strategy_info(state, user_id, &ops.result["bot"]).await?;
     Ok(BotViewContext {
         ops,
         orders,
         fills,
         total_fills,
+        strategy_name,
+        input_schema,
     })
 }
 
@@ -251,6 +230,15 @@ fn bot_params(context: &BotViewContext, page: Option<i64>, total_pages: Option<i
         "orders_count": context.orders.len(),
         "fills_count": context.total_fills,
     });
+    if let Some(strategy_name) = context.strategy_name.as_deref() {
+        params["strategy_name"] = Value::String(strategy_name.to_string());
+    }
+    if let Some(input_schema) = context.input_schema.as_ref() {
+        params["input_schema"] = input_schema.clone();
+    }
+    if let Some(inputs) = bot_input_overrides(bot) {
+        params["input_overrides"] = inputs.clone();
+    }
     if let Some(page) = page {
         params["page"] = json!(page);
     }
@@ -258,6 +246,137 @@ fn bot_params(context: &BotViewContext, page: Option<i64>, total_pages: Option<i
         params["total_pages"] = json!(total_pages);
     }
     params
+}
+
+async fn load_bot_strategy_info(
+    state: &AppState,
+    user_id: Uuid,
+    bot: &Value,
+) -> Result<(Option<String>, Option<Value>), ApiError> {
+    let script_id = str_value(bot.get("script_id")).filter(|value| is_uuid(value));
+    let config_name = str_value(bot.pointer("/config/script_name"))
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned);
+    let Some(script_id) = script_id else {
+        return Ok((config_name, None));
+    };
+    let script_uuid = Uuid::parse_str(script_id)
+        .map_err(|error| ApiError::invalid_request(format!("Invalid script_id: {error}")))?;
+    let script = state
+        .script_repo()
+        .get(script_uuid)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let strategy_name = match script {
+        Some(script) if script.script.owner_id == user_id => Some(script.script.name),
+        _ => config_name,
+    };
+    let input_schema = state
+        .script_repo()
+        .get_current_inputs_schema(script_uuid)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok((strategy_name, input_schema))
+}
+
+async fn bot_main_preview(
+    state: &AppState,
+    user_id: Uuid,
+    context: BotViewContext,
+    notice: Option<BotActionNotice>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let (photo, range_label, render_error) = render_bot_main_photo(state, user_id, &context).await;
+    let params = bot_params(&context, None, None);
+    Ok(TelegramControlCommandPreview {
+        command: "bot_details".to_string(),
+        status: context.ops.status.clone(),
+        capability_id: Some("bot.status".to_string()),
+        reply_text: render_bot_details_result(
+            &context.ops,
+            &params,
+            context.orders.len(),
+            context.total_fills,
+            range_label.as_deref(),
+            render_error.as_deref(),
+            notice
+                .as_ref()
+                .map(|notice| (notice.ok, notice.message.as_str())),
+        ),
+        buttons: response_buttons("bot_details", &params, &context.ops),
+        params,
+        photo,
+        ops: Some(context.ops),
+    })
+}
+
+async fn render_bot_main_photo(
+    state: &AppState,
+    user_id: Uuid,
+    context: &BotViewContext,
+) -> (Option<DeliveryPhoto>, Option<String>, Option<String>) {
+    let bot = &context.ops.result["bot"];
+    let symbol = str_value(bot.get("symbol")).unwrap_or("-");
+    let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
+    let overlays = bot_overlays(bot, &context.orders, &context.fills);
+    let bars = match state
+        .data_provider()
+        .get_ohlcv(symbol, timeframe, None, None, Some(BOT_CHART_BAR_LIMIT))
+        .await
+    {
+        Ok(bars) if !bars.is_empty() => bars,
+        Ok(_) => return (None, None, Some("No OHLCV bars were returned.".to_string())),
+        Err(error) => return (None, None, Some(error.to_string())),
+    };
+    let range_label = chart_range_label(&bars);
+    let mut render_note = None;
+    let rendered = match str_value(bot.get("script_id")).filter(|value| is_uuid(value)) {
+        Some(script_id) => match render_strategy_visual_chart(
+            state,
+            user_id,
+            script_id,
+            symbol,
+            timeframe,
+            &bars,
+            &context.ops.result,
+            bot_input_overrides(bot).cloned(),
+            Some(overlays.clone()),
+        )
+        .await
+        {
+            Ok(rendered) => Ok(rendered.bytes_base64),
+            Err(error) => {
+                render_note = Some(format!("Strategy layer unavailable: {}", error.message));
+                chart_snapshots::render_market_bot_chart_base64(symbol, timeframe, &bars, overlays)
+                    .await
+                    .map_err(ApiError::from)
+            }
+        },
+        None => chart_snapshots::render_market_bot_chart_base64(symbol, timeframe, &bars, overlays)
+            .await
+            .map_err(ApiError::from),
+    };
+    match rendered {
+        Ok(bytes_base64) => (
+            Some(DeliveryPhoto {
+                bytes_base64,
+                filename: format!(
+                    "stratix-bot-{}-{}.png",
+                    symbol.to_ascii_lowercase(),
+                    timeframe.to_ascii_lowercase()
+                ),
+            }),
+            range_label,
+            render_note,
+        ),
+        Err(error) => (None, range_label, Some(error.message)),
+    }
+}
+
+fn bot_input_overrides(bot: &Value) -> Option<&Value> {
+    bot.pointer("/config/inputs").filter(|value| {
+        !value.is_null() && !value.as_object().is_some_and(|values| values.is_empty())
+    })
 }
 
 fn bot_live_boundary(bot: &Value) -> Option<DateTime<Utc>> {

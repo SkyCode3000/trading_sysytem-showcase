@@ -88,6 +88,9 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "bot_details" => Some(TelegramParsedCommand::BotDetails {
             bot_id: args.first().map(|value| value.to_string()),
         }),
+        "bot_params" => Some(TelegramParsedCommand::BotParams {
+            bot_id: args.first().map(|value| value.to_string()),
+        }),
         "bot_trades" | "bot_fills" => Some(TelegramParsedCommand::BotTrades {
             bot_id: args.first().map(|value| value.to_string()),
             page: 0,
@@ -253,6 +256,9 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             bot_id: parts.next().map(ToOwned::to_owned),
         }),
         "bdet" => Some(TelegramParsedCommand::BotDetails {
+            bot_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "bparams" => Some(TelegramParsedCommand::BotParams {
             bot_id: parts.next().map(ToOwned::to_owned),
         }),
         "btr" => Some(TelegramParsedCommand::BotTrades {

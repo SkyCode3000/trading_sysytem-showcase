@@ -78,9 +78,8 @@ pub(super) fn response_buttons(
                 ]
             })
             .unwrap_or_else(menu_buttons),
-        "bot_chart" | "bot_details" | "bot_trades" | "bot_status" | "bot_start" | "bot_stop" => {
-            bot_cockpit_buttons(command, params)
-        }
+        "bot_chart" | "bot_details" | "bot_params" | "bot_trades" | "bot_status" | "bot_start"
+        | "bot_stop" => bot_cockpit_buttons(command, params),
         "stats" => vec![
             callback_button("Refresh", "tgctl:stats"),
             callback_button("Menu", "tgctl:menu"),
@@ -131,11 +130,11 @@ fn bot_cockpit_buttons(command: &str, params: &Value) -> Vec<DeliveryButton> {
     if !script_id.is_empty() {
         buttons.push(bot_toggle_button(bot_id, params));
     }
-    if command != "bot_chart" {
-        buttons.push(callback_button("Chart", format!("tgctl:bchart:{bot_id}")));
+    if command != "bot_details" && command != "bot_status" && command != "bot_chart" {
+        buttons.push(callback_button("Main", format!("tgctl:bdet:{bot_id}")));
     }
-    if command != "bot_details" && command != "bot_status" {
-        buttons.push(callback_button("Details", format!("tgctl:bdet:{bot_id}")));
+    if command != "bot_params" {
+        buttons.push(callback_button("Params", format!("tgctl:bparams:{bot_id}")));
     }
     if command != "bot_trades" {
         buttons.push(callback_button("Fills", format!("tgctl:btr:{bot_id}:0")));
@@ -227,6 +226,7 @@ fn bot_open_label(index: usize, bot: &Value) -> String {
     let status = str_value(bot.get("status")).unwrap_or("unknown");
     let symbol = str_value(bot.get("symbol")).unwrap_or("-");
     let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
+    let strategy = str_value(bot.pointer("/config/script_name")).unwrap_or("Strategy");
     let net = bot
         .pointer("/latest_run/stats/net_pnl")
         .and_then(Value::as_f64)
@@ -239,7 +239,7 @@ fn bot_open_label(index: usize, bot: &Value) -> String {
         })
         .unwrap_or_else(|| "-".to_string());
     truncate_button_label(
-        &format!("{index}. {symbol} {timeframe} | {status} | {net}"),
+        &format!("{index}. {strategy} | {symbol} {timeframe} | {status} | {net}"),
         40,
     )
 }

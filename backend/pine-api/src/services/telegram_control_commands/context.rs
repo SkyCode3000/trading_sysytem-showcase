@@ -85,6 +85,7 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
         TelegramParsedCommand::BotStatus { bot_id: None }
             | TelegramParsedCommand::BotChart { bot_id: None }
             | TelegramParsedCommand::BotDetails { bot_id: None }
+            | TelegramParsedCommand::BotParams { bot_id: None }
             | TelegramParsedCommand::BotTrades { bot_id: None, .. }
             | TelegramParsedCommand::ScanStatus { script_id: None }
             | TelegramParsedCommand::StrategyStatus {
@@ -154,6 +155,9 @@ pub(super) fn command_with_context(
             bot_id: context.last_bot_id.map(|id| id.to_string()),
         },
         TelegramParsedCommand::BotDetails { bot_id: None } => TelegramParsedCommand::BotDetails {
+            bot_id: context.last_bot_id.map(|id| id.to_string()),
+        },
+        TelegramParsedCommand::BotParams { bot_id: None } => TelegramParsedCommand::BotParams {
             bot_id: context.last_bot_id.map(|id| id.to_string()),
         },
         TelegramParsedCommand::BotTrades { bot_id: None, page } => {
@@ -299,6 +303,9 @@ fn refresh_command_from_context(context: &TelegramControlContextRecord) -> Teleg
         Some("bot_details") => TelegramParsedCommand::BotDetails {
             bot_id: context.last_bot_id.map(|id| id.to_string()),
         },
+        Some("bot_params") => TelegramParsedCommand::BotParams {
+            bot_id: context.last_bot_id.map(|id| id.to_string()),
+        },
         Some("bot_trades") => TelegramParsedCommand::BotTrades {
             bot_id: context.last_bot_id.map(|id| id.to_string()),
             page: 0,
@@ -344,7 +351,8 @@ fn refresh_command_from_context(context: &TelegramControlContextRecord) -> Teleg
 
 fn details_command_from_context(context: &TelegramControlContextRecord) -> TelegramParsedCommand {
     match context.last_command.as_deref() {
-        Some("bots") | Some("bot_status") | Some("bot_chart") | Some("bot_trades")
+        Some("bots") | Some("bot_status") | Some("bot_chart") | Some("bot_params")
+        | Some("bot_trades")
             if context.last_bot_id.is_some() =>
         {
             TelegramParsedCommand::BotDetails {

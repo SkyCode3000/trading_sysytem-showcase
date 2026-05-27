@@ -61,6 +61,9 @@ pub(crate) enum TelegramParsedCommand {
     BotDetails {
         bot_id: Option<String>,
     },
+    BotParams {
+        bot_id: Option<String>,
+    },
     BotTrades {
         bot_id: Option<String>,
         page: i64,

@@ -195,6 +195,14 @@ impl NotificationService {
         }
     }
 
+    pub async fn suppress_next_bot_status(&self, user_id: Uuid, bot_id: Uuid, status: &str) {
+        let key = format!("{user_id}:{bot_id}");
+        self.bot_status_cache
+            .lock()
+            .await
+            .insert(key, status.to_string());
+    }
+
     pub async fn send_test_telegram(
         &self,
         pool: &PgPool,

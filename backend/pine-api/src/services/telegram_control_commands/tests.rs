@@ -1161,11 +1161,12 @@ fn renders_bot_status_result_for_telegram() {
 
     let rendered = render_bot_status_result(&response);
 
-    assert!(rendered.contains("BTCUSDT 1m bot details"));
-    assert!(rendered.contains("BTCUSDT / 1m | running"));
-    assert!(rendered.contains("Net +12.345 | Realized +10"));
-    assert!(rendered.contains("Qty 0.25 | Avg 65000 | Last 65100"));
-    assert!(rendered.contains("Recorded orders 2 | recorded trades 1"));
+    assert!(rendered.contains("BTCUSDT 1m bot"));
+    assert!(rendered.contains("BTCUSDT / 1m | running | paper"));
+    assert!(rendered.contains("Net +12.345 | Position 0.25"));
+    assert!(rendered.contains("Realized +10 | Unrealized +2.345"));
+    assert!(rendered.contains("Avg 65000 | Last 65100"));
+    assert!(rendered.contains("Fees 0.25 | Recorded trades 1"));
     assert!(rendered.contains("Latest run running"));
     let buttons = response_buttons(
         "bot_chart",
@@ -1186,6 +1187,8 @@ fn renders_bot_status_result_for_telegram() {
     );
     assert!(callbacks.contains(&"tgctl:bstop:12345678-aaaa-bbbb-cccc-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:bstart:12345678-aaaa-bbbb-cccc-123456789abc"));
+    assert!(callbacks.contains(&"tgctl:bparams:12345678-aaaa-bbbb-cccc-123456789abc"));
+    assert!(!callbacks.contains(&"tgctl:bchart:12345678-aaaa-bbbb-cccc-123456789abc"));
     assert!(callbacks
         .iter()
         .all(|data| (1..=64).contains(&data.as_bytes().len())));

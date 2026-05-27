@@ -32,7 +32,9 @@ mod strategy_views;
 mod types;
 
 use bot_views::{
-    execute_bot_chart_command, execute_bot_details_command, execute_bot_trades_command,
+    execute_bot_chart_command, execute_bot_details_command,
+    execute_bot_details_command_with_notice, execute_bot_params_command,
+    execute_bot_trades_command, BotActionNotice,
 };
 #[cfg(test)]
 use buttons::confirmation_buttons;
@@ -40,7 +42,7 @@ use buttons::response_buttons;
 use context::{apply_context_to_command, persist_command_context};
 #[cfg(test)]
 use context::{command_with_context, context_ids_from_preview};
-use helpers::{command_request_id, is_uuid, request_key_part};
+use helpers::{command_request_id, is_uuid, request_key_part, str_value};
 pub(crate) use parser::{parse_telegram_callback, parse_telegram_command};
 #[cfg(test)]
 use renderers::render_strategy_chart_result;
@@ -173,6 +175,9 @@ pub(crate) async fn execute_telegram_command_from_origin(
         }
         TelegramParsedCommand::BotDetails { bot_id } => {
             execute_bot_details_command(state, user_id, update_id, message.message_id, bot_id).await
+        }
+        TelegramParsedCommand::BotParams { bot_id } => {
+            execute_bot_params_command(state, user_id, update_id, message.message_id, bot_id).await
         }
         TelegramParsedCommand::BotTrades { bot_id, page } => {
             execute_bot_trades_command(state, user_id, update_id, message.message_id, bot_id, page)
@@ -703,6 +708,25 @@ async fn execute_write_confirmation_command(
             params["bot_mode"] = Value::String(mode.to_string());
         }
     }
+    if matches!(capability_id, "bot.start" | "bot.stop") && ops.status != "confirmation_required" {
+        if let Some(bot_id) = params
+            .get("bot_id")
+            .and_then(Value::as_str)
+            .filter(|value| is_uuid(value))
+            .map(ToOwned::to_owned)
+        {
+            let notice = bot_action_notice(capability_id, &ops);
+            return execute_bot_details_command_with_notice(
+                state,
+                user_id,
+                update_id,
+                message_id,
+                Some(bot_id),
+                Some(notice),
+            )
+            .await;
+        }
+    }
     let reply_text = if ops.status == "confirmation_required" {
         render_confirmation_required(&ops, command, &params)
     } else {
@@ -719,6 +743,44 @@ async fn execute_write_confirmation_command(
         photo: None,
         ops: Some(ops),
     })
+}
+
+fn bot_action_notice(capability_id: &str, ops: &OpsExecuteResponse) -> BotActionNotice {
+    let action = if capability_id == "bot.start" {
+        "started"
+    } else {
+        "stopped"
+    };
+    let outcome = str_value(ops.result.get("outcome")).unwrap_or("");
+    let ok = ops.status == "succeeded"
+        && !matches!(
+            outcome.to_ascii_lowercase().as_str(),
+            "rejected" | "failed" | "error"
+        );
+    let reason = str_value(ops.result.get("message"))
+        .or_else(|| str_value(ops.result.get("reason")))
+        .or_else(|| str_value(ops.result.get("error")));
+    let message = if ok {
+        format!("Bot {action} successfully.")
+    } else if let Some(reason) = reason {
+        format!("Bot action failed: {}", truncate_notice(reason))
+    } else if outcome.is_empty() {
+        "Bot action failed.".to_string()
+    } else {
+        format!("Bot action {outcome}.")
+    };
+    BotActionNotice { ok, message }
+}
+
+fn truncate_notice(value: &str) -> String {
+    let value = value.trim();
+    let mut chars = value.chars();
+    let prefix = chars.by_ref().take(120).collect::<String>();
+    if chars.next().is_some() {
+        format!("{prefix}...")
+    } else {
+        prefix
+    }
 }
 
 async fn execute_strategy_status_command(
@@ -1202,6 +1264,7 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::BotStatus { .. } => Some("bot.status"),
         TelegramParsedCommand::BotChart { .. } => Some("bot.status"),
         TelegramParsedCommand::BotDetails { .. } => Some("bot.status"),
+        TelegramParsedCommand::BotParams { .. } => Some("bot.status"),
         TelegramParsedCommand::BotTrades { .. } => Some("bot.status"),
         TelegramParsedCommand::ScanStatus { .. } => Some("scan.status"),
         TelegramParsedCommand::Stats => Some("workspace.stats"),

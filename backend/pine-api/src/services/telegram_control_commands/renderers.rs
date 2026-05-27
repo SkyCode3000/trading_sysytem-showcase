@@ -11,7 +11,7 @@ use crate::services::ops::OpsExecuteResponse;
 use super::helpers::str_value;
 
 pub(super) use bots::{
-    render_bot_chart_result, render_bot_details_result, render_bot_status_result,
+    render_bot_details_result, render_bot_params_result, render_bot_status_result,
     render_bot_trades_result, render_bots_result,
 };
 pub(super) use market::{

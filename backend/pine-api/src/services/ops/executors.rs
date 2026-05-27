@@ -1,4 +1,5 @@
 use serde_json::{json, Value};
+use tokio::time::{sleep, Duration};
 use uuid::Uuid;
 
 use crate::data::{normalize_binance_symbol, SymbolMarketStat};
@@ -344,6 +345,10 @@ pub(super) async fn execute_bot_start(
     repo.update_status(bot_id, user_id, "starting")
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
+    state
+        .notification_service()
+        .suppress_next_bot_status(user_id, bot_id, "running")
+        .await;
     match state
         .bot_manager()
         .start_bot(state.clone(), bot_id, user_id)
@@ -359,7 +364,7 @@ pub(super) async fn execute_bot_start(
                     json!({ "source": "telegram_control" }),
                 )
                 .await;
-            let bot = load_owned_bot(&repo, user_id, bot_id).await?;
+            let bot = wait_for_bot_status(&repo, user_id, bot_id, &["running", "error"]).await?;
             bot_action_response(
                 &repo,
                 bot,
@@ -394,6 +399,10 @@ pub(super) async fn execute_bot_stop(
     repo.update_status(bot_id, user_id, "stopping")
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
+    state
+        .notification_service()
+        .suppress_next_bot_status(user_id, bot_id, "stopped")
+        .await;
     state.bot_manager().stop_bot(bot_id).await;
     repo.update_status(bot_id, user_id, "stopped")
         .await
@@ -412,6 +421,23 @@ pub(super) async fn execute_bot_stop(
         .await;
     let bot = load_owned_bot(&repo, user_id, bot_id).await?;
     bot_action_response(&repo, bot, "stop_bot", "accepted", "Paper bot stopped.").await
+}
+
+async fn wait_for_bot_status(
+    repo: &BotRepository,
+    user_id: Uuid,
+    bot_id: Uuid,
+    expected: &[&str],
+) -> Result<crate::repositories::bot_repo::BotRecord, ApiError> {
+    let mut bot = load_owned_bot(repo, user_id, bot_id).await?;
+    for _ in 0..20 {
+        if expected.iter().any(|status| bot.status == *status) {
+            return Ok(bot);
+        }
+        sleep(Duration::from_millis(150)).await;
+        bot = load_owned_bot(repo, user_id, bot_id).await?;
+    }
+    Ok(bot)
 }
 
 async fn load_owned_bot(
