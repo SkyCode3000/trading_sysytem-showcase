@@ -672,6 +672,7 @@ pub(super) fn render_strategy_chart_result(
         html_code(&format!("{symbol} / {timeframe}")),
     ];
     if let Some(range_label) = range_label {
+        lines.push(String::new());
         push_chart_range_lines(&mut lines, range_label);
     }
     if let Some(backtest_lines) = render_chart_backtest_summary(backtest_summary) {
@@ -690,19 +691,24 @@ pub(super) fn render_strategy_chart_result(
 
 fn push_chart_range_lines(lines: &mut Vec<String>, range_label: &str) {
     let range = range_label.strip_suffix(" UTC").unwrap_or(range_label);
+    lines.push(html_bold("Period"));
     if let Some((from, to)) = range.split_once(" - ") {
-        lines.push(html_line("From", &format!("{from} UTC")));
-        lines.push(html_line("To", &format!("{to} UTC")));
+        lines.push(chart_code_row("From", &format!("{from} UTC")));
+        lines.push(chart_code_row("To", &format!("{to} UTC")));
     } else if let Some((date, times)) = range.split_once(' ') {
         if let Some((from_time, to_time)) = times.split_once('-') {
-            lines.push(html_line("From", &format!("{date} {from_time} UTC")));
-            lines.push(html_line("To", &format!("{date} {to_time} UTC")));
+            lines.push(chart_code_row("From", &format!("{date} {from_time} UTC")));
+            lines.push(chart_code_row("To", &format!("{date} {to_time} UTC")));
         } else {
-            lines.push(html_line("Range", range_label));
+            lines.push(chart_code_row("Range", range_label));
         }
     } else {
-        lines.push(html_line("Range", range_label));
+        lines.push(chart_code_row("Range", range_label));
     }
+}
+
+fn chart_code_row(label: &str, value: &str) -> String {
+    html_code(&format!("{label:<7}{value}"))
 }
 
 fn render_chart_backtest_summary(backtest_summary: Option<&Value>) -> Option<Vec<String>> {
@@ -744,13 +750,13 @@ fn render_chart_backtest_summary(backtest_summary: Option<&Value>) -> Option<Vec
 
     Some(vec![
         html_bold("Backtest"),
-        html_line("Net", &format!("{net_profit} ({net_profit_percent})")),
-        html_line("Trades", &format!("{total_trades} | win {win_rate}")),
-        html_line(
-            "PF / DD",
+        chart_code_row("Net", &format!("{net_profit} ({net_profit_percent})")),
+        chart_code_row("Trades", &format!("{total_trades} | Win {win_rate}")),
+        chart_code_row(
+            "PF/DD",
             &format!("{profit_factor} / {max_drawdown_percent}"),
         ),
-        html_line("Sharpe", &sharpe),
+        chart_code_row("Sharpe", &sharpe),
     ])
 }
 

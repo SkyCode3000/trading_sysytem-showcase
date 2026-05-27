@@ -1249,13 +1249,14 @@ fn renders_strategy_chart_caption_for_telegram() {
 
     assert!(rendered.contains("Mean Reversion"));
     assert!(rendered.contains("SOLUSDT / 15m"));
+    assert!(rendered.contains("Period"));
     assert!(rendered.contains("From"));
     assert!(rendered.contains("2026-05-01 00:00 UTC"));
     assert!(rendered.contains("To"));
     assert!(rendered.contains("2026-05-08 00:00 UTC"));
     assert!(rendered.contains("Backtest"));
     assert!(rendered.contains("+128.5 (3.25%)"));
-    assert!(rendered.contains("12 | win 58.33%"));
+    assert!(rendered.contains("12 | Win 58.33%"));
     assert!(rendered.contains("1.84 / 4.2%"));
     assert!(rendered.contains("Sharpe"));
     assert!(!rendered.contains("Strategy chart"));
