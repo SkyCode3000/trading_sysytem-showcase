@@ -143,9 +143,11 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_resu
         chart_caption_row("Market", &format!("{symbol} / {timeframe}")),
     ];
     if let Some(range_label) = range_label {
+        lines.push(String::new());
         lines.extend(render_chart_period_lines(range_label));
     }
     if let Some(backtest_lines) = render_chart_backtest_summary(backtest_summary) {
+        lines.push(String::new());
         lines.extend(backtest_lines);
     }
     if let Some(error) = render_error {
@@ -540,6 +542,5 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_explain_re
 }
 
 fn chart_caption_row(label: &str, value: &str) -> String {
-    let spacer = "\u{00a0}".repeat(9usize.saturating_sub(label.chars().count()));
-    format!("{}{}{}", html_bold(label), spacer, html_escape(value))
+    format!("{}: {}", html_bold(label), html_escape(value))
 }

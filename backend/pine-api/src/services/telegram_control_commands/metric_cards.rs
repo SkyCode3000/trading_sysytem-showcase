@@ -157,8 +157,7 @@ fn chart_metric_rows(rows: &[(&str, &str, String)]) -> String {
 }
 
 fn chart_row(label: &str, value: &str) -> String {
-    let spacer = "\u{00a0}".repeat(7usize.saturating_sub(label.chars().count()));
-    format!("{}{}{}", html_bold(label), spacer, html_escape(value))
+    format!("{}: {}", html_bold(label), html_escape(value))
 }
 
 fn backtest_quality_circle(summary: &Value) -> &'static str {
