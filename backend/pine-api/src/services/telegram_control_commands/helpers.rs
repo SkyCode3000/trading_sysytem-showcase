@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{Map, Value};
 use uuid::Uuid;
 
 pub(super) fn command_request_id(update_id: i64, message_id: i64, command: &str) -> String {
@@ -61,4 +61,95 @@ pub(super) fn render_stats_summary(stats: &Value) -> String {
         .take(4)
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+pub(super) fn merged_strategy_params(result: &Value, input_schema: Option<&Value>) -> Vec<Value> {
+    let grid = result
+        .pointer("/passport/evidence/parameter_grid")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let schema = input_schema
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+
+    if schema.is_empty() {
+        return grid.to_vec();
+    }
+
+    let mut params = Vec::new();
+    for input in schema {
+        let Some(id) = str_value(input.get("id")) else {
+            continue;
+        };
+        let grid_param = grid
+            .iter()
+            .find(|param| str_value(param.get("id")) == Some(id));
+        params.push(merge_strategy_param(grid_param, input));
+    }
+
+    for param in grid {
+        let Some(id) = str_value(param.get("id")) else {
+            continue;
+        };
+        if schema
+            .iter()
+            .any(|input| str_value(input.get("id")) == Some(id))
+        {
+            continue;
+        }
+        params.push(param.clone());
+    }
+
+    params
+}
+
+fn merge_strategy_param(grid_param: Option<&Value>, schema_param: &Value) -> Value {
+    let mut object = grid_param
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    if let Some(schema_object) = schema_param.as_object() {
+        for (key, value) in schema_object {
+            if should_copy_schema_param_field(key, value) {
+                object.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    normalize_strategy_param_object(object)
+}
+
+fn should_copy_schema_param_field(key: &str, value: &Value) -> bool {
+    if value.is_null() {
+        return false;
+    }
+    if key == "options" {
+        return value.as_array().is_some_and(|items| !items.is_empty());
+    }
+    true
+}
+
+fn normalize_strategy_param_object(mut object: Map<String, Value>) -> Value {
+    if !object.contains_key("label") {
+        if let Some(label) = object
+            .get("title")
+            .or_else(|| object.get("name"))
+            .cloned()
+            .filter(|value| !value.is_null())
+        {
+            object.insert("label".to_string(), label);
+        }
+    }
+    if !object.contains_key("kind") {
+        if let Some(kind) = object
+            .get("input_kind")
+            .or_else(|| object.get("type"))
+            .cloned()
+            .filter(|value| !value.is_null())
+        {
+            object.insert("kind".to_string(), kind);
+        }
+    }
+    Value::Object(object)
 }

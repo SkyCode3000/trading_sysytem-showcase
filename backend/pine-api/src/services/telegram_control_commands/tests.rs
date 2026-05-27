@@ -735,8 +735,13 @@ fn renders_strategy_cockpit_views_for_telegram() {
         min_notional: Some(5.0),
     };
 
-    let params =
-        renderers::render_strategy_params_result(&response, Some("SOLUSDT"), Some("15m"), None);
+    let params = renderers::render_strategy_params_result(
+        &response,
+        Some("SOLUSDT"),
+        Some("15m"),
+        None,
+        None,
+    );
     let optimizer = renderers::render_strategy_optimizer_result(&response);
     let market = renderers::render_strategy_market_result(
         &response,
@@ -806,6 +811,90 @@ fn renders_strategy_cockpit_views_for_telegram() {
     assert!(market.contains("105.25"));
     assert!(explain.contains("Strategy explain"));
     assert!(explain.contains("Best candidate: SOLUSDT / 15m"));
+}
+
+#[test]
+fn strategy_params_buttons_merge_schema_inputs_and_full_options() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "strategy.status".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "script": {
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "name": "Squeeze Regime Strategy"
+            },
+            "passport": {
+                "evidence": {
+                    "parameter_grid": [{
+                        "id": "percentEnter",
+                        "label": "Entry Offset %",
+                        "kind": "numeric",
+                        "min": 0.0,
+                        "max": 25.0,
+                        "step": 0.1
+                    }, {
+                        "id": "bindingMode",
+                        "label": "Binding Mode",
+                        "kind": "select",
+                        "options": ["high", "hl2", "hlc3"]
+                    }]
+                }
+            }
+        }),
+    };
+    let params = json!({
+        "script_id": "12345678-aaaa-bbbb-cccc-123456789abc",
+        "symbol": "SOLUSDT",
+        "timeframe": "1h",
+        "input_schema": [
+            { "id": "isShort", "title": "Short Mode", "type": "bool", "input_kind": "bool", "default": false },
+            { "id": "percentEnter", "title": "Entry Offset %", "type": "float", "input_kind": "float", "default": 1.2, "min": 0.0, "max": 25.0, "step": 0.1 },
+            { "id": "percentExit", "title": "Exit Offset %", "type": "float", "input_kind": "float", "default": 1.6, "min": 0.1, "max": 30.0, "step": 0.1 },
+            { "id": "bindingMode", "title": "Binding Mode", "type": "string", "input_kind": "select", "default": "hl2", "options": ["low", "high", "open", "close", "hl2", "oc2", "ohlc4", "hlc3"] },
+            { "id": "oncePerCandle", "title": "One Entry Per Chart Candle", "type": "bool", "input_kind": "bool", "default": true },
+            { "id": "stopLossPercent", "title": "Stop Loss %", "type": "float", "input_kind": "float", "default": 0.8, "min": 0.0, "max": 25.0, "step": 0.1 },
+            { "id": "stopLossMinutes", "title": "Time Stop Minutes", "type": "int", "input_kind": "int", "default": 0, "min": 0, "max": 10080, "step": 30 },
+            { "id": "stopOnKlineClosed", "title": "Close-Based Stop", "type": "bool", "input_kind": "bool", "default": false }
+        ]
+    });
+
+    let param_buttons = response_buttons("params", &params, &response);
+    let labels = param_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert!(labels.contains(&"Short Mode"));
+    assert!(labels.contains(&"Entry Offset %"));
+    assert!(labels.contains(&"Exit Offset %"));
+    assert!(labels.contains(&"Binding Mode"));
+    assert!(labels
+        .iter()
+        .any(|label| label.starts_with("One Entry Per")));
+    assert!(labels.contains(&"Close-Based Stop"));
+    assert!(labels.contains(&"Off"));
+    assert!(labels.contains(&"On"));
+
+    let options = response_buttons(
+        "params_options",
+        &json!({
+            "script_id": "12345678-aaaa-bbbb-cccc-123456789abc",
+            "symbol": "SOLUSDT",
+            "timeframe": "1h",
+            "param_index": 3,
+            "input_schema": params["input_schema"].clone()
+        }),
+        &response,
+    );
+    let option_labels = options
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    for expected in [
+        "low", "high", "open", "close", "hl2", "oc2", "ohlc4", "hlc3",
+    ] {
+        assert!(option_labels.contains(&expected));
+    }
 }
 
 #[test]

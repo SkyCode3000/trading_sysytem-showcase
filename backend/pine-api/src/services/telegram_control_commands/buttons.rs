@@ -3,7 +3,7 @@ use serde_json::Value;
 use crate::delivery::DeliveryButton;
 use crate::services::ops::OpsExecuteResponse;
 
-use super::helpers::{is_uuid, str_value};
+use super::helpers::{is_uuid, merged_strategy_params, str_value};
 
 const DEFAULT_CHART_SYMBOLS: &[&str] = &[
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT", "XRPUSDT",
@@ -316,21 +316,23 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
     let timeframe = str_value(params.get("timeframe")).unwrap_or("");
     let mut buttons = Vec::new();
     buttons.extend(
-        response
-            .result
-            .pointer("/passport/evidence/parameter_grid")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
-            .iter()
-            .take(8)
+        merged_strategy_params(&response.result, params.get("input_schema"))
+            .into_iter()
+            .take(12)
             .enumerate()
             .flat_map(|(index, param)| {
-                let label = param_button_label(params, param);
+                let label = param_button_label(params, &param);
                 let label = truncate_button_label(label, 16);
-                let value =
-                    param_current_value(response, params, param).unwrap_or_else(|| "-".to_string());
-                let value_callback = if param_is_select(param) {
+                let value = param_current_value(response, params, &param)
+                    .unwrap_or_else(|| "-".to_string());
+                let is_bool = param_is_bool(&param);
+                let value_callback = if is_bool {
+                    if param_current_bool(response, params, &param).unwrap_or(false) {
+                        format!("tgctl:pdec:{index}")
+                    } else {
+                        format!("tgctl:pinc:{index}")
+                    }
+                } else if param_is_select(&param) {
                     format!("tgctl:psel:{index}")
                 } else {
                     format!("tgctl:pedit:{index}")
@@ -364,11 +366,9 @@ pub(super) fn strategy_param_options_buttons(
         .get("param_index")
         .and_then(Value::as_u64)
         .unwrap_or_default() as usize;
-    let mut buttons = response
-        .result
-        .pointer("/passport/evidence/parameter_grid")
-        .and_then(Value::as_array)
-        .and_then(|items| items.get(param_index))
+    let merged_params = merged_strategy_params(&response.result, params.get("input_schema"));
+    let mut buttons = merged_params
+        .get(param_index)
         .and_then(|param| param.get("options"))
         .and_then(Value::as_array)
         .map(Vec::as_slice)
@@ -392,11 +392,17 @@ pub(super) fn strategy_param_options_buttons(
 }
 
 fn param_is_select(param: &Value) -> bool {
-    str_value(param.get("kind")).is_some_and(|kind| kind == "select")
+    str_value(param.get("kind")).is_some_and(|kind| kind.eq_ignore_ascii_case("select"))
         || param
             .get("options")
             .and_then(Value::as_array)
             .is_some_and(|items| !items.is_empty())
+}
+
+fn param_is_bool(param: &Value) -> bool {
+    str_value(param.get("kind"))
+        .is_some_and(|kind| matches!(kind.to_ascii_lowercase().as_str(), "bool" | "boolean"))
+        || param.get("default").and_then(Value::as_bool).is_some()
 }
 
 fn param_button_label<'a>(params: &'a Value, param: &'a Value) -> &'a str {
@@ -448,11 +454,45 @@ fn param_current_value(
         })
 }
 
+fn param_current_bool(
+    response: &OpsExecuteResponse,
+    params: &Value,
+    param: &Value,
+) -> Option<bool> {
+    let id = str_value(param.get("id"))?;
+    params
+        .get("input_overrides")
+        .and_then(|value| value.get(id))
+        .and_then(Value::as_bool)
+        .or_else(|| {
+            response
+                .result
+                .pointer("/opportunity_radar/best_opportunity/inputs")
+                .and_then(Value::as_array)?
+                .iter()
+                .find(|input| str_value(input.get("id")) == Some(id))
+                .and_then(|input| input.get("value"))
+                .and_then(Value::as_bool)
+        })
+        .or_else(|| {
+            param
+                .get("default")
+                .or_else(|| schema_param(params, id).and_then(|input| input.get("default")))
+                .and_then(Value::as_bool)
+        })
+}
+
 fn button_value_label(value: &Value) -> String {
     match value {
         Value::String(value) => value.clone(),
         Value::Number(value) => value.to_string(),
-        Value::Bool(value) => value.to_string(),
+        Value::Bool(value) => {
+            if *value {
+                "On".to_string()
+            } else {
+                "Off".to_string()
+            }
+        }
         Value::Null => "-".to_string(),
         other => other.to_string(),
     }

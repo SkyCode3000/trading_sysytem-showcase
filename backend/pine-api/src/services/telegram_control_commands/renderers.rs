@@ -7,7 +7,8 @@ use crate::services::ops::OpsExecuteResponse;
 use crate::services::telegram_control::TelegramControlMessage;
 
 use super::helpers::{
-    format_score, render_stats_summary, short_text, short_value, str_value, truncate_text,
+    format_score, merged_strategy_params, render_stats_summary, short_text, short_value, str_value,
+    truncate_text,
 };
 
 pub(super) fn telegram_help_text() -> String {
@@ -776,13 +777,10 @@ pub(super) fn render_strategy_params_result(
     symbol: Option<&str>,
     timeframe: Option<&str>,
     input_overrides: Option<&Value>,
+    input_schema: Option<&Value>,
 ) -> String {
     let name = strategy_name(&response.result);
-    let has_params = response
-        .result
-        .pointer("/passport/evidence/parameter_grid")
-        .and_then(Value::as_array)
-        .is_some_and(|items| !items.is_empty());
+    let has_params = !merged_strategy_params(&response.result, input_schema).is_empty();
     let _ = input_overrides;
     let mut lines = vec![html_bold(&format!("{name} params"))];
     if let (Some(symbol), Some(timeframe)) = (symbol, timeframe) {
@@ -802,11 +800,11 @@ pub(super) fn render_strategy_param_edit_result(
     input_schema: Option<&Value>,
     param_index: usize,
 ) -> String {
-    let Some(param) = strategy_grid_param(&response.result, param_index) else {
+    let Some(param) = strategy_param(&response.result, input_schema, param_index) else {
         return "Input is unavailable.".to_string();
     };
     let id = str_value(param.get("id")).unwrap_or("-");
-    let label = strategy_param_label(param, input_schema).unwrap_or(id);
+    let label = strategy_param_label(&param, input_schema).unwrap_or(id);
     let current = current_strategy_inputs(&response.result, input_overrides, input_schema)
         .get(id)
         .map(telegram_value_label)
@@ -827,11 +825,11 @@ pub(super) fn render_strategy_param_options_result(
     input_schema: Option<&Value>,
     param_index: usize,
 ) -> String {
-    let Some(param) = strategy_grid_param(&response.result, param_index) else {
+    let Some(param) = strategy_param(&response.result, input_schema, param_index) else {
         return "Input is unavailable.".to_string();
     };
     let id = str_value(param.get("id")).unwrap_or("-");
-    let label = strategy_param_label(param, input_schema).unwrap_or(id);
+    let label = strategy_param_label(&param, input_schema).unwrap_or(id);
     let current = current_strategy_inputs(&response.result, input_overrides, input_schema)
         .get(id)
         .map(telegram_value_label)
@@ -844,11 +842,14 @@ pub(super) fn render_strategy_param_options_result(
     lines.join("\n")
 }
 
-fn strategy_grid_param(result: &Value, param_index: usize) -> Option<&Value> {
-    result
-        .pointer("/passport/evidence/parameter_grid")
-        .and_then(Value::as_array)
-        .and_then(|items| items.get(param_index))
+fn strategy_param(
+    result: &Value,
+    input_schema: Option<&Value>,
+    param_index: usize,
+) -> Option<Value> {
+    merged_strategy_params(result, input_schema)
+        .into_iter()
+        .nth(param_index)
 }
 fn current_strategy_inputs(
     result: &Value,
@@ -923,7 +924,13 @@ fn telegram_value_label(value: &Value) -> String {
     match value {
         Value::String(value) => value.clone(),
         Value::Number(value) => value.to_string(),
-        Value::Bool(value) => value.to_string(),
+        Value::Bool(value) => {
+            if *value {
+                "On".to_string()
+            } else {
+                "Off".to_string()
+            }
+        }
         Value::Null => "-".to_string(),
         other => truncate_text(&other.to_string(), 48),
     }

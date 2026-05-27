@@ -8,7 +8,7 @@ use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteRes
 use crate::state::AppState;
 
 use super::buttons::response_buttons;
-use super::helpers::{command_request_id, is_uuid, str_value};
+use super::helpers::{command_request_id, is_uuid, merged_strategy_params, str_value};
 use super::render_static_command;
 use super::renderers::{
     render_strategy_explain_result, render_strategy_market_result,
@@ -53,6 +53,7 @@ pub(super) async fn execute_strategy_params_command(
         preview.params.get("symbol").and_then(Value::as_str),
         preview.params.get("timeframe").and_then(Value::as_str),
         preview.params.get("input_overrides"),
+        preview.params.get("input_schema"),
     );
     preview.buttons = response_buttons("params", &preview.params, &ops);
     Ok(preview)
@@ -532,10 +533,8 @@ fn adjust_input_overrides(
     param_index: usize,
     direction: ParamAdjustDirection,
 ) -> Option<Value> {
-    let grid = result
-        .pointer("/passport/evidence/parameter_grid")
-        .and_then(Value::as_array)?;
-    let param = grid.get(param_index)?;
+    let params = merged_strategy_params(result, input_schema);
+    let param = params.get(param_index)?;
     let id = str_value(param.get("id"))?;
     let mut inputs = current_input_map(result, existing, input_schema);
     let current = inputs.get(id);
@@ -551,15 +550,11 @@ fn select_input_override(
     param_index: usize,
     option_index: usize,
 ) -> Option<Value> {
-    let grid = result
-        .pointer("/passport/evidence/parameter_grid")
-        .and_then(Value::as_array)?;
-    let param = grid.get(param_index)?;
+    let params = merged_strategy_params(result, input_schema);
+    let param = params.get(param_index)?;
     let id = str_value(param.get("id"))?;
-    let option = param
-        .get("options")
-        .and_then(Value::as_array)?
-        .get(option_index)?;
+    let options = param_options(param, schema_param(input_schema, id))?;
+    let option = options.get(option_index)?;
     let mut inputs = current_input_map(result, existing, input_schema);
     inputs.insert(id.to_string(), option_value(option));
     Some(Value::Object(inputs))
@@ -572,11 +567,11 @@ fn set_exact_input_override(
     param_index: usize,
     raw_value: &str,
 ) -> Result<Option<Value>, String> {
-    let grid = result
-        .pointer("/passport/evidence/parameter_grid")
-        .and_then(Value::as_array)
-        .ok_or_else(|| "No editable parameter grid is stored for this strategy yet.".to_string())?;
-    let param = grid
+    let params = merged_strategy_params(result, input_schema);
+    if params.is_empty() {
+        return Err("No editable parameter grid is stored for this strategy yet.".to_string());
+    }
+    let param = params
         .get(param_index)
         .ok_or_else(|| "This parameter is unavailable. Open Params again.".to_string())?;
     let id = str_value(param.get("id"))
@@ -761,9 +756,10 @@ fn adjusted_input_value(
 ) -> Option<Value> {
     let kind = param_kind(param, schema_param);
     if matches!(kind.as_str(), "bool" | "boolean") {
-        return Some(Value::Bool(
-            !current.and_then(Value::as_bool).unwrap_or(false),
-        ));
+        return Some(Value::Bool(match direction {
+            ParamAdjustDirection::Decrease => false,
+            ParamAdjustDirection::Increase => true,
+        }));
     }
 
     let current = current
