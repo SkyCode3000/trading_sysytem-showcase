@@ -446,9 +446,9 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_param_edit
         .get(id)
         .map(telegram_value_label)
         .unwrap_or_else(|| "-".to_string());
-    let mut lines = vec![html_bold(label), html_code(&current)];
+    let mut lines = vec![format!("Parameter: {label}"), format!("Current: {current}")];
     if let (Some(symbol), Some(timeframe)) = (symbol, timeframe) {
-        lines.push(html_code(&format!("{symbol} / {timeframe}")));
+        lines.push(format!("Market: {symbol} / {timeframe}"));
     }
     lines.push("\nSend an exact value as the next message.".to_string());
     lines.join("\n")

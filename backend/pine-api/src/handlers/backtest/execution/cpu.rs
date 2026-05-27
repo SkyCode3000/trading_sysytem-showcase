@@ -389,20 +389,10 @@ async fn run_cpu_backtest_inline(
             Some(format!("Executing strategy across {} bars", bars.len())),
         );
     }
-    let result = if progress_for_run.is_some() {
+    let result =
         run_interpreter_on_large_stack(interpreter, bars.to_vec(), is_realtime, progress_for_run)
             .await
-            .map_err(ApiError::from)?
-    } else {
-        tokio::task::block_in_place(|| {
-            if is_realtime {
-                interpreter.run_realtime(bars)
-            } else {
-                interpreter.run(bars)
-            }
-        })
-        .map_err(ApiError::from)?
-    };
+            .map_err(ApiError::from)?;
     api_stages.push(elapsed_stage("interpreter_run", stage_started));
     if let Some(progress) = progress.as_ref() {
         progress.emit_stage(
