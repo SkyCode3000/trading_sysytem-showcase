@@ -395,18 +395,20 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_chart_market_settings_result(
-    response: &OpsExecuteResponse,
-    params: &Value,
+    _response: &OpsExecuteResponse,
+    _params: &Value,
 ) -> String {
-    let name = strategy_name(&response.result);
-    let symbol = str_value(params.get("symbol")).unwrap_or("-");
-    let timeframe = str_value(params.get("timeframe")).unwrap_or("-");
     [
-        html_bold("Market button settings"),
-        html_bold(name),
-        html_code(&format!("{symbol} / {timeframe}")),
+        html_bold("Settings"),
         String::new(),
-        "Choose what to configure.".to_string(),
+        format!(
+            "{} - quick symbol buttons shown under strategy charts.",
+            html_bold("Trading pairs")
+        ),
+        format!(
+            "{} - quick interval buttons shown under strategy charts.",
+            html_bold("Timeframes")
+        ),
     ]
     .join("\n")
 }

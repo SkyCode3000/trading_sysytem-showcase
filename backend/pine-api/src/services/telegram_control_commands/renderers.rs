@@ -14,9 +14,8 @@ pub(super) use market::{
     render_market_ticker_24h_result,
 };
 pub(super) use ops::{
-    command_for_capability, render_ai_usage_result, render_bot_status_result, render_bots_result,
-    render_confirmation_required, render_delivery_events_result, render_generic_result,
-    render_job_status_result, render_jobs_result, render_scan_status_result,
+    command_for_capability, render_bot_status_result, render_bots_result,
+    render_confirmation_required, render_generic_result, render_scan_status_result,
     render_workspace_stats_result, render_write_result,
 };
 pub(super) use strategy::{
@@ -68,14 +67,11 @@ pub(super) fn render_capability_result(
         "market.quote" => render_market_quote_result(response),
         "market.ticker_24h" => render_market_ticker_24h_result(response),
         "market.symbol_search" => render_market_symbol_search_result(response),
-        "ops.jobs" => render_jobs_result(response),
-        "ops.job_status" => render_job_status_result(response),
         "telegram.help" => render_telegram_help_result(response),
         "telegram.session" => render_telegram_session_result(response),
         "bot.status" => render_bot_status_result(response),
         "bot.list" => render_bots_result(response),
-        "delivery.latest_events" => render_delivery_events_result(response),
-        "system.ai_usage" => render_ai_usage_result(response),
+        "system.ai_usage" => render_workspace_stats_result(response),
         "optimizer.run" | "optimizer.verify_exact" | "bot.start" | "bot.stop" => {
             render_write_result(response, command)
         }

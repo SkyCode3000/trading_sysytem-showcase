@@ -172,91 +172,26 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
         .get("recent_ops_24h")
         .and_then(Value::as_i64)
         .unwrap_or(0);
-    format!(
-        "Workspace\n\nStrategies: {strategies}\nBots: {bots_running}/{bots_total} running\nOps 24h: {recent_ops}"
-    )
-}
-
-pub(in crate::services::telegram_control_commands) fn render_jobs_result(
-    response: &OpsExecuteResponse,
-) -> String {
-    let jobs = response
-        .result
-        .get("jobs")
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or(&[]);
-    if jobs.is_empty() {
-        return "Ops jobs: none found.".to_string();
-    }
-    let mut lines = vec![format!("Ops jobs: {}\n", jobs.len())];
-    for job in jobs.iter().take(10) {
-        let id = short_value(job.get("id"));
-        let capability = str_value(job.get("capability_id")).unwrap_or("-");
-        let status = str_value(job.get("status")).unwrap_or("unknown");
-        lines.push(format!("• {capability}\n  {status} | id: {id}"));
-    }
-    lines.push("\nOpen a job with /job <job_id>.".to_string());
-    lines.join("\n")
-}
-
-pub(in crate::services::telegram_control_commands) fn render_job_status_result(
-    response: &OpsExecuteResponse,
-) -> String {
-    let Some(job) = response.result.get("job") else {
-        return "Ops job: not found.".to_string();
-    };
-    let id = short_value(job.get("id"));
-    let capability = str_value(job.get("capability_id")).unwrap_or("-");
-    let status = str_value(job.get("status")).unwrap_or("unknown");
-    let surface = str_value(job.get("surface")).unwrap_or("-");
-    let risk = str_value(job.get("risk_level")).unwrap_or("-");
     let mut lines = vec![
-        format!("Ops job {id}"),
+        "Stats".to_string(),
         String::new(),
-        format!("Status: {status}"),
-        format!("Capability: {capability}"),
-        format!("Surface: {surface} | risk {risk}"),
+        format!("Strategies: {strategies}"),
+        format!("Bots: {bots_running}/{bots_total} running"),
+        format!("Ops 24h: {recent_ops}"),
     ];
-    if let Some(error) = str_value(job.get("error_message")) {
-        lines.push(format!("Error: {}", truncate_text(error, 160)));
-    }
-    lines.join("\n")
-}
-
-pub(in crate::services::telegram_control_commands) fn render_delivery_events_result(
-    response: &OpsExecuteResponse,
-) -> String {
-    let events = response
-        .result
-        .get("events")
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or(&[]);
-    if events.is_empty() {
-        return "Delivery events\n\nNo Telegram delivery events found.".to_string();
-    }
-
-    let mut lines = vec![format!("Telegram delivery events: {}\n", events.len())];
-    for event in events.iter().take(10) {
-        let id = short_value(event.get("id"));
-        let status = str_value(event.get("status")).unwrap_or("unknown");
-        let kind = str_value(event.get("event_kind")).unwrap_or("event");
-        let attempts = event
-            .get("attempt_count")
+    if let Some(ai_usage) = value.get("ai_usage").or_else(|| {
+        value
+            .get("lookback_hours")
             .and_then(Value::as_i64)
-            .unwrap_or_default();
-        lines.push(format!(
-            "• {kind}\n  {status} | attempts {attempts} | id: {id}"
-        ));
+            .map(|_| value)
+    }) {
+        lines.push(String::new());
+        lines.extend(ai_usage_lines(ai_usage));
     }
     lines.join("\n")
 }
 
-pub(in crate::services::telegram_control_commands) fn render_ai_usage_result(
-    response: &OpsExecuteResponse,
-) -> String {
-    let value = &response.result;
+fn ai_usage_lines(value: &Value) -> Vec<String> {
     let hours = value
         .get("lookback_hours")
         .and_then(Value::as_i64)
@@ -299,9 +234,14 @@ pub(in crate::services::telegram_control_commands) fn render_ai_usage_result(
         .and_then(Value::as_i64)
         .unwrap_or_default();
 
-    format!(
-        "AI usage | last {hours}h\n\nRuns: {total_runs} total | {succeeded} ok | {failed} failed\nTokens: {total_tokens} total\nInput/output: {input_tokens} / {output_tokens}\nReasoning: {reasoning_tokens}\nLatency: avg {avg_latency} | total {total_latency} ms"
-    )
+    vec![
+        format!("AI usage | last {hours}h"),
+        format!("Runs: {total_runs} total | {succeeded} ok | {failed} failed"),
+        format!("Tokens: {total_tokens} total"),
+        format!("Input/output: {input_tokens} / {output_tokens}"),
+        format!("Reasoning: {reasoning_tokens}"),
+        format!("Latency: avg {avg_latency} | total {total_latency} ms"),
+    ]
 }
 
 pub(in crate::services::telegram_control_commands) fn render_confirmation_required(
@@ -389,9 +329,7 @@ pub(in crate::services::telegram_control_commands) fn command_for_capability(
         "market.quote" => "quote",
         "market.ticker_24h" => "ticker",
         "market.symbol_search" => "symbol_search",
-        "ops.jobs" => "jobs",
-        "ops.job_status" => "job",
-        "system.ai_usage" => "ai_usage",
+        "system.ai_usage" => "stats",
         "bot.status" => "bot_status",
         "optimizer.run" => "scan_run",
         "optimizer.verify_exact" => "verify_exact",

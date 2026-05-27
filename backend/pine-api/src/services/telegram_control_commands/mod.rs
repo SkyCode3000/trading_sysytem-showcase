@@ -40,14 +40,12 @@ pub(crate) use parser::{parse_telegram_callback, parse_telegram_command};
 #[cfg(test)]
 use renderers::render_strategy_chart_result;
 use renderers::{
-    command_for_capability, render_ai_usage_result, render_bot_status_result, render_bots_result,
-    render_capability_result, render_confirmation_required, render_delivery_events_result,
-    render_job_status_result, render_jobs_result, render_market_price_result,
-    render_market_quote_result, render_market_symbol_search_result,
-    render_market_ticker_24h_result, render_scan_status_result, render_strategy_list_result,
-    render_strategy_status_result, render_telegram_help_result, render_telegram_menu_text,
-    render_telegram_session_result, render_workspace_stats_result, render_write_result,
-    strategy_list_params, telegram_help_commands, telegram_session_params,
+    command_for_capability, render_bot_status_result, render_bots_result, render_capability_result,
+    render_confirmation_required, render_market_price_result, render_market_quote_result,
+    render_market_symbol_search_result, render_market_ticker_24h_result, render_scan_status_result,
+    render_strategy_list_result, render_strategy_status_result, render_telegram_help_result,
+    render_telegram_menu_text, render_telegram_session_result, render_workspace_stats_result,
+    render_write_result, strategy_list_params, telegram_help_commands, telegram_session_params,
 };
 use strategy_chart::execute_strategy_chart_command;
 use strategy_views::{
@@ -174,7 +172,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 user_id,
                 "stats",
                 "workspace.stats",
-                json!({}),
+                json!({ "ai_lookback_hours": 24 }),
                 command_request_id(update_id, message.message_id, "stats"),
                 render_workspace_stats_result,
             )
@@ -202,45 +200,21 @@ pub(crate) async fn execute_telegram_command_from_origin(
             )
             .await
         }
-        TelegramParsedCommand::Jobs { limit } => {
-            execute_read_only_command(
-                state,
-                user_id,
-                "jobs",
-                "ops.jobs",
-                json!({ "limit": limit, "surface": "telegram" }),
-                command_request_id(update_id, message.message_id, "jobs"),
-                render_jobs_result,
-            )
-            .await
-        }
+        TelegramParsedCommand::Jobs { .. } => Ok(render_removed_telegram_page("jobs")),
         TelegramParsedCommand::AiUsage { lookback_hours } => {
             execute_read_only_command(
                 state,
                 user_id,
-                "ai_usage",
-                "system.ai_usage",
-                json!({ "lookback_hours": lookback_hours }),
-                command_request_id(update_id, message.message_id, "ai_usage"),
-                render_ai_usage_result,
+                "stats",
+                "workspace.stats",
+                json!({ "ai_lookback_hours": lookback_hours }),
+                command_request_id(update_id, message.message_id, "stats"),
+                render_workspace_stats_result,
             )
             .await
         }
-        TelegramParsedCommand::JobStatus { job_id } => {
-            execute_job_status_command(state, user_id, update_id, message.message_id, job_id).await
-        }
-        TelegramParsedCommand::DeliveryEvents { limit } => {
-            execute_read_only_command(
-                state,
-                user_id,
-                "events",
-                "delivery.latest_events",
-                json!({ "limit": limit, "channel": "telegram" }),
-                command_request_id(update_id, message.message_id, "events"),
-                render_delivery_events_result,
-            )
-            .await
-        }
+        TelegramParsedCommand::JobStatus { .. } => Ok(render_removed_telegram_page("job")),
+        TelegramParsedCommand::DeliveryEvents { .. } => Ok(render_removed_telegram_page("events")),
         TelegramParsedCommand::Strategies {
             limit,
             offset,
@@ -909,34 +883,6 @@ async fn execute_market_symbol_search_command(
     .await
 }
 
-async fn execute_job_status_command(
-    state: &AppState,
-    user_id: Uuid,
-    update_id: i64,
-    message_id: i64,
-    job_id: Option<String>,
-) -> Result<TelegramControlCommandPreview, ApiError> {
-    let Some(job_id) = job_id.filter(|value| is_uuid(value)) else {
-        return Ok(render_static_command(
-            "job",
-            "missing_params",
-            Some("ops.job_status"),
-            json!({}),
-            "Command 'job' needs a job_id. Use: /job <job_id>".to_string(),
-        ));
-    };
-    execute_read_only_command(
-        state,
-        user_id,
-        "job",
-        "ops.job_status",
-        json!({ "job_id": job_id }),
-        command_request_id(update_id, message_id, "job"),
-        render_job_status_result,
-    )
-    .await
-}
-
 async fn execute_confirmation_token(
     state: &AppState,
     user_id: Uuid,
@@ -1127,10 +1073,10 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::Quote { .. } => Some("market.quote"),
         TelegramParsedCommand::Ticker24h { .. } => Some("market.ticker_24h"),
         TelegramParsedCommand::SymbolSearch { .. } => Some("market.symbol_search"),
-        TelegramParsedCommand::Jobs { .. } => Some("ops.jobs"),
+        TelegramParsedCommand::Jobs { .. } => None,
         TelegramParsedCommand::AiUsage { .. } => Some("system.ai_usage"),
-        TelegramParsedCommand::JobStatus { .. } => Some("ops.job_status"),
-        TelegramParsedCommand::DeliveryEvents { .. } => Some("delivery.latest_events"),
+        TelegramParsedCommand::JobStatus { .. } => None,
+        TelegramParsedCommand::DeliveryEvents { .. } => None,
         TelegramParsedCommand::Strategies { .. } => Some("strategy.list"),
         TelegramParsedCommand::StrategyStatus { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyChart { .. } => Some("strategy.status"),
@@ -1287,13 +1233,24 @@ fn render_confirmation_origin_blocked(
     )
 }
 
+fn render_removed_telegram_page(command: &str) -> TelegramControlCommandPreview {
+    render_static_command(
+        command,
+        "removed",
+        None,
+        json!({ "command": command }),
+        "This debug page was removed from the Telegram interface. Open Stats for the useful workspace and AI summary."
+            .to_string(),
+    )
+}
+
 fn render_missing_context_command(command: &str) -> TelegramControlCommandPreview {
     render_static_command(
         command,
         "missing_context",
         None,
         json!({ "command": command }),
-        "No Telegram Control context is available yet. Run a concrete command first, for example /strategies, /bots, /jobs, or /status <script_id>."
+        "No Telegram Control context is available yet. Run a concrete command first, for example /strategies, /bots, or /status <script_id>."
             .to_string(),
     )
 }

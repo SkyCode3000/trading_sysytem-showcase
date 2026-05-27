@@ -113,9 +113,15 @@ pub(super) async fn execute_scan_status(
 pub(super) async fn execute_workspace_stats(
     state: &AppState,
     user_id: Uuid,
-    _params: &Value,
+    params: &Value,
 ) -> Result<Value, ApiError> {
     let pool = state.db().pool();
+    let ai_lookback_hours = params
+        .get("ai_lookback_hours")
+        .or_else(|| params.get("lookback_hours"))
+        .and_then(Value::as_i64)
+        .unwrap_or(24)
+        .clamp(1, 24 * 90);
     let strategies: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM scripts WHERE owner_id = $1 AND deleted_at IS NULL AND kind = 'strategy'",
     )
@@ -141,12 +147,18 @@ pub(super) async fn execute_workspace_stats(
     .fetch_one(pool)
     .await
     .map_err(|error| ApiError::internal(error.to_string()))?;
+    let ai_usage = state
+        .ai_gateway_run_repo()
+        .usage_summary_for_user(user_id, ai_lookback_hours)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
 
     Ok(json!({
         "strategies": strategies,
         "bots_total": bots_total,
         "bots_running": bots_running,
         "recent_ops_24h": recent_ops,
+        "ai_usage": ai_usage,
     }))
 }
 

@@ -684,7 +684,9 @@ fn is_menu_navigation_button(button: &Value) -> bool {
     button
         .get("callback_data")
         .and_then(Value::as_str)
-        .is_some_and(|value| value.starts_with("tgctl:mnav:"))
+        .is_some_and(|value| {
+            value.starts_with("tgctl:mnav:") || matches!(value, "tgctl:msym" | "tgctl:mtf")
+        })
 }
 
 fn is_market_pair_manage_button(button: &Value) -> bool {

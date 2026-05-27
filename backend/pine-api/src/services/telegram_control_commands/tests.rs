@@ -57,26 +57,12 @@ fn parses_deterministic_read_only_commands() {
         })
     );
     assert_eq!(
-        parse_telegram_command("/jobs 4"),
-        Some(TelegramParsedCommand::Jobs { limit: 4 })
-    );
-    assert_eq!(
         parse_telegram_command("/ai_usage 48"),
-        Some(TelegramParsedCommand::AiUsage { lookback_hours: 48 })
-    );
-    assert_eq!(
-        parse_telegram_command("/job 12345678-1234-1234-1234-123456789abc"),
-        Some(TelegramParsedCommand::JobStatus {
-            job_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
-        })
+        Some(TelegramParsedCommand::Stats)
     );
     assert_eq!(
         parse_telegram_command("боты"),
         Some(TelegramParsedCommand::Bots { limit: 10 })
-    );
-    assert_eq!(
-        parse_telegram_command("/events 3"),
-        Some(TelegramParsedCommand::DeliveryEvents { limit: 3 })
     );
     assert_eq!(
         parse_telegram_command("/strategies 7 mean reversion"),
@@ -453,15 +439,6 @@ fn context_fills_missing_followup_entity_ids() {
         }
     );
     assert_eq!(
-        command_with_context(
-            TelegramParsedCommand::JobStatus { job_id: None },
-            Some(&context)
-        ),
-        TelegramParsedCommand::JobStatus {
-            job_id: Some(job_id.to_string())
-        }
-    );
-    assert_eq!(
         command_with_context(TelegramParsedCommand::DetailsContext, Some(&context)),
         TelegramParsedCommand::StrategyStatus {
             script_id: Some(strategy_id.to_string())
@@ -573,9 +550,9 @@ fn ai_request_ids_use_safe_capability_segments() {
     assert_eq!(command_for_capability("market.price"), "price");
     assert_eq!(command_for_capability("market.quote"), "quote");
     assert_eq!(command_for_capability("market.ticker_24h"), "ticker");
-    assert_eq!(command_for_capability("ops.jobs"), "jobs");
-    assert_eq!(command_for_capability("ops.job_status"), "job");
-    assert_eq!(command_for_capability("system.ai_usage"), "ai_usage");
+    assert_eq!(command_for_capability("ops.jobs"), "confirm");
+    assert_eq!(command_for_capability("ops.job_status"), "confirm");
+    assert_eq!(command_for_capability("system.ai_usage"), "stats");
     assert_eq!(command_for_capability("bot.status"), "bot_status");
     assert_eq!(command_for_capability("bot.unknown"), "confirm");
 }
@@ -1171,7 +1148,7 @@ fn renders_scan_run_result_with_optimizer_and_ops_ids() {
 }
 
 #[test]
-fn renders_stats_and_jobs_for_telegram() {
+fn renders_stats_and_ai_usage_for_telegram() {
     let stats = OpsExecuteResponse {
         execution_id: "exec-1".to_string(),
         capability_id: "workspace.stats".to_string(),
@@ -1180,44 +1157,23 @@ fn renders_stats_and_jobs_for_telegram() {
             "strategies": 3,
             "bots_total": 2,
             "bots_running": 1,
-            "recent_ops_24h": 9
+            "recent_ops_24h": 9,
+            "ai_usage": {
+                "lookback_hours": 24,
+                "total_runs": 3,
+                "succeeded_runs": 2,
+                "failed_runs": 1,
+                "total_tokens": 1200,
+                "input_tokens": 800,
+                "output_tokens": 390,
+                "reasoning_tokens": 10,
+                "avg_latency_ms": 250.0,
+                "total_latency_ms": 750
+            }
         }),
     };
-    assert!(render_workspace_stats_result(&stats).contains("Bots: 1/2 running"));
-
-    let jobs = OpsExecuteResponse {
-        execution_id: "exec-1".to_string(),
-        capability_id: "ops.jobs".to_string(),
-        status: "succeeded".to_string(),
-        result: json!({
-            "jobs": [{
-                "id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-                "status": "succeeded",
-                "capability_id": "bot.list"
-            }]
-        }),
-    };
-    assert!(render_jobs_result(&jobs).contains("bot.list"));
-    assert!(render_jobs_result(&jobs).contains("succeeded | id: aaaaaaaa"));
-
-    let usage = OpsExecuteResponse {
-        execution_id: "exec-1".to_string(),
-        capability_id: "system.ai_usage".to_string(),
-        status: "succeeded".to_string(),
-        result: json!({
-            "lookback_hours": 24,
-            "total_runs": 3,
-            "succeeded_runs": 2,
-            "failed_runs": 1,
-            "total_tokens": 1200,
-            "input_tokens": 800,
-            "output_tokens": 390,
-            "reasoning_tokens": 10,
-            "avg_latency_ms": 250.0,
-            "total_latency_ms": 750
-        }),
-    };
-    let rendered = render_ai_usage_result(&usage);
+    let rendered = render_workspace_stats_result(&stats);
+    assert!(rendered.contains("Bots: 1/2 running"));
     assert!(rendered.contains("AI usage | last 24h"));
     assert!(rendered.contains("Tokens: 1200 total"));
 }
@@ -1294,29 +1250,6 @@ fn renders_market_quote_and_ticker_for_telegram() {
     assert!(rendered_ticker.contains("24h ticker"));
     assert!(rendered_ticker.contains("change 3.46%"));
     assert!(rendered_ticker.contains("Volume: 123.46M"));
-}
-
-#[test]
-fn renders_delivery_events_result_for_telegram() {
-    let response = OpsExecuteResponse {
-        execution_id: "exec-1".to_string(),
-        capability_id: "delivery.latest_events".to_string(),
-        status: "succeeded".to_string(),
-        result: json!({
-            "events": [{
-                "id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-                "status": "sent",
-                "event_kind": "manual_test",
-                "attempt_count": 1
-            }]
-        }),
-    };
-
-    let rendered = render_delivery_events_result(&response);
-
-    assert!(rendered.contains("Telegram delivery events: 1"));
-    assert!(rendered.contains("manual_test"));
-    assert!(rendered.contains("sent | attempts 1 | id: aaaaaaaa"));
 }
 
 #[test]

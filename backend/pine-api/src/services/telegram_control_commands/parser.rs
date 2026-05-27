@@ -118,18 +118,7 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
                 query: (!args.is_empty()).then(|| args.join(" ")),
             })
         }
-        "jobs" => Some(TelegramParsedCommand::Jobs {
-            limit: parse_limit(args.first().copied(), 10, 25),
-        }),
-        "ai_usage" | "ai_costs" | "tokens" => Some(TelegramParsedCommand::AiUsage {
-            lookback_hours: parse_limit(args.first().copied(), 24, 24 * 90),
-        }),
-        "job" => Some(TelegramParsedCommand::JobStatus {
-            job_id: args.first().map(|value| value.to_string()),
-        }),
-        "events" | "delivery" => Some(TelegramParsedCommand::DeliveryEvents {
-            limit: parse_limit(args.first().copied(), 5, 25),
-        }),
+        "ai_usage" | "ai_costs" | "tokens" => Some(TelegramParsedCommand::Stats),
         "strategies" | "strategy_list" => {
             let (limit, query) = parse_list_limit_and_query(&args, 10, 25);
             Some(TelegramParsedCommand::Strategies {
@@ -321,18 +310,7 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         "symbol_search" => Some(TelegramParsedCommand::SymbolSearch {
             query: parts.next().map(ToOwned::to_owned),
         }),
-        "jobs" => Some(TelegramParsedCommand::Jobs {
-            limit: parse_limit(parts.next(), 10, 25),
-        }),
-        "ai_usage" => Some(TelegramParsedCommand::AiUsage {
-            lookback_hours: parse_limit(parts.next(), 24, 24 * 90),
-        }),
-        "job" => Some(TelegramParsedCommand::JobStatus {
-            job_id: parts.next().map(ToOwned::to_owned),
-        }),
-        "events" => Some(TelegramParsedCommand::DeliveryEvents {
-            limit: parse_limit(parts.next(), 5, 25),
-        }),
+        "ai_usage" => Some(TelegramParsedCommand::Stats),
         _ => None,
     }
 }
@@ -352,15 +330,7 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
         }),
         "mset" => Some(TelegramParsedCommand::StrategyMarketSettings),
         "stats" => Some(TelegramParsedCommand::Stats),
-        "jobs" => Some(TelegramParsedCommand::Jobs {
-            limit: parse_limit(args.first().copied(), 10, 25),
-        }),
-        "ai_usage" => Some(TelegramParsedCommand::AiUsage {
-            lookback_hours: parse_limit(args.first().copied(), 24, 24 * 90),
-        }),
-        "events" => Some(TelegramParsedCommand::DeliveryEvents {
-            limit: parse_limit(args.first().copied(), 5, 25),
-        }),
+        "ai_usage" => Some(TelegramParsedCommand::Stats),
         _ => None,
     }
 }

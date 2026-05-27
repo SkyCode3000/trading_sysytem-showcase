@@ -24,7 +24,7 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
 
     if matches!(request.surface, AiSurface::Telegram) && asks_for_capabilities_answer(&text) {
         return Some(AiIntentResult::answer(
-            "Telegram Control can show bots, strategies, scan status, workspace stats, recent jobs and delivery events. Risky actions are drafted through Ops confirmation before execution.",
+            "Telegram Control can show bots, strategies, scan status, workspace stats, market data and AI usage. Risky actions are drafted through Ops confirmation before execution.",
             request.source_refs.clone(),
         ));
     }

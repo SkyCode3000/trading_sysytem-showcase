@@ -77,7 +77,6 @@ pub(super) fn response_buttons(
             .map(|script_id| {
                 vec![
                     callback_button("Scan status", format!("tgctl:scan:{script_id}")),
-                    callback_button("Jobs", "tgctl:jobs:10"),
                     callback_button("Menu", "tgctl:menu"),
                 ]
             })
@@ -94,7 +93,6 @@ pub(super) fn response_buttons(
         "stats" => vec![
             callback_button("Refresh", "tgctl:stats"),
             callback_button("Bots", "tgctl:bots:10"),
-            callback_button("Jobs", "tgctl:jobs:10"),
             callback_button("Menu", "tgctl:menu"),
         ],
         "price" => str_value(params.get("symbol"))
@@ -128,31 +126,6 @@ pub(super) fn response_buttons(
                 ]
             })
             .unwrap_or_else(menu_buttons),
-        "jobs" => vec![
-            callback_button(
-                "Refresh",
-                format!("tgctl:jobs:{}", int_param(params, "limit", 10)),
-            ),
-            callback_button("Stats", "tgctl:stats"),
-            callback_button("Menu", "tgctl:menu"),
-        ],
-        "job" => id_param(params, "job_id")
-            .map(|job_id| {
-                vec![
-                    callback_button("Refresh", format!("tgctl:job:{job_id}")),
-                    callback_button("Jobs", "tgctl:jobs:10"),
-                    callback_button("Menu", "tgctl:menu"),
-                ]
-            })
-            .unwrap_or_else(menu_buttons),
-        "events" => vec![
-            callback_button(
-                "Refresh",
-                format!("tgctl:events:{}", int_param(params, "limit", 5)),
-            ),
-            callback_button("Jobs", "tgctl:jobs:10"),
-            callback_button("Menu", "tgctl:menu"),
-        ],
         _ => menu_buttons(),
     }
 }
@@ -164,9 +137,6 @@ fn menu_buttons() -> Vec<DeliveryButton> {
         callback_button("Market", "tgctl:mnav:price:BTCUSDT"),
         callback_button("Settings", "tgctl:mnav:mset"),
         callback_button("Stats", "tgctl:mnav:stats"),
-        callback_button("Jobs", "tgctl:mnav:jobs:10"),
-        callback_button("AI usage", "tgctl:mnav:ai_usage:24"),
-        callback_button("Delivery", "tgctl:mnav:events:5"),
     ]
 }
 
@@ -350,18 +320,12 @@ fn strategy_chart_market_buttons(
 }
 
 fn strategy_chart_market_settings_root_buttons(params: &Value) -> Vec<DeliveryButton> {
-    let Some(script_id) = id_param(params, "script_id") else {
+    if id_param(params, "script_id").is_none() {
         return menu_buttons();
     };
-    let current_symbol = str_value(params.get("symbol")).unwrap_or("");
-    let current_timeframe = str_value(params.get("timeframe")).unwrap_or("");
     vec![
         callback_button("Trading pairs", "tgctl:msym"),
         callback_button("Timeframes", "tgctl:mtf"),
-        callback_button(
-            "Chart",
-            chart_callback(script_id, current_symbol, current_timeframe),
-        ),
         callback_button("Menu", "tgctl:menu"),
     ]
 }

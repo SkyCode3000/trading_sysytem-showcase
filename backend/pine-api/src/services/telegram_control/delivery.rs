@@ -126,6 +126,10 @@ fn should_edit_callback_message(preview: &TelegramControlInboundPreviewResponse)
         preview.kind,
         super::types::TelegramControlInboundKind::Callback
     ) && preview.message_id.is_some()
+        && !preview
+            .command
+            .as_ref()
+            .is_some_and(|command| command.params.get("pending_input").is_some())
 }
 
 fn telegram_control_parse_mode(text: &str) -> Option<String> {
@@ -240,6 +244,17 @@ mod tests {
 
         assert!(payload.telegram_edit().is_none());
         assert!(payload.photo().is_some());
+    }
+
+    #[test]
+    fn callback_pending_input_sends_new_message() {
+        let mut preview = callback_preview(None);
+        preview.command.as_mut().expect("command").params["pending_input"] =
+            json!({ "kind": "strategy_param_exact" });
+
+        let payload = webhook_reply_payload(&preview, "Send the exact value.", false);
+
+        assert!(payload.telegram_edit().is_none());
     }
 
     fn callback_preview(photo: Option<DeliveryPhoto>) -> TelegramControlInboundPreviewResponse {

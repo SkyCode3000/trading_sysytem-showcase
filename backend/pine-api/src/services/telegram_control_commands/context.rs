@@ -84,7 +84,6 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
         command,
         TelegramParsedCommand::BotStatus { bot_id: None }
             | TelegramParsedCommand::ScanStatus { script_id: None }
-            | TelegramParsedCommand::JobStatus { job_id: None }
             | TelegramParsedCommand::StrategyStatus { script_id: None }
             | TelegramParsedCommand::StrategyChart {
                 script_id: None,
@@ -151,9 +150,6 @@ pub(super) fn command_with_context(
             capability_id: "optimizer.run",
             script_id: context.last_strategy_id.map(|id| id.to_string()),
             bot_id,
-        },
-        TelegramParsedCommand::JobStatus { job_id: None } => TelegramParsedCommand::JobStatus {
-            job_id: context.last_ops_job_id.map(|id| id.to_string()),
         },
         TelegramParsedCommand::StrategyStatus { script_id: None } => {
             TelegramParsedCommand::StrategyStatus {
@@ -249,11 +245,6 @@ fn refresh_command_from_context(context: &TelegramControlContextRecord) -> Teleg
             script_id: context.last_strategy_id.map(|id| id.to_string()),
         },
         Some("stats") => TelegramParsedCommand::Stats,
-        Some("jobs") => TelegramParsedCommand::Jobs { limit: 10 },
-        Some("job") => TelegramParsedCommand::JobStatus {
-            job_id: context.last_ops_job_id.map(|id| id.to_string()),
-        },
-        Some("events") => TelegramParsedCommand::DeliveryEvents { limit: 5 },
         Some("strategies") => TelegramParsedCommand::Strategies {
             limit: 10,
             offset: 0,
@@ -286,11 +277,6 @@ fn refresh_command_from_context(context: &TelegramControlContextRecord) -> Teleg
 
 fn details_command_from_context(context: &TelegramControlContextRecord) -> TelegramParsedCommand {
     match context.last_command.as_deref() {
-        Some("jobs") | Some("job") if context.last_ops_job_id.is_some() => {
-            TelegramParsedCommand::JobStatus {
-                job_id: context.last_ops_job_id.map(|id| id.to_string()),
-            }
-        }
         Some("bots") | Some("bot_status") if context.last_bot_id.is_some() => {
             TelegramParsedCommand::BotStatus {
                 bot_id: context.last_bot_id.map(|id| id.to_string()),
@@ -312,9 +298,6 @@ fn details_command_from_context(context: &TelegramControlContextRecord) -> Teleg
         _ if context.last_strategy_id.is_some() => TelegramParsedCommand::StrategyStatus {
             script_id: context.last_strategy_id.map(|id| id.to_string()),
         },
-        _ if context.last_ops_job_id.is_some() => TelegramParsedCommand::JobStatus {
-            job_id: context.last_ops_job_id.map(|id| id.to_string()),
-        },
         _ => TelegramParsedCommand::MissingContext {
             command: "details".to_string(),
         },
@@ -325,11 +308,6 @@ fn latest_command_from_context(context: &TelegramControlContextRecord) -> Telegr
     if let Some(script_id) = context.last_strategy_id {
         return TelegramParsedCommand::ScanStatus {
             script_id: Some(script_id.to_string()),
-        };
-    }
-    if let Some(job_id) = context.last_ops_job_id {
-        return TelegramParsedCommand::JobStatus {
-            job_id: Some(job_id.to_string()),
         };
     }
     if let Some(bot_id) = context.last_bot_id {

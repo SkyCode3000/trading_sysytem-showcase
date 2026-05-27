@@ -34,8 +34,6 @@ impl Default for TelegramControlSettings {
                 "strategies".to_string(),
                 "scan".to_string(),
                 "market".to_string(),
-                "jobs".to_string(),
-                "delivery".to_string(),
             ],
             allowed_ai_modes: vec![
                 "answer".to_string(),
@@ -146,8 +144,6 @@ pub fn command_group_for_capability(capability_id: &str) -> &'static str {
         "strategy.list" | "strategy.status" => "strategies",
         "scan.status" | "optimizer.run" | "optimizer.latest_run" => "scan",
         "market.price" | "market.quote" | "market.ticker_24h" | "market.symbol_search" => "market",
-        "ops.jobs" | "ops.job_status" => "jobs",
-        "delivery.events" | "delivery.latest_events" => "delivery",
         "stats.summary" | "workspace.stats" | "telegram.help" | "telegram.session"
         | "health.summary" | "paper.summary" | "system.ai_usage" => "status",
         "ai.answer" => "ai",
@@ -186,16 +182,6 @@ pub fn command_group_catalog() -> Vec<TelegramControlCommandGroup> {
                 "market.ticker_24h",
                 "market.symbol_search",
             ],
-        },
-        TelegramControlCommandGroup {
-            id: "jobs",
-            label: "Jobs",
-            capabilities: &["ops.jobs", "ops.job_status"],
-        },
-        TelegramControlCommandGroup {
-            id: "delivery",
-            label: "Delivery",
-            capabilities: &["delivery.latest_events"],
         },
     ]
 }
