@@ -140,14 +140,12 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_resu
     let timeframe = timeframe.unwrap_or("-");
     let mut lines = vec![
         format!("{} {}", "\u{1f4c8}", html_bold(name)),
-        html_code(&format!("{symbol} / {timeframe}")),
+        chart_caption_row("Market", &format!("{symbol} / {timeframe}")),
     ];
     if let Some(range_label) = range_label {
-        lines.push(String::new());
         lines.extend(render_chart_period_lines(range_label));
     }
     if let Some(backtest_lines) = render_chart_backtest_summary(backtest_summary) {
-        lines.push(String::new());
         lines.extend(backtest_lines);
     }
     if let Some(error) = render_error {
@@ -178,7 +176,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_params_res
             .unwrap_or_default();
         lines.push(format!(
             "{}{summary}",
-            html_code(&format!("{symbol} / {timeframe}"))
+            chart_caption_row("Market", &format!("{symbol} / {timeframe}"))
         ));
     }
     if !has_params {
@@ -539,4 +537,9 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_explain_re
     format!(
         "Strategy explain\n\n{name}\nMarkets: {symbols}\nTimeframes: {timeframes}\nMarket slots: {market_slots}\nOptimizer: {optimizer_status}\nBest candidate: {best_label}\nLinked bots: {bots}\n\nNext useful actions: open Chart, inspect Params, then run Optimizer when the market scope changes."
     )
+}
+
+fn chart_caption_row(label: &str, value: &str) -> String {
+    let spacer = "\u{00a0}".repeat(9usize.saturating_sub(label.chars().count()));
+    format!("{}{}{}", html_bold(label), spacer, html_escape(value))
 }

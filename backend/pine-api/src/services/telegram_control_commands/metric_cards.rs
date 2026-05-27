@@ -8,27 +8,21 @@ pub(super) fn render_chart_period_lines(range_label: &str) -> Vec<String> {
         html_bold("Period (UTC)")
     )];
     if let Some((from, to)) = range.split_once(" - ") {
-        lines.push(html_pre(&chart_plain_rows(&[
+        lines.extend(chart_plain_rows(&[
             ("From", from.to_string()),
             ("To", to.to_string()),
-        ])));
+        ]));
     } else if let Some((date, times)) = range.split_once(' ') {
         if let Some((from_time, to_time)) = times.split_once('-') {
-            lines.push(html_pre(&chart_plain_rows(&[
+            lines.extend(chart_plain_rows(&[
                 ("From", format!("{date} {from_time}")),
                 ("To", format!("{date} {to_time}")),
-            ])));
+            ]));
         } else {
-            lines.push(html_pre(&chart_plain_rows(&[(
-                "Range",
-                range_label.to_string(),
-            )])));
+            lines.extend(chart_plain_rows(&[("Range", range_label.to_string())]));
         }
     } else {
-        lines.push(html_pre(&chart_plain_rows(&[(
-            "Range",
-            range_label.to_string(),
-        )])));
+        lines.extend(chart_plain_rows(&[("Range", range_label.to_string())]));
     }
     lines
 }
@@ -78,7 +72,7 @@ pub(super) fn render_chart_backtest_summary(
             "\u{1f4ca}",
             html_bold(&format!("Backtest: {}", backtest_quality_label(summary)))
         ),
-        html_pre(&chart_metric_rows(&[
+        chart_metric_rows(&[
             (
                 metric_circle(
                     summary.get("net_profit_percent").and_then(Value::as_f64),
@@ -119,7 +113,7 @@ pub(super) fn render_chart_backtest_summary(
                 "Sharpe",
                 sharpe,
             ),
-        ])),
+        ]),
     ])
 }
 
@@ -149,18 +143,22 @@ pub(super) fn render_compact_backtest_summary(summary: Option<&Value>) -> Option
     ))
 }
 
-fn chart_plain_rows(rows: &[(&str, String)]) -> String {
+fn chart_plain_rows(rows: &[(&str, String)]) -> Vec<String> {
     rows.iter()
-        .map(|(label, value)| format!("{label:<6}{value}"))
+        .map(|(label, value)| chart_row(label, value))
         .collect::<Vec<_>>()
-        .join("\n")
 }
 
 fn chart_metric_rows(rows: &[(&str, &str, String)]) -> String {
     rows.iter()
-        .map(|(circle, label, value)| format!("{circle} {label:<6}{value}"))
+        .map(|(circle, label, value)| format!("{circle} {}", chart_row(label, value)))
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+fn chart_row(label: &str, value: &str) -> String {
+    let spacer = "\u{00a0}".repeat(7usize.saturating_sub(label.chars().count()));
+    format!("{}{}{}", html_bold(label), spacer, html_escape(value))
 }
 
 fn backtest_quality_circle(summary: &Value) -> &'static str {
@@ -238,10 +236,6 @@ fn html_escape(value: &str) -> String {
 
 fn html_bold(value: &str) -> String {
     format!("<b>{}</b>", html_escape(value))
-}
-
-fn html_pre(value: &str) -> String {
-    format!("<pre>{}</pre>", html_escape(value))
 }
 
 fn format_signed_number(value: f64) -> String {
