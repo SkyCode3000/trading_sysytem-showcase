@@ -46,7 +46,7 @@ use strategy_views::{
     execute_strategy_optimizer_command, execute_strategy_param_adjust_command,
     execute_strategy_param_edit_command, execute_strategy_param_options_command,
     execute_strategy_param_select_command, execute_strategy_param_set_exact_command,
-    execute_strategy_params_command,
+    execute_strategy_param_toggle_command, execute_strategy_params_command,
 };
 #[cfg(test)]
 pub(crate) use types::ParamAdjustDirection;
@@ -298,6 +298,17 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 message.message_id,
                 param_index,
                 direction,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyParamToggle { param_index } => {
+            execute_strategy_param_toggle_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                param_index,
             )
             .await
         }
@@ -1019,6 +1030,7 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::StrategyChart { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParams { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamAdjust { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyParamToggle { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamEdit { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamOptions { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamSelect { .. } => Some("strategy.status"),
@@ -1095,6 +1107,7 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
                 ..
             }
             | TelegramParsedCommand::StrategyParamAdjust { .. }
+            | TelegramParsedCommand::StrategyParamToggle { .. }
             | TelegramParsedCommand::StrategyParamEdit { .. }
             | TelegramParsedCommand::StrategyParamOptions { .. }
             | TelegramParsedCommand::StrategyParamSelect { .. }

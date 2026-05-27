@@ -268,6 +268,10 @@ fn parses_confirm_commands_and_callbacks() {
         })
     );
     assert_eq!(
+        parse_telegram_callback("tgctl:pbool:7"),
+        Some(TelegramParsedCommand::StrategyParamToggle { param_index: 7 })
+    );
+    assert_eq!(
         parse_telegram_callback("tgctl:pedit:3"),
         Some(TelegramParsedCommand::StrategyParamEdit { param_index: 3 })
     );
@@ -864,16 +868,23 @@ fn strategy_params_buttons_merge_schema_inputs_and_full_options() {
         .iter()
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
-    assert!(labels.contains(&"Short Mode"));
     assert!(labels.contains(&"Entry Offset %"));
     assert!(labels.contains(&"Exit Offset %"));
     assert!(labels.contains(&"Binding Mode"));
+    assert!(labels.contains(&"Short Mode: Off"));
     assert!(labels
         .iter()
-        .any(|label| label.starts_with("One Entry Per")));
-    assert!(labels.contains(&"Close-Based Stop"));
-    assert!(labels.contains(&"Off"));
-    assert!(labels.contains(&"On"));
+        .any(|label| label.starts_with("One Entry Per") && label.ends_with(": On")));
+    assert!(labels.contains(&"Close-Based Stop: Off"));
+    assert!(!labels.contains(&"Off"));
+    assert!(!labels.contains(&"On"));
+    let callbacks = param_buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+    assert!(callbacks.contains(&"tgctl:pbool:0"));
+    assert!(callbacks.contains(&"tgctl:pbool:4"));
+    assert!(callbacks.contains(&"tgctl:pbool:7"));
 
     let options = response_buttons(
         "params_options",

@@ -98,6 +98,43 @@ pub(super) async fn execute_strategy_param_adjust_command(
     .await
 }
 
+pub(super) async fn execute_strategy_param_toggle_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+    param_index: usize,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let ctx = load_param_context(state, user_id, chat_id).await?;
+    let ops = load_strategy_status(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        "params_toggle",
+        ctx.script_id.clone(),
+    )
+    .await?;
+    let input_overrides = toggle_bool_input_override(
+        &ops.result,
+        ctx.input_overrides.as_ref(),
+        ctx.input_schema.as_ref(),
+        param_index,
+    );
+    execute_strategy_params_command(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        Some(ctx.script_id),
+        ctx.symbol,
+        ctx.timeframe,
+        input_overrides,
+    )
+    .await
+}
+
 pub(super) async fn execute_strategy_param_edit_command(
     state: &AppState,
     user_id: Uuid,
@@ -540,6 +577,35 @@ fn adjust_input_overrides(
     let current = inputs.get(id);
     let adjusted = adjusted_input_value(param, schema_param(input_schema, id), current, direction)?;
     inputs.insert(id.to_string(), adjusted);
+    Some(Value::Object(inputs))
+}
+
+fn toggle_bool_input_override(
+    result: &Value,
+    existing: Option<&Value>,
+    input_schema: Option<&Value>,
+    param_index: usize,
+) -> Option<Value> {
+    let params = merged_strategy_params(result, input_schema);
+    let param = params.get(param_index)?;
+    let id = str_value(param.get("id"))?;
+    let schema = schema_param(input_schema, id);
+    let kind = param_kind(param, schema);
+    if !matches!(kind.as_str(), "bool" | "boolean") {
+        return None;
+    }
+    let mut inputs = current_input_map(result, existing, input_schema);
+    let current = inputs
+        .get(id)
+        .and_then(Value::as_bool)
+        .or_else(|| param.get("default").and_then(Value::as_bool))
+        .or_else(|| {
+            schema
+                .and_then(|value| value.get("default"))
+                .and_then(Value::as_bool)
+        })
+        .unwrap_or(false);
+    inputs.insert(id.to_string(), Value::Bool(!current));
     Some(Value::Object(inputs))
 }
 
@@ -1016,5 +1082,26 @@ mod tests {
             adjusted_input_value(&param, None, Some(&last), ParamAdjustDirection::Increase),
             Some(json!("low"))
         );
+    }
+
+    #[test]
+    fn bool_toggle_flips_current_value() {
+        let result = json!({
+            "passport": {
+                "evidence": {
+                    "parameter_grid": []
+                }
+            }
+        });
+        let input_schema = json!([
+            { "id": "isShort", "title": "Short Mode", "type": "bool", "input_kind": "bool", "default": false }
+        ]);
+        let first = toggle_bool_input_override(&result, None, Some(&input_schema), 0)
+            .expect("toggle override");
+        assert_eq!(first["isShort"], json!(true));
+
+        let second = toggle_bool_input_override(&result, Some(&first), Some(&input_schema), 0)
+            .expect("toggle override");
+        assert_eq!(second["isShort"], json!(false));
     }
 }

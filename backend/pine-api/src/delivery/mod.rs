@@ -627,6 +627,7 @@ enum TelegramButtonLayout {
     Normal,
     Market,
     Param,
+    ParamBool,
     Timeframe,
     Full,
 }
@@ -635,6 +636,7 @@ impl TelegramButtonLayout {
     fn max_buttons_per_row(self) -> usize {
         match self {
             Self::Param => 4,
+            Self::ParamBool => 1,
             Self::Market | Self::Timeframe => 3,
             Self::Normal => 3,
             Self::Full => 1,
@@ -657,6 +659,9 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
         return TelegramButtonLayout::Timeframe;
     }
     if is_strategy_param_button(button) {
+        if is_strategy_bool_param_button(button) {
+            return TelegramButtonLayout::ParamBool;
+        }
         return TelegramButtonLayout::Param;
     }
     TelegramButtonLayout::Normal
@@ -703,8 +708,16 @@ fn is_strategy_param_button(button: &Value) -> bool {
             value.starts_with("tgctl:pedit:")
                 || value.starts_with("tgctl:pdec:")
                 || value.starts_with("tgctl:pinc:")
+                || value.starts_with("tgctl:pbool:")
                 || value.starts_with("tgctl:psel:")
         })
+}
+
+fn is_strategy_bool_param_button(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.starts_with("tgctl:pbool:"))
 }
 
 fn telegram_inline_button(button: &DeliveryButton) -> Option<Value> {
@@ -866,6 +879,46 @@ mod tests {
                     }]
                 ]
             })
+        );
+    }
+
+    #[test]
+    fn telegram_reply_markup_keeps_bool_params_single_button_rows() {
+        let markup = telegram_reply_markup(&[
+            DeliveryButton::callback("Short Mode: Off", "tgctl:pbool:0"),
+            DeliveryButton::callback("Entry Offset %", "tgctl:pedit:1"),
+            DeliveryButton::callback("◀", "tgctl:pdec:1"),
+            DeliveryButton::callback("1.2", "tgctl:pedit:1"),
+            DeliveryButton::callback("▶", "tgctl:pinc:1"),
+            DeliveryButton::callback("Close-Based Stop: On", "tgctl:pbool:7"),
+        ])
+        .expect("reply markup");
+
+        assert_eq!(
+            markup["inline_keyboard"],
+            json!([
+                [{
+                    "text": "Short Mode: Off",
+                    "callback_data": "tgctl:pbool:0"
+                }],
+                [{
+                    "text": "Entry Offset %",
+                    "callback_data": "tgctl:pedit:1"
+                }, {
+                    "text": "◀",
+                    "callback_data": "tgctl:pdec:1"
+                }, {
+                    "text": "1.2",
+                    "callback_data": "tgctl:pedit:1"
+                }, {
+                    "text": "▶",
+                    "callback_data": "tgctl:pinc:1"
+                }],
+                [{
+                    "text": "Close-Based Stop: On",
+                    "callback_data": "tgctl:pbool:7"
+                }]
+            ])
         );
     }
 }

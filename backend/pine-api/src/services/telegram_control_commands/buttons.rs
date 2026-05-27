@@ -326,18 +326,18 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
                 let value = param_current_value(response, params, &param)
                     .unwrap_or_else(|| "-".to_string());
                 let is_bool = param_is_bool(&param);
-                let value_callback = if is_bool {
-                    if param_current_bool(response, params, &param).unwrap_or(false) {
-                        format!("tgctl:pdec:{index}")
-                    } else {
-                        format!("tgctl:pinc:{index}")
-                    }
-                } else if param_is_select(&param) {
+                if is_bool {
+                    return vec![callback_button(
+                        format!("{label}: {}", truncate_button_label(&value, 8)),
+                        format!("tgctl:pbool:{index}"),
+                    )];
+                }
+                let value_callback = if param_is_select(&param) {
                     format!("tgctl:psel:{index}")
                 } else {
                     format!("tgctl:pedit:{index}")
                 };
-                [
+                vec![
                     callback_button(label, format!("tgctl:pedit:{index}")),
                     callback_button("◀", format!("tgctl:pdec:{index}")),
                     callback_button(truncate_button_label(&value, 16), value_callback),
@@ -451,34 +451,6 @@ fn param_current_value(
                 .get("default")
                 .or_else(|| schema_param(params, id).and_then(|input| input.get("default")))
                 .map(button_value_label)
-        })
-}
-
-fn param_current_bool(
-    response: &OpsExecuteResponse,
-    params: &Value,
-    param: &Value,
-) -> Option<bool> {
-    let id = str_value(param.get("id"))?;
-    params
-        .get("input_overrides")
-        .and_then(|value| value.get(id))
-        .and_then(Value::as_bool)
-        .or_else(|| {
-            response
-                .result
-                .pointer("/opportunity_radar/best_opportunity/inputs")
-                .and_then(Value::as_array)?
-                .iter()
-                .find(|input| str_value(input.get("id")) == Some(id))
-                .and_then(|input| input.get("value"))
-                .and_then(Value::as_bool)
-        })
-        .or_else(|| {
-            param
-                .get("default")
-                .or_else(|| schema_param(params, id).and_then(|input| input.get("default")))
-                .and_then(Value::as_bool)
         })
 }
 
