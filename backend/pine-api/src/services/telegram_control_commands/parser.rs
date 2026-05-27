@@ -262,13 +262,13 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         "bstart" => Some(TelegramParsedCommand::ProposedWrite {
             command: "bot_start".to_string(),
             capability_id: "bot.start",
-            script_id: parts.next().map(ToOwned::to_owned),
+            script_id: None,
             bot_id: parts.next().map(ToOwned::to_owned),
         }),
         "bstop" => Some(TelegramParsedCommand::ProposedWrite {
             command: "bot_stop".to_string(),
             capability_id: "bot.stop",
-            script_id: parts.next().map(ToOwned::to_owned),
+            script_id: None,
             bot_id: parts.next().map(ToOwned::to_owned),
         }),
         "strategies" => Some(TelegramParsedCommand::Strategies {

@@ -1167,6 +1167,23 @@ fn renders_bot_status_result_for_telegram() {
     assert!(rendered.contains("Qty 0.25 | Avg 65000 | Last 65100"));
     assert!(rendered.contains("Recorded orders 2 | recorded trades 1"));
     assert!(rendered.contains("Latest run running"));
+    let buttons = response_buttons(
+        "bot_chart",
+        &json!({
+            "bot_id": "12345678-aaaa-bbbb-cccc-123456789abc",
+            "script_id": "87654321-aaaa-bbbb-cccc-123456789abc"
+        }),
+        &response,
+    );
+    let callbacks = buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+    assert!(callbacks.contains(&"tgctl:bstart:12345678-aaaa-bbbb-cccc-123456789abc"));
+    assert!(callbacks.contains(&"tgctl:bstop:12345678-aaaa-bbbb-cccc-123456789abc"));
+    assert!(callbacks
+        .iter()
+        .all(|data| (1..=64).contains(&data.as_bytes().len())));
 }
 
 #[test]

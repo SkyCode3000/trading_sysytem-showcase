@@ -152,14 +152,8 @@ fn bot_cockpit_buttons(command: &str, params: &Value) -> Vec<DeliveryButton> {
         }
     }
     if !script_id.is_empty() {
-        buttons.push(callback_button(
-            "Start",
-            format!("tgctl:bstart:{script_id}:{bot_id}"),
-        ));
-        buttons.push(callback_button(
-            "Stop",
-            format!("tgctl:bstop:{script_id}:{bot_id}"),
-        ));
+        buttons.push(callback_button("Start", format!("tgctl:bstart:{bot_id}")));
+        buttons.push(callback_button("Stop", format!("tgctl:bstop:{bot_id}")));
     }
     buttons.push(callback_button("Bots", "tgctl:bots:10"));
     buttons.push(callback_button("Menu", "tgctl:menu"));

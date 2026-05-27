@@ -128,6 +128,11 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
                 script_id: None,
                 ..
             }
+            | TelegramParsedCommand::ProposedWrite {
+                capability_id: "bot.start" | "bot.stop",
+                script_id: None,
+                ..
+            }
             | TelegramParsedCommand::RefreshContext
             | TelegramParsedCommand::DetailsContext
             | TelegramParsedCommand::LatestContext
@@ -170,6 +175,17 @@ pub(super) fn command_with_context(
         } => TelegramParsedCommand::ProposedWrite {
             command,
             capability_id: "optimizer.run",
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            bot_id,
+        },
+        TelegramParsedCommand::ProposedWrite {
+            command,
+            capability_id: capability_id @ ("bot.start" | "bot.stop"),
+            script_id: None,
+            bot_id,
+        } => TelegramParsedCommand::ProposedWrite {
+            command,
+            capability_id,
             script_id: context.last_strategy_id.map(|id| id.to_string()),
             bot_id,
         },
