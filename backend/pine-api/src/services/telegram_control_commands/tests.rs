@@ -583,16 +583,29 @@ fn renders_bots_result_for_telegram() {
                 "status": "running",
                 "symbol": "BTCUSDT",
                 "timeframe": "1m",
-                "mode": "paper"
+                "mode": "paper",
+                "latest_run": {
+                    "stats": {
+                        "net_pnl": 12.345,
+                        "position_qty": 0.25
+                    }
+                }
             }]
         }),
     };
 
     let rendered = render_bots_result(&response);
 
-    assert!(rendered.contains("Bots: 1"));
+    assert!(rendered.contains("Trading bots"));
     assert!(rendered.contains("BTCUSDT / 1m"));
-    assert!(rendered.contains("running | paper"));
+    assert!(rendered.contains("running | paper | net +12.345 | pos 0.25"));
+    let buttons = response_buttons("bots", &json!({"limit": 10}), &response);
+    assert_eq!(
+        buttons
+            .first()
+            .and_then(|button| button.callback_data.as_deref()),
+        Some("tgctl:bchart:12345678-aaaa-bbbb-cccc-123456789abc")
+    );
 }
 
 #[test]
@@ -609,7 +622,7 @@ fn read_only_responses_include_safe_navigation_buttons() {
         buttons
             .first()
             .and_then(|button| button.callback_data.as_deref()),
-        Some("tgctl:bots:10")
+        Some("tgctl:menu")
     );
     assert!(buttons
         .iter()
@@ -1133,7 +1146,13 @@ fn renders_bot_status_result_for_telegram() {
                     "stats": {
                         "orders": 2,
                         "trades": 1,
-                        "pnl": 12.345
+                        "net_pnl": 12.345,
+                        "realized_pnl": 10.0,
+                        "unrealized_pnl": 2.345,
+                        "fees_paid": 0.25,
+                        "position_qty": 0.25,
+                        "position_avg_price": 65000.0,
+                        "last_price": 65100.0
                     }
                 }
             }
@@ -1142,13 +1161,12 @@ fn renders_bot_status_result_for_telegram() {
 
     let rendered = render_bot_status_result(&response);
 
-    assert!(rendered.contains("Bot 12345678"));
-    assert!(rendered.contains("Status: running"));
-    assert!(rendered.contains("Market: BTCUSDT / 1m"));
-    assert!(rendered.contains("Mode: paper"));
-    assert!(rendered.contains("Strategy: 87654321"));
-    assert!(rendered.contains("Latest run: running"));
-    assert!(rendered.contains("Stats: orders=2.00, trades=1.00, pnl=12.35"));
+    assert!(rendered.contains("BTCUSDT 1m bot details"));
+    assert!(rendered.contains("BTCUSDT / 1m | running"));
+    assert!(rendered.contains("Net +12.345 | Realized +10"));
+    assert!(rendered.contains("Qty 0.25 | Avg 65000 | Last 65100"));
+    assert!(rendered.contains("Recorded orders 2 | recorded trades 1"));
+    assert!(rendered.contains("Latest run running"));
 }
 
 #[test]

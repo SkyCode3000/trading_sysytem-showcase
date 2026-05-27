@@ -3,6 +3,7 @@ import { TV_THEME } from '../chart/theme'
 import type { BacktestResult, OhlcvBar, PlotStyle, StyleSettings } from '../store/appStore'
 import type { BacktestResponse, ScriptMetadata } from '../lib/api'
 import { mapReportBacktestResponse } from '../lib/reportBacktest'
+import type { BotChartOrderLevel, BotChartTradeMarker } from '../components/chartCanvas/types'
 
 const ChartCanvas = lazy(() => import('../components/ChartCanvas'))
 
@@ -56,6 +57,9 @@ export type ChartRenderPayload = {
   priceScaleWidth?: number
   priceTicks?: number[]
   indicatorPriceTicks?: number[]
+  botSessionDividerTime?: number | null
+  botTradeMarkers?: BotChartTradeMarker[] | null
+  botOrderLevels?: BotChartOrderLevel[] | null
 }
 
 const normalizeTimestampMs = (value: number) =>
@@ -188,6 +192,9 @@ export default function RenderApp() {
             backgroundTopColor={payload.backgroundTopColor ?? undefined}
             backgroundBottomColor={payload.backgroundBottomColor ?? undefined}
             gridColor={payload.gridColor ?? undefined}
+            botSessionDividerTime={payload.botSessionDividerTime ?? null}
+            botTradeMarkers={payload.botTradeMarkers ?? undefined}
+            botOrderLevels={payload.botOrderLevels ?? undefined}
             onReady={() => {
               window.__PINE_RENDER_READY__ = true
             }}

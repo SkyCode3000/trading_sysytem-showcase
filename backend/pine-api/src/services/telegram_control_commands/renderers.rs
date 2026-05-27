@@ -1,3 +1,4 @@
+mod bots;
 mod market;
 mod ops;
 mod strategy;
@@ -9,14 +10,17 @@ use crate::services::ops::OpsExecuteResponse;
 
 use super::helpers::str_value;
 
+pub(super) use bots::{
+    render_bot_chart_result, render_bot_details_result, render_bot_status_result,
+    render_bot_trades_result, render_bots_result,
+};
 pub(super) use market::{
     render_market_price_result, render_market_quote_result, render_market_symbol_search_result,
     render_market_ticker_24h_result,
 };
 pub(super) use ops::{
-    command_for_capability, render_bot_status_result, render_bots_result,
-    render_confirmation_required, render_generic_result, render_scan_status_result,
-    render_workspace_stats_result, render_write_result,
+    command_for_capability, render_confirmation_required, render_generic_result,
+    render_scan_status_result, render_workspace_stats_result, render_write_result,
 };
 pub(super) use strategy::{
     render_strategy_chart_market_pairs_settings_result, render_strategy_chart_market_result,

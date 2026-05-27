@@ -82,6 +82,16 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "bot_status" => Some(TelegramParsedCommand::BotStatus {
             bot_id: args.first().map(|value| value.to_string()),
         }),
+        "bot_chart" => Some(TelegramParsedCommand::BotChart {
+            bot_id: args.first().map(|value| value.to_string()),
+        }),
+        "bot_details" => Some(TelegramParsedCommand::BotDetails {
+            bot_id: args.first().map(|value| value.to_string()),
+        }),
+        "bot_trades" | "bot_fills" => Some(TelegramParsedCommand::BotTrades {
+            bot_id: args.first().map(|value| value.to_string()),
+            page: 0,
+        }),
         "bot" if is_bot_status_args(&args) => Some(TelegramParsedCommand::BotStatus {
             bot_id: args.get(1).map(|value| value.to_string()),
         }),
@@ -237,6 +247,28 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             limit: parse_limit(parts.next(), 10, 50),
         }),
         "bot" => Some(TelegramParsedCommand::BotStatus {
+            bot_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "bchart" => Some(TelegramParsedCommand::BotChart {
+            bot_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "bdet" => Some(TelegramParsedCommand::BotDetails {
+            bot_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "btr" => Some(TelegramParsedCommand::BotTrades {
+            bot_id: parts.next().map(ToOwned::to_owned),
+            page: parse_offset(parts.next()),
+        }),
+        "bstart" => Some(TelegramParsedCommand::ProposedWrite {
+            command: "bot_start".to_string(),
+            capability_id: "bot.start",
+            script_id: parts.next().map(ToOwned::to_owned),
+            bot_id: parts.next().map(ToOwned::to_owned),
+        }),
+        "bstop" => Some(TelegramParsedCommand::ProposedWrite {
+            command: "bot_stop".to_string(),
+            capability_id: "bot.stop",
+            script_id: parts.next().map(ToOwned::to_owned),
             bot_id: parts.next().map(ToOwned::to_owned),
         }),
         "strategies" => Some(TelegramParsedCommand::Strategies {

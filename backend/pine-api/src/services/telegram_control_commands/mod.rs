@@ -19,6 +19,7 @@ use crate::services::telegram_control::settings::{
 use crate::services::telegram_control::{TelegramControlMessage, TelegramControlSettings};
 use crate::state::AppState;
 
+mod bot_views;
 mod buttons;
 mod context;
 mod helpers;
@@ -30,6 +31,9 @@ mod strategy_chart;
 mod strategy_views;
 mod types;
 
+use bot_views::{
+    execute_bot_chart_command, execute_bot_details_command, execute_bot_trades_command,
+};
 #[cfg(test)]
 use buttons::confirmation_buttons;
 use buttons::response_buttons;
@@ -162,7 +166,17 @@ pub(crate) async fn execute_telegram_command_from_origin(
             .await
         }
         TelegramParsedCommand::BotStatus { bot_id } => {
-            execute_bot_status_command(state, user_id, update_id, message.message_id, bot_id).await
+            execute_bot_details_command(state, user_id, update_id, message.message_id, bot_id).await
+        }
+        TelegramParsedCommand::BotChart { bot_id } => {
+            execute_bot_chart_command(state, user_id, update_id, message.message_id, bot_id).await
+        }
+        TelegramParsedCommand::BotDetails { bot_id } => {
+            execute_bot_details_command(state, user_id, update_id, message.message_id, bot_id).await
+        }
+        TelegramParsedCommand::BotTrades { bot_id, page } => {
+            execute_bot_trades_command(state, user_id, update_id, message.message_id, bot_id, page)
+                .await
         }
         TelegramParsedCommand::ScanStatus { script_id } => {
             execute_scan_status_command(state, user_id, update_id, message.message_id, script_id)
@@ -1178,6 +1192,9 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::WhoAmI => Some("telegram.session"),
         TelegramParsedCommand::Bots { .. } => Some("bot.list"),
         TelegramParsedCommand::BotStatus { .. } => Some("bot.status"),
+        TelegramParsedCommand::BotChart { .. } => Some("bot.status"),
+        TelegramParsedCommand::BotDetails { .. } => Some("bot.status"),
+        TelegramParsedCommand::BotTrades { .. } => Some("bot.status"),
         TelegramParsedCommand::ScanStatus { .. } => Some("scan.status"),
         TelegramParsedCommand::Stats => Some("workspace.stats"),
         TelegramParsedCommand::Price { .. } => Some("market.price"),

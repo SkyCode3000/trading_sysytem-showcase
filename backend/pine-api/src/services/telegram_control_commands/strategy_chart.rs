@@ -21,7 +21,7 @@ use super::market_preferences::apply_chart_preferences_from_storage;
 use super::renderers::render_strategy_chart_result;
 use super::types::TelegramControlCommandPreview;
 
-const CHART_BAR_LIMIT: u32 = 500;
+pub(super) const CHART_BAR_LIMIT: u32 = 500;
 
 pub(super) async fn execute_strategy_chart_command(
     state: &AppState,
@@ -92,6 +92,7 @@ pub(super) async fn execute_strategy_chart_command(
                     &bars,
                     &ops.result,
                     params.get("input_overrides").cloned(),
+                    None,
                 )
                 .await
                 {
@@ -167,7 +168,7 @@ pub(super) async fn execute_strategy_chart_command(
     })
 }
 
-async fn render_strategy_visual_chart(
+pub(super) async fn render_strategy_visual_chart(
     state: &AppState,
     user_id: Uuid,
     script_id: &str,
@@ -176,6 +177,7 @@ async fn render_strategy_visual_chart(
     bars: &[pine_runtime::interpreter::Bar],
     status: &Value,
     input_overrides: Option<Value>,
+    bot_overlays: Option<Value>,
 ) -> Result<StrategyChartRender, ApiError> {
     let script_uuid = Uuid::parse_str(script_id)
         .map_err(|error| ApiError::invalid_request(format!("Invalid script_id: {error}")))?;
@@ -245,24 +247,43 @@ async fn render_strategy_visual_chart(
     let backtest_summary = chart_backtest_summary(&backtest);
     let result =
         serde_json::to_value(backtest).map_err(|error| ApiError::internal(error.to_string()))?;
-    let bytes_base64 = chart_snapshots::render_strategy_chart_base64(
-        symbol,
-        timeframe,
-        bars,
-        result,
-        script_metadata,
-    )
-    .await?;
+    let bytes_base64 = match bot_overlays {
+        Some(overlays) => {
+            chart_snapshots::render_strategy_bot_chart_base64(
+                symbol,
+                timeframe,
+                bars,
+                result.clone(),
+                script_metadata.clone(),
+                overlays,
+            )
+            .await?
+        }
+        None => {
+            chart_snapshots::render_strategy_chart_base64(
+                symbol,
+                timeframe,
+                bars,
+                result.clone(),
+                script_metadata.clone(),
+            )
+            .await?
+        }
+    };
     Ok(StrategyChartRender {
         bytes_base64,
         backtest_summary,
+        result,
+        script_metadata,
     })
 }
 
 #[derive(Debug)]
-struct StrategyChartRender {
-    bytes_base64: String,
-    backtest_summary: Option<Value>,
+pub(super) struct StrategyChartRender {
+    pub(super) bytes_base64: String,
+    pub(super) backtest_summary: Option<Value>,
+    pub(super) result: Value,
+    pub(super) script_metadata: Value,
 }
 
 fn chart_backtest_summary(backtest: &BacktestResponse) -> Option<Value> {
@@ -436,7 +457,7 @@ fn strategy_best_inputs(status: &Value) -> Option<Value> {
     (!map.is_empty()).then(|| Value::Object(map))
 }
 
-fn chart_range_label(bars: &[pine_runtime::interpreter::Bar]) -> Option<String> {
+pub(super) fn chart_range_label(bars: &[pine_runtime::interpreter::Bar]) -> Option<String> {
     let first = bars.first()?;
     let last = bars.last()?;
     let start = DateTime::<Utc>::from_timestamp_millis(first.time)?;

@@ -34,13 +34,10 @@ pub(super) fn response_buttons(
         "menu" => menu_buttons(),
         "help" => vec![callback_button("Menu", "tgctl:menu")],
         "bots" => vec![
-            callback_button(
-                "Refresh",
-                format!("tgctl:bots:{}", int_param(params, "limit", 10)),
-            ),
-            callback_button("Stats", "tgctl:stats"),
-            callback_button("Menu", "tgctl:menu"),
-        ],
+            bot_list_buttons(response),
+            vec![callback_button("Menu", "tgctl:menu")],
+        ]
+        .concat(),
         "strategies" => strategy_list_buttons(params, response),
         "status" => id_param(params, "script_id")
             .map(|script_id| {
@@ -81,15 +78,9 @@ pub(super) fn response_buttons(
                 ]
             })
             .unwrap_or_else(menu_buttons),
-        "bot_status" => id_param(params, "bot_id")
-            .map(|bot_id| {
-                vec![
-                    callback_button("Refresh", format!("tgctl:bot:{bot_id}")),
-                    callback_button("Bots", "tgctl:bots:10"),
-                    callback_button("Menu", "tgctl:menu"),
-                ]
-            })
-            .unwrap_or_else(menu_buttons),
+        "bot_chart" | "bot_details" | "bot_trades" | "bot_status" => {
+            bot_cockpit_buttons(command, params)
+        }
         "stats" => vec![
             callback_button("Refresh", "tgctl:stats"),
             callback_button("Menu", "tgctl:menu"),
@@ -129,6 +120,52 @@ pub(super) fn response_buttons(
     }
 }
 
+fn bot_cockpit_buttons(command: &str, params: &Value) -> Vec<DeliveryButton> {
+    let Some(bot_id) = id_param(params, "bot_id") else {
+        return menu_buttons();
+    };
+    let script_id = id_param(params, "script_id").unwrap_or("");
+    let page = int_param(params, "page", 0).max(0);
+    let total_pages = int_param(params, "total_pages", 1).max(1);
+    let mut buttons = Vec::new();
+    if command != "bot_chart" {
+        buttons.push(callback_button("Chart", format!("tgctl:bchart:{bot_id}")));
+    }
+    if command != "bot_details" && command != "bot_status" {
+        buttons.push(callback_button("Details", format!("tgctl:bdet:{bot_id}")));
+    }
+    if command != "bot_trades" {
+        buttons.push(callback_button("Fills", format!("tgctl:btr:{bot_id}:0")));
+    }
+    if command == "bot_trades" {
+        if page > 0 {
+            buttons.push(callback_button(
+                "Prev",
+                format!("tgctl:btr:{bot_id}:{}", page - 1),
+            ));
+        }
+        if page + 1 < total_pages {
+            buttons.push(callback_button(
+                "Next",
+                format!("tgctl:btr:{bot_id}:{}", page + 1),
+            ));
+        }
+    }
+    if !script_id.is_empty() {
+        buttons.push(callback_button(
+            "Start",
+            format!("tgctl:bstart:{script_id}:{bot_id}"),
+        ));
+        buttons.push(callback_button(
+            "Stop",
+            format!("tgctl:bstop:{script_id}:{bot_id}"),
+        ));
+    }
+    buttons.push(callback_button("Bots", "tgctl:bots:10"));
+    buttons.push(callback_button("Menu", "tgctl:menu"));
+    buttons
+}
+
 fn menu_buttons() -> Vec<DeliveryButton> {
     vec![
         callback_button("Bots", "tgctl:mnav:bots:10"),
@@ -162,6 +199,45 @@ fn strategy_open_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
                 })
         })
         .collect()
+}
+
+fn bot_list_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
+    response
+        .result
+        .get("bots")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .take(10)
+        .enumerate()
+        .filter_map(|(index, bot)| {
+            str_value(bot.get("id")).filter(|id| is_uuid(id)).map(|id| {
+                callback_button(bot_open_label(index + 1, bot), format!("tgctl:bchart:{id}"))
+            })
+        })
+        .collect()
+}
+
+fn bot_open_label(index: usize, bot: &Value) -> String {
+    let status = str_value(bot.get("status")).unwrap_or("unknown");
+    let symbol = str_value(bot.get("symbol")).unwrap_or("-");
+    let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
+    let net = bot
+        .pointer("/latest_run/stats/net_pnl")
+        .and_then(Value::as_f64)
+        .map(|value| {
+            if value > 0.0 {
+                format!("+{value:.2}")
+            } else {
+                format!("{value:.2}")
+            }
+        })
+        .unwrap_or_else(|| "-".to_string());
+    truncate_button_label(
+        &format!("{index}. {symbol} {timeframe} | {status} | {net}"),
+        40,
+    )
 }
 
 fn strategy_list_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<DeliveryButton> {

@@ -52,6 +52,30 @@ pub async fn render_strategy_chart_base64(
     .await
 }
 
+pub async fn render_strategy_bot_chart_base64(
+    symbol: &str,
+    timeframe: &str,
+    bars: &[Bar],
+    result: Value,
+    script_metadata: Value,
+    bot_overlays: Value,
+) -> Result<String, ApiError> {
+    let mut payload = strategy_chart_payload(symbol, timeframe, bars, result, script_metadata);
+    apply_bot_overlays(&mut payload, bot_overlays);
+    render_chart_payload_base64(payload).await
+}
+
+pub async fn render_market_bot_chart_base64(
+    symbol: &str,
+    timeframe: &str,
+    bars: &[Bar],
+    bot_overlays: Value,
+) -> Result<String, ApiError> {
+    let mut payload = market_chart_payload(symbol, timeframe, bars);
+    apply_bot_overlays(&mut payload, bot_overlays);
+    render_chart_payload_base64(payload).await
+}
+
 pub fn market_chart_payload(symbol: &str, timeframe: &str, bars: &[Bar]) -> Value {
     let len = bars.len();
     let from_index = len.saturating_sub(96);
@@ -128,6 +152,21 @@ pub fn strategy_chart_payload(
             "bottom": 0.22
         }
     })
+}
+
+fn apply_bot_overlays(payload: &mut Value, bot_overlays: Value) {
+    let Some(object) = payload.as_object_mut() else {
+        return;
+    };
+    if let Some(value) = bot_overlays.get("bot_session_divider_time").cloned() {
+        object.insert("botSessionDividerTime".to_string(), value);
+    }
+    if let Some(value) = bot_overlays.get("bot_trade_markers").cloned() {
+        object.insert("botTradeMarkers".to_string(), value);
+    }
+    if let Some(value) = bot_overlays.get("bot_order_levels").cloned() {
+        object.insert("botOrderLevels".to_string(), value);
+    }
 }
 
 pub fn sample_signal_chart_payload(sample: &Value) -> Value {
