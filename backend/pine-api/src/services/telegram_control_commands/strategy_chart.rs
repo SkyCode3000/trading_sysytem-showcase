@@ -295,6 +295,7 @@ struct StrategyChartRender {
 
 fn chart_backtest_summary(backtest: &BacktestResponse) -> Option<Value> {
     let metrics = backtest.metrics.as_ref()?;
+    let trade_stats = chart_trade_stats(backtest);
     Some(json!({
         "net_profit": finite_metric_value(metrics.net_profit),
         "net_profit_percent": finite_metric_value(metrics.net_profit_percent),
@@ -306,8 +307,20 @@ fn chart_backtest_summary(backtest: &BacktestResponse) -> Option<Value> {
         "sharpe_ratio": finite_metric_value(metrics.sharpe_ratio),
         "winning_trades": metrics.winning_trades,
         "losing_trades": metrics.losing_trades,
+        "open_trades": backtest.open_trades.len(),
         "gross_profit": finite_metric_value(metrics.gross_profit),
         "gross_loss": finite_metric_value(metrics.gross_loss),
+        "commission_paid": finite_metric_value(trade_stats.commission_paid),
+        "avg_trade": finite_metric_value(trade_stats.avg_trade),
+        "avg_winning_trade": finite_metric_value(trade_stats.avg_winning_trade),
+        "avg_losing_trade": finite_metric_value(trade_stats.avg_losing_trade),
+        "avg_win_loss_ratio": finite_metric_value(trade_stats.avg_win_loss_ratio),
+        "recovery_factor": finite_metric_value(trade_stats.recovery_factor),
+        "avg_bars_in_trade": finite_metric_value(trade_stats.avg_bars_in_trade),
+        "largest_winning_trade": finite_metric_value(trade_stats.largest_winning_trade),
+        "largest_losing_trade": finite_metric_value(trade_stats.largest_losing_trade),
+        "largest_trade_runup_percent": finite_metric_value(trade_stats.largest_trade_runup_percent),
+        "largest_trade_drawdown_percent": finite_metric_value(trade_stats.largest_trade_drawdown_percent),
         "trades_sample": backtest
             .trades
             .iter()
@@ -330,6 +343,88 @@ fn chart_backtest_summary(backtest: &BacktestResponse) -> Option<Value> {
             }))
             .collect::<Vec<_>>(),
     }))
+}
+
+#[derive(Debug, Default)]
+struct ChartTradeStats {
+    commission_paid: f64,
+    avg_trade: f64,
+    avg_winning_trade: f64,
+    avg_losing_trade: f64,
+    avg_win_loss_ratio: f64,
+    recovery_factor: f64,
+    avg_bars_in_trade: f64,
+    largest_winning_trade: f64,
+    largest_losing_trade: f64,
+    largest_trade_runup_percent: f64,
+    largest_trade_drawdown_percent: f64,
+}
+
+fn chart_trade_stats(backtest: &BacktestResponse) -> ChartTradeStats {
+    let max_drawdown = backtest
+        .metrics
+        .as_ref()
+        .map(|metrics| metrics.max_drawdown)
+        .unwrap_or(f64::NAN);
+    let mut total = 0.0;
+    let mut commission_paid = 0.0;
+    let mut bars_in_trades = Vec::new();
+    let mut wins = Vec::new();
+    let mut losses = Vec::new();
+    let mut runups = Vec::new();
+    let mut drawdowns = Vec::new();
+    for trade in &backtest.trades {
+        total += trade.pnl;
+        commission_paid += trade.commission;
+        bars_in_trades.push(trade.exit_bar.saturating_sub(trade.entry_bar) as f64);
+        runups.push(trade.max_runup_percent);
+        drawdowns.push(trade.max_drawdown_percent);
+        if trade.pnl > 0.0 {
+            wins.push(trade.pnl);
+        } else if trade.pnl < 0.0 {
+            losses.push(trade.pnl);
+        }
+    }
+    let total_trades = backtest.trades.len() as f64;
+    let avg_trade = if total_trades > 0.0 {
+        total / total_trades
+    } else {
+        f64::NAN
+    };
+    let avg_winning_trade = average(&wins);
+    let avg_losing_trade = average(&losses);
+    let avg_win_loss_ratio =
+        if avg_winning_trade.is_finite() && avg_losing_trade.is_finite() && avg_losing_trade != 0.0
+        {
+            avg_winning_trade / avg_losing_trade.abs()
+        } else {
+            f64::NAN
+        };
+    let recovery_factor = if max_drawdown.is_finite() && max_drawdown != 0.0 {
+        total / max_drawdown.abs()
+    } else {
+        f64::NAN
+    };
+    ChartTradeStats {
+        commission_paid,
+        avg_trade,
+        avg_winning_trade,
+        avg_losing_trade,
+        avg_win_loss_ratio,
+        recovery_factor,
+        avg_bars_in_trade: average(&bars_in_trades),
+        largest_winning_trade: wins.into_iter().reduce(f64::max).unwrap_or(f64::NAN),
+        largest_losing_trade: losses.into_iter().reduce(f64::min).unwrap_or(f64::NAN),
+        largest_trade_runup_percent: runups.into_iter().reduce(f64::max).unwrap_or(f64::NAN),
+        largest_trade_drawdown_percent: drawdowns.into_iter().reduce(f64::max).unwrap_or(f64::NAN),
+    }
+}
+
+fn average(values: &[f64]) -> f64 {
+    if values.is_empty() {
+        return f64::NAN;
+    }
+    values.iter().sum::<f64>() / values.len() as f64
 }
 
 fn finite_metric_value(value: f64) -> Value {

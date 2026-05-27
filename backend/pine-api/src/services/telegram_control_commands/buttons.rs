@@ -47,11 +47,9 @@ pub(super) fn response_buttons(
                 let symbol = str_value(params.get("symbol")).unwrap_or("");
                 let timeframe = str_value(params.get("timeframe")).unwrap_or("");
                 vec![
-                    callback_button("Refresh", status_callback(script_id, symbol, timeframe)),
                     callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
                     callback_button("Params", params_callback(script_id, symbol, timeframe)),
                     callback_button("Trades", trades_callback(script_id, symbol, timeframe)),
-                    callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
                     callback_button("Menu", "tgctl:menu"),
                 ]
             })
@@ -264,6 +262,10 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
             status_callback(script_id, current_symbol, current_timeframe),
         ),
         callback_button(
+            "Trades",
+            trades_callback(script_id, current_symbol, current_timeframe),
+        ),
+        callback_button(
             "Params",
             params_callback(script_id, current_symbol, current_timeframe),
         ),
@@ -317,6 +319,14 @@ fn strategy_chart_market_buttons(
         callback_button(
             "Params",
             params_callback(script_id, current_symbol, current_timeframe),
+        ),
+        callback_button(
+            "Details",
+            status_callback(script_id, current_symbol, current_timeframe),
+        ),
+        callback_button(
+            "Trades",
+            trades_callback(script_id, current_symbol, current_timeframe),
         ),
         callback_button("Menu", "tgctl:menu"),
     ]);
@@ -484,6 +494,7 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
     buttons.extend([
         callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
         callback_button("Details", status_callback(script_id, symbol, timeframe)),
+        callback_button("Trades", trades_callback(script_id, symbol, timeframe)),
         callback_button("Menu", "tgctl:menu"),
     ]);
     buttons

@@ -131,21 +131,15 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_details_re
     let symbol = symbol.unwrap_or("-");
     let timeframe = timeframe.unwrap_or("-");
     let mut lines = vec![
-        html_bold(&format!("{name} details")),
+        html_bold(&format!("{name} report")),
         chart_caption_row("Market", &format!("{symbol} / {timeframe}")),
     ];
     if let Some(range_label) = range_label {
         lines.push(String::new());
         lines.extend(render_chart_period_lines(range_label));
     }
-    if let Some(backtest_lines) = render_chart_backtest_summary(backtest_summary) {
-        lines.push(String::new());
-        lines.extend(backtest_lines);
-    } else {
-        lines.push(String::new());
-        lines.push(html_bold("Backtest"));
-        lines.push("No backtest metrics are available for this selection.".to_string());
-    }
+    lines.push(String::new());
+    lines.extend(render_report_details_lines(backtest_summary));
     lines.join("\n")
 }
 
@@ -273,6 +267,147 @@ fn format_metric(value: f64) -> String {
         return "-".to_string();
     }
     trim_number(&format!("{value:.4}"))
+}
+
+fn render_report_details_lines(backtest_summary: Option<&Value>) -> Vec<String> {
+    let Some(summary) = backtest_summary else {
+        return vec![
+            html_bold("Report"),
+            "No backtest metrics are available for this selection.".to_string(),
+        ];
+    };
+    let mut lines = Vec::new();
+    lines.push(html_bold("Performance"));
+    lines.extend(report_rows(&[
+        (
+            "Net P&L",
+            format!(
+                "{} ({})",
+                summary_metric_signed(summary, "net_profit"),
+                summary_metric_percent(summary, "net_profit_percent")
+            ),
+        ),
+        (
+            "Gross P/L",
+            format!(
+                "{} / {}",
+                summary_metric_signed(summary, "gross_profit"),
+                summary_metric_signed(summary, "gross_loss")
+            ),
+        ),
+        (
+            "Profit factor",
+            summary_metric_number(summary, "profit_factor"),
+        ),
+        (
+            "Commission",
+            summary_metric_signed(summary, "commission_paid"),
+        ),
+        ("Avg trade", summary_metric_signed(summary, "avg_trade")),
+    ]));
+    lines.push(String::new());
+    lines.push(html_bold("Trades analysis"));
+    lines.extend(report_rows(&[
+        (
+            "Closed / open",
+            format!(
+                "{} / {} | W {} / L {}",
+                summary_metric_int(summary, "total_trades"),
+                summary_metric_int(summary, "open_trades"),
+                summary_metric_int(summary, "winning_trades"),
+                summary_metric_int(summary, "losing_trades")
+            ),
+        ),
+        ("Win rate", summary_metric_percent(summary, "win_rate")),
+        (
+            "Avg winner",
+            summary_metric_signed(summary, "avg_winning_trade"),
+        ),
+        (
+            "Avg loser",
+            summary_metric_signed(summary, "avg_losing_trade"),
+        ),
+        (
+            "Win/Loss",
+            summary_metric_number(summary, "avg_win_loss_ratio"),
+        ),
+        (
+            "Avg bars",
+            summary_metric_number(summary, "avg_bars_in_trade"),
+        ),
+    ]));
+    lines.push(String::new());
+    lines.push(html_bold("Risk and efficiency"));
+    lines.extend(report_rows(&[
+        (
+            "Max drawdown",
+            format!(
+                "{} ({})",
+                summary_metric_signed(summary, "max_drawdown"),
+                summary_metric_percent(summary, "max_drawdown_percent")
+            ),
+        ),
+        ("Sharpe", summary_metric_number(summary, "sharpe_ratio")),
+        (
+            "Best / worst trade",
+            format!(
+                "{} / {}",
+                summary_metric_signed(summary, "largest_winning_trade"),
+                summary_metric_signed(summary, "largest_losing_trade")
+            ),
+        ),
+        (
+            "Run-up / DD",
+            format!(
+                "{} / {}",
+                summary_metric_percent(summary, "largest_trade_runup_percent"),
+                summary_metric_percent(summary, "largest_trade_drawdown_percent")
+            ),
+        ),
+        (
+            "Recovery",
+            summary_metric_number(summary, "recovery_factor"),
+        ),
+    ]));
+    lines
+}
+
+fn report_rows(rows: &[(&str, String)]) -> Vec<String> {
+    rows.iter()
+        .map(|(label, value)| format!("{}: {}", html_bold(label), html_escape(value)))
+        .collect()
+}
+
+fn summary_metric_number(summary: &Value, key: &str) -> String {
+    summary
+        .get(key)
+        .and_then(Value::as_f64)
+        .map(format_metric)
+        .unwrap_or_else(|| "-".to_string())
+}
+
+fn summary_metric_signed(summary: &Value, key: &str) -> String {
+    summary
+        .get(key)
+        .and_then(Value::as_f64)
+        .map(format_signed_metric)
+        .unwrap_or_else(|| "-".to_string())
+}
+
+fn summary_metric_percent(summary: &Value, key: &str) -> String {
+    summary
+        .get(key)
+        .and_then(Value::as_f64)
+        .map(|value| format!("{}%", format_metric(value)))
+        .unwrap_or_else(|| "-".to_string())
+}
+
+fn summary_metric_int(summary: &Value, key: &str) -> String {
+    summary
+        .get(key)
+        .and_then(Value::as_u64)
+        .map(|value| value.to_string())
+        .unwrap_or_else(|| "0".to_string())
 }
 
 fn format_signed_metric(value: f64) -> String {

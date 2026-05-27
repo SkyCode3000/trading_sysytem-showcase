@@ -44,9 +44,9 @@ use renderers::{
     render_confirmation_required, render_market_price_result, render_market_quote_result,
     render_market_symbol_search_result, render_market_ticker_24h_result, render_scan_status_result,
     render_strategy_details_result, render_strategy_list_result, render_strategy_trades_result,
-    render_telegram_help_result, render_telegram_menu_text,
-    render_telegram_session_result, render_workspace_stats_result, render_write_result,
-    strategy_list_params, telegram_help_commands, telegram_session_params,
+    render_telegram_help_result, render_telegram_menu_text, render_telegram_session_result,
+    render_workspace_stats_result, render_write_result, strategy_list_params,
+    telegram_help_commands, telegram_session_params,
 };
 use strategy_chart::execute_strategy_chart_command;
 use strategy_views::{

@@ -647,7 +647,7 @@ fn menu_and_help_have_separate_surfaces() {
 }
 
 #[test]
-fn strategy_status_buttons_link_refresh_and_scan() {
+fn strategy_status_buttons_link_report_actions() {
     let response = OpsExecuteResponse {
         execution_id: "exec-1".to_string(),
         capability_id: "strategy.status".to_string(),
@@ -661,11 +661,11 @@ fn strategy_status_buttons_link_refresh_and_scan() {
         .filter_map(|button| button.callback_data.as_deref())
         .collect::<Vec<_>>();
 
-    assert!(callbacks.contains(&"tgctl:status:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:params:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:trades:12345678-1234-1234-1234-123456789abc"));
-    assert!(callbacks.contains(&"tgctl:optimizer:12345678-1234-1234-1234-123456789abc"));
+    assert!(!callbacks.contains(&"tgctl:status:12345678-1234-1234-1234-123456789abc"));
+    assert!(!callbacks.contains(&"tgctl:optimizer:12345678-1234-1234-1234-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:market:12345678-1234-1234-1234-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:explain:12345678-1234-1234-1234-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:scan:12345678-1234-1234-1234-123456789abc"));
@@ -719,6 +719,7 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:BTCUSDT:1m"));
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:DOGEUSDT:5m"));
     assert!(callbacks.contains(&"tgctl:params:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m"));
+    assert!(callbacks.contains(&"tgctl:trades:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m"));
     assert!(callbacks
         .iter()
         .all(|data| (1..=64).contains(&data.as_bytes().len())));
@@ -745,6 +746,9 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     );
     assert!(
         market_callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:DOGEUSDT:5m")
+    );
+    assert!(
+        market_callbacks.contains(&"tgctl:trades:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m")
     );
     assert!(market_labels.contains(&"* DOGEUSDT"));
     assert!(market_labels.contains(&"* 1m"));
@@ -903,6 +907,38 @@ fn renders_strategy_cockpit_views_for_telegram() {
             "sharpe_ratio": -8.41
         })),
     );
+    let details = renderers::render_strategy_details_result(
+        &response,
+        Some("SOLUSDT"),
+        Some("15m"),
+        Some("2026-05-01 00:00 - 2026-05-27 23:59 UTC"),
+        Some(&json!({
+            "net_profit": 27.48,
+            "net_profit_percent": 27.48,
+            "gross_profit": 93.2,
+            "gross_loss": -65.72,
+            "commission_paid": -15.34,
+            "total_trades": 33,
+            "open_trades": 0,
+            "winning_trades": 8,
+            "losing_trades": 25,
+            "win_rate": 24.24,
+            "profit_factor": 1.418,
+            "avg_trade": 0.83,
+            "avg_winning_trade": 11.65,
+            "avg_losing_trade": -2.63,
+            "avg_win_loss_ratio": 4.43,
+            "avg_bars_in_trade": 17.2,
+            "max_drawdown": -8.31,
+            "max_drawdown_percent": 8.31,
+            "sharpe_ratio": 0.42,
+            "largest_winning_trade": 21.5,
+            "largest_losing_trade": -7.1,
+            "largest_trade_runup_percent": 16.87,
+            "largest_trade_drawdown_percent": 2.27,
+            "recovery_factor": 3.31
+        })),
+    );
     let optimizer = renderers::render_strategy_optimizer_result(&response);
     let explain = renderers::render_strategy_explain_result(&response);
 
@@ -911,6 +947,15 @@ fn renders_strategy_cockpit_views_for_telegram() {
     assert!(params.contains("Net -0.15% | PF 0.31"));
     assert!(params.contains("Win 24.24% | Trades 33"));
     assert!(!params.contains("Length"));
+    assert!(details.contains("HF Pulse report"));
+    assert!(details.contains("Performance"));
+    assert!(details.contains("Gross P/L"));
+    assert!(details.contains("Trades analysis"));
+    assert!(details.contains("Closed / open"));
+    assert!(details.contains("Risk and efficiency"));
+    assert!(details.contains("Recovery"));
+    assert!(!details.contains("Compile"));
+    assert!(!details.contains("Passport"));
     let param_buttons = response_buttons(
         "params",
         &json!({
@@ -938,6 +983,9 @@ fn renders_strategy_cockpit_views_for_telegram() {
     assert!(param_callbacks.contains(&"tgctl:pinc:0"));
     assert!(param_callbacks.contains(&"tgctl:pedit:0"));
     assert!(param_callbacks.contains(&"tgctl:psel:1"));
+    assert!(
+        param_callbacks.contains(&"tgctl:trades:12345678-aaaa-bbbb-cccc-123456789abc:SOLUSDT:15m")
+    );
     let param_labels = param_buttons
         .iter()
         .map(|button| button.label.as_str())
@@ -1399,7 +1447,7 @@ fn renders_strategy_status_result_for_telegram() {
         }),
     };
 
-    let rendered = render_strategy_status_result(&response);
+    let rendered = renderers::render_strategy_status_result(&response);
 
     assert!(rendered.contains("Strategy"));
     assert!(rendered.contains("Mean Reversion"));
