@@ -786,9 +786,9 @@ fn renders_strategy_cockpit_views_for_telegram() {
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
     assert!(param_labels.contains(&"Squeeze Length"));
-    assert!(param_labels.contains(&"-"));
+    assert!(param_labels.contains(&"◀"));
     assert!(param_labels.contains(&"20"));
-    assert!(param_labels.contains(&"+"));
+    assert!(param_labels.contains(&"▶"));
     let option_buttons = response_buttons(
         "params_options",
         &json!({

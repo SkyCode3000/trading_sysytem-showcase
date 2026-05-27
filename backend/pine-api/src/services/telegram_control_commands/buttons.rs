@@ -339,9 +339,9 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
                 };
                 [
                     callback_button(label, format!("tgctl:pedit:{index}")),
-                    callback_button("-", format!("tgctl:pdec:{index}")),
+                    callback_button("◀", format!("tgctl:pdec:{index}")),
                     callback_button(truncate_button_label(&value, 16), value_callback),
-                    callback_button("+", format!("tgctl:pinc:{index}")),
+                    callback_button("▶", format!("tgctl:pinc:{index}")),
                 ]
             }),
     );
@@ -493,6 +493,13 @@ fn button_value_label(value: &Value) -> String {
                 "Off".to_string()
             }
         }
+        Value::Object(object) => object
+            .get("label")
+            .or_else(|| object.get("name"))
+            .or_else(|| object.get("value"))
+            .and_then(|value| str_value(Some(value)))
+            .map(ToOwned::to_owned)
+            .unwrap_or_else(|| value.to_string()),
         Value::Null => "-".to_string(),
         other => other.to_string(),
     }

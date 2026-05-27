@@ -684,9 +684,14 @@ fn parse_numeric_value(
 }
 
 fn option_value(option: &Value) -> Value {
-    option
-        .as_str()
-        .map_or_else(|| option.clone(), |value| json!(value))
+    match option {
+        Value::String(value) => json!(value),
+        Value::Object(object) => object
+            .get("value")
+            .cloned()
+            .unwrap_or_else(|| option.clone()),
+        _ => option.clone(),
+    }
 }
 
 fn option_label(option: &Value) -> String {
@@ -761,6 +766,9 @@ fn adjusted_input_value(
             ParamAdjustDirection::Increase => true,
         }));
     }
+    if let Some(options) = param_options(param, schema_param).filter(|items| !items.is_empty()) {
+        return adjusted_select_input_value(&options, current, direction);
+    }
 
     let current = current
         .and_then(value_as_f64)
@@ -808,6 +816,37 @@ fn adjusted_input_value(
     } else {
         serde_json::Number::from_f64(next).map(Value::Number)
     }
+}
+
+fn adjusted_select_input_value(
+    options: &[Value],
+    current: Option<&Value>,
+    direction: ParamAdjustDirection,
+) -> Option<Value> {
+    if options.is_empty() {
+        return None;
+    }
+    let current_index = current
+        .and_then(|value| {
+            options
+                .iter()
+                .position(|option| input_values_match(value, &option_value(option)))
+        })
+        .unwrap_or_else(|| match direction {
+            ParamAdjustDirection::Decrease => 0,
+            ParamAdjustDirection::Increase => options.len().saturating_sub(1),
+        });
+    let next_index = match direction {
+        ParamAdjustDirection::Decrease => current_index
+            .checked_sub(1)
+            .unwrap_or_else(|| options.len().saturating_sub(1)),
+        ParamAdjustDirection::Increase => (current_index + 1) % options.len(),
+    };
+    options.get(next_index).map(option_value)
+}
+
+fn input_values_match(left: &Value, right: &Value) -> bool {
+    left == right || option_label(left).eq_ignore_ascii_case(&option_label(right))
 }
 
 async fn attach_strategy_input_schema(
@@ -944,4 +983,38 @@ fn value_as_f64(value: &Value) -> Option<f64> {
     value
         .as_f64()
         .or_else(|| value.as_str()?.trim().replace(',', ".").parse::<f64>().ok())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn select_adjustment_cycles_through_options() {
+        let param = json!({
+            "id": "bindingMode",
+            "kind": "select",
+            "options": ["low", "high", "open", "close", "hl2", "oc2", "ohlc4", "hlc3"]
+        });
+        let current = json!("hl2");
+        assert_eq!(
+            adjusted_input_value(&param, None, Some(&current), ParamAdjustDirection::Increase),
+            Some(json!("oc2"))
+        );
+        assert_eq!(
+            adjusted_input_value(&param, None, Some(&current), ParamAdjustDirection::Decrease),
+            Some(json!("close"))
+        );
+
+        let first = json!("low");
+        assert_eq!(
+            adjusted_input_value(&param, None, Some(&first), ParamAdjustDirection::Decrease),
+            Some(json!("hlc3"))
+        );
+        let last = json!("hlc3");
+        assert_eq!(
+            adjusted_input_value(&param, None, Some(&last), ParamAdjustDirection::Increase),
+            Some(json!("low"))
+        );
+    }
 }
