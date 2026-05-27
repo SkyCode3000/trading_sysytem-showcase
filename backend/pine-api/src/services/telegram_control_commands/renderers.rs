@@ -30,6 +30,10 @@ fn html_code(value: &str) -> String {
     format!("<code>{}</code>", html_escape(value))
 }
 
+fn html_pre(value: &str) -> String {
+    format!("<pre>{}</pre>", html_escape(value))
+}
+
 fn html_line(label: &str, value: &str) -> String {
     format!("{}: {}", html_bold(label), html_escape(value))
 }
@@ -710,28 +714,42 @@ fn push_chart_range_lines(lines: &mut Vec<String>, range_label: &str) {
         html_bold("Period (UTC)")
     ));
     if let Some((from, to)) = range.split_once(" - ") {
-        lines.push(chart_text_row("From", from, 6));
-        lines.push(chart_text_row("To", to, 6));
+        lines.push(html_pre(&chart_plain_rows(&[
+            ("From", from.to_string()),
+            ("To", to.to_string()),
+        ])));
     } else if let Some((date, times)) = range.split_once(' ') {
         if let Some((from_time, to_time)) = times.split_once('-') {
-            lines.push(chart_text_row("From", &format!("{date} {from_time}"), 6));
-            lines.push(chart_text_row("To", &format!("{date} {to_time}"), 6));
+            lines.push(html_pre(&chart_plain_rows(&[
+                ("From", format!("{date} {from_time}")),
+                ("To", format!("{date} {to_time}")),
+            ])));
         } else {
-            lines.push(chart_text_row("Range", range_label, 6));
+            lines.push(html_pre(&chart_plain_rows(&[(
+                "Range",
+                range_label.to_string(),
+            )])));
         }
     } else {
-        lines.push(chart_text_row("Range", range_label, 6));
+        lines.push(html_pre(&chart_plain_rows(&[(
+            "Range",
+            range_label.to_string(),
+        )])));
     }
 }
 
-fn chart_text_row(label: &str, value: &str, width: usize) -> String {
-    let padding = width.saturating_sub(label.len()) + 1;
-    format!(
-        "{}{}{}",
-        html_escape(label),
-        "&#160;".repeat(padding),
-        html_escape(value)
-    )
+fn chart_plain_rows(rows: &[(&str, String)]) -> String {
+    rows.iter()
+        .map(|(label, value)| format!("{label:<6}{value}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn chart_metric_rows(rows: &[(&str, &str, String)]) -> String {
+    rows.iter()
+        .map(|(circle, label, value)| format!("{circle} {label:<6}{value}"))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn render_chart_backtest_summary(backtest_summary: Option<&Value>) -> Option<Vec<String>> {
@@ -797,27 +815,28 @@ fn render_chart_backtest_summary(backtest_summary: Option<&Value>) -> Option<Vec
 
     Some(vec![
         format!(
-            "{} {} {}",
+            "{} {}",
             "\u{1f4ca}",
-            html_bold("Backtest"),
-            backtest_quality_circle(summary)
+            html_bold(&format!("Backtest: {}", backtest_quality_label(summary)))
         ),
-        chart_text_row(
-            "Net",
-            &format!("{net_circle} {net_profit} ({net_profit_percent})"),
-            6,
-        ),
-        chart_text_row(
-            "Trades",
-            &format!("{win_circle} {total_trades} | Win {win_rate}"),
-            6,
-        ),
-        chart_text_row(
-            "PF/DD",
-            &format!("{pf_circle} {profit_factor} / {max_drawdown_percent}"),
-            6,
-        ),
-        chart_text_row("Sharpe", &format!("{sharpe_circle} {sharpe}"), 6),
+        html_pre(&chart_metric_rows(&[
+            (
+                net_circle,
+                "Net",
+                format!("{net_profit} ({net_profit_percent})"),
+            ),
+            (
+                win_circle,
+                "Trades",
+                format!("{total_trades} | Win {win_rate}"),
+            ),
+            (
+                pf_circle,
+                "PF/DD",
+                format!("{profit_factor} / {max_drawdown_percent}"),
+            ),
+            (sharpe_circle, "Sharpe", sharpe),
+        ])),
     ])
 }
 
@@ -848,6 +867,24 @@ fn render_compact_backtest_summary(summary: Option<&Value>) -> Option<String> {
 }
 
 fn backtest_quality_circle(summary: &Value) -> &'static str {
+    match backtest_quality_score(summary) {
+        3.. => "\u{1f7e2}",
+        1..=2 => "\u{1f7e1}",
+        -1..=0 => "\u{1f7e0}",
+        _ => "\u{1f534}",
+    }
+}
+
+fn backtest_quality_label(summary: &Value) -> &'static str {
+    match backtest_quality_score(summary) {
+        3.. => "Strong",
+        1..=2 => "Good",
+        -1..=0 => "Mixed",
+        _ => "Weak",
+    }
+}
+
+fn backtest_quality_score(summary: &Value) -> i32 {
     let net = summary
         .get("net_profit_percent")
         .and_then(Value::as_f64)
@@ -871,20 +908,15 @@ fn backtest_quality_circle(summary: &Value) -> &'static str {
     if trades == 0 {
         score -= 1;
     }
-    match score {
-        3.. => "🟢",
-        1..=2 => "🟡",
-        -1..=0 => "🟠",
-        _ => "🔴",
-    }
+    score
 }
 
 fn metric_circle(value: Option<f64>, green: f64, yellow: f64, orange: f64) -> &'static str {
     match value.map(|value| metric_score(value, green, yellow, orange)) {
-        Some(1) => "🟢",
-        Some(0) => "🟡",
-        Some(-1) => "🟠",
-        _ => "🔴",
+        Some(1) => "\u{1f7e2}",
+        Some(0) => "\u{1f7e1}",
+        Some(-1) => "\u{1f7e0}",
+        _ => "\u{1f534}",
     }
 }
 
