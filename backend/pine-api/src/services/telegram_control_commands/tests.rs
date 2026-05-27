@@ -941,6 +941,14 @@ fn renders_strategy_cockpit_views_for_telegram() {
         Some("15m"),
         None,
         None,
+        Some(&json!({
+            "net_profit_percent": -0.15,
+            "total_trades": 33,
+            "win_rate": 24.24,
+            "profit_factor": 0.31,
+            "max_drawdown_percent": 0.27,
+            "sharpe_ratio": -8.41
+        })),
     );
     let optimizer = renderers::render_strategy_optimizer_result(&response);
     let market = renderers::render_strategy_market_result(
@@ -953,6 +961,7 @@ fn renders_strategy_cockpit_views_for_telegram() {
 
     assert!(params.contains("HF Pulse params"));
     assert!(params.contains("SOLUSDT / 15m"));
+    assert!(params.contains("Net -0.15% | PF 0.31 | Win 24.24% | Trades 33"));
     assert!(!params.contains("Length"));
     let param_buttons = response_buttons(
         "params",
@@ -1545,11 +1554,11 @@ fn renders_strategy_chart_caption_for_telegram() {
 
     assert!(rendered.contains("Mean Reversion"));
     assert!(rendered.contains("SOLUSDT / 15m"));
-    assert!(rendered.contains("Period"));
+    assert!(rendered.contains("Period (UTC)"));
     assert!(rendered.contains("From"));
-    assert!(rendered.contains("2026-05-01 00:00 UTC"));
+    assert!(rendered.contains("2026-05-01 00:00"));
     assert!(rendered.contains("To"));
-    assert!(rendered.contains("2026-05-08 00:00 UTC"));
+    assert!(rendered.contains("2026-05-08 00:00"));
     assert!(rendered.contains("Backtest"));
     assert!(rendered.contains("+128.5 (3.25%)"));
     assert!(rendered.contains("12 | Win 58.33%"));

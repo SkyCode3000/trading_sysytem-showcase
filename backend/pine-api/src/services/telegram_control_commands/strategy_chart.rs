@@ -151,6 +151,9 @@ pub(super) async fn execute_strategy_chart_command(
         backtest_summary.as_ref(),
         render_error.as_deref(),
     );
+    if let Some(summary) = backtest_summary.clone() {
+        params["backtest_summary"] = summary;
+    }
     let buttons = response_buttons("chart", &params, &ops);
     Ok(TelegramControlCommandPreview {
         command: "chart".to_string(),

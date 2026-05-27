@@ -61,6 +61,7 @@ pub(super) async fn execute_strategy_params_command(
         preview.params.get("timeframe").and_then(Value::as_str),
         preview.params.get("input_overrides"),
         preview.params.get("input_schema"),
+        preview.params.get("backtest_summary"),
     );
     preview.buttons = response_buttons("params", &preview.params, &ops);
     Ok(preview)

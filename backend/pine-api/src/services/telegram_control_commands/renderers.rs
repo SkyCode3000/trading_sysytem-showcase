@@ -681,7 +681,7 @@ pub(super) fn render_strategy_chart_result(
     let symbol = symbol.unwrap_or("-");
     let timeframe = timeframe.unwrap_or("-");
     let mut lines = vec![
-        format!("📈 {}", html_bold(name)),
+        format!("{} {}", "\u{1f4c8}", html_bold(name)),
         html_code(&format!("{symbol} / {timeframe}")),
     ];
     if let Some(range_label) = range_label {
@@ -704,18 +704,18 @@ pub(super) fn render_strategy_chart_result(
 
 fn push_chart_range_lines(lines: &mut Vec<String>, range_label: &str) {
     let range = range_label.strip_suffix(" UTC").unwrap_or(range_label);
-    lines.push(format!("⏱ {}", html_bold("Period")));
+    lines.push(format!(
+        "{} {}",
+        "\u{23f1}\u{fe0f}",
+        html_bold("Period (UTC)")
+    ));
     if let Some((from, to)) = range.split_once(" - ") {
-        lines.push(chart_text_row("From", &format!("{from} UTC"), 6));
-        lines.push(chart_text_row("To", &format!("{to} UTC"), 6));
+        lines.push(chart_text_row("From", from, 6));
+        lines.push(chart_text_row("To", to, 6));
     } else if let Some((date, times)) = range.split_once(' ') {
         if let Some((from_time, to_time)) = times.split_once('-') {
-            lines.push(chart_text_row(
-                "From",
-                &format!("{date} {from_time} UTC"),
-                6,
-            ));
-            lines.push(chart_text_row("To", &format!("{date} {to_time} UTC"), 6));
+            lines.push(chart_text_row("From", &format!("{date} {from_time}"), 6));
+            lines.push(chart_text_row("To", &format!("{date} {to_time}"), 6));
         } else {
             lines.push(chart_text_row("Range", range_label, 6));
         }
@@ -728,7 +728,7 @@ fn chart_text_row(label: &str, value: &str, width: usize) -> String {
     let padding = width.saturating_sub(label.len()) + 1;
     format!(
         "{}{}{}",
-        html_bold(label),
+        html_escape(label),
         "&#160;".repeat(padding),
         html_escape(value)
     )
@@ -770,18 +770,134 @@ fn render_chart_backtest_summary(backtest_summary: Option<&Value>) -> Option<Vec
         .and_then(Value::as_f64)
         .map(format_metric_number)
         .unwrap_or_else(|| "-".to_string());
+    let net_circle = metric_circle(
+        summary.get("net_profit_percent").and_then(Value::as_f64),
+        1.0,
+        0.0,
+        -3.0,
+    );
+    let win_circle = metric_circle(
+        summary.get("win_rate").and_then(Value::as_f64),
+        50.0,
+        40.0,
+        30.0,
+    );
+    let pf_circle = metric_circle(
+        summary.get("profit_factor").and_then(Value::as_f64),
+        1.5,
+        1.0,
+        0.7,
+    );
+    let sharpe_circle = metric_circle(
+        summary.get("sharpe_ratio").and_then(Value::as_f64),
+        1.0,
+        0.3,
+        0.0,
+    );
 
     Some(vec![
-        format!("📊 {}", html_bold("Backtest")),
-        chart_text_row("Net", &format!("{net_profit} ({net_profit_percent})"), 6),
-        chart_text_row("Trades", &format!("{total_trades} | Win {win_rate}"), 6),
+        format!(
+            "{} {} {}",
+            "\u{1f4ca}",
+            html_bold("Backtest"),
+            backtest_quality_circle(summary)
+        ),
         chart_text_row(
-            "PF/DD",
-            &format!("{profit_factor} / {max_drawdown_percent}"),
+            "Net",
+            &format!("{net_circle} {net_profit} ({net_profit_percent})"),
             6,
         ),
-        chart_text_row("Sharpe", &sharpe, 6),
+        chart_text_row(
+            "Trades",
+            &format!("{win_circle} {total_trades} | Win {win_rate}"),
+            6,
+        ),
+        chart_text_row(
+            "PF/DD",
+            &format!("{pf_circle} {profit_factor} / {max_drawdown_percent}"),
+            6,
+        ),
+        chart_text_row("Sharpe", &format!("{sharpe_circle} {sharpe}"), 6),
     ])
+}
+
+fn render_compact_backtest_summary(summary: Option<&Value>) -> Option<String> {
+    let summary = summary?;
+    let net_profit_percent = summary
+        .get("net_profit_percent")
+        .and_then(Value::as_f64)
+        .map(format_metric_percent)?;
+    let profit_factor = summary
+        .get("profit_factor")
+        .and_then(Value::as_f64)
+        .map(format_metric_number)
+        .unwrap_or_else(|| "-".to_string());
+    let win_rate = summary
+        .get("win_rate")
+        .and_then(Value::as_f64)
+        .map(format_metric_percent)
+        .unwrap_or_else(|| "-".to_string());
+    let total_trades = summary
+        .get("total_trades")
+        .and_then(Value::as_u64)
+        .unwrap_or_default();
+    Some(format!(
+        "{} Net {net_profit_percent} | PF {profit_factor} | Win {win_rate} | Trades {total_trades}",
+        backtest_quality_circle(summary)
+    ))
+}
+
+fn backtest_quality_circle(summary: &Value) -> &'static str {
+    let net = summary
+        .get("net_profit_percent")
+        .and_then(Value::as_f64)
+        .unwrap_or_default();
+    let pf = summary
+        .get("profit_factor")
+        .and_then(Value::as_f64)
+        .unwrap_or_default();
+    let sharpe = summary
+        .get("sharpe_ratio")
+        .and_then(Value::as_f64)
+        .unwrap_or_default();
+    let trades = summary
+        .get("total_trades")
+        .and_then(Value::as_u64)
+        .unwrap_or_default();
+    let mut score = 0;
+    score += metric_score(net, 1.0, 0.0, -3.0);
+    score += metric_score(pf, 1.5, 1.0, 0.7);
+    score += metric_score(sharpe, 1.0, 0.3, 0.0);
+    if trades == 0 {
+        score -= 1;
+    }
+    match score {
+        3.. => "🟢",
+        1..=2 => "🟡",
+        -1..=0 => "🟠",
+        _ => "🔴",
+    }
+}
+
+fn metric_circle(value: Option<f64>, green: f64, yellow: f64, orange: f64) -> &'static str {
+    match value.map(|value| metric_score(value, green, yellow, orange)) {
+        Some(1) => "🟢",
+        Some(0) => "🟡",
+        Some(-1) => "🟠",
+        _ => "🔴",
+    }
+}
+
+fn metric_score(value: f64, green: f64, yellow: f64, orange: f64) -> i32 {
+    if value >= green {
+        1
+    } else if value >= yellow {
+        0
+    } else if value >= orange {
+        -1
+    } else {
+        -2
+    }
 }
 
 pub(super) fn render_strategy_params_result(
@@ -790,13 +906,20 @@ pub(super) fn render_strategy_params_result(
     timeframe: Option<&str>,
     input_overrides: Option<&Value>,
     input_schema: Option<&Value>,
+    backtest_summary: Option<&Value>,
 ) -> String {
     let name = strategy_name(&response.result);
     let has_params = !merged_strategy_params(&response.result, input_schema).is_empty();
     let _ = input_overrides;
     let mut lines = vec![html_bold(&format!("{name} params"))];
     if let (Some(symbol), Some(timeframe)) = (symbol, timeframe) {
-        lines.push(html_code(&format!("{symbol} / {timeframe}")));
+        let summary = render_compact_backtest_summary(backtest_summary)
+            .map(|summary| format!(" {}", html_escape(&summary)))
+            .unwrap_or_default();
+        lines.push(format!(
+            "{}{summary}",
+            html_code(&format!("{symbol} / {timeframe}"))
+        ));
     }
     if !has_params {
         lines.push("\nNo editable parameter grid is stored for this strategy yet.".to_string());
