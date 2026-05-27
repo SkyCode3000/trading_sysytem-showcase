@@ -1,0 +1,437 @@
+use serde_json::{json, Value};
+use uuid::Uuid;
+
+use crate::error::ApiError;
+use crate::repositories::telegram_control_context_repo::{
+    TelegramControlContextRecord, TelegramControlContextRepository,
+    UpsertTelegramControlContextParams,
+};
+use crate::state::AppState;
+
+use super::types::{TelegramControlCommandPreview, TelegramParsedCommand};
+
+pub(super) async fn apply_context_to_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    command: TelegramParsedCommand,
+) -> Result<TelegramParsedCommand, ApiError> {
+    if !command_needs_context(&command) {
+        return Ok(command);
+    }
+
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    let context = repo
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(command_with_context(command, context.as_ref()))
+}
+
+pub(super) async fn persist_command_context(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    message_id: i64,
+    preview: &TelegramControlCommandPreview,
+) -> Result<(), ApiError> {
+    if matches!(
+        preview.status.as_str(),
+        "unsupported"
+            | "missing_params"
+            | "missing_context"
+            | "invalid_params"
+            | "invalid_confirmation"
+            | "confirmation_blocked"
+    ) {
+        return Ok(());
+    }
+
+    let ids = context_ids_from_preview(preview);
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    let previous = repo
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let params = merge_persistent_context_params(&preview.params, previous.as_ref());
+    let summary = json!({
+        "command": preview.command,
+        "status": preview.status,
+        "capability_id": preview.capability_id,
+        "last_strategy_id": ids.last_strategy_id.map(|id| id.to_string()),
+        "last_bot_id": ids.last_bot_id.map(|id| id.to_string()),
+        "last_ops_job_id": ids.last_ops_job_id.map(|id| id.to_string()),
+        "params": params,
+    });
+    repo.upsert(UpsertTelegramControlContextParams {
+        user_id,
+        chat_id: chat_id.to_string(),
+        last_command: Some(preview.command.clone()),
+        last_message_id: Some(message_id),
+        last_strategy_id: ids.last_strategy_id,
+        last_bot_id: ids.last_bot_id,
+        last_ops_job_id: ids.last_ops_job_id,
+        locale: None,
+        last_result_summary: summary,
+    })
+    .await
+    .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(())
+}
+
+fn command_needs_context(command: &TelegramParsedCommand) -> bool {
+    matches!(
+        command,
+        TelegramParsedCommand::BotStatus { bot_id: None }
+            | TelegramParsedCommand::ScanStatus { script_id: None }
+            | TelegramParsedCommand::JobStatus { job_id: None }
+            | TelegramParsedCommand::StrategyStatus { script_id: None }
+            | TelegramParsedCommand::StrategyChart {
+                script_id: None,
+                ..
+            }
+            | TelegramParsedCommand::StrategyChartMarket {
+                script_id: None,
+                ..
+            }
+            | TelegramParsedCommand::StrategyMarketSettings
+            | TelegramParsedCommand::StrategyMarketSymbolAddPrompt
+            | TelegramParsedCommand::StrategyMarketSymbolAdd { .. }
+            | TelegramParsedCommand::StrategyMarketSymbolRemove { .. }
+            | TelegramParsedCommand::StrategyMarketTimeframeToggle { .. }
+            | TelegramParsedCommand::StrategyMarketListEdit { .. }
+            | TelegramParsedCommand::StrategyMarketListSet { .. }
+            | TelegramParsedCommand::StrategyMarketListReset { .. }
+            | TelegramParsedCommand::StrategyParams {
+                script_id: None,
+                ..
+            }
+            | TelegramParsedCommand::StrategyParamAdjust { .. }
+            | TelegramParsedCommand::StrategyParamToggle { .. }
+            | TelegramParsedCommand::StrategyParamEdit { .. }
+            | TelegramParsedCommand::StrategyParamOptions { .. }
+            | TelegramParsedCommand::StrategyParamSelect { .. }
+            | TelegramParsedCommand::StrategyParamSetExact { .. }
+            | TelegramParsedCommand::StrategyOptimizer { script_id: None }
+            | TelegramParsedCommand::StrategyMarket {
+                script_id: None,
+                ..
+            }
+            | TelegramParsedCommand::StrategyExplain { script_id: None }
+            | TelegramParsedCommand::ProposedWrite {
+                capability_id: "optimizer.run",
+                script_id: None,
+                ..
+            }
+            | TelegramParsedCommand::RefreshContext
+            | TelegramParsedCommand::DetailsContext
+            | TelegramParsedCommand::LatestContext
+    )
+}
+
+pub(super) fn command_with_context(
+    command: TelegramParsedCommand,
+    context: Option<&TelegramControlContextRecord>,
+) -> TelegramParsedCommand {
+    let Some(context) = context else {
+        return missing_context_command(command);
+    };
+    match command {
+        TelegramParsedCommand::BotStatus { bot_id: None } => TelegramParsedCommand::BotStatus {
+            bot_id: context.last_bot_id.map(|id| id.to_string()),
+        },
+        TelegramParsedCommand::ScanStatus { script_id: None } => {
+            TelegramParsedCommand::ScanStatus {
+                script_id: context.last_strategy_id.map(|id| id.to_string()),
+            }
+        }
+        TelegramParsedCommand::ProposedWrite {
+            command,
+            capability_id: "optimizer.run",
+            script_id: None,
+            bot_id,
+        } => TelegramParsedCommand::ProposedWrite {
+            command,
+            capability_id: "optimizer.run",
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            bot_id,
+        },
+        TelegramParsedCommand::JobStatus { job_id: None } => TelegramParsedCommand::JobStatus {
+            job_id: context.last_ops_job_id.map(|id| id.to_string()),
+        },
+        TelegramParsedCommand::StrategyStatus { script_id: None } => {
+            TelegramParsedCommand::StrategyStatus {
+                script_id: context.last_strategy_id.map(|id| id.to_string()),
+            }
+        }
+        TelegramParsedCommand::StrategyChart {
+            script_id: None,
+            symbol,
+            timeframe,
+        } => TelegramParsedCommand::StrategyChart {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol,
+            timeframe,
+        },
+        TelegramParsedCommand::StrategyChartMarket {
+            script_id: None,
+            symbol,
+            timeframe,
+        } => TelegramParsedCommand::StrategyChartMarket {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol,
+            timeframe,
+        },
+        TelegramParsedCommand::StrategyParams {
+            script_id: None,
+            symbol,
+            timeframe,
+        } => TelegramParsedCommand::StrategyParams {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol,
+            timeframe,
+        },
+        TelegramParsedCommand::StrategyOptimizer { script_id: None } => {
+            TelegramParsedCommand::StrategyOptimizer {
+                script_id: context.last_strategy_id.map(|id| id.to_string()),
+            }
+        }
+        TelegramParsedCommand::StrategyMarket {
+            script_id: None,
+            symbol,
+            timeframe,
+        } => TelegramParsedCommand::StrategyMarket {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol,
+            timeframe,
+        },
+        TelegramParsedCommand::StrategyExplain { script_id: None } => {
+            TelegramParsedCommand::StrategyExplain {
+                script_id: context.last_strategy_id.map(|id| id.to_string()),
+            }
+        }
+        TelegramParsedCommand::RefreshContext => refresh_command_from_context(context),
+        TelegramParsedCommand::DetailsContext => details_command_from_context(context),
+        TelegramParsedCommand::LatestContext => latest_command_from_context(context),
+        other => other,
+    }
+}
+
+fn missing_context_command(command: TelegramParsedCommand) -> TelegramParsedCommand {
+    match command {
+        TelegramParsedCommand::RefreshContext => TelegramParsedCommand::MissingContext {
+            command: "refresh".to_string(),
+        },
+        TelegramParsedCommand::DetailsContext => TelegramParsedCommand::MissingContext {
+            command: "details".to_string(),
+        },
+        TelegramParsedCommand::LatestContext => TelegramParsedCommand::MissingContext {
+            command: "latest".to_string(),
+        },
+        TelegramParsedCommand::StrategyMarketSettings => TelegramParsedCommand::MissingContext {
+            command: "market_settings".to_string(),
+        },
+        TelegramParsedCommand::StrategyMarketSymbolAddPrompt
+        | TelegramParsedCommand::StrategyMarketSymbolAdd { .. }
+        | TelegramParsedCommand::StrategyMarketSymbolRemove { .. }
+        | TelegramParsedCommand::StrategyMarketTimeframeToggle { .. }
+        | TelegramParsedCommand::StrategyMarketListEdit { .. }
+        | TelegramParsedCommand::StrategyMarketListSet { .. }
+        | TelegramParsedCommand::StrategyMarketListReset { .. } => {
+            TelegramParsedCommand::MissingContext {
+                command: "market_settings".to_string(),
+            }
+        }
+        other => other,
+    }
+}
+
+fn refresh_command_from_context(context: &TelegramControlContextRecord) -> TelegramParsedCommand {
+    match context.last_command.as_deref() {
+        Some("help") => TelegramParsedCommand::Help,
+        Some("menu") | Some("start") => TelegramParsedCommand::Menu,
+        Some("whoami") => TelegramParsedCommand::WhoAmI,
+        Some("bots") => TelegramParsedCommand::Bots { limit: 10 },
+        Some("bot_status") => TelegramParsedCommand::BotStatus {
+            bot_id: context.last_bot_id.map(|id| id.to_string()),
+        },
+        Some("scan_status") => TelegramParsedCommand::ScanStatus {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+        },
+        Some("scan_run") => TelegramParsedCommand::ScanStatus {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+        },
+        Some("stats") => TelegramParsedCommand::Stats,
+        Some("jobs") => TelegramParsedCommand::Jobs { limit: 10 },
+        Some("job") => TelegramParsedCommand::JobStatus {
+            job_id: context.last_ops_job_id.map(|id| id.to_string()),
+        },
+        Some("events") => TelegramParsedCommand::DeliveryEvents { limit: 5 },
+        Some("strategies") => TelegramParsedCommand::Strategies {
+            limit: 10,
+            offset: 0,
+            query: None,
+        },
+        Some("status") => TelegramParsedCommand::StrategyStatus {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+        },
+        Some("chart") => TelegramParsedCommand::StrategyChart {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol: None,
+            timeframe: None,
+        },
+        Some("params") => TelegramParsedCommand::StrategyParams {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol: None,
+            timeframe: None,
+        },
+        Some("optimizer") => TelegramParsedCommand::StrategyOptimizer {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+        },
+        Some("market") => TelegramParsedCommand::StrategyMarket {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol: None,
+            timeframe: None,
+        },
+        Some("explain") => TelegramParsedCommand::StrategyExplain {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+        },
+        _ => TelegramParsedCommand::MissingContext {
+            command: "refresh".to_string(),
+        },
+    }
+}
+
+fn details_command_from_context(context: &TelegramControlContextRecord) -> TelegramParsedCommand {
+    match context.last_command.as_deref() {
+        Some("jobs") | Some("job") if context.last_ops_job_id.is_some() => {
+            TelegramParsedCommand::JobStatus {
+                job_id: context.last_ops_job_id.map(|id| id.to_string()),
+            }
+        }
+        Some("bots") | Some("bot_status") if context.last_bot_id.is_some() => {
+            TelegramParsedCommand::BotStatus {
+                bot_id: context.last_bot_id.map(|id| id.to_string()),
+            }
+        }
+        Some("scan_status") if context.last_strategy_id.is_some() => {
+            TelegramParsedCommand::ScanStatus {
+                script_id: context.last_strategy_id.map(|id| id.to_string()),
+            }
+        }
+        Some("strategies") | Some("status") if context.last_strategy_id.is_some() => {
+            TelegramParsedCommand::StrategyStatus {
+                script_id: context.last_strategy_id.map(|id| id.to_string()),
+            }
+        }
+        _ if context.last_bot_id.is_some() => TelegramParsedCommand::BotStatus {
+            bot_id: context.last_bot_id.map(|id| id.to_string()),
+        },
+        _ if context.last_strategy_id.is_some() => TelegramParsedCommand::StrategyStatus {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+        },
+        _ if context.last_ops_job_id.is_some() => TelegramParsedCommand::JobStatus {
+            job_id: context.last_ops_job_id.map(|id| id.to_string()),
+        },
+        _ => TelegramParsedCommand::MissingContext {
+            command: "details".to_string(),
+        },
+    }
+}
+
+fn latest_command_from_context(context: &TelegramControlContextRecord) -> TelegramParsedCommand {
+    if let Some(script_id) = context.last_strategy_id {
+        return TelegramParsedCommand::ScanStatus {
+            script_id: Some(script_id.to_string()),
+        };
+    }
+    if let Some(job_id) = context.last_ops_job_id {
+        return TelegramParsedCommand::JobStatus {
+            job_id: Some(job_id.to_string()),
+        };
+    }
+    if let Some(bot_id) = context.last_bot_id {
+        return TelegramParsedCommand::BotStatus {
+            bot_id: Some(bot_id.to_string()),
+        };
+    }
+    TelegramParsedCommand::MissingContext {
+        command: "latest".to_string(),
+    }
+}
+
+fn merge_persistent_context_params(
+    params: &Value,
+    previous: Option<&TelegramControlContextRecord>,
+) -> Value {
+    let mut merged = params.clone();
+    let Some(object) = merged.as_object_mut() else {
+        return merged;
+    };
+    let previous_params = previous
+        .and_then(|context| context.last_result_summary.get("params"))
+        .and_then(Value::as_object);
+    for key in ["market_symbols", "market_timeframes"] {
+        if object.contains_key(key) {
+            continue;
+        }
+        if let Some(value) = previous_params.and_then(|params| params.get(key)).cloned() {
+            object.insert(key.to_string(), value);
+        }
+    }
+    merged
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct ContextIds {
+    pub(super) last_strategy_id: Option<Uuid>,
+    pub(super) last_bot_id: Option<Uuid>,
+    pub(super) last_ops_job_id: Option<Uuid>,
+}
+
+pub(super) fn context_ids_from_preview(preview: &TelegramControlCommandPreview) -> ContextIds {
+    let result = preview.ops.as_ref().map(|ops| &ops.result);
+    ContextIds {
+        last_strategy_id: uuid_from_path(&preview.params, &["script_id"])
+            .or_else(|| result.and_then(|value| uuid_from_path(value, &["script", "id"])))
+            .or_else(|| {
+                result.and_then(|value| uuid_from_path(value, &["snapshot", "script", "id"]))
+            })
+            .or_else(|| result.and_then(|value| uuid_from_path(value, &["bot", "script_id"])))
+            .or_else(|| result.and_then(|value| first_uuid_in_array(value, "strategies", "id"))),
+        last_bot_id: uuid_from_path(&preview.params, &["bot_id"])
+            .or_else(|| result.and_then(|value| uuid_from_path(value, &["bot", "id"])))
+            .or_else(|| result.and_then(|value| first_uuid_in_array(value, "bots", "id"))),
+        last_ops_job_id: uuid_from_path(&preview.params, &["job_id"])
+            .or_else(|| {
+                preview
+                    .ops
+                    .as_ref()
+                    .and_then(|ops| parse_uuid(&ops.execution_id))
+            })
+            .or_else(|| result.and_then(|value| uuid_from_path(value, &["job", "id"])))
+            .or_else(|| result.and_then(|value| first_uuid_in_array(value, "jobs", "id"))),
+    }
+}
+
+fn uuid_from_path(value: &Value, path: &[&str]) -> Option<Uuid> {
+    let mut current = value;
+    for key in path {
+        current = current.get(*key)?;
+    }
+    current.as_str().and_then(parse_uuid)
+}
+
+fn first_uuid_in_array(value: &Value, array_key: &str, id_key: &str) -> Option<Uuid> {
+    value
+        .get(array_key)
+        .and_then(Value::as_array)
+        .and_then(|items| items.first())
+        .and_then(|item| item.get(id_key))
+        .and_then(Value::as_str)
+        .and_then(parse_uuid)
+}
+
+fn parse_uuid(value: &str) -> Option<Uuid> {
+    Uuid::parse_str(value).ok()
+}
