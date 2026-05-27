@@ -139,7 +139,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_resu
     let symbol = symbol.unwrap_or("-");
     let timeframe = timeframe.unwrap_or("-");
     let mut lines = vec![
-        format!("{} {}", "\u{1f4c8}", html_bold(name)),
+        html_bold(name),
         chart_caption_row("Market", &format!("{symbol} / {timeframe}")),
     ];
     if let Some(range_label) = range_label {

@@ -2,11 +2,7 @@ use serde_json::Value;
 
 pub(super) fn render_chart_period_lines(range_label: &str) -> Vec<String> {
     let range = range_label.strip_suffix(" UTC").unwrap_or(range_label);
-    let mut lines = vec![format!(
-        "{} {}",
-        "\u{23f1}\u{fe0f}",
-        html_bold("Period (UTC)")
-    )];
+    let mut lines = vec![html_bold("Period (UTC)")];
     if let Some((from, to)) = range.split_once(" - ") {
         lines.extend(chart_plain_rows(&[
             ("From", from.to_string()),
@@ -67,11 +63,7 @@ pub(super) fn render_chart_backtest_summary(
         .unwrap_or_else(|| "-".to_string());
 
     Some(vec![
-        format!(
-            "{} {}",
-            "\u{1f4ca}",
-            html_bold(&format!("Backtest: {}", backtest_quality_label(summary)))
-        ),
+        html_bold(&format!("Backtest: {}", backtest_quality_label(summary))),
         chart_metric_rows(&[
             (
                 metric_circle(
