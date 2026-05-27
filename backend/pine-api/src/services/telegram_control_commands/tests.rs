@@ -1235,13 +1235,29 @@ fn renders_strategy_chart_caption_for_telegram() {
         Some("SOLUSDT"),
         Some("15m"),
         Some("2026-05-01 00:00 - 2026-05-08 00:00 UTC"),
+        Some(&json!({
+            "net_profit": 128.5,
+            "net_profit_percent": 3.25,
+            "total_trades": 12,
+            "win_rate": 58.333,
+            "profit_factor": 1.84,
+            "max_drawdown_percent": 4.2,
+            "sharpe_ratio": 1.17
+        })),
         None,
     );
 
     assert!(rendered.contains("Mean Reversion"));
     assert!(rendered.contains("SOLUSDT / 15m"));
-    assert!(rendered.contains("Range"));
-    assert!(rendered.contains("2026-05-01 00:00 - 2026-05-08 00:00 UTC"));
+    assert!(rendered.contains("From"));
+    assert!(rendered.contains("2026-05-01 00:00 UTC"));
+    assert!(rendered.contains("To"));
+    assert!(rendered.contains("2026-05-08 00:00 UTC"));
+    assert!(rendered.contains("Backtest"));
+    assert!(rendered.contains("+128.5 (3.25%)"));
+    assert!(rendered.contains("12 | win 58.33%"));
+    assert!(rendered.contains("1.84 / 4.2%"));
+    assert!(rendered.contains("Sharpe"));
     assert!(!rendered.contains("Strategy chart"));
     assert!(!rendered.contains("Passport"));
     assert!(!rendered.contains("Decision"));

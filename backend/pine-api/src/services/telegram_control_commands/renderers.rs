@@ -658,6 +658,7 @@ pub(super) fn render_strategy_chart_result(
     symbol: Option<&str>,
     timeframe: Option<&str>,
     range_label: Option<&str>,
+    backtest_summary: Option<&Value>,
     render_error: Option<&str>,
 ) -> String {
     let script = response.result.get("script");
@@ -671,7 +672,11 @@ pub(super) fn render_strategy_chart_result(
         html_code(&format!("{symbol} / {timeframe}")),
     ];
     if let Some(range_label) = range_label {
-        lines.push(html_line("Range", range_label));
+        push_chart_range_lines(&mut lines, range_label);
+    }
+    if let Some(backtest_lines) = render_chart_backtest_summary(backtest_summary) {
+        lines.push(String::new());
+        lines.extend(backtest_lines);
     }
     if let Some(error) = render_error {
         lines.push(format!(
@@ -681,6 +686,72 @@ pub(super) fn render_strategy_chart_result(
         ));
     }
     lines.join("\n")
+}
+
+fn push_chart_range_lines(lines: &mut Vec<String>, range_label: &str) {
+    let range = range_label.strip_suffix(" UTC").unwrap_or(range_label);
+    if let Some((from, to)) = range.split_once(" - ") {
+        lines.push(html_line("From", &format!("{from} UTC")));
+        lines.push(html_line("To", &format!("{to} UTC")));
+    } else if let Some((date, times)) = range.split_once(' ') {
+        if let Some((from_time, to_time)) = times.split_once('-') {
+            lines.push(html_line("From", &format!("{date} {from_time} UTC")));
+            lines.push(html_line("To", &format!("{date} {to_time} UTC")));
+        } else {
+            lines.push(html_line("Range", range_label));
+        }
+    } else {
+        lines.push(html_line("Range", range_label));
+    }
+}
+
+fn render_chart_backtest_summary(backtest_summary: Option<&Value>) -> Option<Vec<String>> {
+    let summary = backtest_summary?;
+    let total_trades = summary
+        .get("total_trades")
+        .and_then(Value::as_u64)
+        .unwrap_or_default();
+    let net_profit = summary
+        .get("net_profit")
+        .and_then(Value::as_f64)
+        .map(format_signed_number)
+        .unwrap_or_else(|| "-".to_string());
+    let net_profit_percent = summary
+        .get("net_profit_percent")
+        .and_then(Value::as_f64)
+        .map(format_metric_percent)
+        .unwrap_or_else(|| "-".to_string());
+    let win_rate = summary
+        .get("win_rate")
+        .and_then(Value::as_f64)
+        .map(format_metric_percent)
+        .unwrap_or_else(|| "-".to_string());
+    let profit_factor = summary
+        .get("profit_factor")
+        .and_then(Value::as_f64)
+        .map(format_metric_number)
+        .unwrap_or_else(|| "-".to_string());
+    let max_drawdown_percent = summary
+        .get("max_drawdown_percent")
+        .and_then(Value::as_f64)
+        .map(format_metric_percent)
+        .unwrap_or_else(|| "-".to_string());
+    let sharpe = summary
+        .get("sharpe_ratio")
+        .and_then(Value::as_f64)
+        .map(format_metric_number)
+        .unwrap_or_else(|| "-".to_string());
+
+    Some(vec![
+        html_bold("Backtest"),
+        html_line("Net", &format!("{net_profit} ({net_profit_percent})")),
+        html_line("Trades", &format!("{total_trades} | win {win_rate}")),
+        html_line(
+            "PF / DD",
+            &format!("{profit_factor} / {max_drawdown_percent}"),
+        ),
+        html_line("Sharpe", &sharpe),
+    ])
 }
 
 pub(super) fn render_strategy_params_result(
@@ -1130,6 +1201,32 @@ fn format_price(value: f64) -> String {
         format!("{value:.8}")
     };
     trim_number(&formatted)
+}
+
+fn format_metric_number(value: f64) -> String {
+    if !value.is_finite() {
+        return "-".to_string();
+    }
+    trim_number(&format!("{value:.2}"))
+}
+
+fn format_signed_number(value: f64) -> String {
+    if !value.is_finite() {
+        return "-".to_string();
+    }
+    let formatted = trim_number(&format!("{value:.2}"));
+    if value > 0.0 {
+        format!("+{formatted}")
+    } else {
+        formatted
+    }
+}
+
+fn format_metric_percent(value: f64) -> String {
+    if !value.is_finite() {
+        return "-".to_string();
+    }
+    format!("{}%", trim_number(&format!("{value:.2}")))
 }
 
 fn format_percent(value: f64) -> String {

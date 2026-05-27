@@ -8,6 +8,7 @@ use crate::delivery::DeliveryPhoto;
 use crate::error::ApiError;
 use crate::handlers::{
     build_run_hash, execute_backtest_response, BacktestOutputOptions, BacktestRequest,
+    BacktestResponse,
 };
 use crate::services::chart_snapshots;
 use crate::services::compile::{compile_script, CompileRequest};
@@ -67,6 +68,7 @@ pub(super) async fn execute_strategy_chart_command(
 
     let mut range_label = None;
     let mut render_error = None;
+    let mut backtest_summary = None;
     let mut photo = None;
     if let (Some(symbol), Some(timeframe)) =
         (selected.symbol.as_deref(), selected.timeframe.as_deref())
@@ -90,9 +92,10 @@ pub(super) async fn execute_strategy_chart_command(
                 )
                 .await
                 {
-                    Ok(bytes_base64) => {
+                    Ok(rendered) => {
+                        backtest_summary = rendered.backtest_summary;
                         photo = Some(DeliveryPhoto {
-                            bytes_base64,
+                            bytes_base64: rendered.bytes_base64,
                             filename: format!(
                                 "stratix-chart-{}-{}.png",
                                 symbol.to_ascii_lowercase(),
@@ -142,6 +145,7 @@ pub(super) async fn execute_strategy_chart_command(
         selected.symbol.as_deref(),
         selected.timeframe.as_deref(),
         range_label.as_deref(),
+        backtest_summary.as_ref(),
         render_error.as_deref(),
     );
     let buttons = response_buttons("chart", &params, &ops);
@@ -166,7 +170,7 @@ async fn render_strategy_visual_chart(
     bars: &[pine_runtime::interpreter::Bar],
     status: &Value,
     input_overrides: Option<Value>,
-) -> Result<String, ApiError> {
+) -> Result<StrategyChartRender, ApiError> {
     let script_uuid = Uuid::parse_str(script_id)
         .map_err(|error| ApiError::invalid_request(format!("Invalid script_id: {error}")))?;
     let script = state
@@ -232,10 +236,49 @@ async fn render_strategy_visual_chart(
         None,
     )
     .await?;
+    let backtest_summary = chart_backtest_summary(&backtest);
     let result =
         serde_json::to_value(backtest).map_err(|error| ApiError::internal(error.to_string()))?;
-    chart_snapshots::render_strategy_chart_base64(symbol, timeframe, bars, result, script_metadata)
-        .await
+    let bytes_base64 = chart_snapshots::render_strategy_chart_base64(
+        symbol,
+        timeframe,
+        bars,
+        result,
+        script_metadata,
+    )
+    .await?;
+    Ok(StrategyChartRender {
+        bytes_base64,
+        backtest_summary,
+    })
+}
+
+#[derive(Debug)]
+struct StrategyChartRender {
+    bytes_base64: String,
+    backtest_summary: Option<Value>,
+}
+
+fn chart_backtest_summary(backtest: &BacktestResponse) -> Option<Value> {
+    let metrics = backtest.metrics.as_ref()?;
+    Some(json!({
+        "net_profit": finite_metric_value(metrics.net_profit),
+        "net_profit_percent": finite_metric_value(metrics.net_profit_percent),
+        "total_trades": metrics.total_trades,
+        "win_rate": finite_metric_value(metrics.win_rate),
+        "profit_factor": finite_metric_value(metrics.profit_factor),
+        "max_drawdown": finite_metric_value(metrics.max_drawdown),
+        "max_drawdown_percent": finite_metric_value(metrics.max_drawdown_percent),
+        "sharpe_ratio": finite_metric_value(metrics.sharpe_ratio),
+    }))
+}
+
+fn finite_metric_value(value: f64) -> Value {
+    if value.is_finite() {
+        json!(value)
+    } else {
+        Value::Null
+    }
 }
 
 fn strategy_best_inputs(status: &Value) -> Option<Value> {
