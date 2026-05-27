@@ -10,6 +10,7 @@ use crate::handlers::{
     build_run_hash, execute_backtest_response, BacktestOutputOptions, BacktestRequest,
     BacktestResponse,
 };
+use crate::repositories::telegram_control_context_repo::TelegramControlContextRepository;
 use crate::services::chart_snapshots;
 use crate::services::compile::{compile_script, CompileRequest};
 use crate::services::ops::{self as ops_service, OpsExecuteRequest};
@@ -26,6 +27,7 @@ pub(super) async fn execute_strategy_chart_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     script_id: Option<String>,
     symbol: Option<String>,
@@ -65,6 +67,7 @@ pub(super) async fn execute_strategy_chart_command(
     if let Some(input_overrides) = input_overrides.filter(|value| !value.is_null()) {
         params["input_overrides"] = input_overrides;
     }
+    apply_market_settings_from_context(state, user_id, chat_id, &mut params).await?;
 
     let mut range_label = None;
     let mut render_error = None;
@@ -159,6 +162,34 @@ pub(super) async fn execute_strategy_chart_command(
         photo,
         ops: Some(ops),
     })
+}
+
+async fn apply_market_settings_from_context(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    params: &mut Value,
+) -> Result<(), ApiError> {
+    let context = TelegramControlContextRepository::new(state.db().pool().clone())
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let Some(context) = context else {
+        return Ok(());
+    };
+    let stored_params = context
+        .last_result_summary
+        .get("params")
+        .and_then(Value::as_object);
+    for key in ["market_symbols", "market_timeframes"] {
+        if params.get(key).is_some() {
+            continue;
+        }
+        if let Some(value) = stored_params.and_then(|object| object.get(key)).cloned() {
+            params[key] = value;
+        }
+    }
+    Ok(())
 }
 
 async fn render_strategy_visual_chart(

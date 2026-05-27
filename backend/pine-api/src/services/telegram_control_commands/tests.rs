@@ -699,11 +699,16 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
 
-    assert!(callbacks.contains(&"tgctl:cmkt:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m"));
-    assert_eq!(labels.first().copied(), Some("Market"));
+    assert_eq!(labels.first().copied(), Some("* DOGEUSDT"));
+    assert!(labels.contains(&"BTCUSDT"));
+    assert!(labels.contains(&"* 1m"));
+    assert!(labels.contains(&"5m"));
     assert!(!labels.contains(&"Refresh"));
+    assert!(!labels.contains(&"Market"));
     assert!(!labels.contains(&"Optimizer"));
     assert!(!labels.contains(&"Explain"));
+    assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:BTCUSDT:1m"));
+    assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc:DOGEUSDT:5m"));
     assert!(callbacks.contains(&"tgctl:params:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m"));
     assert!(callbacks
         .iter()
@@ -737,7 +742,7 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(market_labels.contains(&"Settings"));
 
     let custom_market_buttons = response_buttons(
-        "chart_market",
+        "chart",
         &json!({
             "script_id": script_id,
             "symbol": "BNBUSDT",
@@ -757,8 +762,26 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(custom_labels.contains(&"1d"));
     assert!(!custom_labels.contains(&"BTCUSDT"));
 
-    let settings_buttons = response_buttons(
+    let settings_root_buttons = response_buttons(
         "chart_market_settings",
+        &json!({
+            "script_id": script_id,
+            "symbol": "BNBUSDT",
+            "timeframe": "4h",
+            "market_symbols": ["BNBUSDT", "AVAXUSDT"],
+            "market_timeframes": ["4h", "1d"]
+        }),
+        &response,
+    );
+    let settings_root_labels = settings_root_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert!(settings_root_labels.contains(&"Trading pairs"));
+    assert!(settings_root_labels.contains(&"Timeframes"));
+
+    let settings_buttons = response_buttons(
+        "chart_market_pairs",
         &json!({
             "script_id": script_id,
             "symbol": "BNBUSDT",
@@ -776,9 +799,26 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(settings_labels.contains(&"BNBUSDT"));
     assert!(settings_labels.contains(&"Remove"));
     assert!(settings_labels.contains(&"Reset pairs"));
-    assert!(settings_labels.contains(&"Reset timeframes"));
-    assert!(settings_labels.contains(&"[x] 4h"));
-    assert!(settings_labels.contains(&"[ ] 3m"));
+    assert!(!settings_labels.contains(&"Reset timeframes"));
+
+    let timeframe_settings = response_buttons(
+        "chart_market_timeframes",
+        &json!({
+            "script_id": script_id,
+            "symbol": "BNBUSDT",
+            "timeframe": "4h",
+            "market_symbols": ["BNBUSDT", "AVAXUSDT"],
+            "market_timeframes": ["4h", "1d"]
+        }),
+        &response,
+    );
+    let timeframe_labels = timeframe_settings
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert!(timeframe_labels.contains(&"Reset timeframes"));
+    assert!(timeframe_labels.contains(&"[x] 4h"));
+    assert!(timeframe_labels.contains(&"[ ] 3m"));
 }
 
 #[test]

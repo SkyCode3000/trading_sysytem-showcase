@@ -1045,20 +1045,52 @@ pub(super) fn render_strategy_chart_market_settings_result(
     let name = strategy_name(&response.result);
     let symbol = str_value(params.get("symbol")).unwrap_or("-");
     let timeframe = str_value(params.get("timeframe")).unwrap_or("-");
-    let symbols = market_setting_label(params, "market_symbols");
-    let timeframes = market_setting_label(params, "market_timeframes");
     [
         html_bold("Market button settings"),
         html_bold(name),
         html_code(&format!("{symbol} / {timeframe}")),
         String::new(),
-        html_bold("Pairs"),
+        "Choose what to configure.".to_string(),
+    ]
+    .join("\n")
+}
+
+pub(super) fn render_strategy_chart_market_pairs_settings_result(
+    response: &OpsExecuteResponse,
+    params: &Value,
+) -> String {
+    let name = strategy_name(&response.result);
+    let symbol = str_value(params.get("symbol")).unwrap_or("-");
+    let timeframe = str_value(params.get("timeframe")).unwrap_or("-");
+    let symbols = market_setting_label(params, "market_symbols");
+    [
+        html_bold("Trading pairs"),
+        html_bold(name),
+        html_code(&format!("{symbol} / {timeframe}")),
+        String::new(),
         html_code(&symbols),
         String::new(),
+        "These pairs appear as quick buttons under the chart.".to_string(),
+    ]
+    .join("\n")
+}
+
+pub(super) fn render_strategy_chart_market_timeframes_settings_result(
+    response: &OpsExecuteResponse,
+    params: &Value,
+) -> String {
+    let name = strategy_name(&response.result);
+    let symbol = str_value(params.get("symbol")).unwrap_or("-");
+    let timeframe = str_value(params.get("timeframe")).unwrap_or("-");
+    let timeframes = market_setting_label(params, "market_timeframes");
+    [
         html_bold("Timeframes"),
+        html_bold(name),
+        html_code(&format!("{symbol} / {timeframe}")),
+        String::new(),
         html_code(&timeframes),
         String::new(),
-        "Edit the lists that appear as quick buttons on the Market screen.".to_string(),
+        "Toggle the timeframes that appear as quick buttons under the chart.".to_string(),
     ]
     .join("\n")
 }

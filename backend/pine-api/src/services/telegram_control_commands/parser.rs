@@ -267,7 +267,10 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             symbol: parts.next().map(ToOwned::to_owned),
             timeframe: parts.next().map(ToOwned::to_owned),
         }),
-        "mset" | "msnoop" => Some(TelegramParsedCommand::StrategyMarketSettings),
+        "mset" => Some(TelegramParsedCommand::StrategyMarketSettings),
+        "msnoop" => Some(TelegramParsedCommand::StrategyMarketListEdit {
+            list: "symbols".to_string(),
+        }),
         "msadd" => Some(TelegramParsedCommand::StrategyMarketSymbolAddPrompt),
         "msrm" => Some(TelegramParsedCommand::StrategyMarketSymbolRemove {
             symbol: parts.next().unwrap_or_default().to_string(),

@@ -13,10 +13,12 @@ use super::buttons::{chart_symbols_for_params, chart_timeframes_for_params, resp
 use super::helpers::{command_request_id, is_uuid, merged_strategy_params, str_value};
 use super::render_static_command;
 use super::renderers::{
-    render_strategy_chart_market_result, render_strategy_chart_market_settings_result,
-    render_strategy_explain_result, render_strategy_market_result,
-    render_strategy_optimizer_result, render_strategy_param_edit_result,
-    render_strategy_param_options_result, render_strategy_params_result,
+    render_strategy_chart_market_pairs_settings_result, render_strategy_chart_market_result,
+    render_strategy_chart_market_settings_result,
+    render_strategy_chart_market_timeframes_settings_result, render_strategy_explain_result,
+    render_strategy_market_result, render_strategy_optimizer_result,
+    render_strategy_param_edit_result, render_strategy_param_options_result,
+    render_strategy_params_result,
 };
 use super::strategy_chart::execute_strategy_chart_command;
 use super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
@@ -25,6 +27,7 @@ pub(super) async fn execute_strategy_params_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     script_id: Option<String>,
     symbol: Option<String>,
@@ -38,6 +41,7 @@ pub(super) async fn execute_strategy_params_command(
         state,
         user_id,
         update_id,
+        chat_id,
         message_id,
         Some(script_id),
         symbol,
@@ -148,6 +152,9 @@ pub(super) async fn execute_strategy_market_symbol_add_prompt_command(
     preview.command = "chart_market_edit".to_string();
     preview.params["pending_input"] = json!({ "kind": "strategy_market_symbol_add" });
     preview.reply_text = "Send one pair to add, for example: BTCUSDT".to_string();
+    if let Some(ops) = preview.ops.as_ref() {
+        preview.buttons = response_buttons("chart_market_pairs", &preview.params, ops);
+    }
     Ok(preview)
 }
 
@@ -196,9 +203,10 @@ pub(super) async fn execute_strategy_market_symbol_add_command(
     }
     preview.params["market_symbols"] = json!(symbols);
     if let Some(ops) = preview.ops.as_ref() {
-        preview.command = "chart_market_settings".to_string();
-        preview.reply_text = render_strategy_chart_market_settings_result(ops, &preview.params);
-        preview.buttons = response_buttons("chart_market_settings", &preview.params, ops);
+        preview.command = "chart_market_pairs".to_string();
+        preview.reply_text =
+            render_strategy_chart_market_pairs_settings_result(ops, &preview.params);
+        preview.buttons = response_buttons("chart_market_pairs", &preview.params, ops);
     }
     Ok(preview)
 }
@@ -221,8 +229,10 @@ pub(super) async fn execute_strategy_market_symbol_remove_command(
         .collect::<Vec<_>>();
     preview.params["market_symbols"] = json!(symbols);
     if let Some(ops) = preview.ops.as_ref() {
-        preview.reply_text = render_strategy_chart_market_settings_result(ops, &preview.params);
-        preview.buttons = response_buttons("chart_market_settings", &preview.params, ops);
+        preview.command = "chart_market_pairs".to_string();
+        preview.reply_text =
+            render_strategy_chart_market_pairs_settings_result(ops, &preview.params);
+        preview.buttons = response_buttons("chart_market_pairs", &preview.params, ops);
     }
     Ok(preview)
 }
@@ -260,8 +270,10 @@ pub(super) async fn execute_strategy_market_timeframe_toggle_command(
     }
     preview.params["market_timeframes"] = json!(timeframes);
     if let Some(ops) = preview.ops.as_ref() {
-        preview.reply_text = render_strategy_chart_market_settings_result(ops, &preview.params);
-        preview.buttons = response_buttons("chart_market_settings", &preview.params, ops);
+        preview.command = "chart_market_timeframes".to_string();
+        preview.reply_text =
+            render_strategy_chart_market_timeframes_settings_result(ops, &preview.params);
+        preview.buttons = response_buttons("chart_market_timeframes", &preview.params, ops);
     }
     Ok(preview)
 }
@@ -277,18 +289,19 @@ pub(super) async fn execute_strategy_market_list_edit_command(
     let mut preview =
         execute_strategy_market_settings_command(state, user_id, update_id, chat_id, message_id)
             .await?;
-    let kind = match list {
-        "timeframes" => "strategy_market_timeframes",
-        _ => "strategy_market_symbols",
-    };
-    preview.command = "chart_market_edit".to_string();
-    preview.params["pending_input"] = json!({ "kind": kind });
-    preview.reply_text = match list {
-        "timeframes" => {
-            "Send timeframes separated by commas, for example: 1m, 5m, 15m, 1h".to_string()
+    if let Some(ops) = preview.ops.as_ref() {
+        if list == "timeframes" {
+            preview.command = "chart_market_timeframes".to_string();
+            preview.reply_text =
+                render_strategy_chart_market_timeframes_settings_result(ops, &preview.params);
+            preview.buttons = response_buttons("chart_market_timeframes", &preview.params, ops);
+        } else {
+            preview.command = "chart_market_pairs".to_string();
+            preview.reply_text =
+                render_strategy_chart_market_pairs_settings_result(ops, &preview.params);
+            preview.buttons = response_buttons("chart_market_pairs", &preview.params, ops);
         }
-        _ => "Send symbols separated by commas, for example: BTCUSDT, ETHUSDT, SOLUSDT".to_string(),
-    };
+    }
     Ok(preview)
 }
 
@@ -318,9 +331,17 @@ pub(super) async fn execute_strategy_market_list_set_command(
     };
     preview.params[key] = json!(items);
     if let Some(ops) = preview.ops.as_ref() {
-        preview.command = "chart_market_settings".to_string();
-        preview.reply_text = render_strategy_chart_market_settings_result(ops, &preview.params);
-        preview.buttons = response_buttons("chart_market_settings", &preview.params, ops);
+        if list == "timeframes" {
+            preview.command = "chart_market_timeframes".to_string();
+            preview.reply_text =
+                render_strategy_chart_market_timeframes_settings_result(ops, &preview.params);
+            preview.buttons = response_buttons("chart_market_timeframes", &preview.params, ops);
+        } else {
+            preview.command = "chart_market_pairs".to_string();
+            preview.reply_text =
+                render_strategy_chart_market_pairs_settings_result(ops, &preview.params);
+            preview.buttons = response_buttons("chart_market_pairs", &preview.params, ops);
+        }
     }
     Ok(preview)
 }
@@ -343,8 +364,17 @@ pub(super) async fn execute_strategy_market_list_reset_command(
     };
     preview.params[key] = json!([]);
     if let Some(ops) = preview.ops.as_ref() {
-        preview.reply_text = render_strategy_chart_market_settings_result(ops, &preview.params);
-        preview.buttons = response_buttons("chart_market_settings", &preview.params, ops);
+        if list == "timeframes" {
+            preview.command = "chart_market_timeframes".to_string();
+            preview.reply_text =
+                render_strategy_chart_market_timeframes_settings_result(ops, &preview.params);
+            preview.buttons = response_buttons("chart_market_timeframes", &preview.params, ops);
+        } else {
+            preview.command = "chart_market_pairs".to_string();
+            preview.reply_text =
+                render_strategy_chart_market_pairs_settings_result(ops, &preview.params);
+            preview.buttons = response_buttons("chart_market_pairs", &preview.params, ops);
+        }
     }
     Ok(preview)
 }
@@ -379,6 +409,7 @@ pub(super) async fn execute_strategy_param_adjust_command(
         state,
         user_id,
         update_id,
+        chat_id,
         message_id,
         Some(ctx.script_id),
         ctx.symbol,
@@ -416,6 +447,7 @@ pub(super) async fn execute_strategy_param_toggle_command(
         state,
         user_id,
         update_id,
+        chat_id,
         message_id,
         Some(ctx.script_id),
         ctx.symbol,
@@ -438,6 +470,7 @@ pub(super) async fn execute_strategy_param_edit_command(
         state,
         user_id,
         update_id,
+        chat_id,
         message_id,
         Some(ctx.script_id),
         ctx.symbol,
@@ -479,6 +512,7 @@ pub(super) async fn execute_strategy_param_options_command(
         state,
         user_id,
         update_id,
+        chat_id,
         message_id,
         Some(ctx.script_id),
         ctx.symbol,
@@ -533,6 +567,7 @@ pub(super) async fn execute_strategy_param_select_command(
         state,
         user_id,
         update_id,
+        chat_id,
         message_id,
         Some(ctx.script_id),
         ctx.symbol,
@@ -583,6 +618,7 @@ pub(super) async fn execute_strategy_param_set_exact_command(
         state,
         user_id,
         update_id,
+        chat_id,
         message_id,
         Some(ctx.script_id),
         ctx.symbol,
