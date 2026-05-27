@@ -242,8 +242,7 @@ fn handle_cli_args(args: impl IntoIterator<Item = OsString>) -> CliAction {
     }
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<()> {
     let action = match handle_cli_args(std::env::args_os()) {
         CliAction::Run => CliAction::Run,
         CliAction::MigrateOnly => CliAction::MigrateOnly,
@@ -278,6 +277,15 @@ async fn main() -> anyhow::Result<()> {
         return run_bot_worker_on_large_stack(bot_id, owner_id);
     }
 
+    const API_WORKER_STACK_SIZE: usize = 64 * 1024 * 1024;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .thread_stack_size(API_WORKER_STACK_SIZE)
+        .enable_all()
+        .build()?;
+    runtime.block_on(run_api(action))
+}
+
+async fn run_api(action: CliAction) -> anyhow::Result<()> {
     if std::env::var_os("PINE_COMPILE_ISOLATE").is_none() {
         std::env::set_var("PINE_COMPILE_ISOLATE", "1");
     }
