@@ -668,7 +668,7 @@ pub(super) fn render_strategy_chart_result(
     let symbol = symbol.unwrap_or("-");
     let timeframe = timeframe.unwrap_or("-");
     let mut lines = vec![
-        html_bold(name),
+        format!("📈 {}", html_bold(name)),
         html_code(&format!("{symbol} / {timeframe}")),
     ];
     if let Some(range_label) = range_label {
@@ -691,24 +691,34 @@ pub(super) fn render_strategy_chart_result(
 
 fn push_chart_range_lines(lines: &mut Vec<String>, range_label: &str) {
     let range = range_label.strip_suffix(" UTC").unwrap_or(range_label);
-    lines.push(html_bold("Period"));
+    lines.push(format!("⏱ {}", html_bold("Period")));
     if let Some((from, to)) = range.split_once(" - ") {
-        lines.push(chart_text_row("From", &format!("{from} UTC")));
-        lines.push(chart_text_row("To", &format!("{to} UTC")));
+        lines.push(chart_text_row("From", &format!("{from} UTC"), 6));
+        lines.push(chart_text_row("To", &format!("{to} UTC"), 6));
     } else if let Some((date, times)) = range.split_once(' ') {
         if let Some((from_time, to_time)) = times.split_once('-') {
-            lines.push(chart_text_row("From", &format!("{date} {from_time} UTC")));
-            lines.push(chart_text_row("To", &format!("{date} {to_time} UTC")));
+            lines.push(chart_text_row(
+                "From",
+                &format!("{date} {from_time} UTC"),
+                6,
+            ));
+            lines.push(chart_text_row("To", &format!("{date} {to_time} UTC"), 6));
         } else {
-            lines.push(chart_text_row("Range", range_label));
+            lines.push(chart_text_row("Range", range_label, 6));
         }
     } else {
-        lines.push(chart_text_row("Range", range_label));
+        lines.push(chart_text_row("Range", range_label, 6));
     }
 }
 
-fn chart_text_row(label: &str, value: &str) -> String {
-    format!("{} {}", html_bold(label), html_escape(value))
+fn chart_text_row(label: &str, value: &str, width: usize) -> String {
+    let padding = width.saturating_sub(label.len()) + 1;
+    format!(
+        "{}{}{}",
+        html_bold(label),
+        "&#160;".repeat(padding),
+        html_escape(value)
+    )
 }
 
 fn render_chart_backtest_summary(backtest_summary: Option<&Value>) -> Option<Vec<String>> {
@@ -749,14 +759,15 @@ fn render_chart_backtest_summary(backtest_summary: Option<&Value>) -> Option<Vec
         .unwrap_or_else(|| "-".to_string());
 
     Some(vec![
-        html_bold("Backtest"),
-        chart_text_row("Net", &format!("{net_profit} ({net_profit_percent})")),
-        chart_text_row("Trades", &format!("{total_trades} | Win {win_rate}")),
+        format!("📊 {}", html_bold("Backtest")),
+        chart_text_row("Net", &format!("{net_profit} ({net_profit_percent})"), 6),
+        chart_text_row("Trades", &format!("{total_trades} | Win {win_rate}"), 6),
         chart_text_row(
             "PF/DD",
             &format!("{profit_factor} / {max_drawdown_percent}"),
+            6,
         ),
-        chart_text_row("Sharpe", &sharpe),
+        chart_text_row("Sharpe", &sharpe, 6),
     ])
 }
 
