@@ -142,6 +142,29 @@ impl BotRepository {
         Ok(row.map(row_to_order).transpose()?)
     }
 
+    pub async fn list_bot_orders_by_order_ids(
+        &self,
+        bot_id: Uuid,
+        order_ids: &[String],
+    ) -> Result<Vec<BotOrderRecord>, sqlx::Error> {
+        if order_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let rows = sqlx::query(
+            r#"
+            SELECT id, bot_id, order_id, side, order_type, qty, price, stop_price, status, rejection_reason, filled_qty, avg_fill_price, created_at
+            FROM bot_orders
+            WHERE bot_id = $1 AND order_id = ANY($2)
+            "#,
+        )
+        .bind(bot_id)
+        .bind(order_ids)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_order).collect()
+    }
+
     pub async fn list_bot_fills(
         &self,
         bot_id: Uuid,
@@ -164,6 +187,53 @@ impl BotRepository {
         .bind(since)
         .bind(before)
         .bind(limit)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_fill).collect()
+    }
+
+    pub async fn count_bot_fills(
+        &self,
+        bot_id: Uuid,
+        since: Option<DateTime<Utc>>,
+    ) -> Result<i64, sqlx::Error> {
+        let row: (i64,) = sqlx::query_as(
+            r#"
+            SELECT COUNT(*)::bigint
+            FROM bot_fills
+            WHERE bot_id = $1
+              AND ($2::timestamptz IS NULL OR timestamp >= $2)
+            "#,
+        )
+        .bind(bot_id)
+        .bind(since)
+        .fetch_one(&self.pool)
+        .await?;
+        Ok(row.0)
+    }
+
+    pub async fn list_bot_fills_page(
+        &self,
+        bot_id: Uuid,
+        limit: i64,
+        offset: i64,
+        since: Option<DateTime<Utc>>,
+    ) -> Result<Vec<BotFillRecord>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT id, bot_id, order_id, price, qty, fee, timestamp
+            FROM bot_fills
+            WHERE bot_id = $1
+              AND ($2::timestamptz IS NULL OR timestamp >= $2)
+            ORDER BY timestamp DESC
+            LIMIT $3 OFFSET $4
+            "#,
+        )
+        .bind(bot_id)
+        .bind(since)
+        .bind(limit)
+        .bind(offset.max(0))
         .fetch_all(&self.pool)
         .await?;
 

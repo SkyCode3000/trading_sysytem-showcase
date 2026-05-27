@@ -59,7 +59,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_chart_result(
     response: &OpsExecuteResponse,
     range_label: Option<&str>,
     orders_count: usize,
-    fills_count: usize,
+    fills_count: i64,
     render_error: Option<&str>,
 ) -> String {
     let Some(bot) = response.result.get("bot") else {
@@ -108,7 +108,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_chart_result(
 pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
     response: &OpsExecuteResponse,
     orders_count: usize,
-    fills_count: usize,
+    fills_count: i64,
 ) -> String {
     let Some(bot) = response.result.get("bot") else {
         return "Bot details: not found.".to_string();
@@ -173,15 +173,17 @@ pub(in crate::services::telegram_control_commands) fn render_bot_trades_result(
     response: &OpsExecuteResponse,
     fills: &[Value],
     page: i64,
+    page_size: usize,
+    total_count: i64,
 ) -> String {
     let Some(bot) = response.result.get("bot") else {
         return "Bot trades: not found.".to_string();
     };
-    let page_size = 4usize;
-    let total_pages = fills.len().div_ceil(page_size).max(1);
+    let total_count = total_count.max(0) as usize;
+    let total_pages = total_count.div_ceil(page_size).max(1);
     let page = page.max(0).min(total_pages.saturating_sub(1) as i64) as usize;
     let start = page * page_size;
-    let end = (start + page_size).min(fills.len());
+    let end = (start + fills.len()).min(total_count);
     let mut lines = vec![
         html_bold(&format!("{} fills", bot_title(bot))),
         format!(
@@ -191,12 +193,12 @@ pub(in crate::services::telegram_control_commands) fn render_bot_trades_result(
         ),
         String::new(),
     ];
-    if fills.is_empty() {
+    if total_count == 0 {
         lines.push("No bot fills recorded yet.".to_string());
         return lines.join("\n");
     }
-    lines.push(format!("Fills {}-{} of {}", start + 1, end, fills.len()));
-    for (offset, fill) in fills[start..end].iter().enumerate() {
+    lines.push(format!("Fills {}-{} of {}", start + 1, end, total_count));
+    for (offset, fill) in fills.iter().enumerate() {
         let number = start + offset + 1;
         let price = fill
             .get("price")

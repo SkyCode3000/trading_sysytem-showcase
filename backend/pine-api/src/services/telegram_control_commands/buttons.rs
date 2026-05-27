@@ -207,7 +207,7 @@ fn bot_list_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
         .enumerate()
         .filter_map(|(index, bot)| {
             str_value(bot.get("id")).filter(|id| is_uuid(id)).map(|id| {
-                callback_button(bot_open_label(index + 1, bot), format!("tgctl:bchart:{id}"))
+                callback_button(bot_open_label(index + 1, bot), format!("tgctl:bdet:{id}"))
             })
         })
         .collect()

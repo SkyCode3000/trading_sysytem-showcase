@@ -14,10 +14,11 @@ use super::helpers::{command_request_id, is_uuid, str_value};
 use super::renderers::{
     render_bot_chart_result, render_bot_details_result, render_bot_trades_result,
 };
-use super::strategy_chart::{chart_range_label, render_strategy_visual_chart, CHART_BAR_LIMIT};
+use super::strategy_chart::{chart_range_label, CHART_BAR_LIMIT};
 use super::types::TelegramControlCommandPreview;
 
-const BOT_EXECUTION_HISTORY_LIMIT: i64 = 100_000;
+const BOT_CONTEXT_ORDER_LIMIT: i64 = 300;
+const BOT_CONTEXT_FILL_LIMIT: i64 = 300;
 const BOT_FILL_PAGE_SIZE: usize = 4;
 
 pub(super) async fn execute_bot_chart_command(
@@ -50,40 +51,14 @@ pub(super) async fn execute_bot_chart_command(
     {
         Ok(bars) if !bars.is_empty() => {
             range_label = chart_range_label(&bars);
-            let rendered = match str_value(bot.get("script_id")) {
-                Some(script_id) if is_uuid(script_id) => {
-                    let input_overrides = bot.pointer("/config/inputs").cloned();
-                    render_strategy_visual_chart(
-                        state,
-                        user_id,
-                        script_id,
-                        symbol,
-                        timeframe,
-                        &bars,
-                        &context.ops.result,
-                        input_overrides,
-                        Some(overlays.clone()),
-                    )
-                    .await
-                }
-                _ => chart_snapshots::render_market_bot_chart_base64(
-                    symbol,
-                    timeframe,
-                    &bars,
-                    overlays.clone(),
-                )
-                .await
-                .map(|bytes_base64| super::strategy_chart::StrategyChartRender {
-                    bytes_base64,
-                    backtest_summary: None,
-                    result: Value::Null,
-                    script_metadata: json!({ "overlay": true }),
-                }),
-            };
-            match rendered {
-                Ok(rendered) => {
+            match chart_snapshots::render_market_bot_chart_base64(
+                symbol, timeframe, &bars, overlays,
+            )
+            .await
+            {
+                Ok(bytes_base64) => {
                     photo = Some(DeliveryPhoto {
-                        bytes_base64: rendered.bytes_base64,
+                        bytes_base64,
                         filename: format!(
                             "stratix-bot-{}-{}.png",
                             symbol.to_ascii_lowercase(),
@@ -93,20 +68,6 @@ pub(super) async fn execute_bot_chart_command(
                 }
                 Err(error) => {
                     render_error = Some(error.message);
-                    if let Ok(bytes_base64) = chart_snapshots::render_market_bot_chart_base64(
-                        symbol, timeframe, &bars, overlays,
-                    )
-                    .await
-                    {
-                        photo = Some(DeliveryPhoto {
-                            bytes_base64,
-                            filename: format!(
-                                "stratix-bot-{}-{}.png",
-                                symbol.to_ascii_lowercase(),
-                                timeframe.to_ascii_lowercase()
-                            ),
-                        });
-                    }
                 }
             }
         }
@@ -127,7 +88,7 @@ pub(super) async fn execute_bot_chart_command(
             &context.ops,
             range_label.as_deref(),
             context.orders.len(),
-            context.fills.len(),
+            context.total_fills,
             render_error.as_deref(),
         ),
         buttons: response_buttons("bot_chart", &params, &context.ops),
@@ -160,7 +121,7 @@ pub(super) async fn execute_bot_details_command(
         reply_text: render_bot_details_result(
             &context.ops,
             context.orders.len(),
-            context.fills.len(),
+            context.total_fills,
         ),
         buttons: response_buttons("bot_details", &params, &context.ops),
         params,
@@ -185,15 +146,43 @@ pub(super) async fn execute_bot_trades_command(
         ));
     };
     let context = load_bot_context(state, user_id, update_id, message_id, &bot_id).await?;
-    let fills = bot_fills_json(&context.orders, &context.fills);
-    let total_pages = fills.len().div_ceil(BOT_FILL_PAGE_SIZE).max(1) as i64;
+    let total_pages = (context.total_fills as usize)
+        .div_ceil(BOT_FILL_PAGE_SIZE)
+        .max(1) as i64;
     let page = page.max(0).min(total_pages - 1);
+    let bot_uuid = Uuid::parse_str(&bot_id)
+        .map_err(|error| ApiError::invalid_request(format!("Invalid bot_id: {error}")))?;
+    let since = bot_live_boundary(&context.ops.result["bot"]);
+    let repo = BotRepository::new(state.db().pool().clone());
+    let page_fills = repo
+        .list_bot_fills_page(
+            bot_uuid,
+            BOT_FILL_PAGE_SIZE as i64,
+            page * BOT_FILL_PAGE_SIZE as i64,
+            since,
+        )
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let order_ids = fill_order_ids(&page_fills);
+    let mut page_orders = context.orders.clone();
+    page_orders.extend(
+        repo.list_bot_orders_by_order_ids(bot_uuid, &order_ids)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?,
+    );
+    let fills = bot_fills_json(&page_orders, &page_fills);
     let params = bot_params(&context, Some(page), Some(total_pages));
     Ok(TelegramControlCommandPreview {
         command: "bot_trades".to_string(),
         status: context.ops.status.clone(),
         capability_id: Some("bot.status".to_string()),
-        reply_text: render_bot_trades_result(&context.ops, &fills, page),
+        reply_text: render_bot_trades_result(
+            &context.ops,
+            &fills,
+            page,
+            BOT_FILL_PAGE_SIZE,
+            context.total_fills,
+        ),
         buttons: response_buttons("bot_trades", &params, &context.ops),
         params,
         photo: None,
@@ -205,6 +194,7 @@ struct BotViewContext {
     ops: OpsExecuteResponse,
     orders: Vec<BotOrderRecord>,
     fills: Vec<BotFillRecord>,
+    total_fills: i64,
 }
 
 async fn load_bot_context(
@@ -232,14 +222,23 @@ async fn load_bot_context(
     let since = bot_live_boundary(&ops.result["bot"]);
     let repo = BotRepository::new(state.db().pool().clone());
     let orders = repo
-        .list_bot_orders(bot_uuid, BOT_EXECUTION_HISTORY_LIMIT, since, None)
+        .list_bot_orders(bot_uuid, BOT_CONTEXT_ORDER_LIMIT, since, None)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
     let fills = repo
-        .list_bot_fills(bot_uuid, BOT_EXECUTION_HISTORY_LIMIT, since, None)
+        .list_bot_fills(bot_uuid, BOT_CONTEXT_FILL_LIMIT, since, None)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
-    Ok(BotViewContext { ops, orders, fills })
+    let total_fills = repo
+        .count_bot_fills(bot_uuid, since)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(BotViewContext {
+        ops,
+        orders,
+        fills,
+        total_fills,
+    })
 }
 
 fn bot_params(context: &BotViewContext, page: Option<i64>, total_pages: Option<i64>) -> Value {
@@ -248,7 +247,7 @@ fn bot_params(context: &BotViewContext, page: Option<i64>, total_pages: Option<i
         "bot_id": str_value(bot.get("id")),
         "script_id": str_value(bot.get("script_id")),
         "orders_count": context.orders.len(),
-        "fills_count": context.fills.len(),
+        "fills_count": context.total_fills,
     });
     if let Some(page) = page {
         params["page"] = json!(page);
@@ -337,6 +336,19 @@ fn bot_fills_json(orders: &[BotOrderRecord], fills: &[BotFillRecord]) -> Vec<Val
             })
         })
         .collect()
+}
+
+fn fill_order_ids(fills: &[BotFillRecord]) -> Vec<String> {
+    let mut order_ids = Vec::new();
+    for fill in fills {
+        let Some(order_id) = fill.order_id.as_deref() else {
+            continue;
+        };
+        if !order_ids.iter().any(|existing| existing == order_id) {
+            order_ids.push(order_id.to_string());
+        }
+    }
+    order_ids
 }
 
 fn bot_order_levels(bot: &Value, orders: &[BotOrderRecord]) -> Vec<Value> {

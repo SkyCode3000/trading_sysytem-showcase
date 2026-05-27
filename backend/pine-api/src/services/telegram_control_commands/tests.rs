@@ -604,7 +604,7 @@ fn renders_bots_result_for_telegram() {
         buttons
             .first()
             .and_then(|button| button.callback_data.as_deref()),
-        Some("tgctl:bchart:12345678-aaaa-bbbb-cccc-123456789abc")
+        Some("tgctl:bdet:12345678-aaaa-bbbb-cccc-123456789abc")
     );
 }
 
