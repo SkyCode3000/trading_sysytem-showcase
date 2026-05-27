@@ -138,6 +138,20 @@ impl TelegramDeliveryClient {
         })
     }
 
+    pub async fn delete_message(
+        &self,
+        bot_token: Option<&str>,
+        chat_id: &str,
+        message_id: i64,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let payload = json!({
+            "chat_id": chat_id,
+            "message_id": message_id,
+        });
+        self.call_json_outcome(bot_token, "deleteMessage", payload)
+            .await
+    }
+
     pub async fn send_message_with_markup(
         &self,
         bot_token: Option<&str>,

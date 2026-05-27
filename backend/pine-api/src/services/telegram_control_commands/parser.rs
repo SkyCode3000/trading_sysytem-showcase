@@ -95,6 +95,12 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             bot_id: args.first().map(|value| value.to_string()),
             page: 0,
         }),
+        "bot_create" | "create_bot" | "new_bot" => {
+            Some(TelegramParsedCommand::BotCreateStrategies {
+                limit: 10,
+                offset: 0,
+            })
+        }
         "bot" if is_bot_status_args(&args) => Some(TelegramParsedCommand::BotStatus {
             bot_id: args.get(1).map(|value| value.to_string()),
         }),
@@ -265,6 +271,16 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             bot_id: parts.next().map(ToOwned::to_owned),
             page: parse_offset(parts.next()),
         }),
+        "bnew" => Some(TelegramParsedCommand::BotCreateStrategies {
+            limit: parse_limit(parts.next(), 10, 25),
+            offset: parse_offset(parts.next()),
+        }),
+        "bnewp" => Some(TelegramParsedCommand::BotCreateParams {
+            script_id: parts.next().map(ToOwned::to_owned),
+            symbol: parts.next().map(ToOwned::to_owned),
+            timeframe: parts.next().map(ToOwned::to_owned),
+        }),
+        "bcreate" => Some(TelegramParsedCommand::BotCreateSubmit),
         "bstart" => Some(TelegramParsedCommand::ProposedWrite {
             command: "bot_start".to_string(),
             capability_id: "bot.start",

@@ -1,5 +1,8 @@
+use std::time::Duration;
+
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
+use tokio::time::sleep;
 use uuid::Uuid;
 
 use crate::delivery::DeliveryPhoto;
@@ -13,9 +16,12 @@ use super::buttons::response_buttons;
 use super::helpers::{command_request_id, is_uuid, str_value};
 use super::renderers::{
     render_bot_details_result, render_bot_params_result, render_bot_trades_result,
+    strategy_list_params,
 };
 use super::strategy_chart::{chart_range_label, render_strategy_visual_chart};
-use super::strategy_views::load_strategy_input_schema;
+use super::strategy_views::{
+    execute_strategy_params_command, load_param_context, load_strategy_input_schema,
+};
 use super::types::TelegramControlCommandPreview;
 
 const BOT_CHART_BAR_LIMIT: u32 = 260;
@@ -162,6 +168,150 @@ pub(super) async fn execute_bot_trades_command(
         photo: None,
         ops: Some(context.ops),
     })
+}
+
+pub(super) async fn execute_bot_create_strategy_list_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    message_id: i64,
+    limit: i64,
+    offset: i64,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let params = strategy_list_params(limit, offset, None);
+    let ops = ops_service::execute(
+        state,
+        user_id,
+        OpsExecuteRequest {
+            capability_id: "strategy.list".to_string(),
+            surface: Some("telegram".to_string()),
+            request_id: Some(command_request_id(
+                update_id,
+                message_id,
+                "bot_create_strategies",
+            )),
+            confirmation_token: None,
+            confirmation_chat_id: None,
+            params: params.clone(),
+        },
+    )
+    .await?;
+    Ok(TelegramControlCommandPreview {
+        command: "bot_create_strategies".to_string(),
+        status: ops.status.clone(),
+        capability_id: Some("strategy.list".to_string()),
+        reply_text: render_bot_create_strategy_list(&ops, offset),
+        buttons: response_buttons("bot_create_strategies", &params, &ops),
+        params,
+        photo: None,
+        ops: Some(ops),
+    })
+}
+
+pub(super) async fn execute_bot_create_params_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+    script_id: Option<String>,
+    symbol: Option<String>,
+    timeframe: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    execute_strategy_params_command(
+        state, user_id, update_id, chat_id, message_id, script_id, symbol, timeframe, None, true,
+    )
+    .await
+}
+
+pub(super) async fn execute_bot_create_submit_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let context = load_param_context(state, user_id, chat_id).await?;
+    let script_uuid = Uuid::parse_str(&context.script_id)
+        .map_err(|error| ApiError::invalid_request(format!("Invalid script_id: {error}")))?;
+    let script = state
+        .script_repo()
+        .get(script_uuid)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::not_found("Strategy not found."))?;
+    if script.script.owner_id != user_id {
+        return Err(ApiError::not_found("Strategy not found."));
+    }
+    let symbol = context.symbol.unwrap_or_else(|| "BTCUSDT".to_string());
+    let timeframe = context.timeframe.unwrap_or_else(|| "1m".to_string());
+    let inputs = bot_create_inputs(
+        context.input_schema.as_ref(),
+        context.input_overrides.as_ref(),
+    );
+    let repo = BotRepository::new(state.db().pool().clone());
+    let bot = repo
+        .create(
+            user_id,
+            Some(script_uuid),
+            &symbol,
+            &timeframe,
+            "strategy",
+            json!({
+                "created_by": "telegram_control",
+                "draft_type": "paper",
+                "source": "telegram",
+                "script_name": script.script.name,
+                "inputs": inputs,
+                "history_limit": 500,
+            }),
+        )
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    repo.update_status(bot.id, user_id, "starting")
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    state
+        .notification_service()
+        .suppress_next_bot_status(user_id, bot.id, "running")
+        .await;
+    let notice = match state
+        .bot_manager()
+        .start_bot(state.clone(), bot.id, user_id)
+        .await
+    {
+        Ok(()) => {
+            let bot =
+                wait_for_created_bot_status(&repo, user_id, bot.id, &["running", "error"]).await?;
+            if bot.status == "running" {
+                BotActionNotice {
+                    ok: true,
+                    message: "Bot created successfully.".to_string(),
+                }
+            } else {
+                BotActionNotice {
+                    ok: false,
+                    message: "Bot was created, but start failed.".to_string(),
+                }
+            }
+        }
+        Err(error) => {
+            let _ = repo.update_status(bot.id, user_id, "error").await;
+            BotActionNotice {
+                ok: false,
+                message: format!("Bot was created, but start failed: {error}"),
+            }
+        }
+    };
+    execute_bot_details_command_with_notice(
+        state,
+        user_id,
+        update_id,
+        message_id,
+        Some(bot.id.to_string()),
+        Some(notice),
+    )
+    .await
 }
 
 struct BotViewContext {
@@ -628,4 +778,90 @@ fn empty_ops_response() -> OpsExecuteResponse {
         status: "missing_params".to_string(),
         result: json!({}),
     }
+}
+
+fn render_bot_create_strategy_list(response: &OpsExecuteResponse, offset: i64) -> String {
+    let strategies = response
+        .result
+        .get("strategies")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    if strategies.is_empty() {
+        return "No strategies found. Import or create a strategy first.".to_string();
+    }
+    let mut lines = vec![
+        "<b>Create paper bot</b>".to_string(),
+        "Choose a strategy. The next screen lets you tune parameters before creation.".to_string(),
+        String::new(),
+    ];
+    for (index, strategy) in strategies.iter().take(10).enumerate() {
+        let number = offset + index as i64 + 1;
+        let name = str_value(strategy.get("name")).unwrap_or("Strategy");
+        lines.push(format!(
+            "{}. {}",
+            number,
+            super::renderers::html_escape(
+                &crate::services::telegram_control_commands::helpers::truncate_text(name, 64)
+            )
+        ));
+    }
+    lines.join("\n")
+}
+
+fn bot_create_inputs(input_schema: Option<&Value>, input_overrides: Option<&Value>) -> Value {
+    let mut inputs = serde_json::Map::new();
+    if let Some(schema) = input_schema.and_then(Value::as_array) {
+        for input in schema {
+            let Some(id) = str_value(input.get("id")) else {
+                continue;
+            };
+            if let Some(default) = input.get("default").filter(|value| !value.is_null()) {
+                inputs.insert(id.to_string(), default.clone());
+            }
+        }
+    }
+    if let Some(overrides) = input_overrides.and_then(Value::as_object) {
+        for (id, value) in overrides {
+            if !value.is_null() {
+                inputs.insert(id.clone(), value.clone());
+            }
+        }
+    }
+    Value::Object(inputs)
+}
+
+async fn wait_for_created_bot_status(
+    repo: &BotRepository,
+    user_id: Uuid,
+    bot_id: Uuid,
+    expected: &[&str],
+) -> Result<crate::repositories::bot_repo::BotRecord, ApiError> {
+    let mut bot = load_created_bot(repo, user_id, bot_id).await?;
+    for _ in 0..20 {
+        if expected.iter().any(|status| bot.status == *status) {
+            return Ok(bot);
+        }
+        sleep(Duration::from_millis(150)).await;
+        bot = load_created_bot(repo, user_id, bot_id).await?;
+    }
+    Ok(bot)
+}
+
+async fn load_created_bot(
+    repo: &BotRepository,
+    user_id: Uuid,
+    bot_id: Uuid,
+) -> Result<crate::repositories::bot_repo::BotRecord, ApiError> {
+    let Some(bot) = repo
+        .get(bot_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Err(ApiError::not_found("Bot not found."));
+    };
+    if bot.owner_id != user_id {
+        return Err(ApiError::not_found("Bot not found."));
+    }
+    Ok(bot)
 }

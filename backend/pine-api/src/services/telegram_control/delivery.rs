@@ -7,6 +7,11 @@ use crate::state::AppState;
 
 use super::types::TelegramControlInboundPreviewResponse;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct TelegramControlDeliveryOutcome {
+    pub(super) provider_message_id: Option<i64>,
+}
+
 pub(super) async fn deliver_webhook_reply(
     state: &AppState,
     user_id: Uuid,
@@ -14,14 +19,14 @@ pub(super) async fn deliver_webhook_reply(
     update_id: i64,
     preview: &TelegramControlInboundPreviewResponse,
     settings: &Value,
-) -> Result<(), ApiError> {
+) -> Result<TelegramControlDeliveryOutcome, ApiError> {
     let Some(reply_text) = preview
         .reply_text
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
     else {
-        return Ok(());
+        return Ok(TelegramControlDeliveryOutcome::default());
     };
 
     let source_id = update_id.to_string();
@@ -49,7 +54,7 @@ pub(super) async fn deliver_webhook_reply(
         )
         .await
         .map_err(ApiError::internal)?;
-    if !delivery.is_sent() && should_edit_callback_message(preview) {
+    if !delivery.is_sent() && should_edit_existing_message(preview) {
         if let Some(caption_payload) = callback_caption_edit_payload(preview, reply_text) {
             let caption_idempotency_key = format!("{idempotency_key}-caption-fallback");
             delivery = state
@@ -73,7 +78,7 @@ pub(super) async fn deliver_webhook_reply(
                 .map_err(ApiError::internal)?;
         }
     }
-    if !delivery.is_sent() && should_edit_callback_message(preview) {
+    if !delivery.is_sent() && should_edit_existing_message(preview) {
         let fallback_payload = webhook_reply_payload(preview, reply_text, true);
         let fallback_idempotency_key = format!("{idempotency_key}-new-message-fallback");
         delivery = state
@@ -97,7 +102,12 @@ pub(super) async fn deliver_webhook_reply(
             .map_err(ApiError::internal)?;
     }
     if delivery.is_sent() {
-        Ok(())
+        Ok(TelegramControlDeliveryOutcome {
+            provider_message_id: delivery
+                .provider_message_id
+                .as_deref()
+                .and_then(|value| value.parse::<i64>().ok()),
+        })
     } else {
         Err(ApiError::internal(delivery.error_message.unwrap_or_else(
             || "Telegram control reply delivery failed.".to_string(),
@@ -122,7 +132,7 @@ fn webhook_reply_payload(
     if !force_new_message {
         if let Some(message_id) = preview
             .message_id
-            .filter(|_| should_edit_callback_message(preview))
+            .filter(|_| should_edit_existing_message(preview))
         {
             if let Some(photo) = photo.clone() {
                 return DeliveryPayload::telegram_card_media_edit_formatted(
@@ -158,7 +168,7 @@ fn callback_caption_edit_payload(
     }
     let message_id = preview
         .message_id
-        .filter(|_| should_edit_callback_message(preview))?;
+        .filter(|_| should_edit_existing_message(preview))?;
     Some(DeliveryPayload::telegram_card_edit_formatted(
         reply_text,
         command.buttons.clone(),
@@ -168,15 +178,26 @@ fn callback_caption_edit_payload(
     ))
 }
 
-fn should_edit_callback_message(preview: &TelegramControlInboundPreviewResponse) -> bool {
-    matches!(
+fn should_edit_existing_message(preview: &TelegramControlInboundPreviewResponse) -> bool {
+    (matches!(
         preview.kind,
         super::types::TelegramControlInboundKind::Callback
-    ) && preview.message_id.is_some()
+    ) || explicit_reply_edit_message(preview))
+        && preview.message_id.is_some()
         && !preview
             .command
             .as_ref()
             .is_some_and(|command| command.params.get("pending_input").is_some())
+}
+
+fn explicit_reply_edit_message(preview: &TelegramControlInboundPreviewResponse) -> bool {
+    preview.command.as_ref().is_some_and(|command| {
+        command
+            .params
+            .get("reply_edit_message_id")
+            .and_then(Value::as_i64)
+            .is_some()
+    })
 }
 
 fn telegram_control_parse_mode(text: &str) -> Option<String> {

@@ -295,6 +295,17 @@ impl NotificationService {
             .await
     }
 
+    pub(crate) async fn delete_telegram_message(
+        &self,
+        settings: &Value,
+        chat_id: &str,
+        message_id: i64,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        self.delivery
+            .delete_telegram_message(settings, chat_id, message_id)
+            .await
+    }
+
     pub(crate) async fn send_telegram_payload_destination(
         &self,
         pool: &PgPool,

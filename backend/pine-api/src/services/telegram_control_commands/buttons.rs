@@ -35,9 +35,13 @@ pub(super) fn response_buttons(
         "help" => vec![callback_button("Menu", "tgctl:menu")],
         "bots" => vec![
             bot_list_buttons(response),
-            vec![callback_button("Menu", "tgctl:menu")],
+            vec![
+                callback_button("Create new bot", "tgctl:bnew:10:0"),
+                callback_button("Menu", "tgctl:menu"),
+            ],
         ]
         .concat(),
+        "bot_create_strategies" => bot_create_strategy_list_buttons(params, response),
         "strategies" => strategy_list_buttons(params, response),
         "status" => id_param(params, "script_id")
             .map(|script_id| {
@@ -56,7 +60,7 @@ pub(super) fn response_buttons(
         "chart_market_settings" => strategy_chart_market_settings_root_buttons(params),
         "chart_market_pairs" | "chart_market_edit" => strategy_chart_market_pairs_buttons(params),
         "chart_market_timeframes" => strategy_chart_market_timeframe_buttons(params),
-        "params" => strategy_params_buttons(params, response),
+        "params" | "bot_create_params" => strategy_params_buttons(params, response),
         "params_options" => strategy_param_options_buttons(params, response),
         "trades" => strategy_trades_buttons(params),
         "optimizer" | "market" | "explain" => strategy_cockpit_buttons(params),
@@ -255,6 +259,57 @@ fn strategy_list_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<D
             format!("tgctl:strategies:{page_size}:{next}"),
         ));
     }
+    buttons.push(callback_button("Menu", "tgctl:menu"));
+    buttons
+}
+
+fn bot_create_strategy_list_buttons(
+    params: &Value,
+    response: &OpsExecuteResponse,
+) -> Vec<DeliveryButton> {
+    let page_size = strategy_page_size(response);
+    let offset = int_param(params, "offset", 0).max(0);
+    let mut buttons = response
+        .result
+        .get("strategies")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .take(page_size)
+        .enumerate()
+        .filter_map(|(index, strategy)| {
+            let display_index = offset + index as i64 + 1;
+            str_value(strategy.get("id"))
+                .filter(|id| is_uuid(id))
+                .map(|id| {
+                    callback_button(
+                        strategy_open_label(display_index, strategy),
+                        format!("tgctl:bnewp:{id}"),
+                    )
+                })
+        })
+        .collect::<Vec<_>>();
+    if offset > 0 {
+        let prev = offset.saturating_sub(page_size as i64);
+        buttons.push(callback_button(
+            "Prev",
+            format!("tgctl:bnew:{page_size}:{prev}"),
+        ));
+    }
+    if response
+        .result
+        .get("strategies")
+        .and_then(Value::as_array)
+        .is_some_and(|items| items.len() > page_size)
+    {
+        let next = offset + page_size as i64;
+        buttons.push(callback_button(
+            "Next",
+            format!("tgctl:bnew:{page_size}:{next}"),
+        ));
+    }
+    buttons.push(callback_button("Bots", "tgctl:bots:10"));
     buttons.push(callback_button("Menu", "tgctl:menu"));
     buttons
 }
@@ -558,12 +613,25 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
                 ]
             }),
     );
-    buttons.extend([
-        callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
-        callback_button("Details", status_callback(script_id, symbol, timeframe)),
-        callback_button("Trades", trades_callback(script_id, symbol, timeframe)),
-        callback_button("Menu", "tgctl:menu"),
-    ]);
+    if params
+        .get("bot_create")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        buttons.extend([
+            callback_button("Create Bot", "tgctl:bcreate"),
+            callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
+            callback_button("Strategies", "tgctl:bnew:10:0"),
+            callback_button("Menu", "tgctl:menu"),
+        ]);
+    } else {
+        buttons.extend([
+            callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
+            callback_button("Details", status_callback(script_id, symbol, timeframe)),
+            callback_button("Trades", trades_callback(script_id, symbol, timeframe)),
+            callback_button("Menu", "tgctl:menu"),
+        ]);
+    }
     buttons
 }
 

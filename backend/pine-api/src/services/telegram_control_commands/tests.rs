@@ -8,6 +8,13 @@ fn parses_deterministic_read_only_commands() {
         Some(TelegramParsedCommand::Bots { limit: 7 })
     );
     assert_eq!(
+        parse_telegram_command("/bot_create"),
+        Some(TelegramParsedCommand::BotCreateStrategies {
+            limit: 10,
+            offset: 0
+        })
+    );
+    assert_eq!(
         parse_telegram_command("/bot_status 12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::BotStatus {
             bot_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
@@ -197,6 +204,25 @@ fn parses_confirm_commands_and_callbacks() {
         Some(TelegramParsedCommand::Confirm {
             token: "token-2".to_string()
         })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:bnew:10:20"),
+        Some(TelegramParsedCommand::BotCreateStrategies {
+            limit: 10,
+            offset: 20
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:bnewp:12345678-1234-1234-1234-123456789abc"),
+        Some(TelegramParsedCommand::BotCreateParams {
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            symbol: None,
+            timeframe: None
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:bcreate"),
+        Some(TelegramParsedCommand::BotCreateSubmit)
     );
     assert_eq!(
         parse_telegram_callback("ops_cancel:token-2"),
@@ -623,6 +649,12 @@ fn read_only_responses_include_safe_navigation_buttons() {
     assert_eq!(
         buttons
             .first()
+            .and_then(|button| button.callback_data.as_deref()),
+        Some("tgctl:bnew:10:0")
+    );
+    assert_eq!(
+        buttons
+            .last()
             .and_then(|button| button.callback_data.as_deref()),
         Some("tgctl:menu")
     );

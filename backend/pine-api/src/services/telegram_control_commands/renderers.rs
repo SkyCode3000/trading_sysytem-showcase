@@ -36,7 +36,7 @@ pub(super) use telegram::{
     telegram_help_commands, telegram_session_params,
 };
 
-fn html_escape(value: &str) -> String {
+pub(super) fn html_escape(value: &str) -> String {
     value
         .replace('&', "&amp;")
         .replace('<', "&lt;")

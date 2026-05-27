@@ -68,6 +68,16 @@ pub(crate) enum TelegramParsedCommand {
         bot_id: Option<String>,
         page: i64,
     },
+    BotCreateStrategies {
+        limit: i64,
+        offset: i64,
+    },
+    BotCreateParams {
+        script_id: Option<String>,
+        symbol: Option<String>,
+        timeframe: Option<String>,
+    },
+    BotCreateSubmit,
     ScanStatus {
         script_id: Option<String>,
     },

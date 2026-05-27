@@ -87,6 +87,11 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
             | TelegramParsedCommand::BotDetails { bot_id: None }
             | TelegramParsedCommand::BotParams { bot_id: None }
             | TelegramParsedCommand::BotTrades { bot_id: None, .. }
+            | TelegramParsedCommand::BotCreateParams {
+                script_id: None,
+                ..
+            }
+            | TelegramParsedCommand::BotCreateSubmit
             | TelegramParsedCommand::ScanStatus { script_id: None }
             | TelegramParsedCommand::StrategyStatus {
                 script_id: None,
@@ -166,6 +171,16 @@ pub(super) fn command_with_context(
                 page,
             }
         }
+        TelegramParsedCommand::BotCreateParams {
+            script_id: None,
+            symbol,
+            timeframe,
+        } => TelegramParsedCommand::BotCreateParams {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol,
+            timeframe,
+        },
+        TelegramParsedCommand::BotCreateSubmit => TelegramParsedCommand::BotCreateSubmit,
         TelegramParsedCommand::ScanStatus { script_id: None } => {
             TelegramParsedCommand::ScanStatus {
                 script_id: context.last_strategy_id.map(|id| id.to_string()),
@@ -284,6 +299,9 @@ fn missing_context_command(command: TelegramParsedCommand) -> TelegramParsedComm
                 command: "market_settings".to_string(),
             }
         }
+        TelegramParsedCommand::BotCreateSubmit => TelegramParsedCommand::MissingContext {
+            command: "bot_create".to_string(),
+        },
         other => other,
     }
 }

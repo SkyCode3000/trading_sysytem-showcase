@@ -18,6 +18,7 @@ pub(in crate::services::telegram_control_commands) struct ParamContext {
     pub timeframe: Option<String>,
     pub input_overrides: Option<Value>,
     pub input_schema: Option<Value>,
+    pub bot_create: bool,
 }
 
 pub(in crate::services::telegram_control_commands) async fn load_strategy_status(
@@ -176,12 +177,17 @@ pub(in crate::services::telegram_control_commands) async fn load_param_context(
         .and_then(|value| value.get("input_overrides"))
         .cloned();
     let input_schema = params.and_then(|value| value.get("input_schema")).cloned();
+    let bot_create = params
+        .and_then(|value| value.get("bot_create"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     Ok(ParamContext {
         script_id,
         symbol,
         timeframe,
         input_overrides,
         input_schema,
+        bot_create,
     })
 }
 

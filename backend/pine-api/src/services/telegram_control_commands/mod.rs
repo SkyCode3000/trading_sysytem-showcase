@@ -32,9 +32,10 @@ mod strategy_views;
 mod types;
 
 use bot_views::{
-    execute_bot_chart_command, execute_bot_details_command,
-    execute_bot_details_command_with_notice, execute_bot_params_command,
-    execute_bot_trades_command, BotActionNotice,
+    execute_bot_chart_command, execute_bot_create_params_command,
+    execute_bot_create_strategy_list_command, execute_bot_create_submit_command,
+    execute_bot_details_command, execute_bot_details_command_with_notice,
+    execute_bot_params_command, execute_bot_trades_command, BotActionNotice,
 };
 #[cfg(test)]
 use buttons::confirmation_buttons;
@@ -182,6 +183,44 @@ pub(crate) async fn execute_telegram_command_from_origin(
         TelegramParsedCommand::BotTrades { bot_id, page } => {
             execute_bot_trades_command(state, user_id, update_id, message.message_id, bot_id, page)
                 .await
+        }
+        TelegramParsedCommand::BotCreateStrategies { limit, offset } => {
+            execute_bot_create_strategy_list_command(
+                state,
+                user_id,
+                update_id,
+                message.message_id,
+                limit,
+                offset,
+            )
+            .await
+        }
+        TelegramParsedCommand::BotCreateParams {
+            script_id,
+            symbol,
+            timeframe,
+        } => {
+            execute_bot_create_params_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                script_id,
+                symbol,
+                timeframe,
+            )
+            .await
+        }
+        TelegramParsedCommand::BotCreateSubmit => {
+            execute_bot_create_submit_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+            )
+            .await
         }
         TelegramParsedCommand::ScanStatus { script_id } => {
             execute_scan_status_command(state, user_id, update_id, message.message_id, script_id)
@@ -427,6 +466,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 symbol,
                 timeframe,
                 None,
+                false,
             )
             .await
         }
@@ -1266,6 +1306,9 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::BotDetails { .. } => Some("bot.status"),
         TelegramParsedCommand::BotParams { .. } => Some("bot.status"),
         TelegramParsedCommand::BotTrades { .. } => Some("bot.status"),
+        TelegramParsedCommand::BotCreateStrategies { .. } => Some("strategy.list"),
+        TelegramParsedCommand::BotCreateParams { .. } => Some("strategy.status"),
+        TelegramParsedCommand::BotCreateSubmit => Some("bot.start"),
         TelegramParsedCommand::ScanStatus { .. } => Some("scan.status"),
         TelegramParsedCommand::Stats => Some("workspace.stats"),
         TelegramParsedCommand::Price { .. } => Some("market.price"),

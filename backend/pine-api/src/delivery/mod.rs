@@ -123,6 +123,18 @@ impl DeliveryService {
             .await
     }
 
+    pub(crate) async fn delete_telegram_message(
+        &self,
+        settings: &Value,
+        chat_id: &str,
+        message_id: i64,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let bot_token = self.resolve_telegram_bot_token(settings);
+        self.telegram
+            .delete_message(bot_token.as_deref(), chat_id, message_id)
+            .await
+    }
+
     pub(crate) async fn send_telegram_setup_text_test(
         &self,
         settings: &Value,
@@ -689,6 +701,8 @@ fn is_full_row_control_button(button: &Value) -> bool {
         .and_then(Value::as_str)
         .is_some_and(|value| {
             value == "tgctl:msadd"
+                || value.starts_with("tgctl:bnew:")
+                || value == "tgctl:bcreate"
                 || value.starts_with("tgctl:bstart:")
                 || value.starts_with("tgctl:bstop:")
         })

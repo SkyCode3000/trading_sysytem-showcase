@@ -32,6 +32,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_par
     symbol: Option<String>,
     timeframe: Option<String>,
     input_overrides: Option<Value>,
+    bot_create: bool,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let Some(script_id) = valid_script_id(script_id) else {
         return Ok(missing_strategy_command("params"));
@@ -55,7 +56,14 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_par
         return Ok(preview);
     };
     attach_strategy_input_schema(state, &mut preview).await;
-    preview.command = "params".to_string();
+    if bot_create {
+        preview.params["bot_create"] = json!(true);
+    }
+    preview.command = if bot_create {
+        "bot_create_params".to_string()
+    } else {
+        "params".to_string()
+    };
     preview.capability_id = Some("strategy.status".to_string());
     preview.reply_text = render_strategy_params_result(
         &ops,
@@ -65,7 +73,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_par
         preview.params.get("input_schema"),
         preview.params.get("backtest_summary"),
     );
-    preview.buttons = response_buttons("params", &preview.params, &ops);
+    preview.buttons = response_buttons(&preview.command, &preview.params, &ops);
     Ok(preview)
 }
 
@@ -105,6 +113,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_par
         ctx.symbol,
         ctx.timeframe,
         input_overrides,
+        ctx.bot_create,
     )
     .await
 }
@@ -143,6 +152,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_par
         ctx.symbol,
         ctx.timeframe,
         input_overrides,
+        ctx.bot_create,
     )
     .await
 }
@@ -166,6 +176,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_par
         ctx.symbol,
         ctx.timeframe,
         ctx.input_overrides,
+        ctx.bot_create,
     )
     .await?;
     let Some(ops) = preview.ops.clone() else {
@@ -209,6 +220,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_par
         ctx.symbol,
         ctx.timeframe,
         ctx.input_overrides,
+        ctx.bot_create,
     )
     .await?;
     let Some(ops) = preview.ops.clone() else {
@@ -264,6 +276,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_par
         ctx.symbol,
         ctx.timeframe,
         input_overrides,
+        ctx.bot_create,
     )
     .await
 }
@@ -315,6 +328,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_par
         ctx.symbol,
         ctx.timeframe,
         input_overrides,
+        ctx.bot_create,
     )
     .await
 }
