@@ -164,7 +164,11 @@ fn parses_deterministic_read_only_commands() {
     );
     assert_eq!(
         parse_telegram_command("/menu"),
-        Some(TelegramParsedCommand::Help)
+        Some(TelegramParsedCommand::Menu)
+    );
+    assert_eq!(
+        parse_telegram_command("menu"),
+        Some(TelegramParsedCommand::Menu)
     );
     assert_eq!(
         parse_telegram_command("/new"),
@@ -221,6 +225,10 @@ fn parses_confirm_commands_and_callbacks() {
     assert_eq!(
         parse_telegram_callback("tgctl:bots:7"),
         Some(TelegramParsedCommand::Bots { limit: 7 })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:menu"),
+        Some(TelegramParsedCommand::Menu)
     );
     assert_eq!(
         parse_telegram_callback("tgctl:scanrun:12345678-1234-1234-1234-123456789abc"),
@@ -639,6 +647,35 @@ fn read_only_responses_include_safe_navigation_buttons() {
         .iter()
         .filter_map(|button| button.callback_data.as_deref())
         .all(|data| (1..=64).contains(&data.as_bytes().len())));
+}
+
+#[test]
+fn menu_and_help_have_separate_surfaces() {
+    let menu = render_menu_command("menu");
+
+    assert_eq!(menu.command, "menu");
+    assert!(menu.reply_text.contains("<b>Stratix</b>"));
+    assert!(menu.photo.is_some());
+    assert!(menu
+        .buttons
+        .iter()
+        .any(|button| button.callback_data.as_deref() == Some("tgctl:strategies:10")));
+
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "telegram.help".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({}),
+    };
+    let help_buttons = response_buttons("help", &json!({}), &response);
+
+    assert_eq!(help_buttons.len(), 1);
+    assert_eq!(
+        help_buttons
+            .first()
+            .and_then(|button| button.callback_data.as_deref()),
+        Some("tgctl:menu")
+    );
 }
 
 #[test]

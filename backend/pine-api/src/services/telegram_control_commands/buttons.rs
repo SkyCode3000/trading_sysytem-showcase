@@ -31,7 +31,8 @@ pub(super) fn response_buttons(
         return confirmation_buttons(response);
     }
     match command {
-        "help" => menu_buttons(),
+        "menu" => menu_buttons(),
+        "help" => vec![callback_button("Menu", "tgctl:menu")],
         "bots" => vec![
             callback_button(
                 "Refresh",

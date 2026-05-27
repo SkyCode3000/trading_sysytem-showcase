@@ -13,6 +13,9 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     ) {
         return Some(TelegramParsedCommand::Help);
     }
+    if matches!(normalized.as_str(), "menu" | "start") {
+        return Some(TelegramParsedCommand::Menu);
+    }
     if matches!(normalized.as_str(), "боты" | "bots") {
         return Some(TelegramParsedCommand::Bots { limit: 10 });
     }
@@ -63,7 +66,7 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "start" => Some(TelegramParsedCommand::Start),
         "whoami" | "me" => Some(TelegramParsedCommand::WhoAmI),
         "clear" | "new" => Some(TelegramParsedCommand::ClearContext),
-        "menu" => Some(TelegramParsedCommand::Help),
+        "menu" => Some(TelegramParsedCommand::Menu),
         "refresh" | "reload" | "again" | "repeat" => Some(TelegramParsedCommand::RefreshContext),
         "details" | "detail" | "more" => Some(TelegramParsedCommand::DetailsContext),
         "latest" | "last" => Some(TelegramParsedCommand::LatestContext),
@@ -242,7 +245,7 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
     let mut parts = data.split(':');
     let action = parts.next()?.trim();
     match action {
-        "menu" => Some(TelegramParsedCommand::Help),
+        "menu" => Some(TelegramParsedCommand::Menu),
         "bots" => Some(TelegramParsedCommand::Bots {
             limit: parse_limit(parts.next(), 10, 50),
         }),

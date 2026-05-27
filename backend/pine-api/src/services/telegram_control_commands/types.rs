@@ -42,6 +42,7 @@ impl TelegramCommandOrigin {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TelegramParsedCommand {
     Help,
+    Menu,
     Start,
     WhoAmI,
     ClearContext,

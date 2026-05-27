@@ -71,6 +71,18 @@ pub(super) fn telegram_help_commands() -> Vec<&'static str> {
     ]
 }
 
+pub(super) fn render_telegram_menu_text() -> String {
+    vec![
+        html_bold("Stratix"),
+        "AI workspace for strategy charts, market context, bots and operational control."
+            .to_string(),
+        String::new(),
+        "Use the buttons below for the main flow. Command reference is available in /help."
+            .to_string(),
+    ]
+    .join("\n")
+}
+
 pub(super) fn telegram_session_params(
     user_id: Uuid,
     chat_id: &str,

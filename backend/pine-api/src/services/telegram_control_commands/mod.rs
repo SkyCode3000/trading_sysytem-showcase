@@ -1,6 +1,9 @@
+use base64::Engine;
+use once_cell::sync::Lazy;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::delivery::DeliveryPhoto;
 use crate::error::ApiError;
 use crate::repositories::ops_confirmation_repo::OpsConfirmationRepository;
 use crate::repositories::telegram_control_context_repo::{
@@ -36,9 +39,9 @@ use renderers::{
     render_job_status_result, render_jobs_result, render_market_price_result,
     render_market_quote_result, render_market_symbol_search_result,
     render_market_ticker_24h_result, render_scan_status_result, render_strategy_list_result,
-    render_strategy_status_result, render_telegram_help_result, render_telegram_session_result,
-    render_workspace_stats_result, render_write_result, strategy_list_params,
-    telegram_help_commands, telegram_session_params,
+    render_strategy_status_result, render_telegram_help_result, render_telegram_menu_text,
+    render_telegram_session_result, render_workspace_stats_result, render_write_result,
+    strategy_list_params, telegram_help_commands, telegram_session_params,
 };
 use strategy_chart::execute_strategy_chart_command;
 use strategy_views::{
@@ -58,6 +61,12 @@ use strategy_views::{
 pub(crate) use types::ParamAdjustDirection;
 pub use types::TelegramControlCommandPreview;
 pub(crate) use types::{TelegramCommandOrigin, TelegramParsedCommand};
+
+const TELEGRAM_MENU_IMAGE_BYTES: &[u8] =
+    include_bytes!("../../../assets/telegram/stratix-menu.png");
+
+static TELEGRAM_MENU_IMAGE_BASE64: Lazy<String> =
+    Lazy::new(|| base64::engine::general_purpose::STANDARD.encode(TELEGRAM_MENU_IMAGE_BYTES));
 
 pub(crate) async fn execute_telegram_command(
     state: &AppState,
@@ -110,13 +119,8 @@ pub(crate) async fn execute_telegram_command_from_origin(
             )
             .await
         }
-        TelegramParsedCommand::Start => Ok(render_static_command(
-            "start",
-            "rendered",
-            None,
-            json!({}),
-            "Telegram Control is connected. Use /help to see available commands.".to_string(),
-        )),
+        TelegramParsedCommand::Menu => Ok(render_menu_command("menu")),
+        TelegramParsedCommand::Start => Ok(render_menu_command("start")),
         TelegramParsedCommand::WhoAmI => {
             execute_read_only_command(
                 state,
@@ -1124,6 +1128,7 @@ fn preflight_command_policy(
 fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'static str> {
     match command {
         TelegramParsedCommand::Help => Some("telegram.help"),
+        TelegramParsedCommand::Menu => None,
         TelegramParsedCommand::WhoAmI => Some("telegram.session"),
         TelegramParsedCommand::Bots { .. } => Some("bot.list"),
         TelegramParsedCommand::BotStatus { .. } => Some("bot.status"),
@@ -1380,6 +1385,7 @@ fn command_with_context(
 fn refresh_command_from_context(context: &TelegramControlContextRecord) -> TelegramParsedCommand {
     match context.last_command.as_deref() {
         Some("help") => TelegramParsedCommand::Help,
+        Some("menu") | Some("start") => TelegramParsedCommand::Menu,
         Some("whoami") => TelegramParsedCommand::WhoAmI,
         Some("bots") => TelegramParsedCommand::Bots { limit: 10 },
         Some("bot_status") => TelegramParsedCommand::BotStatus {
@@ -1669,6 +1675,35 @@ fn render_static_command(
         buttons: Vec::new(),
         photo: None,
         ops: None,
+    }
+}
+
+fn render_menu_command(command: &str) -> TelegramControlCommandPreview {
+    let mut preview = render_static_command(
+        command,
+        "rendered",
+        None,
+        json!({ "screen": "menu" }),
+        render_telegram_menu_text(),
+    );
+    preview.buttons = response_buttons(
+        "menu",
+        &preview.params,
+        &OpsExecuteResponse {
+            execution_id: String::new(),
+            capability_id: "telegram.menu".to_string(),
+            status: "succeeded".to_string(),
+            result: json!({}),
+        },
+    );
+    preview.photo = Some(telegram_menu_photo());
+    preview
+}
+
+fn telegram_menu_photo() -> DeliveryPhoto {
+    DeliveryPhoto {
+        bytes_base64: TELEGRAM_MENU_IMAGE_BASE64.clone(),
+        filename: "stratix-menu.png".to_string(),
     }
 }
 
