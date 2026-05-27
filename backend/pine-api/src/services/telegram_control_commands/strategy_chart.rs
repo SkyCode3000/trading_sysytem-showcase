@@ -22,6 +22,8 @@ use super::renderers::render_strategy_chart_result;
 use super::types::TelegramControlCommandPreview;
 
 pub(super) const CHART_BAR_LIMIT: u32 = 500;
+const DEFAULT_CHART_SYMBOLS: &[&str] = &["BTCUSDT", "ETHUSDT", "SOLUSDT"];
+const DEFAULT_CHART_TIMEFRAMES: &[&str] = &["1m", "5m", "15m"];
 
 pub(super) async fn execute_strategy_chart_command(
     state: &AppState,
@@ -51,23 +53,31 @@ pub(super) async fn execute_strategy_chart_command(
             request_id: Some(command_request_id(update_id, message_id, "chart")),
             confirmation_token: None,
             confirmation_chat_id: None,
-            params: json!({ "script_id": script_id }),
+            params: json!({ "script_id": script_id.clone() }),
         },
     )
     .await?;
 
-    let selected = resolve_strategy_chart_market(&ops.result, symbol, timeframe);
-    let mut params = json!({ "script_id": selected.script_id });
+    let mut params = json!({ "script_id": script_id.clone() });
+    if let Some(input_overrides) = input_overrides.filter(|value| !value.is_null()) {
+        params["input_overrides"] = input_overrides;
+    }
+    apply_chart_preferences_from_storage(state, user_id, chat_id, &mut params).await?;
+
+    let selected = resolve_strategy_chart_market(
+        &ops.result,
+        symbol,
+        timeframe,
+        preferred_market_values(&params, "market_symbols"),
+        preferred_market_values(&params, "market_timeframes"),
+    );
+    params["script_id"] = Value::String(selected.script_id.clone());
     if let Some(symbol) = selected.symbol.as_deref() {
         params["symbol"] = Value::String(symbol.to_string());
     }
     if let Some(timeframe) = selected.timeframe.as_deref() {
         params["timeframe"] = Value::String(timeframe.to_string());
     }
-    if let Some(input_overrides) = input_overrides.filter(|value| !value.is_null()) {
-        params["input_overrides"] = input_overrides;
-    }
-    apply_chart_preferences_from_storage(state, user_id, chat_id, &mut params).await?;
 
     let mut range_label = None;
     let mut render_error = None;
@@ -520,14 +530,16 @@ fn resolve_strategy_chart_market(
     result: &Value,
     requested_symbol: Option<String>,
     requested_timeframe: Option<String>,
+    preferred_symbols: Vec<String>,
+    preferred_timeframes: Vec<String>,
 ) -> StrategyChartMarketSelection {
     let script_id = result
         .get("script")
         .and_then(|value| str_value(value.get("id")))
         .unwrap_or("-")
         .to_string();
-    let symbols = strategy_chart_symbols(result);
-    let timeframes = strategy_chart_timeframes(result);
+    let symbols = strategy_chart_symbols(result, preferred_symbols);
+    let timeframes = strategy_chart_timeframes(result, preferred_timeframes);
     let symbol = requested_symbol
         .map(|value| normalize_binance_symbol(&value))
         .filter(|value| !value.is_empty())
@@ -544,7 +556,7 @@ fn resolve_strategy_chart_market(
     }
 }
 
-fn strategy_chart_symbols(result: &Value) -> Vec<String> {
+fn strategy_chart_symbols(result: &Value, preferred: Vec<String>) -> Vec<String> {
     let mut values = Vec::new();
     push_string_array(
         &mut values,
@@ -574,10 +586,12 @@ fn strategy_chart_symbols(result: &Value) -> Vec<String> {
             }
         }
     }
+    values.extend(preferred);
+    values.extend(DEFAULT_CHART_SYMBOLS.iter().map(|value| value.to_string()));
     dedupe_keep_order(values)
 }
 
-fn strategy_chart_timeframes(result: &Value) -> Vec<String> {
+fn strategy_chart_timeframes(result: &Value, preferred: Vec<String>) -> Vec<String> {
     let mut values = Vec::new();
     push_string_array(
         &mut values,
@@ -607,7 +621,29 @@ fn strategy_chart_timeframes(result: &Value) -> Vec<String> {
             }
         }
     }
+    values.extend(preferred);
+    values.extend(
+        DEFAULT_CHART_TIMEFRAMES
+            .iter()
+            .map(|value| value.to_string()),
+    );
     dedupe_keep_order(values)
+}
+
+fn preferred_market_values(params: &Value, key: &str) -> Vec<String> {
+    params
+        .get(key)
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(ToOwned::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn push_string_array<F>(target: &mut Vec<String>, value: Option<&Value>, normalize: F)
@@ -649,5 +685,40 @@ fn static_chart_command(
         buttons: Vec::new(),
         photo: None,
         ops: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::resolve_strategy_chart_market;
+
+    #[test]
+    fn chart_market_selection_falls_back_to_default_market() {
+        let selected = resolve_strategy_chart_market(
+            &json!({ "script": { "id": "script-1" } }),
+            None,
+            None,
+            vec![],
+            vec![],
+        );
+
+        assert_eq!(selected.symbol.as_deref(), Some("BTCUSDT"));
+        assert_eq!(selected.timeframe.as_deref(), Some("1m"));
+    }
+
+    #[test]
+    fn chart_market_selection_uses_preferences_when_strategy_has_no_scope() {
+        let selected = resolve_strategy_chart_market(
+            &json!({ "script": { "id": "script-1" } }),
+            None,
+            None,
+            vec!["DOGEUSDT".to_string()],
+            vec!["4h".to_string()],
+        );
+
+        assert_eq!(selected.symbol.as_deref(), Some("DOGEUSDT"));
+        assert_eq!(selected.timeframe.as_deref(), Some("4h"));
     }
 }
