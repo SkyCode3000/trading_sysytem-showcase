@@ -84,12 +84,19 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
         command,
         TelegramParsedCommand::BotStatus { bot_id: None }
             | TelegramParsedCommand::ScanStatus { script_id: None }
-            | TelegramParsedCommand::StrategyStatus { script_id: None }
+            | TelegramParsedCommand::StrategyStatus {
+                script_id: None,
+                ..
+            }
             | TelegramParsedCommand::StrategyChart {
                 script_id: None,
                 ..
             }
             | TelegramParsedCommand::StrategyChartMarket {
+                script_id: None,
+                ..
+            }
+            | TelegramParsedCommand::StrategyTrades {
                 script_id: None,
                 ..
             }
@@ -151,11 +158,15 @@ pub(super) fn command_with_context(
             script_id: context.last_strategy_id.map(|id| id.to_string()),
             bot_id,
         },
-        TelegramParsedCommand::StrategyStatus { script_id: None } => {
-            TelegramParsedCommand::StrategyStatus {
-                script_id: context.last_strategy_id.map(|id| id.to_string()),
-            }
-        }
+        TelegramParsedCommand::StrategyStatus {
+            script_id: None,
+            symbol,
+            timeframe,
+        } => TelegramParsedCommand::StrategyStatus {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol,
+            timeframe,
+        },
         TelegramParsedCommand::StrategyChart {
             script_id: None,
             symbol,
@@ -179,6 +190,15 @@ pub(super) fn command_with_context(
             symbol,
             timeframe,
         } => TelegramParsedCommand::StrategyParams {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol,
+            timeframe,
+        },
+        TelegramParsedCommand::StrategyTrades {
+            script_id: None,
+            symbol,
+            timeframe,
+        } => TelegramParsedCommand::StrategyTrades {
             script_id: context.last_strategy_id.map(|id| id.to_string()),
             symbol,
             timeframe,
@@ -252,6 +272,8 @@ fn refresh_command_from_context(context: &TelegramControlContextRecord) -> Teleg
         },
         Some("status") => TelegramParsedCommand::StrategyStatus {
             script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol: None,
+            timeframe: None,
         },
         Some("chart") => TelegramParsedCommand::StrategyChart {
             script_id: context.last_strategy_id.map(|id| id.to_string()),
@@ -290,6 +312,8 @@ fn details_command_from_context(context: &TelegramControlContextRecord) -> Teleg
         Some("strategies") | Some("status") if context.last_strategy_id.is_some() => {
             TelegramParsedCommand::StrategyStatus {
                 script_id: context.last_strategy_id.map(|id| id.to_string()),
+                symbol: None,
+                timeframe: None,
             }
         }
         _ if context.last_bot_id.is_some() => TelegramParsedCommand::BotStatus {
@@ -297,6 +321,8 @@ fn details_command_from_context(context: &TelegramControlContextRecord) -> Teleg
         },
         _ if context.last_strategy_id.is_some() => TelegramParsedCommand::StrategyStatus {
             script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol: None,
+            timeframe: None,
         },
         _ => TelegramParsedCommand::MissingContext {
             command: "details".to_string(),

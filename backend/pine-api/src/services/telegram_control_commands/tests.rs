@@ -91,13 +91,17 @@ fn parses_deterministic_read_only_commands() {
     assert_eq!(
         parse_telegram_command("/status 12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::StrategyStatus {
-            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            symbol: None,
+            timeframe: None
         })
     );
     assert_eq!(
         parse_telegram_command("/strategy status 12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::StrategyStatus {
-            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            symbol: None,
+            timeframe: None
         })
     );
     assert_eq!(
@@ -220,7 +224,9 @@ fn parses_confirm_commands_and_callbacks() {
     assert_eq!(
         parse_telegram_callback("tgctl:status:12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::StrategyStatus {
-            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            symbol: None,
+            timeframe: None
         })
     );
     assert_eq!(
@@ -422,11 +428,17 @@ fn context_fills_missing_followup_entity_ids() {
 
     assert_eq!(
         command_with_context(
-            TelegramParsedCommand::StrategyStatus { script_id: None },
+            TelegramParsedCommand::StrategyStatus {
+                script_id: None,
+                symbol: None,
+                timeframe: None,
+            },
             Some(&context),
         ),
         TelegramParsedCommand::StrategyStatus {
-            script_id: Some(strategy_id.to_string())
+            script_id: Some(strategy_id.to_string()),
+            symbol: None,
+            timeframe: None
         }
     );
     assert_eq!(
@@ -441,7 +453,9 @@ fn context_fills_missing_followup_entity_ids() {
     assert_eq!(
         command_with_context(TelegramParsedCommand::DetailsContext, Some(&context)),
         TelegramParsedCommand::StrategyStatus {
-            script_id: Some(strategy_id.to_string())
+            script_id: Some(strategy_id.to_string()),
+            symbol: None,
+            timeframe: None
         }
     );
     assert_eq!(
@@ -650,10 +664,11 @@ fn strategy_status_buttons_link_refresh_and_scan() {
     assert!(callbacks.contains(&"tgctl:status:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:params:12345678-1234-1234-1234-123456789abc"));
+    assert!(callbacks.contains(&"tgctl:trades:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:optimizer:12345678-1234-1234-1234-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:market:12345678-1234-1234-1234-123456789abc"));
-    assert!(callbacks.contains(&"tgctl:explain:12345678-1234-1234-1234-123456789abc"));
-    assert!(callbacks.contains(&"tgctl:scan:12345678-1234-1234-1234-123456789abc"));
+    assert!(!callbacks.contains(&"tgctl:explain:12345678-1234-1234-1234-123456789abc"));
+    assert!(!callbacks.contains(&"tgctl:scan:12345678-1234-1234-1234-123456789abc"));
 }
 
 #[test]
@@ -893,7 +908,8 @@ fn renders_strategy_cockpit_views_for_telegram() {
 
     assert!(params.contains("HF Pulse params"));
     assert!(params.contains("SOLUSDT / 15m"));
-    assert!(params.contains("Net -0.15% | PF 0.31 | Win 24.24% | Trades 33"));
+    assert!(params.contains("Net -0.15% | PF 0.31"));
+    assert!(params.contains("Win 24.24% | Trades 33"));
     assert!(!params.contains("Length"));
     let param_buttons = response_buttons(
         "params",
@@ -1173,9 +1189,9 @@ fn renders_stats_and_ai_usage_for_telegram() {
         }),
     };
     let rendered = render_workspace_stats_result(&stats);
-    assert!(rendered.contains("Bots: 1/2 running"));
-    assert!(rendered.contains("AI usage | last 24h"));
-    assert!(rendered.contains("Tokens: 1200 total"));
+    assert!(rendered.contains("Trading bots: <code>1/2 running</code>"));
+    assert!(rendered.contains("AI usage (24h)"));
+    assert!(rendered.contains("Tokens: <code>1200</code>"));
 }
 
 #[test]

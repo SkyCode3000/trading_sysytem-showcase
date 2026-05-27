@@ -304,6 +304,31 @@ fn chart_backtest_summary(backtest: &BacktestResponse) -> Option<Value> {
         "max_drawdown": finite_metric_value(metrics.max_drawdown),
         "max_drawdown_percent": finite_metric_value(metrics.max_drawdown_percent),
         "sharpe_ratio": finite_metric_value(metrics.sharpe_ratio),
+        "winning_trades": metrics.winning_trades,
+        "losing_trades": metrics.losing_trades,
+        "gross_profit": finite_metric_value(metrics.gross_profit),
+        "gross_loss": finite_metric_value(metrics.gross_loss),
+        "trades_sample": backtest
+            .trades
+            .iter()
+            .rev()
+            .take(8)
+            .map(|trade| json!({
+                "direction": trade.direction,
+                "entry_price": finite_metric_value(trade.entry_price),
+                "exit_price": finite_metric_value(trade.exit_price),
+                "pnl": finite_metric_value(trade.pnl),
+                "commission": finite_metric_value(trade.commission),
+                "max_drawdown_percent": finite_metric_value(trade.max_drawdown_percent),
+                "max_runup_percent": finite_metric_value(trade.max_runup_percent),
+                "entry_time": trade.entry_time,
+                "exit_time": trade.exit_time,
+                "entry_time_label": timestamp_label(trade.entry_time),
+                "exit_time_label": timestamp_label(trade.exit_time),
+                "entry_id": trade.entry_id,
+                "exit_id": trade.exit_id,
+            }))
+            .collect::<Vec<_>>(),
     }))
 }
 
@@ -313,6 +338,12 @@ fn finite_metric_value(value: f64) -> Value {
     } else {
         Value::Null
     }
+}
+
+fn timestamp_label(timestamp_ms: i64) -> String {
+    DateTime::<Utc>::from_timestamp_millis(timestamp_ms)
+        .map(|value| value.format("%Y-%m-%d %H:%M").to_string())
+        .unwrap_or_else(|| "-".to_string())
 }
 
 fn strategy_best_inputs(status: &Value) -> Option<Value> {

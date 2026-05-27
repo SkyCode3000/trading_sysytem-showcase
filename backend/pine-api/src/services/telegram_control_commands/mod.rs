@@ -43,9 +43,10 @@ use renderers::{
     command_for_capability, render_bot_status_result, render_bots_result, render_capability_result,
     render_confirmation_required, render_market_price_result, render_market_quote_result,
     render_market_symbol_search_result, render_market_ticker_24h_result, render_scan_status_result,
-    render_strategy_list_result, render_strategy_status_result, render_telegram_help_result,
-    render_telegram_menu_text, render_telegram_session_result, render_workspace_stats_result,
-    render_write_result, strategy_list_params, telegram_help_commands, telegram_session_params,
+    render_strategy_details_result, render_strategy_list_result, render_strategy_trades_result,
+    render_telegram_help_result, render_telegram_menu_text,
+    render_telegram_session_result, render_workspace_stats_result, render_write_result,
+    strategy_list_params, telegram_help_commands, telegram_session_params,
 };
 use strategy_chart::execute_strategy_chart_command;
 use strategy_views::{
@@ -231,13 +232,20 @@ pub(crate) async fn execute_telegram_command_from_origin(
             )
             .await
         }
-        TelegramParsedCommand::StrategyStatus { script_id } => {
+        TelegramParsedCommand::StrategyStatus {
+            script_id,
+            symbol,
+            timeframe,
+        } => {
             execute_strategy_status_command(
                 state,
                 user_id,
                 update_id,
+                chat_id,
                 message.message_id,
                 script_id,
+                symbol,
+                timeframe,
             )
             .await
         }
@@ -352,6 +360,23 @@ pub(crate) async fn execute_telegram_command_from_origin(
             timeframe,
         } => {
             execute_strategy_chart_market_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                script_id,
+                symbol,
+                timeframe,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyTrades {
+            script_id,
+            symbol,
+            timeframe,
+        } => {
+            execute_strategy_trades_command(
                 state,
                 user_id,
                 update_id,
@@ -673,8 +698,11 @@ async fn execute_strategy_status_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     script_id: Option<String>,
+    symbol: Option<String>,
+    timeframe: Option<String>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let Some(script_id) = script_id.filter(|value| is_uuid(value)) else {
         return Ok(render_static_command(
@@ -685,16 +713,76 @@ async fn execute_strategy_status_command(
             "Command 'status' needs a strategy script_id. Use: /status <script_id>".to_string(),
         ));
     };
-    execute_read_only_command(
+    let mut preview = execute_strategy_chart_command(
         state,
         user_id,
-        "status",
-        "strategy.status",
-        json!({ "script_id": script_id }),
-        command_request_id(update_id, message_id, "status"),
-        render_strategy_status_result,
+        update_id,
+        chat_id,
+        message_id,
+        Some(script_id),
+        symbol,
+        timeframe,
+        None,
     )
-    .await
+    .await?;
+    let Some(ops) = preview.ops.clone() else {
+        return Ok(preview);
+    };
+    preview.command = "status".to_string();
+    preview.reply_text = render_strategy_details_result(
+        &ops,
+        preview.params.get("symbol").and_then(Value::as_str),
+        preview.params.get("timeframe").and_then(Value::as_str),
+        preview.params.get("range").and_then(Value::as_str),
+        preview.params.get("backtest_summary"),
+    );
+    preview.buttons = response_buttons("status", &preview.params, &ops);
+    Ok(preview)
+}
+
+async fn execute_strategy_trades_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+    script_id: Option<String>,
+    symbol: Option<String>,
+    timeframe: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(script_id) = script_id.filter(|value| is_uuid(value)) else {
+        return Ok(render_static_command(
+            "trades",
+            "missing_params",
+            Some("strategy.status"),
+            json!({}),
+            "Command 'trades' needs a strategy script_id.".to_string(),
+        ));
+    };
+    let mut preview = execute_strategy_chart_command(
+        state,
+        user_id,
+        update_id,
+        chat_id,
+        message_id,
+        Some(script_id),
+        symbol,
+        timeframe,
+        None,
+    )
+    .await?;
+    let Some(ops) = preview.ops.clone() else {
+        return Ok(preview);
+    };
+    preview.command = "trades".to_string();
+    preview.reply_text = render_strategy_trades_result(
+        &ops,
+        preview.params.get("symbol").and_then(Value::as_str),
+        preview.params.get("timeframe").and_then(Value::as_str),
+        preview.params.get("backtest_summary"),
+    );
+    preview.buttons = response_buttons("trades", &preview.params, &ops);
+    Ok(preview)
 }
 
 async fn execute_bot_status_command(
@@ -1081,6 +1169,7 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::StrategyStatus { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyChart { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyChartMarket { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyTrades { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyMarketSettings => Some("strategy.status"),
         TelegramParsedCommand::StrategyMarketSymbolAddPrompt => Some("strategy.status"),
         TelegramParsedCommand::StrategyMarketSymbolAdd { .. } => Some("strategy.status"),

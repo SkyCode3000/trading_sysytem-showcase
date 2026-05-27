@@ -90,6 +90,8 @@ pub(crate) enum TelegramParsedCommand {
     },
     StrategyStatus {
         script_id: Option<String>,
+        symbol: Option<String>,
+        timeframe: Option<String>,
     },
     StrategyChart {
         script_id: Option<String>,
@@ -97,6 +99,11 @@ pub(crate) enum TelegramParsedCommand {
         timeframe: Option<String>,
     },
     StrategyChartMarket {
+        script_id: Option<String>,
+        symbol: Option<String>,
+        timeframe: Option<String>,
+    },
+    StrategyTrades {
         script_id: Option<String>,
         symbol: Option<String>,
         timeframe: Option<String>,

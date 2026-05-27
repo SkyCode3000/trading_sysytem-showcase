@@ -6,7 +6,7 @@ use super::super::helpers::{
     format_score, merged_strategy_params, short_text, str_value, truncate_text,
 };
 use super::super::metric_cards::{
-    render_chart_backtest_summary, render_chart_period_lines, render_compact_backtest_summary,
+    render_chart_backtest_summary, render_chart_period_lines, render_two_line_backtest_summary,
 };
 use super::{html_bold, html_code, html_escape, html_line, strategy_name, string_array_label};
 
@@ -120,6 +120,90 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_status_res
     lines.join("\n")
 }
 
+pub(in crate::services::telegram_control_commands) fn render_strategy_details_result(
+    response: &OpsExecuteResponse,
+    symbol: Option<&str>,
+    timeframe: Option<&str>,
+    range_label: Option<&str>,
+    backtest_summary: Option<&Value>,
+) -> String {
+    let name = strategy_name(&response.result);
+    let symbol = symbol.unwrap_or("-");
+    let timeframe = timeframe.unwrap_or("-");
+    let mut lines = vec![
+        html_bold(&format!("{name} details")),
+        chart_caption_row("Market", &format!("{symbol} / {timeframe}")),
+    ];
+    if let Some(range_label) = range_label {
+        lines.push(String::new());
+        lines.extend(render_chart_period_lines(range_label));
+    }
+    if let Some(backtest_lines) = render_chart_backtest_summary(backtest_summary) {
+        lines.push(String::new());
+        lines.extend(backtest_lines);
+    } else {
+        lines.push(String::new());
+        lines.push(html_bold("Backtest"));
+        lines.push("No backtest metrics are available for this selection.".to_string());
+    }
+    lines.join("\n")
+}
+
+pub(in crate::services::telegram_control_commands) fn render_strategy_trades_result(
+    response: &OpsExecuteResponse,
+    symbol: Option<&str>,
+    timeframe: Option<&str>,
+    backtest_summary: Option<&Value>,
+) -> String {
+    let name = strategy_name(&response.result);
+    let symbol = symbol.unwrap_or("-");
+    let timeframe = timeframe.unwrap_or("-");
+    let mut lines = vec![
+        html_bold(&format!("{name} trades")),
+        chart_caption_row("Market", &format!("{symbol} / {timeframe}")),
+        String::new(),
+        html_bold("Recent closed trades"),
+    ];
+    let trades = backtest_summary
+        .and_then(|summary| summary.get("trades_sample"))
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    if trades.is_empty() {
+        lines.push("No closed trades are available for this backtest.".to_string());
+        return lines.join("\n");
+    }
+    for (index, trade) in trades.iter().take(8).enumerate() {
+        let number = index + 1;
+        let direction = str_value(trade.get("direction")).unwrap_or("-");
+        let pnl = trade
+            .get("pnl")
+            .and_then(Value::as_f64)
+            .map(format_signed_metric)
+            .unwrap_or_else(|| "-".to_string());
+        let entry = trade
+            .get("entry_price")
+            .and_then(Value::as_f64)
+            .map(format_metric)
+            .unwrap_or_else(|| "-".to_string());
+        let exit = trade
+            .get("exit_price")
+            .and_then(Value::as_f64)
+            .map(format_metric)
+            .unwrap_or_else(|| "-".to_string());
+        let exit_time = str_value(trade.get("exit_time_label")).unwrap_or("-");
+        lines.push(format!(
+            "{number}. {} | PnL {} | {} -> {}\n   {}",
+            html_escape(direction),
+            html_escape(&pnl),
+            html_escape(&entry),
+            html_escape(&exit),
+            html_escape(exit_time)
+        ));
+    }
+    lines.join("\n")
+}
+
 pub(in crate::services::telegram_control_commands) fn render_strategy_chart_result(
     response: &OpsExecuteResponse,
     symbol: Option<&str>,
@@ -173,14 +257,41 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_params_res
             "Market",
             &format!("{symbol} / {timeframe}"),
         ));
-        if let Some(summary) = render_compact_backtest_summary(backtest_summary) {
-            lines.push(chart_caption_row("Backtest", &summary));
+        if let Some(summary) = render_two_line_backtest_summary(backtest_summary) {
+            lines.push(html_bold("Backtest"));
+            lines.extend(summary);
         }
     }
     if !has_params {
         lines.push("\nNo editable parameter grid is stored for this strategy yet.".to_string());
     }
     lines.join("\n")
+}
+
+fn format_metric(value: f64) -> String {
+    if !value.is_finite() {
+        return "-".to_string();
+    }
+    trim_number(&format!("{value:.4}"))
+}
+
+fn format_signed_metric(value: f64) -> String {
+    if !value.is_finite() {
+        return "-".to_string();
+    }
+    let formatted = trim_number(&format!("{value:.2}"));
+    if value > 0.0 {
+        format!("+{formatted}")
+    } else {
+        formatted
+    }
+}
+
+fn trim_number(value: &str) -> String {
+    value
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .to_string()
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_param_edit_result(

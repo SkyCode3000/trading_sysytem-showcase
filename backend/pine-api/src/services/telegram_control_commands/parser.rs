@@ -154,6 +154,8 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         }
         "status" | "strategy_status" | "strategy" => Some(TelegramParsedCommand::StrategyStatus {
             script_id: parse_strategy_status_script_id(&args),
+            symbol: parse_strategy_status_market_arg(&args, 0),
+            timeframe: parse_strategy_status_market_arg(&args, 1),
         }),
         "chart" | "strategy_chart" => Some(TelegramParsedCommand::StrategyChart {
             script_id: args.first().map(|value| value.to_string()),
@@ -161,6 +163,11 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             timeframe: args.get(2).map(|value| value.to_string()),
         }),
         "params" | "strategy_params" => Some(TelegramParsedCommand::StrategyParams {
+            script_id: args.first().map(|value| value.to_string()),
+            symbol: args.get(1).map(|value| value.to_string()),
+            timeframe: args.get(2).map(|value| value.to_string()),
+        }),
+        "trades" | "strategy_trades" => Some(TelegramParsedCommand::StrategyTrades {
             script_id: args.first().map(|value| value.to_string()),
             symbol: args.get(1).map(|value| value.to_string()),
             timeframe: args.get(2).map(|value| value.to_string()),
@@ -237,6 +244,13 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         }),
         "status" => Some(TelegramParsedCommand::StrategyStatus {
             script_id: parts.next().map(ToOwned::to_owned),
+            symbol: parts.next().map(ToOwned::to_owned),
+            timeframe: parts.next().map(ToOwned::to_owned),
+        }),
+        "trades" => Some(TelegramParsedCommand::StrategyTrades {
+            script_id: parts.next().map(ToOwned::to_owned),
+            symbol: parts.next().map(ToOwned::to_owned),
+            timeframe: parts.next().map(ToOwned::to_owned),
         }),
         "chart" => Some(TelegramParsedCommand::StrategyChart {
             script_id: parts.next().map(ToOwned::to_owned),
@@ -441,5 +455,14 @@ fn parse_strategy_status_script_id(args: &[&str]) -> Option<String> {
         .copied()
         .find(|value| is_uuid(value))
         .or_else(|| args.first().copied())
+        .map(str::to_string)
+}
+
+fn parse_strategy_status_market_arg(args: &[&str], index: usize) -> Option<String> {
+    args.iter()
+        .copied()
+        .filter(|value| !is_uuid(value))
+        .filter(|value| !value.eq_ignore_ascii_case("status"))
+        .nth(index)
         .map(str::to_string)
 }

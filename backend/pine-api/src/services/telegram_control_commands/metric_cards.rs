@@ -135,6 +135,36 @@ pub(super) fn render_compact_backtest_summary(summary: Option<&Value>) -> Option
     ))
 }
 
+pub(super) fn render_two_line_backtest_summary(summary: Option<&Value>) -> Option<Vec<String>> {
+    let summary = summary?;
+    let net_profit_percent = summary
+        .get("net_profit_percent")
+        .and_then(Value::as_f64)
+        .map(format_metric_percent)
+        .unwrap_or_else(|| "-".to_string());
+    let profit_factor = summary
+        .get("profit_factor")
+        .and_then(Value::as_f64)
+        .map(format_metric_number)
+        .unwrap_or_else(|| "-".to_string());
+    let win_rate = summary
+        .get("win_rate")
+        .and_then(Value::as_f64)
+        .map(format_metric_percent)
+        .unwrap_or_else(|| "-".to_string());
+    let total_trades = summary
+        .get("total_trades")
+        .and_then(Value::as_u64)
+        .unwrap_or_default();
+    Some(vec![
+        format!(
+            "{} Net {net_profit_percent} | PF {profit_factor}",
+            backtest_quality_circle(summary)
+        ),
+        format!("Win {win_rate} | Trades {total_trades}"),
+    ])
+}
+
 fn chart_plain_rows(rows: &[(&str, String)]) -> Vec<String> {
     rows.iter()
         .map(|(label, value)| chart_row(label, value))

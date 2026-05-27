@@ -173,11 +173,15 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
         .and_then(Value::as_i64)
         .unwrap_or(0);
     let mut lines = vec![
-        "Stats".to_string(),
+        html_bold("Stats"),
         String::new(),
-        format!("Strategies: {strategies}"),
-        format!("Bots: {bots_running}/{bots_total} running"),
-        format!("Ops 24h: {recent_ops}"),
+        html_bold("Workspace"),
+        format!("Your strategies: {}", html_code(&strategies.to_string())),
+        format!(
+            "Trading bots: {}",
+            html_code(&format!("{bots_running}/{bots_total} running"))
+        ),
+        format!("Ops 24h: {}", html_code(&recent_ops.to_string())),
     ];
     if let Some(ai_usage) = value.get("ai_usage").or_else(|| {
         value
@@ -186,12 +190,12 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
             .map(|_| value)
     }) {
         lines.push(String::new());
-        lines.extend(ai_usage_lines(ai_usage));
+        lines.extend(render_ai_usage_lines(ai_usage));
     }
     lines.join("\n")
 }
 
-fn ai_usage_lines(value: &Value) -> Vec<String> {
+fn render_ai_usage_lines(value: &Value) -> Vec<String> {
     let hours = value
         .get("lookback_hours")
         .and_then(Value::as_i64)
@@ -235,13 +239,39 @@ fn ai_usage_lines(value: &Value) -> Vec<String> {
         .unwrap_or_default();
 
     vec![
-        format!("AI usage | last {hours}h"),
-        format!("Runs: {total_runs} total | {succeeded} ok | {failed} failed"),
-        format!("Tokens: {total_tokens} total"),
-        format!("Input/output: {input_tokens} / {output_tokens}"),
-        format!("Reasoning: {reasoning_tokens}"),
-        format!("Latency: avg {avg_latency} | total {total_latency} ms"),
+        html_bold(&format!("AI usage ({hours}h)")),
+        format!(
+            "Requests: {}",
+            html_code(&format!(
+                "{total_runs} total | {succeeded} ok | {failed} failed"
+            ))
+        ),
+        format!("Tokens: {}", html_code(&total_tokens.to_string())),
+        format!(
+            "Input / output: {}",
+            html_code(&format!("{input_tokens} / {output_tokens}"))
+        ),
+        format!("Reasoning: {}", html_code(&reasoning_tokens.to_string())),
+        format!(
+            "Latency: {}",
+            html_code(&format!("avg {avg_latency} | total {total_latency} ms"))
+        ),
     ]
+}
+
+fn html_escape(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn html_bold(value: &str) -> String {
+    format!("<b>{}</b>", html_escape(value))
+}
+
+fn html_code(value: &str) -> String {
+    format!("<code>{}</code>", html_escape(value))
 }
 
 pub(in crate::services::telegram_control_commands) fn render_confirmation_required(

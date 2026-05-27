@@ -44,13 +44,14 @@ pub(super) fn response_buttons(
         "strategies" => strategy_list_buttons(params, response),
         "status" => id_param(params, "script_id")
             .map(|script_id| {
+                let symbol = str_value(params.get("symbol")).unwrap_or("");
+                let timeframe = str_value(params.get("timeframe")).unwrap_or("");
                 vec![
-                    callback_button("Refresh", format!("tgctl:status:{script_id}")),
-                    callback_button("Chart", format!("tgctl:chart:{script_id}")),
-                    callback_button("Params", format!("tgctl:params:{script_id}")),
+                    callback_button("Refresh", status_callback(script_id, symbol, timeframe)),
+                    callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
+                    callback_button("Params", params_callback(script_id, symbol, timeframe)),
+                    callback_button("Trades", trades_callback(script_id, symbol, timeframe)),
                     callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
-                    callback_button("Explain", format!("tgctl:explain:{script_id}")),
-                    callback_button("Scan", format!("tgctl:scan:{script_id}")),
                     callback_button("Menu", "tgctl:menu"),
                 ]
             })
@@ -62,13 +63,14 @@ pub(super) fn response_buttons(
         "chart_market_timeframes" => strategy_chart_market_timeframe_buttons(params),
         "params" => strategy_params_buttons(params, response),
         "params_options" => strategy_param_options_buttons(params, response),
+        "trades" => strategy_details_buttons(params),
         "optimizer" | "market" | "explain" => strategy_cockpit_buttons(params),
         "scan_status" => id_param(params, "script_id")
             .map(|script_id| {
                 vec![
                     callback_button("Refresh", format!("tgctl:scan:{script_id}")),
                     callback_button("Run", format!("tgctl:scanrun:{script_id}")),
-                    callback_button("Status", format!("tgctl:status:{script_id}")),
+                    callback_button("Details", format!("tgctl:status:{script_id}")),
                     callback_button("Menu", "tgctl:menu"),
                 ]
             })
@@ -92,7 +94,6 @@ pub(super) fn response_buttons(
             .unwrap_or_else(menu_buttons),
         "stats" => vec![
             callback_button("Refresh", "tgctl:stats"),
-            callback_button("Bots", "tgctl:bots:10"),
             callback_button("Menu", "tgctl:menu"),
         ],
         "price" => str_value(params.get("symbol"))
@@ -258,7 +259,10 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
             }),
     );
     buttons.extend([
-        callback_button("Status", format!("tgctl:status:{script_id}")),
+        callback_button(
+            "Details",
+            status_callback(script_id, current_symbol, current_timeframe),
+        ),
         callback_button(
             "Params",
             params_callback(script_id, current_symbol, current_timeframe),
@@ -331,11 +335,9 @@ fn strategy_chart_market_settings_root_buttons(params: &Value) -> Vec<DeliveryBu
 }
 
 fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
-    let Some(script_id) = id_param(params, "script_id") else {
+    if id_param(params, "script_id").is_none() {
         return menu_buttons();
     };
-    let current_symbol = str_value(params.get("symbol")).unwrap_or("");
-    let current_timeframe = str_value(params.get("timeframe")).unwrap_or("");
     let mut buttons = vec![callback_button("Add pair", "tgctl:msadd")];
     for symbol in string_array_param(params, "market_symbols")
         .into_iter()
@@ -353,21 +355,15 @@ fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
     buttons.push(callback_button("Reset pairs", "tgctl:mclr:symbols"));
     buttons.extend([
         callback_button("Back", "tgctl:mset"),
-        callback_button(
-            "Chart",
-            chart_callback(script_id, current_symbol, current_timeframe),
-        ),
         callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
 }
 
 fn strategy_chart_market_timeframe_buttons(params: &Value) -> Vec<DeliveryButton> {
-    let Some(script_id) = id_param(params, "script_id") else {
+    if id_param(params, "script_id").is_none() {
         return menu_buttons();
     };
-    let current_symbol = str_value(params.get("symbol")).unwrap_or("");
-    let current_timeframe = str_value(params.get("timeframe")).unwrap_or("");
     let mut buttons = Vec::new();
     for timeframe in system_timeframes() {
         let selected = string_array_param(params, "market_timeframes")
@@ -383,10 +379,6 @@ fn strategy_chart_market_timeframe_buttons(params: &Value) -> Vec<DeliveryButton
     buttons.extend([
         callback_button("Reset timeframes", "tgctl:mclr:timeframes"),
         callback_button("Back", "tgctl:mset"),
-        callback_button(
-            "Chart",
-            chart_callback(script_id, current_symbol, current_timeframe),
-        ),
         callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
@@ -444,7 +436,8 @@ fn strategy_cockpit_buttons(params: &Value) -> Vec<DeliveryButton> {
     let timeframe = str_value(params.get("timeframe")).unwrap_or("");
     vec![
         callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
-        callback_button("Status", format!("tgctl:status:{script_id}")),
+        callback_button("Details", status_callback(script_id, symbol, timeframe)),
+        callback_button("Trades", trades_callback(script_id, symbol, timeframe)),
         callback_button("Params", params_callback(script_id, symbol, timeframe)),
         callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
         callback_button("Menu", "tgctl:menu"),
@@ -490,10 +483,24 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
     );
     buttons.extend([
         callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
-        callback_button("Status", format!("tgctl:status:{script_id}")),
+        callback_button("Details", status_callback(script_id, symbol, timeframe)),
         callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
+}
+
+fn strategy_details_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let Some(script_id) = id_param(params, "script_id") else {
+        return menu_buttons();
+    };
+    let symbol = str_value(params.get("symbol")).unwrap_or("");
+    let timeframe = str_value(params.get("timeframe")).unwrap_or("");
+    vec![
+        callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
+        callback_button("Params", params_callback(script_id, symbol, timeframe)),
+        callback_button("Trades", trades_callback(script_id, symbol, timeframe)),
+        callback_button("Menu", "tgctl:menu"),
+    ]
 }
 
 pub(super) fn strategy_param_options_buttons(
@@ -721,6 +728,38 @@ fn chart_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
         callback
     } else {
         format!("tgctl:chart:{script_id}")
+    }
+}
+
+fn status_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
+    if symbol.is_empty() || timeframe.is_empty() {
+        return format!("tgctl:status:{script_id}");
+    }
+    let callback = format!(
+        "tgctl:status:{script_id}:{}:{}",
+        callback_symbol(symbol),
+        callback_symbol(timeframe)
+    );
+    if callback.as_bytes().len() <= 64 {
+        callback
+    } else {
+        format!("tgctl:status:{script_id}")
+    }
+}
+
+fn trades_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
+    if symbol.is_empty() || timeframe.is_empty() {
+        return format!("tgctl:trades:{script_id}");
+    }
+    let callback = format!(
+        "tgctl:trades:{script_id}:{}:{}",
+        callback_symbol(symbol),
+        callback_symbol(timeframe)
+    );
+    if callback.as_bytes().len() <= 64 {
+        callback
+    } else {
+        format!("tgctl:trades:{script_id}")
     }
 }
 
