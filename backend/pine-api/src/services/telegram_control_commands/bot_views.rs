@@ -318,7 +318,6 @@ async fn render_bot_main_photo(
     let bot = &context.ops.result["bot"];
     let symbol = str_value(bot.get("symbol")).unwrap_or("-");
     let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
-    let overlays = bot_overlays(bot, &context.orders, &context.fills);
     let bars = match state
         .data_provider()
         .get_ohlcv(symbol, timeframe, None, None, Some(BOT_CHART_BAR_LIMIT))
@@ -329,6 +328,7 @@ async fn render_bot_main_photo(
         Err(error) => return (None, None, Some(error.to_string())),
     };
     let range_label = chart_range_label(&bars);
+    let overlays = bot_overlays(bot, &context.orders, &context.fills, &bars);
     let mut render_note = None;
     let rendered = match str_value(bot.get("script_id")).filter(|value| is_uuid(value)) {
         Some(script_id) => match render_strategy_visual_chart(
@@ -390,12 +390,36 @@ fn bot_live_boundary(bot: &Value) -> Option<DateTime<Utc>> {
     .find_map(DateTime::<Utc>::from_timestamp_millis)
 }
 
-fn bot_overlays(bot: &Value, orders: &[BotOrderRecord], fills: &[BotFillRecord]) -> Value {
+fn bot_overlays(
+    bot: &Value,
+    orders: &[BotOrderRecord],
+    fills: &[BotFillRecord],
+    bars: &[pine_runtime::interpreter::Bar],
+) -> Value {
     json!({
-        "bot_session_divider_time": bot_live_boundary_ms(bot),
+        "bot_session_divider_time": align_bot_boundary_time(bars, bot_live_boundary_ms(bot)),
         "bot_trade_markers": bot_trade_markers(orders, fills),
         "bot_order_levels": bot_order_levels(bot, orders),
     })
+}
+
+fn align_bot_boundary_time(
+    bars: &[pine_runtime::interpreter::Bar],
+    boundary_time: Option<i64>,
+) -> Option<i64> {
+    let boundary_time = boundary_time?;
+    let first = bars.first()?;
+    if boundary_time <= first.time {
+        return Some(first.time);
+    }
+    let mut selected = None;
+    for bar in bars {
+        if bar.time > boundary_time {
+            break;
+        }
+        selected = Some(bar.time);
+    }
+    selected.or_else(|| bars.last().map(|bar| bar.time))
 }
 
 fn bot_live_boundary_ms(bot: &Value) -> Option<i64> {

@@ -245,8 +245,15 @@ pub(super) async fn render_strategy_visual_chart(
     )
     .await?;
     let backtest_summary = chart_backtest_summary(&backtest);
-    let result =
+    let mut result =
         serde_json::to_value(backtest).map_err(|error| ApiError::internal(error.to_string()))?;
+    if let Some(boundary_time) = bot_overlays
+        .as_ref()
+        .and_then(|overlays| overlays.get("bot_session_divider_time"))
+        .and_then(Value::as_i64)
+    {
+        filter_backtest_trades_before_boundary(&mut result, boundary_time);
+    }
     let bytes_base64 = match bot_overlays {
         Some(overlays) => {
             chart_snapshots::render_strategy_bot_chart_base64(
@@ -276,6 +283,27 @@ pub(super) async fn render_strategy_visual_chart(
         result,
         script_metadata,
     })
+}
+
+fn filter_backtest_trades_before_boundary(result: &mut Value, boundary_time: i64) {
+    let Some(trades) = result.get_mut("trades").and_then(Value::as_array_mut) else {
+        return;
+    };
+    trades.retain(|trade| {
+        let entry_time = trade
+            .get("entryTime")
+            .or_else(|| trade.get("entry_time"))
+            .and_then(Value::as_i64);
+        let exit_time = trade
+            .get("exitTime")
+            .or_else(|| trade.get("exit_time"))
+            .and_then(Value::as_i64);
+        entry_time
+            .into_iter()
+            .chain(exit_time)
+            .max()
+            .is_none_or(|latest_trade_time| latest_trade_time < boundary_time)
+    });
 }
 
 #[derive(Debug)]
