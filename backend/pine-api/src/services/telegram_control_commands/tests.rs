@@ -699,9 +699,12 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
 
-    assert_eq!(labels.first().copied(), Some("* DOGEUSDT"));
+    assert_eq!(labels.first().copied(), Some("BTCUSDT"));
     assert!(labels.contains(&"BTCUSDT"));
-    assert!(labels.contains(&"* 1m"));
+    assert!(!labels.contains(&"DOGEUSDT"));
+    assert!(!labels.contains(&"* DOGEUSDT"));
+    assert!(!labels.contains(&"1m"));
+    assert!(!labels.contains(&"* 1m"));
     assert!(labels.contains(&"5m"));
     assert!(!labels.contains(&"Refresh"));
     assert!(!labels.contains(&"Market"));
@@ -756,9 +759,11 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .iter()
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
-    assert!(custom_labels.contains(&"* BNBUSDT"));
+    assert!(!custom_labels.contains(&"BNBUSDT"));
+    assert!(!custom_labels.contains(&"* BNBUSDT"));
     assert!(custom_labels.contains(&"AVAXUSDT"));
-    assert!(custom_labels.contains(&"* 4h"));
+    assert!(!custom_labels.contains(&"4h"));
+    assert!(!custom_labels.contains(&"* 4h"));
     assert!(custom_labels.contains(&"1d"));
     assert!(!custom_labels.contains(&"BTCUSDT"));
 

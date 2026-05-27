@@ -266,27 +266,25 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
     buttons.extend(
         chart_symbols_for_params(params, response)
             .into_iter()
+            .filter(|symbol| symbol != current_symbol)
             .take(6)
             .map(|symbol| {
-                let label = if symbol == current_symbol {
-                    format!("* {symbol}")
-                } else {
-                    symbol.clone()
-                };
-                callback_button(label, chart_callback(script_id, &symbol, current_timeframe))
+                callback_button(
+                    symbol.clone(),
+                    chart_callback(script_id, &symbol, current_timeframe),
+                )
             }),
     );
     buttons.extend(
         chart_timeframes_for_params(params, response)
             .into_iter()
+            .filter(|timeframe| timeframe != current_timeframe)
             .take(6)
             .map(|timeframe| {
-                let label = if timeframe == current_timeframe {
-                    format!("* {timeframe}")
-                } else {
-                    timeframe.clone()
-                };
-                callback_button(label, chart_callback(script_id, current_symbol, &timeframe))
+                callback_button(
+                    timeframe.clone(),
+                    chart_callback(script_id, current_symbol, &timeframe),
+                )
             }),
     );
     buttons.extend([
