@@ -16,10 +16,10 @@ const DEFAULT_CHART_SYMBOLS: &[&str] = &[
 ];
 const DEFAULT_CHART_TIMEFRAMES: &[&str] = &["1m", "5m", "15m", "1h", "4h", "1d"];
 const MAX_STRATEGY_PARAM_BUTTONS: usize = 30;
-const SELECTED_SYMBOL_MARK: &str = "🟢 ";
-const SELECTED_TIMEFRAME_MARK: &str = "🔵 ";
-const SELECTED_OPTION_MARK: &str = "🟣 ";
-const CURRENT_PAGE_MARK: &str = "🔹 ";
+const SELECTED_SYMBOL_MARK: &str = "\u{2713} ";
+const SELECTED_TIMEFRAME_MARK: &str = "\u{2713} ";
+const SELECTED_OPTION_MARK: &str = "\u{2713} ";
+const CURRENT_PAGE_MARK: &str = "\u{2713} ";
 
 pub(super) fn confirmation_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
     str_value(response.result.get("confirmation_token"))
