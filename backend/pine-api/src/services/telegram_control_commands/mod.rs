@@ -57,7 +57,8 @@ use renderers::render_strategy_chart_result;
 use renderers::{
     command_for_capability, render_bot_status_result, render_bots_result, render_capability_result,
     render_confirmation_required, render_market_price_result, render_market_quote_result,
-    render_market_symbol_search_result, render_market_ticker_24h_result, render_scan_status_result,
+    render_market_symbol_search_result, render_market_ticker_24h_result,
+    render_portfolio_risk_summary_result, render_scan_status_result,
     render_strategy_details_result, render_strategy_list_result, render_strategy_trades_result,
     render_telegram_help_result, render_telegram_menu_text, render_telegram_session_result,
     render_workspace_stats_result, render_write_result, strategy_list_params,
@@ -258,6 +259,18 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 json!({ "ai_lookback_hours": 24 }),
                 command_request_id(update_id, message.message_id, "stats"),
                 render_workspace_stats_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::PortfolioRisk => {
+            execute_read_only_command(
+                state,
+                user_id,
+                "risk",
+                "portfolio.risk_summary",
+                json!({ "limit": 100 }),
+                command_request_id(update_id, message.message_id, "risk"),
+                render_portfolio_risk_summary_result,
             )
             .await
         }
@@ -1402,6 +1415,7 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::BotCreateSubmit => Some("bot.start"),
         TelegramParsedCommand::ScanStatus { .. } => Some("scan.status"),
         TelegramParsedCommand::Stats => Some("workspace.stats"),
+        TelegramParsedCommand::PortfolioRisk => Some("portfolio.risk_summary"),
         TelegramParsedCommand::Price { .. } => Some("market.price"),
         TelegramParsedCommand::Quote { .. } => Some("market.quote"),
         TelegramParsedCommand::Ticker24h { .. } => Some("market.ticker_24h"),

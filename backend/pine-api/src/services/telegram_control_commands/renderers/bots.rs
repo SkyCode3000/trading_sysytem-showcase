@@ -65,6 +65,125 @@ pub(in crate::services::telegram_control_commands) fn render_bot_status_result(
     render_bot_details_result(response, &Value::Null, 0, 0, None, None, None)
 }
 
+pub(in crate::services::telegram_control_commands) fn render_portfolio_risk_summary_result(
+    response: &OpsExecuteResponse,
+) -> String {
+    let value = &response.result;
+    let Some(summary) = value.get("summary") else {
+        return "Portfolio risk: no data.".to_string();
+    };
+    let risk = str_value(summary.get("risk_level")).unwrap_or("unknown");
+    let score = summary
+        .get("risk_score")
+        .and_then(Value::as_f64)
+        .map(|value| format!("{:.0}%", value * 100.0))
+        .unwrap_or_else(|| "-".to_string());
+    let bots_total = summary
+        .get("bots_total")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let bots_running = summary
+        .get("bots_running")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let positions_open = summary
+        .get("positions_open")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let net = summary
+        .get("total_net_pnl")
+        .and_then(Value::as_f64)
+        .map(format_signed_metric)
+        .unwrap_or_else(|| "-".to_string());
+    let unrealized = summary
+        .get("total_unrealized_pnl")
+        .and_then(Value::as_f64)
+        .map(format_signed_metric)
+        .unwrap_or_else(|| "-".to_string());
+    let exposure = summary
+        .get("total_exposure_notional")
+        .and_then(Value::as_f64)
+        .map(format_metric)
+        .unwrap_or_else(|| "-".to_string());
+
+    let mut lines = vec![
+        html_bold("Portfolio risk"),
+        format!("Risk {} score {}", html_code(risk), html_code(&score)),
+        format!(
+            "Bots {}",
+            html_code(&format!("{bots_running}/{bots_total} running"))
+        ),
+        format!("Open positions {}", html_code(&positions_open.to_string())),
+        format!(
+            "Net {} | Unrealized {}",
+            html_code(&net),
+            html_code(&unrealized)
+        ),
+        format!("Exposure {}", html_code(&exposure)),
+    ];
+
+    let positions = value
+        .get("positions")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    if !positions.is_empty() {
+        lines.push(String::new());
+        lines.push(html_bold("Positions"));
+        for position in positions.iter().take(5) {
+            let symbol = str_value(position.get("symbol")).unwrap_or("-");
+            let timeframe = str_value(position.get("timeframe")).unwrap_or("-");
+            let side = str_value(position.get("side")).unwrap_or("-");
+            let qty = position
+                .get("position_qty")
+                .and_then(Value::as_f64)
+                .map(|value| format_metric(value.abs()))
+                .unwrap_or_else(|| "-".to_string());
+            let pnl = position
+                .get("net_pnl")
+                .and_then(Value::as_f64)
+                .map(format_signed_metric)
+                .unwrap_or_else(|| "-".to_string());
+            let risk = str_value(position.get("risk_level")).unwrap_or("unknown");
+            lines.push(format!(
+                "{} / {} {} qty {} net {} risk {}",
+                html_escape(symbol),
+                html_escape(timeframe),
+                html_escape(side),
+                html_code(&qty),
+                html_code(&pnl),
+                html_code(risk)
+            ));
+        }
+        if positions.len() > 5 {
+            lines.push(format!("Showing 5 of {} open positions.", positions.len()));
+        }
+    }
+
+    if let Some(checks) = value.get("risk_checks").and_then(Value::as_array) {
+        let warnings = checks
+            .iter()
+            .filter(|check| {
+                matches!(
+                    str_value(check.get("status")),
+                    Some("warn") | Some("high") | Some("error")
+                )
+            })
+            .collect::<Vec<_>>();
+        if !warnings.is_empty() {
+            lines.push(String::new());
+            lines.push(html_bold("Risk notes"));
+            for check in warnings.iter().take(3) {
+                if let Some(detail) = str_value(check.get("detail")) {
+                    lines.push(html_escape(detail));
+                }
+            }
+        }
+    }
+
+    lines.join("\n")
+}
+
 pub(in crate::services::telegram_control_commands) fn render_bot_chart_result(
     response: &OpsExecuteResponse,
     range_label: Option<&str>,

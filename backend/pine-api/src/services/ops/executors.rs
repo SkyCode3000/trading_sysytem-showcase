@@ -563,7 +563,7 @@ async fn bot_action_response(
     }))
 }
 
-async fn load_bot_strategy_name(
+pub(super) async fn load_bot_strategy_name(
     state: &AppState,
     user_id: Uuid,
     bot: &crate::repositories::bot_repo::BotRecord,

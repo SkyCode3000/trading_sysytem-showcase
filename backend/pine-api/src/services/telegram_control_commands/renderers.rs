@@ -13,7 +13,7 @@ use super::helpers::str_value;
 
 pub(super) use bots::{
     render_bot_details_result, render_bot_params_result, render_bot_status_result,
-    render_bot_trades_result, render_bots_result,
+    render_bot_trades_result, render_bots_result, render_portfolio_risk_summary_result,
 };
 pub(super) use market::{
     render_market_candles_result, render_market_chart_result, render_market_digest_result,
@@ -89,6 +89,7 @@ pub(super) fn render_capability_result(
         "telegram.session" => render_telegram_session_result(response),
         "bot.status" => render_bot_status_result(response),
         "bot.list" => render_bots_result(response),
+        "portfolio.risk_summary" => render_portfolio_risk_summary_result(response),
         "system.ai_usage" => render_workspace_stats_result(response),
         "optimizer.run" | "optimizer.verify_exact" | "bot.start" | "bot.stop" => {
             render_write_result(response, command)

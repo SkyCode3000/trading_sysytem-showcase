@@ -105,6 +105,12 @@ pub(super) fn response_buttons(
             callback_button("Refresh", "tgctl:stats"),
             callback_button("AI history", "tgctl:aihist:10"),
         ],
+        "risk" => vec![
+            callback_button("Menu", "tgctl:menu"),
+            callback_button("Refresh", "tgctl:risk"),
+            callback_button("Bots", "tgctl:bots:10"),
+            callback_button("Stats", "tgctl:stats"),
+        ],
         "price" => str_value(params.get("symbol"))
             .map(|symbol| {
                 vec![
@@ -212,6 +218,7 @@ fn menu_buttons() -> Vec<DeliveryButton> {
     vec![
         callback_button("Strategies", "tgctl:mnav:strategies:10"),
         callback_button("Bots", "tgctl:mnav:bots:10"),
+        callback_button("Risk", "tgctl:mnav:risk"),
         callback_button("Market", "tgctl:mnav:price:BTCUSDT"),
         callback_button("Stats", "tgctl:mnav:stats"),
         callback_button("Settings", "tgctl:mnav:mset"),

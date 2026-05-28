@@ -39,6 +39,56 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
         return Some(AiIntentResult::clarify("Что показать или выполнить?"));
     }
 
+    if matches!(request.surface, AiSurface::Telegram | AiSurface::Ui)
+        && asks_for_portfolio_risk(&text)
+    {
+        return Some(AiIntentResult::route(
+            "portfolio.risk_summary",
+            json!({ "limit": 100 }),
+            0.88,
+            false,
+            "Show portfolio risk cockpit",
+        ));
+    }
+
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_bot_start_write(&text) {
+        if let Some(bot_id) = extract_bot_id(request, &text) {
+            return Some(AiIntentResult::route(
+                "bot.start",
+                json!({ "bot_id": bot_id }),
+                0.82,
+                true,
+                "Request bot start",
+            ));
+        }
+        return Some(AiIntentResult::route(
+            "bot.list",
+            json!({ "limit": 10 }),
+            0.62,
+            false,
+            "Show bots before start",
+        ));
+    }
+
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_bot_stop_write(&text) {
+        if let Some(bot_id) = extract_bot_id(request, &text) {
+            return Some(AiIntentResult::route(
+                "bot.stop",
+                json!({ "bot_id": bot_id }),
+                0.82,
+                true,
+                "Request bot stop",
+            ));
+        }
+        return Some(AiIntentResult::route(
+            "bot.list",
+            json!({ "limit": 10 }),
+            0.62,
+            false,
+            "Show bots before stop",
+        ));
+    }
+
     if matches!(request.surface, AiSurface::Telegram) && asks_for_bot_list(&text) {
         return Some(AiIntentResult::route(
             "bot.list",
@@ -50,7 +100,7 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
     }
 
     if matches!(request.surface, AiSurface::Telegram) && asks_for_bot_status(&text) {
-        if let Some(bot_id) = extract_uuid(&text) {
+        if let Some(bot_id) = extract_bot_id(request, &text) {
             return Some(AiIntentResult::route(
                 "bot.status",
                 json!({ "bot_id": bot_id }),
@@ -342,7 +392,12 @@ fn canonical_capability_alias(capability_id: &str) -> Option<&'static str> {
         "market_research" | "research_digest" | "market_digest" => Some("research.market_digest"),
         "strategy_review" | "strategy_audit" => Some("strategy.audit"),
         "backtest_summary" | "strategy_metrics" => Some("strategy.backtest_summary"),
-        "bot_positions" => Some("bot.status"),
+        "bot_positions"
+        | "portfolio_positions"
+        | "portfolio_summary"
+        | "portfolio_risk"
+        | "risk_summary"
+        | "bot_cockpit" => Some("portfolio.risk_summary"),
         "ai_costs" => Some("system.ai_usage"),
         _ => None,
     }
@@ -405,6 +460,38 @@ fn asks_for_bot_list(text: &str) -> bool {
     matches!(text, "/bots" | "bots" | "боты" | "список ботов")
         || text.contains("покажи ботов")
         || text.contains("show bots")
+}
+
+fn asks_for_portfolio_risk(text: &str) -> bool {
+    matches!(
+        text,
+        "/risk" | "/positions" | "/portfolio" | "portfolio" | "positions" | "risk"
+    ) || text.contains("portfolio risk")
+        || text.contains("risk summary")
+        || text.contains("bot risk")
+        || text.contains("bot cockpit")
+        || text.contains("open positions")
+        || text.contains("positions pnl")
+        || text.contains("position pnl")
+        || text.contains("pnl")
+        || text.contains("exposure")
+        || text.contains("drawdown")
+        || text.contains("РїРѕСЂС‚С„РµР»")
+        || text.contains("СЂРёСЃРє")
+        || text.contains("РїРѕР·РёС†")
+        || text.contains("РїРЅР»")
+}
+
+fn asks_for_bot_start_write(text: &str) -> bool {
+    matches!(text, "/bot_start" | "bot start" | "start bot")
+        || (text.contains("start") && text.contains("bot"))
+        || (text.contains("Р·Р°РїСѓСЃС‚") && text.contains("Р±РѕС‚"))
+}
+
+fn asks_for_bot_stop_write(text: &str) -> bool {
+    matches!(text, "/bot_stop" | "bot stop" | "stop bot")
+        || (text.contains("stop") && text.contains("bot"))
+        || (text.contains("РѕСЃС‚Р°РЅРѕРІ") && text.contains("Р±РѕС‚"))
 }
 
 fn asks_for_capabilities_answer(text: &str) -> bool {
@@ -760,6 +847,18 @@ fn extract_strategy_id(request: &AiGatewayRequest, text: &str) -> Option<String>
     })
 }
 
+fn extract_bot_id(request: &AiGatewayRequest, text: &str) -> Option<String> {
+    extract_uuid(text).or_else(|| {
+        request
+            .safe_context
+            .as_ref()?
+            .pointer("/telegram_control_context/last_bot_id")
+            .and_then(Value::as_str)
+            .filter(|value| uuid::Uuid::parse_str(value).is_ok())
+            .map(ToOwned::to_owned)
+    })
+}
+
 fn extract_uuid(text: &str) -> Option<String> {
     text.split(|ch: char| !(ch.is_ascii_hexdigit() || ch == '-'))
         .find(|part| uuid::Uuid::parse_str(part).is_ok())
@@ -784,6 +883,23 @@ mod tests {
             source_refs: vec![AiSourceRef {
                 kind: "telegram_chat".to_string(),
                 id: "123".to_string(),
+                label: None,
+            }],
+            safe_context: None,
+        }
+    }
+
+    fn ui_request(text: &str) -> AiGatewayRequest {
+        AiGatewayRequest {
+            surface: AiSurface::Ui,
+            mode: AiIntentMode::Route,
+            text: text.to_string(),
+            context_scope: AiContextScope::UserPrivate,
+            conversation_id: Some(Uuid::nil()),
+            request_id: Some("request-1".to_string()),
+            source_refs: vec![AiSourceRef {
+                kind: "web_chat".to_string(),
+                id: "conv-1".to_string(),
                 label: None,
             }],
             safe_context: None,
@@ -855,6 +971,49 @@ mod tests {
             Some(bot_id)
         );
         assert!(!result.requires_confirmation);
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+    }
+
+    #[test]
+    fn local_fallback_routes_portfolio_risk_for_telegram_and_ui() {
+        let telegram = local_intent_fallback(&telegram_request("show portfolio risk")).unwrap();
+        assert_eq!(
+            telegram.proposed_capability_id.as_deref(),
+            Some("portfolio.risk_summary")
+        );
+        assert!(!telegram.requires_confirmation);
+        validate_intent_result(AiSurface::Telegram, &telegram).unwrap();
+
+        let ui = local_intent_fallback(&ui_request("open positions and pnl")).unwrap();
+        assert_eq!(
+            ui.proposed_capability_id.as_deref(),
+            Some("portfolio.risk_summary")
+        );
+        validate_intent_result(AiSurface::Ui, &ui).unwrap();
+    }
+
+    #[test]
+    fn local_fallback_drafts_bot_writes_from_context() {
+        let bot_id = "12345678-1234-1234-1234-123456789abc";
+        let mut request = telegram_request("stop bot");
+        request.safe_context = Some(json!({
+            "telegram_control_context": {
+                "last_bot_id": bot_id
+            }
+        }));
+
+        let result = local_intent_fallback(&request).unwrap();
+
+        assert_eq!(result.proposed_capability_id.as_deref(), Some("bot.stop"));
+        assert_eq!(
+            result
+                .proposed_payload
+                .as_ref()
+                .and_then(|payload| payload.get("bot_id"))
+                .and_then(Value::as_str),
+            Some(bot_id)
+        );
+        assert!(result.requires_confirmation);
         validate_intent_result(AiSurface::Telegram, &result).unwrap();
     }
 
@@ -1153,6 +1312,17 @@ mod tests {
         assert_eq!(
             result.proposed_capability_id.as_deref(),
             Some("strategy.audit")
+        );
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+
+        let result = parse_intent_result(
+            r#"{"mode":"route","confidence":0.8,"answer":null,"proposed_capability_id":"bot_positions","proposed_payload":{},"requires_confirmation":false,"safety_flags":[],"source_refs":[],"redacted_preview":"positions"}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            result.proposed_capability_id.as_deref(),
+            Some("portfolio.risk_summary")
         );
         validate_intent_result(AiSurface::Telegram, &result).unwrap();
     }

@@ -535,6 +535,7 @@ pub(in crate::services::telegram_control_commands) fn command_for_capability(
         "research.market_digest" => "research",
         "system.ai_usage" => "stats",
         "bot.status" => "bot_status",
+        "portfolio.risk_summary" => "risk",
         "optimizer.run" => "scan_run",
         "optimizer.verify_exact" => "verify_exact",
         "bot.start" => "bot_start",

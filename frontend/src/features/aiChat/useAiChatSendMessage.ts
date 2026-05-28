@@ -26,6 +26,9 @@ const isAiResponseEnvelope = (value: unknown): value is AiResponseEnvelope => {
   return typeof value.summary === 'string' && isRecord(usage) && typeof usage.policy === 'string'
 }
 
+const canUseLocalAiRouteWithoutToken = (text: string) =>
+  /\b(risk|positions?|portfolio|pnl|exposure|drawdown)\b/i.test(text)
+
 interface UseAiChatSendMessageArgs {
   activeConvId: string | null
   autoResizeTextarea: () => void
@@ -82,7 +85,7 @@ export function useAiChatSendMessage({
   return useCallback(async (userText: string) => {
     const promptText = userText.trim()
     if (!promptText || loading || aiInFlightRef.current || wsRequestIdRef.current) return
-    if (!hasToken) {
+    if (!hasToken && !canUseLocalAiRouteWithoutToken(promptText)) {
       onOpenSettings?.()
       return
     }

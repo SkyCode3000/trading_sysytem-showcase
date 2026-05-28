@@ -1,5 +1,6 @@
 use super::super::errors::send_ai_error;
 use super::frontend_tools::is_frontend_tool;
+use super::local_ops::try_handle_local_ops_route;
 use super::openrouter::stream_openrouter_round;
 use super::persistence::{save_assistant_message, save_initial_chat_messages, save_tool_message};
 use super::*;
@@ -64,6 +65,23 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                     return;
                 }
             };
+            let is_continuation = request.is_continuation;
+            if try_handle_local_ops_route(
+                &state,
+                user_id,
+                &request_id,
+                &request,
+                &request_messages,
+                is_continuation,
+                conv_id,
+                &context_hash,
+                &token_budget,
+                &out_tx,
+            )
+            .await
+            {
+                return;
+            }
             let ai_token = match ai_service::require_openrouter_token(&state, user_id).await {
                 Ok(token) => token,
                 Err(error) => {
@@ -84,7 +102,6 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                     return;
                 }
             };
-            let is_continuation = request.is_continuation;
             if let Err(error) = ai_service::ensure_conversation(&state, user_id, conv_id).await {
                 send_ai_error(&out_tx, &request_id, error.message).await;
                 return;

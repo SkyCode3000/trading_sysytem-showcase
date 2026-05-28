@@ -46,6 +46,14 @@ fn parses_deterministic_read_only_commands() {
         Some(TelegramParsedCommand::Stats)
     );
     assert_eq!(
+        parse_telegram_command("/risk"),
+        Some(TelegramParsedCommand::PortfolioRisk)
+    );
+    assert_eq!(
+        parse_telegram_command("open positions and pnl"),
+        Some(TelegramParsedCommand::PortfolioRisk)
+    );
+    assert_eq!(
         parse_telegram_command("/price SOLUSDT"),
         Some(TelegramParsedCommand::Price {
             symbol: Some("SOLUSDT".to_string())
@@ -587,6 +595,10 @@ fn parses_confirm_commands_and_callbacks() {
         parse_telegram_callback("tgctl:stats"),
         Some(TelegramParsedCommand::Stats)
     );
+    assert_eq!(
+        parse_telegram_callback("tgctl:risk"),
+        Some(TelegramParsedCommand::PortfolioRisk)
+    );
     assert_eq!(parse_telegram_callback("noop"), None);
 }
 
@@ -948,6 +960,7 @@ fn ai_request_ids_use_safe_capability_segments() {
     assert_eq!(command_for_capability("ops.job_status"), "confirm");
     assert_eq!(command_for_capability("system.ai_usage"), "stats");
     assert_eq!(command_for_capability("bot.status"), "bot_status");
+    assert_eq!(command_for_capability("portfolio.risk_summary"), "risk");
     assert_eq!(command_for_capability("bot.unknown"), "confirm");
 }
 
@@ -988,6 +1001,51 @@ fn renders_bots_result_for_telegram() {
             .and_then(|button| button.callback_data.as_deref()),
         Some("tgctl:bdet:12345678-aaaa-bbbb-cccc-123456789abc")
     );
+}
+
+#[test]
+fn renders_portfolio_risk_summary_for_telegram() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "portfolio.risk_summary".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "summary": {
+                "risk_level": "medium",
+                "risk_score": 0.42,
+                "bots_total": 2,
+                "bots_running": 1,
+                "positions_open": 1,
+                "total_net_pnl": -7.5,
+                "total_unrealized_pnl": -2.5,
+                "total_exposure_notional": 1234.5
+            },
+            "positions": [{
+                "symbol": "SOLUSDT",
+                "timeframe": "15m",
+                "side": "long",
+                "position_qty": 2.0,
+                "net_pnl": -7.5,
+                "risk_level": "medium"
+            }],
+            "risk_checks": [{
+                "id": "pnl",
+                "status": "warn",
+                "detail": "Net PnL is negative."
+            }]
+        }),
+    };
+
+    let rendered = render_capability_result(&response, "risk", &json!({}));
+
+    assert!(rendered.contains("Portfolio risk"));
+    assert!(rendered.contains("Open positions"));
+    assert!(rendered.contains("SOLUSDT / 15m"));
+    assert!(rendered.contains("Net PnL is negative."));
+    let buttons = response_buttons("risk", &json!({ "limit": 100 }), &response);
+    assert!(buttons
+        .iter()
+        .any(|button| button.callback_data.as_deref() == Some("tgctl:risk")));
 }
 
 #[test]
@@ -1032,7 +1090,7 @@ fn menu_and_help_have_separate_surfaces() {
         .collect::<Vec<_>>();
     assert_eq!(
         menu_labels,
-        vec!["Strategies", "Bots", "Market", "Stats", "Settings"]
+        vec!["Strategies", "Bots", "Risk", "Market", "Stats", "Settings"]
     );
     assert!(menu
         .buttons

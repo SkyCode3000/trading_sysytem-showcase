@@ -140,7 +140,7 @@ pub async fn update_control_settings(
 
 pub fn command_group_for_capability(capability_id: &str) -> &'static str {
     match capability_id {
-        "bot.list" | "bot.status" | "bot.start" | "bot.stop" => "bots",
+        "bot.list" | "bot.status" | "bot.start" | "bot.stop" | "portfolio.risk_summary" => "bots",
         "strategy.list" | "strategy.status" => "strategies",
         "scan.status" | "optimizer.run" | "optimizer.latest_run" => "scan",
         "market.price" | "market.quote" | "market.ticker_24h" | "market.symbol_search" => "market",
@@ -161,7 +161,13 @@ pub fn command_group_catalog() -> Vec<TelegramControlCommandGroup> {
         TelegramControlCommandGroup {
             id: "bots",
             label: "Bots",
-            capabilities: &["bot.list", "bot.status", "bot.start", "bot.stop"],
+            capabilities: &[
+                "bot.list",
+                "bot.status",
+                "bot.start",
+                "bot.stop",
+                "portfolio.risk_summary",
+            ],
         },
         TelegramControlCommandGroup {
             id: "strategies",
@@ -359,6 +365,7 @@ mod tests {
         assert!(!settings.voice_enabled);
         assert!(settings.group_chats_read_only);
         assert!(command_group_allowed(&settings, "bot.status"));
+        assert!(command_group_allowed(&settings, "portfolio.risk_summary"));
         assert!(command_group_allowed(&settings, "market.price"));
         assert!(command_group_allowed(&settings, "system.ai_usage"));
         assert!(ai_mode_allowed(&settings, "route"));

@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use uuid::Uuid;
 
-use crate::ops::capability_catalog;
+use crate::ops::{capability_catalog, OpsCapabilityKind, OpsRiskLevel};
 use crate::repositories::ops_confirmation_repo::OpsConfirmationRecord;
 use crate::repositories::ops_execution_repo::OpsExecutionRecord;
 
@@ -44,6 +44,21 @@ fn registered_executors_have_capabilities() {
             "ops executor has no catalog capability: {}",
             executor.capability_id
         );
+    }
+}
+
+#[test]
+fn bot_write_capabilities_require_confirmation() {
+    let capabilities = capability_catalog();
+    for capability_id in ["bot.start", "bot.stop"] {
+        let capability = capabilities
+            .iter()
+            .find(|capability| capability.id == capability_id)
+            .unwrap_or_else(|| panic!("{capability_id} capability"));
+
+        assert!(capability.requires_confirmation);
+        assert!(matches!(capability.kind, OpsCapabilityKind::Command));
+        assert!(!matches!(capability.risk, OpsRiskLevel::ReadOnly));
     }
 }
 

@@ -2,6 +2,7 @@ use super::*;
 
 mod frontend_tools;
 mod handler;
+mod local_ops;
 mod openrouter;
 mod persistence;
 

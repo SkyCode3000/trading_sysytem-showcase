@@ -397,6 +397,7 @@ fn active_route_command_from_context(
                 .clone()
                 .or_else(|| Some("BTCUSDT".to_string())),
         }),
+        "risk" => Some(TelegramParsedCommand::PortfolioRisk),
         "stats" => Some(TelegramParsedCommand::Stats),
         _ => None,
     }
@@ -444,6 +445,7 @@ fn last_command_from_context(context: &TelegramControlContextRecord) -> Telegram
         Some("scan_run") => TelegramParsedCommand::ScanStatus {
             script_id: context.last_strategy_id.map(|id| id.to_string()),
         },
+        Some("risk") => TelegramParsedCommand::PortfolioRisk,
         Some("stats") => TelegramParsedCommand::Stats,
         Some("ai_history") => TelegramParsedCommand::AiHistory { limit: 10 },
         Some("ai_preferences") => TelegramParsedCommand::AiPreferences,
@@ -602,6 +604,7 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "bot_create_strategies" => Some("bot_create_strategy"),
         "bot_create_params" => Some("bot_create_params"),
         "bot_create" => Some("bot_create"),
+        "risk" => Some("portfolio_risk"),
         "stats" => Some("stats"),
         "price" | "quote" | "ticker" | "symbol_search" => Some("market"),
         _ => None,
@@ -626,6 +629,7 @@ fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
         | "bot_create_strategies"
         | "bot_create_params"
         | "bot_create" => Some("bot"),
+        "risk" => Some("portfolio"),
         "chart_market_settings"
         | "chart_market_pairs"
         | "chart_market_edit"

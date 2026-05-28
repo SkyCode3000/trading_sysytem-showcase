@@ -164,6 +164,13 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             true,
         ),
         query(
+            "portfolio.risk_summary",
+            "Portfolio risk summary",
+            "Read bot positions, PnL, exposure, and risk flags across the user's trading cockpit.",
+            vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
+            true,
+        ),
+        query(
             "delivery.latest_events",
             "Delivery latest events",
             "Read recent outbound delivery attempts across Telegram and future providers.",
@@ -270,7 +277,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
             OpsRiskLevel::Low,
             true,
-            false,
+            true,
             true,
         ),
         command(
@@ -280,7 +287,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
             OpsRiskLevel::Low,
             true,
-            false,
+            true,
             true,
         ),
         delivery(

@@ -11,6 +11,7 @@ mod confirmation;
 mod executors;
 mod helpers;
 mod market_ai;
+mod portfolio_ai;
 mod registry;
 mod strategy_ai;
 mod types;

@@ -17,6 +17,7 @@ use super::market_ai::{
     execute_chart_render_symbol, execute_market_candles, execute_market_news_digest,
     execute_market_research_digest,
 };
+use super::portfolio_ai::execute_portfolio_risk_summary;
 use super::strategy_ai::{execute_strategy_audit, execute_strategy_backtest_summary};
 
 pub(super) type OpsExecutorFuture<'a> =
@@ -89,6 +90,10 @@ pub(super) const EXECUTORS: &[OpsExecutor] = &[
     OpsExecutor {
         capability_id: "bot.status",
         execute: bot_status_executor,
+    },
+    OpsExecutor {
+        capability_id: "portfolio.risk_summary",
+        execute: portfolio_risk_summary_executor,
     },
     OpsExecutor {
         capability_id: "bot.start",
@@ -274,6 +279,14 @@ fn bot_status_executor<'a>(
     params: &'a Value,
 ) -> OpsExecutorFuture<'a> {
     Box::pin(execute_bot_status(state, user_id, params))
+}
+
+fn portfolio_risk_summary_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_portfolio_risk_summary(state, user_id, params))
 }
 
 fn bot_start_executor<'a>(

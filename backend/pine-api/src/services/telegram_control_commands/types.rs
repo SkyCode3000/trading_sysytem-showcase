@@ -83,6 +83,7 @@ pub(crate) enum TelegramParsedCommand {
         script_id: Option<String>,
     },
     Stats,
+    PortfolioRisk,
     Price {
         symbol: Option<String>,
     },

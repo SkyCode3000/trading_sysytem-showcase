@@ -47,6 +47,9 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             bot_id: None,
         });
     }
+    if asks_for_portfolio_risk(&normalized) {
+        return Some(TelegramParsedCommand::PortfolioRisk);
+    }
     if matches!(normalized.as_str(), "market" | "рынок") {
         return Some(TelegramParsedCommand::Price {
             symbol: Some("BTCUSDT".to_string()),
@@ -231,6 +234,7 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "scan" if is_scan_status_args(&args) => Some(TelegramParsedCommand::ScanStatus {
             script_id: args.get(1).map(|value| value.to_string()),
         }),
+        "risk" | "positions" | "portfolio" | "pnl" => Some(TelegramParsedCommand::PortfolioRisk),
         "stats" => Some(TelegramParsedCommand::Stats),
         "price" => Some(TelegramParsedCommand::Price {
             symbol: args.first().map(|value| value.to_string()),
@@ -412,6 +416,7 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             script_id: None,
             bot_id: parts.next().map(ToOwned::to_owned),
         }),
+        "risk" => Some(TelegramParsedCommand::PortfolioRisk),
         "strategies" => Some(TelegramParsedCommand::Strategies {
             limit: parse_limit(parts.next(), 10, 25),
             offset: parse_offset(parts.next()),
@@ -566,6 +571,7 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
         "aihist" => Some(TelegramParsedCommand::AiHistory {
             limit: parse_limit(args.first().copied(), 10, 30),
         }),
+        "risk" => Some(TelegramParsedCommand::PortfolioRisk),
         "stats" => Some(TelegramParsedCommand::Stats),
         "ai_usage" => Some(TelegramParsedCommand::Stats),
         _ => None,
@@ -679,6 +685,18 @@ fn asks_for_bot_list(normalized: &str) -> bool {
         || normalized.contains("покажи бот")
         || normalized.contains("список бот")
         || normalized.contains("мои бот")
+}
+
+fn asks_for_portfolio_risk(normalized: &str) -> bool {
+    matches!(
+        normalized,
+        "risk" | "positions" | "portfolio" | "pnl" | "bot risk"
+    ) || normalized.contains("portfolio risk")
+        || normalized.contains("risk summary")
+        || normalized.contains("open positions")
+        || normalized.contains("positions pnl")
+        || normalized.contains("position pnl")
+        || normalized.contains("bot cockpit")
 }
 
 fn asks_for_strategy_chart(normalized: &str) -> bool {
