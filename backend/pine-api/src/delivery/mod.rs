@@ -654,13 +654,13 @@ enum TelegramButtonLayout {
 impl TelegramButtonLayout {
     fn max_buttons_per_row(self) -> usize {
         match self {
-            Self::Navigation => 4,
+            Self::Navigation => 3,
             Self::Param => 4,
             Self::ParamBool => 2,
             Self::ParamText => 2,
             Self::PairManage => 2,
             Self::SelectOption => 3,
-            Self::TradeView => 2,
+            Self::TradeView => 3,
             Self::Pagination => 2,
             Self::Market | Self::Timeframe => 3,
             Self::MenuNav => 1,
@@ -833,7 +833,7 @@ fn is_chart_timeframe_button(button: &Value, label: &str) -> bool {
 }
 
 fn strip_selected_button_marker(label: &str) -> &str {
-    for prefix in ["🟢 ", "🔵 ", "🟣 ", "⚫ ", "✔️ ", "✅ ", "* "] {
+    for prefix in ["🟢 ", "🔵 ", "🟣 ", "🔹 ", "⚫ ", "✔️ ", "✅ ", "* "] {
         if let Some(value) = label.strip_prefix(prefix) {
             return value;
         }
@@ -1052,7 +1052,8 @@ mod tests {
                     }, {
                         "text": "Params",
                         "callback_data": "tgctl:params:script"
-                    }, {
+                    }],
+                    [{
                         "text": "Optimizer",
                         "callback_data": "tgctl:optimizer:script"
                     }],
@@ -1250,7 +1251,8 @@ mod tests {
                 }, {
                     "text": "Params",
                     "callback_data": "tgctl:params:script:SOLUSDT:1h"
-                }, {
+                }],
+                [{
                     "text": "Details",
                     "callback_data": "tgctl:status:script:SOLUSDT:1h"
                 }]
