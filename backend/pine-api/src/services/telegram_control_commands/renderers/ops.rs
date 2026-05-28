@@ -183,6 +183,18 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
         ),
         format!("Ops 24h: {}", html_code(&recent_ops.to_string())),
     ];
+    if let Some(recent_strategies) = value.get("recent_strategies").and_then(Value::as_array) {
+        if !recent_strategies.is_empty() {
+            lines.push(String::new());
+            lines.extend(render_recent_strategies_lines(recent_strategies));
+        }
+    }
+    if let Some(recent_bots) = value.get("recent_bots").and_then(Value::as_array) {
+        if !recent_bots.is_empty() {
+            lines.push(String::new());
+            lines.extend(render_recent_bots_lines(recent_bots));
+        }
+    }
     if let Some(ai_usage) = value.get("ai_usage").or_else(|| {
         value
             .get("lookback_hours")
@@ -197,6 +209,62 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
         lines.extend(render_telegram_control_lines(telegram_control));
     }
     lines.join("\n")
+}
+
+fn render_recent_strategies_lines(strategies: &[Value]) -> Vec<String> {
+    let mut lines = vec![html_bold("Recent strategies")];
+    for (index, strategy) in strategies.iter().take(3).enumerate() {
+        let name = str_value(strategy.get("name")).unwrap_or("Untitled strategy");
+        let updated = strategy
+            .get("updated_at")
+            .and_then(Value::as_i64)
+            .map(ms_timestamp_label)
+            .unwrap_or_else(|| "-".to_string());
+        lines.push(format!(
+            "{}. {} {}",
+            index + 1,
+            html_escape(&truncate_text(name, 42)),
+            html_code(&updated)
+        ));
+    }
+    lines
+}
+
+fn render_recent_bots_lines(bots: &[Value]) -> Vec<String> {
+    let mut lines = vec![html_bold("Recent bots")];
+    for (index, bot) in bots.iter().take(3).enumerate() {
+        let status = str_value(bot.get("status")).unwrap_or("unknown");
+        let symbol = str_value(bot.get("symbol")).unwrap_or("-");
+        let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
+        let strategy = str_value(bot.get("strategy_name"))
+            .or_else(|| str_value(bot.pointer("/config/script_name")))
+            .unwrap_or("Strategy");
+        lines.push(format!(
+            "{}. {} {} / {} {}",
+            index + 1,
+            status_dot(status),
+            html_escape(symbol),
+            html_escape(timeframe),
+            html_code(status)
+        ));
+        lines.push(html_escape(&truncate_text(strategy, 46)));
+    }
+    lines
+}
+
+fn status_dot(status: &str) -> &'static str {
+    match status.to_ascii_lowercase().as_str() {
+        "running" => "\u{1F7E2}",
+        "starting" | "stopping" => "\u{1F7E1}",
+        "error" | "failed" => "\u{1F534}",
+        _ => "\u{26AA}",
+    }
+}
+
+fn ms_timestamp_label(timestamp_ms: i64) -> String {
+    DateTime::<Utc>::from_timestamp_millis(timestamp_ms)
+        .map(|date| date.format("%m-%d %H:%M UTC").to_string())
+        .unwrap_or_else(|| "-".to_string())
 }
 
 fn render_ai_usage_lines(value: &Value) -> Vec<String> {

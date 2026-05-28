@@ -1913,6 +1913,24 @@ fn renders_stats_and_ai_usage_for_telegram() {
             "bots_total": 2,
             "bots_running": 1,
             "recent_ops_24h": 9,
+            "recent_strategies": [
+                {
+                    "id": "strategy-1",
+                    "name": "Squeeze Regime Strategy",
+                    "kind": "strategy",
+                    "updated_at": 1779968400000i64
+                }
+            ],
+            "recent_bots": [
+                {
+                    "id": "bot-1",
+                    "strategy_name": "Squeeze Regime Strategy",
+                    "status": "running",
+                    "symbol": "SOLUSDT",
+                    "timeframe": "1m",
+                    "mode": "strategy"
+                }
+            ],
             "ai_usage": {
                 "lookback_hours": 24,
                 "total_runs": 3,
@@ -1943,6 +1961,10 @@ fn renders_stats_and_ai_usage_for_telegram() {
     };
     let rendered = render_workspace_stats_result(&stats);
     assert!(rendered.contains("Trading bots: <code>1/2 running</code>"));
+    assert!(rendered.contains("Recent strategies"));
+    assert!(rendered.contains("Squeeze Regime Strategy"));
+    assert!(rendered.contains("Recent bots"));
+    assert!(rendered.contains("SOLUSDT / 1m"));
     assert!(rendered.contains("AI usage (24h)"));
     assert!(rendered.contains("Tokens: <code>1200</code>"));
     assert!(rendered.contains("Telegram control (24h)"));

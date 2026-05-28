@@ -158,12 +158,45 @@ pub(super) async fn execute_workspace_stats(
         .usage_summary_for_user(user_id, ai_lookback_hours)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
+    let recent_strategies = state
+        .script_repo()
+        .list_owned_summaries_windowed(user_id, None, Some("strategy"), false, 3, 0)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .into_iter()
+        .map(strategy_summary_json)
+        .collect::<Vec<_>>();
+    let bot_repo = BotRepository::new(pool.clone());
+    let recent_bots = bot_repo
+        .list_owned_limited(user_id, 3)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let mut recent_bot_items = Vec::with_capacity(recent_bots.len());
+    for bot in recent_bots {
+        let strategy_name = load_bot_strategy_name(state, user_id, &bot).await?;
+        let latest_run = bot_repo
+            .latest_run(bot.id)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?;
+        let first_run_started_at = bot_repo
+            .first_run_started_at(bot.id)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?;
+        recent_bot_items.push(bot_json(
+            bot,
+            latest_run,
+            first_run_started_at,
+            strategy_name,
+        ));
+    }
 
     Ok(json!({
         "strategies": strategies,
         "bots_total": bots_total,
         "bots_running": bots_running,
         "recent_ops_24h": recent_ops,
+        "recent_strategies": recent_strategies,
+        "recent_bots": recent_bot_items,
         "ai_usage": ai_usage,
         "telegram_control": telegram_control,
     }))
