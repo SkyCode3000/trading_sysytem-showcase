@@ -48,17 +48,19 @@ const coerceNumber = (value: unknown) => {
 
 export const colorValueToHex = (value: unknown) => {
   if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value.trim())) {
-    return value.trim()
+    return value.trim().toUpperCase()
   }
   const numeric = coerceNumber(value)
   if (numeric === null) return '#000000'
-  return `#${(numeric >>> 0).toString(16).slice(-6).padStart(6, '0')}`
+  const rgba = numeric >>> 0
+  const rgb = rgba > 0xffffff ? rgba >>> 8 : rgba
+  return `#${rgb.toString(16).padStart(6, '0').slice(-6).toUpperCase()}`
 }
 
 export const hexToColorValue = (hex: string) => {
   const normalized = hex.trim().replace('#', '')
   if (!/^[0-9a-f]{6}$/i.test(normalized)) return 0
-  return Number.parseInt(normalized, 16)
+  return Number.parseInt(normalized, 16) * 256 + 0xff
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')

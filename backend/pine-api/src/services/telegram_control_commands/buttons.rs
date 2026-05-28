@@ -3,7 +3,10 @@ use serde_json::Value;
 use crate::delivery::DeliveryButton;
 use crate::services::ops::OpsExecuteResponse;
 
-use super::helpers::{is_uuid, merged_strategy_params, str_value};
+use super::helpers::{
+    color_name_for_hex, color_value_hex_and_alpha, color_value_to_rgba, is_uuid,
+    merged_strategy_params, str_value,
+};
 
 const DEFAULT_CHART_SYMBOLS: &[&str] = &[
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT", "XRPUSDT",
@@ -625,6 +628,15 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
                         callback_button("+", format!("tgctl:pinc:{index}")),
                     ];
                 }
+                if param_is_color(params, &param) {
+                    return vec![
+                        callback_button(label, format!("tgctl:ptxt:{index}")),
+                        callback_button(
+                            truncate_button_label(&value, 24),
+                            format!("tgctl:ptxt:{index}"),
+                        ),
+                    ];
+                }
                 vec![
                     callback_button(label, format!("tgctl:ptxt:{index}")),
                     callback_button(
@@ -773,6 +785,9 @@ fn param_is_bool(params: &Value, param: &Value) -> bool {
 }
 
 fn param_is_numeric(params: &Value, param: &Value) -> bool {
+    if param_is_color(params, param) {
+        return false;
+    }
     matches!(
         param_kind(params, param).as_str(),
         "numeric" | "number" | "float" | "integer" | "int"
@@ -784,6 +799,10 @@ fn param_is_numeric(params: &Value, param: &Value) -> bool {
                 || input.get("max").and_then(Value::as_f64).is_some()
                 || input.get("step").and_then(Value::as_f64).is_some()
         })
+}
+
+fn param_is_color(params: &Value, param: &Value) -> bool {
+    matches!(param_kind(params, param).as_str(), "color" | "colour")
 }
 
 fn param_kind(params: &Value, param: &Value) -> String {
@@ -820,18 +839,21 @@ fn param_button_label<'a>(params: &'a Value, param: &'a Value) -> &'a str {
         .and_then(|input| str_value(input.get("title")))
         .map(str::trim)
         .filter(|value| !value.is_empty() && !is_generic_input_label(value));
-    schema_title
-        .or_else(|| {
-            str_value(param.get("label"))
-                .map(str::trim)
-                .filter(|value| !value.is_empty() && !is_generic_input_label(value))
-        })
-        .or_else(|| {
-            str_value(param.get("label"))
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-        })
-        .or_else(|| (!id.is_empty()).then_some(id))
+    if let Some(label) = schema_title.or_else(|| {
+        str_value(param.get("label"))
+            .map(str::trim)
+            .filter(|value| !value.is_empty() && !is_generic_input_label(value))
+    }) {
+        return label;
+    }
+    if param_is_color(params, param) {
+        return "Color";
+    }
+    if param_is_numeric(params, param) && is_generic_input_label(id) {
+        return "Value";
+    }
+    (!id.is_empty() && !is_generic_input_label(id))
+        .then_some(id)
         .unwrap_or("Input")
 }
 
@@ -844,7 +866,7 @@ fn param_current_value(
     params
         .get("input_overrides")
         .and_then(|value| value.get(id))
-        .map(button_value_label)
+        .map(|value| param_value_label(params, param, value))
         .or_else(|| {
             response
                 .result
@@ -854,13 +876,13 @@ fn param_current_value(
                 .find(|input| str_value(input.get("id")) == Some(id))
                 .and_then(|input| input.get("value"))
                 .filter(|value| param_value_matches_type(params, param, value))
-                .map(button_value_label)
+                .map(|value| param_value_label(params, param, value))
         })
         .or_else(|| {
             schema_param(params, id)
                 .and_then(|input| input.get("default"))
                 .or_else(|| param.get("default"))
-                .map(button_value_label)
+                .map(|value| param_value_label(params, param, value))
         })
 }
 
@@ -874,6 +896,9 @@ fn param_value_matches_type(params: &Value, param: &Value, value: &Value) -> boo
     if param_is_bool(params, param) {
         return value.as_bool().is_some();
     }
+    if param_is_color(params, param) {
+        return color_value_to_rgba(value).is_some();
+    }
     if param_is_numeric(params, param) {
         return value.as_f64().is_some()
             || value
@@ -885,6 +910,13 @@ fn param_value_matches_type(params: &Value, param: &Value, value: &Value) -> boo
         return value.as_str().is_some();
     }
     true
+}
+
+fn param_value_label(params: &Value, param: &Value, value: &Value) -> String {
+    if param_is_color(params, param) {
+        return color_value_label(value);
+    }
+    button_value_label(value)
 }
 
 fn button_value_label(value: &Value) -> String {
@@ -910,6 +942,18 @@ fn button_value_label(value: &Value) -> String {
     }
 }
 
+fn color_value_label(value: &Value) -> String {
+    let Some((hex, alpha)) = color_value_hex_and_alpha(value) else {
+        return button_value_label(value);
+    };
+    let name = color_name_for_hex(&hex);
+    if alpha < 0xff {
+        let opacity = ((alpha as f64 / 255.0) * 100.0).round() as u8;
+        return format!("{name} {hex} {opacity}%");
+    }
+    format!("{name} {hex}")
+}
+
 fn schema_param<'a>(params: &'a Value, id: &str) -> Option<&'a Value> {
     params
         .get("input_schema")
@@ -919,10 +963,14 @@ fn schema_param<'a>(params: &'a Value, id: &str) -> Option<&'a Value> {
 }
 
 fn is_generic_input_label(value: &str) -> bool {
-    let Some(number) = value.trim().strip_prefix("Input ") else {
-        return false;
-    };
-    !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit())
+    let normalized = value.trim().trim_end_matches(':');
+    if let Some(number) = normalized.strip_prefix("Input ") {
+        return !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit());
+    }
+    if let Some(number) = normalized.strip_prefix("input_") {
+        return !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit());
+    }
+    false
 }
 
 fn chart_symbols(response: &OpsExecuteResponse) -> Vec<String> {

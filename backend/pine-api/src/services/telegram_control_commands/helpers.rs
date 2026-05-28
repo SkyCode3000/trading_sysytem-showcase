@@ -40,6 +40,59 @@ pub(super) fn truncate_text(value: &str, max_chars: usize) -> String {
     format!("{}...", value.chars().take(max_chars).collect::<String>())
 }
 
+pub(super) fn color_value_to_rgba(value: &Value) -> Option<u32> {
+    if let Some(number) = value.as_u64() {
+        return u32::try_from(number).ok();
+    }
+    if let Some(number) = value.as_i64() {
+        return u32::try_from(number).ok();
+    }
+    let raw = value.as_str()?.trim().trim_start_matches('#');
+    if raw.len() == 6 && raw.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        return u32::from_str_radix(raw, 16)
+            .ok()
+            .map(|rgb| (rgb << 8) | 0xff);
+    }
+    if raw.len() == 8 && raw.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        return u32::from_str_radix(raw, 16).ok();
+    }
+    None
+}
+
+pub(super) fn color_value_hex_and_alpha(value: &Value) -> Option<(String, u8)> {
+    let rgba = color_value_to_rgba(value)?;
+    let rgb = if rgba > 0x00ff_ffff { rgba >> 8 } else { rgba };
+    let alpha = if rgba > 0x00ff_ffff {
+        (rgba & 0xff) as u8
+    } else {
+        0xff
+    };
+    Some((format!("#{rgb:06X}"), alpha))
+}
+
+pub(super) fn color_name_for_hex(hex: &str) -> &'static str {
+    match hex.trim_start_matches('#').to_ascii_lowercase().as_str() {
+        "00bcd4" => "Aqua",
+        "363a45" => "Black",
+        "2962ff" => "Blue",
+        "e040fb" => "Fuchsia",
+        "787b86" => "Gray",
+        "4caf50" => "Green",
+        "00e676" => "Lime",
+        "880e4f" => "Maroon",
+        "311b92" => "Navy",
+        "808000" => "Olive",
+        "ff9800" => "Orange",
+        "9c27b0" => "Purple",
+        "ff5252" => "Red",
+        "b2b5be" => "Silver",
+        "00897b" => "Teal",
+        "ffffff" => "White",
+        "ffeb3b" => "Yellow",
+        _ => "Color",
+    }
+}
+
 pub(super) fn format_score(value: f64) -> String {
     format!("{value:.2}")
 }

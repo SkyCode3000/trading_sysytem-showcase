@@ -1180,6 +1180,49 @@ fn strategy_params_buttons_merge_schema_inputs_and_full_options() {
 }
 
 #[test]
+fn strategy_params_buttons_format_color_inputs() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "strategy.status".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "script": {
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "name": "Athena Momentum Squeeze"
+            },
+            "passport": {
+                "evidence": {
+                    "parameter_grid": []
+                }
+            }
+        }),
+    };
+    let params = json!({
+        "script_id": "12345678-aaaa-bbbb-cccc-123456789abc",
+        "symbol": "BTCUSDT",
+        "timeframe": "1m",
+        "input_schema": [
+            { "id": "plotEnabled", "title": "Plot?", "type": "bool", "input_kind": "bool", "default": true, "inline": "plot" },
+            { "id": "input_25", "title": "input_25", "type": "color", "input_kind": "color", "default": 1286557951, "inline": "plot" },
+            { "id": "input_26", "title": "input_26", "type": "int", "input_kind": "int", "default": 2, "min": 1, "max": 10, "step": 1, "inline": "plot" }
+        ]
+    });
+
+    let labels = response_buttons("params", &params, &response)
+        .into_iter()
+        .map(|button| button.label)
+        .collect::<Vec<_>>();
+
+    assert!(labels.contains(&"Plot?".to_string()));
+    assert!(labels.contains(&"Color".to_string()));
+    assert!(labels.contains(&"Green #4CAF50".to_string()));
+    assert!(labels.contains(&"Value".to_string()));
+    assert!(!labels.contains(&"1286557951".to_string()));
+    assert!(!labels.contains(&"input_25".to_string()));
+    assert!(!labels.contains(&"input_26".to_string()));
+}
+
+#[test]
 fn renders_bot_status_result_for_telegram() {
     let response = OpsExecuteResponse {
         execution_id: "exec-1".to_string(),

@@ -71,6 +71,12 @@ async fn cached_strategy_input_schema(state: &AppState, script_id: Uuid) -> Opti
                 "max": input.max,
                 "step": input.step,
                 "options": input.options,
+                "tooltip": input.tooltip,
+                "inline": input.inline,
+                "group": input.group,
+                "display": input.display,
+                "confirm": input.confirm,
+                "active": input.active,
             })
         })
         .collect::<Vec<_>>();

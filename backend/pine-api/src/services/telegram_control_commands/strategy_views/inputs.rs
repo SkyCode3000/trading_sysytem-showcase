@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use super::super::helpers::{merged_strategy_params, str_value};
+use super::super::helpers::{color_value_to_rgba, merged_strategy_params, str_value};
 use super::super::types::ParamAdjustDirection;
 
 pub(in crate::services::telegram_control_commands) fn adjust_input_overrides(
@@ -106,6 +106,9 @@ fn parse_exact_input_value(
     if matches!(kind.as_str(), "bool" | "boolean") {
         return parse_bool_value(raw_value);
     }
+    if matches!(kind.as_str(), "color" | "colour") {
+        return parse_color_value(raw_value);
+    }
     if is_numeric_param(param, schema_param, &kind) {
         return parse_numeric_value(param, schema_param, &kind, raw_value);
     }
@@ -153,6 +156,21 @@ fn is_numeric_param(param: &Value, schema_param: Option<&Value>, kind: &str) -> 
             .and_then(|value| value.get("step"))
             .and_then(Value::as_f64)
             .is_some()
+}
+
+fn parse_color_value(raw_value: &str) -> Result<Value, String> {
+    let normalized = raw_value.trim().trim_start_matches('#');
+    if normalized.len() == 6 && normalized.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        let rgb = u32::from_str_radix(normalized, 16)
+            .map_err(|_| "Send a color as #RRGGBB, for example #4CAF50.".to_string())?;
+        return Ok(json!((rgb << 8) | 0xff));
+    }
+    if normalized.len() == 8 && normalized.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        let rgba = u32::from_str_radix(normalized, 16)
+            .map_err(|_| "Send a color as #RRGGBB, for example #4CAF50.".to_string())?;
+        return Ok(json!(rgba));
+    }
+    Err("Send a color as #RRGGBB, for example #4CAF50.".to_string())
 }
 
 fn parse_numeric_value(
@@ -282,6 +300,7 @@ fn input_value_matches_schema(schema_param: Option<&Value>, value: &Value) -> bo
     }
     match kind.as_str() {
         "bool" | "boolean" => value.as_bool().is_some(),
+        "color" | "colour" => color_value_to_rgba(value).is_some(),
         "numeric" | "number" | "float" | "integer" | "int" => {
             value.as_f64().is_some()
                 || value
@@ -523,6 +542,20 @@ mod tests {
         assert_eq!(
             adjusted_input_value(&param, None, Some(&current), ParamAdjustDirection::Increase),
             Some(json!(1.3))
+        );
+    }
+
+    #[test]
+    fn exact_color_input_parses_hex_to_rgba() {
+        let param = json!({
+            "id": "plotColor",
+            "kind": "color",
+            "default": 1286557951
+        });
+
+        assert_eq!(
+            parse_exact_input_value(&param, None, "#FF5252"),
+            Ok(json!(0xff5252ff_u32))
         );
     }
 }

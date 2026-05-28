@@ -3,7 +3,8 @@ use serde_json::Value;
 use crate::services::ops::OpsExecuteResponse;
 
 use super::super::helpers::{
-    format_score, merged_strategy_params, short_text, str_value, truncate_text,
+    color_value_hex_and_alpha, color_value_to_rgba, format_score, merged_strategy_params,
+    short_text, str_value, truncate_text,
 };
 use super::super::metric_cards::{
     render_chart_backtest_summary, render_chart_period_lines, render_two_line_backtest_summary,
@@ -569,7 +570,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_param_edit
     let label = strategy_param_label(&param, input_schema).unwrap_or(id);
     let current = current_strategy_inputs(&response.result, input_overrides, input_schema)
         .get(id)
-        .map(telegram_value_label)
+        .map(|value| telegram_param_value_label(&param, input_schema, value))
         .unwrap_or_else(|| "-".to_string());
     let mut lines = vec![format!("Parameter: {label}"), format!("Current: {current}")];
     if let (Some(symbol), Some(timeframe)) = (symbol, timeframe) {
@@ -594,7 +595,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_param_opti
     let label = strategy_param_label(&param, input_schema).unwrap_or(id);
     let current = current_strategy_inputs(&response.result, input_overrides, input_schema)
         .get(id)
-        .map(telegram_value_label)
+        .map(|value| telegram_param_value_label(&param, input_schema, value))
         .unwrap_or_else(|| "-".to_string());
     let mut lines = vec![html_bold(label), html_line("Selected", &current)];
     if let (Some(symbol), Some(timeframe)) = (symbol, timeframe) {
@@ -679,6 +680,7 @@ fn input_value_matches_schema(schema_param: Option<&Value>, value: &Value) -> bo
     }
     match kind.as_str() {
         "bool" | "boolean" => value.as_bool().is_some(),
+        "color" | "colour" => color_value_to_rgba(value).is_some(),
         "numeric" | "number" | "float" | "integer" | "int" => {
             value.as_f64().is_some()
                 || value
@@ -692,7 +694,7 @@ fn input_value_matches_schema(schema_param: Option<&Value>, value: &Value) -> bo
 
 fn strategy_param_label<'a>(param: &'a Value, input_schema: Option<&'a Value>) -> Option<&'a str> {
     let id = str_value(param.get("id")).unwrap_or("");
-    schema_param(input_schema, id)
+    let label = schema_param(input_schema, id)
         .and_then(|input| str_value(input.get("title")))
         .map(str::trim)
         .filter(|value| !value.is_empty() && !is_generic_input_label(value))
@@ -700,7 +702,28 @@ fn strategy_param_label<'a>(param: &'a Value, input_schema: Option<&'a Value>) -
             str_value(param.get("label"))
                 .map(str::trim)
                 .filter(|value| !value.is_empty())
+        });
+    if label.is_some() {
+        return label;
+    }
+    match strategy_param_kind(param, input_schema).as_str() {
+        "color" | "colour" => Some("Color"),
+        "numeric" | "number" | "float" | "integer" | "int" if is_generic_input_label(id) => {
+            Some("Value")
+        }
+        _ => None,
+    }
+}
+
+fn strategy_param_kind(param: &Value, input_schema: Option<&Value>) -> String {
+    let id = str_value(param.get("id")).unwrap_or("");
+    str_value(param.get("kind"))
+        .or_else(|| {
+            schema_param(input_schema, id).and_then(|input| str_value(input.get("input_kind")))
         })
+        .or_else(|| schema_param(input_schema, id).and_then(|input| str_value(input.get("type"))))
+        .unwrap_or("")
+        .to_ascii_lowercase()
 }
 
 fn schema_param<'a>(input_schema: Option<&'a Value>, id: &str) -> Option<&'a Value> {
@@ -711,10 +734,28 @@ fn schema_param<'a>(input_schema: Option<&'a Value>, id: &str) -> Option<&'a Val
 }
 
 fn is_generic_input_label(value: &str) -> bool {
-    let Some(number) = value.trim().strip_prefix("Input ") else {
-        return false;
-    };
-    !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit())
+    let normalized = value.trim().trim_end_matches(':');
+    if let Some(number) = normalized.strip_prefix("Input ") {
+        return !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit());
+    }
+    if let Some(number) = normalized.strip_prefix("input_") {
+        return !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit());
+    }
+    false
+}
+
+fn telegram_param_value_label(
+    param: &Value,
+    input_schema: Option<&Value>,
+    value: &Value,
+) -> String {
+    if matches!(
+        strategy_param_kind(param, input_schema).as_str(),
+        "color" | "colour"
+    ) {
+        return color_value_label(value);
+    }
+    telegram_value_label(value)
 }
 
 fn telegram_value_label(value: &Value) -> String {
@@ -731,6 +772,17 @@ fn telegram_value_label(value: &Value) -> String {
         Value::Null => "-".to_string(),
         other => truncate_text(&other.to_string(), 48),
     }
+}
+
+fn color_value_label(value: &Value) -> String {
+    let Some((hex, alpha)) = color_value_hex_and_alpha(value) else {
+        return telegram_value_label(value);
+    };
+    if alpha < 0xff {
+        let opacity = ((alpha as f64 / 255.0) * 100.0).round() as u8;
+        return format!("{hex} {opacity}%");
+    }
+    hex
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_optimizer_result(
