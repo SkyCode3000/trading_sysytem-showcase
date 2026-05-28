@@ -373,7 +373,7 @@ fn render_telegram_control_lines(value: &Value) -> Vec<String> {
         .unwrap_or_default();
     let latest = latest_processed_label(value.get("latest_processed_at"));
 
-    vec![
+    let mut lines = vec![
         html_bold(&format!("Telegram control ({hours}h)")),
         format!(
             "Events: {}",
@@ -404,7 +404,16 @@ fn render_telegram_control_lines(value: &Value) -> Vec<String> {
             ))
         ),
         format!("Last control: {}", html_code(&latest)),
-    ]
+    ];
+    if let Some(percentiles) = voice_latency_percentile_line(value) {
+        let insert_at = lines.len().saturating_sub(1);
+        lines.insert(insert_at, percentiles);
+    }
+    if let Some(slowest) = slowest_voice_latency_stage_line(value) {
+        let insert_at = lines.len().saturating_sub(1);
+        lines.insert(insert_at, slowest);
+    }
+    lines
 }
 
 fn ms_label(value: Option<&Value>) -> String {
@@ -412,6 +421,89 @@ fn ms_label(value: Option<&Value>) -> String {
         .and_then(Value::as_f64)
         .map(|value| format!("{value:.0} ms"))
         .unwrap_or_else(|| "-".to_string())
+}
+
+fn voice_latency_percentile_line(value: &Value) -> Option<String> {
+    let stages = value
+        .get("voice_latency_stages")
+        .and_then(Value::as_array)?;
+    let parts = ["total", "transcription", "ai_route", "command_render"]
+        .into_iter()
+        .filter_map(|stage| voice_latency_stage_p50_p95_label(stages, stage))
+        .collect::<Vec<_>>();
+    if parts.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "Voice p50/p95: {}",
+        html_code(&parts.join(" вЂў "))
+    ))
+}
+
+fn voice_latency_stage_p50_p95_label(stages: &[Value], stage: &str) -> Option<String> {
+    let value = stages.iter().find(|value| {
+        value
+            .get("stage")
+            .and_then(Value::as_str)
+            .is_some_and(|candidate| candidate == stage)
+    })?;
+    let p50 = value.get("p50_ms").and_then(Value::as_f64)?;
+    let p95 = value.get("p95_ms").and_then(Value::as_f64)?;
+    Some(format!(
+        "{} {}/{}",
+        voice_latency_stage_label(stage),
+        compact_ms(p50),
+        compact_ms(p95)
+    ))
+}
+
+fn slowest_voice_latency_stage_line(value: &Value) -> Option<String> {
+    let stages = value
+        .get("voice_latency_stages")
+        .and_then(Value::as_array)?;
+    let (stage, p95) = stages
+        .iter()
+        .filter_map(|value| {
+            let stage = value.get("stage").and_then(Value::as_str)?;
+            if stage == "total" {
+                return None;
+            }
+            let p95 = value.get("p95_ms").and_then(Value::as_f64)?;
+            Some((stage, p95))
+        })
+        .max_by(|left, right| left.1.total_cmp(&right.1))?;
+    Some(format!(
+        "Slowest p95 stage: {}",
+        html_code(&format!(
+            "{} {}",
+            voice_latency_stage_label(stage),
+            compact_ms(p95)
+        ))
+    ))
+}
+
+fn voice_latency_stage_label(stage: &str) -> &'static str {
+    match stage {
+        "download" => "download",
+        "model_notice" => "model",
+        "queue_wait" => "queue",
+        "transcription" => "transcribe",
+        "ai_route" => "AI",
+        "command_render" => "command",
+        "total" => "total",
+        _ => "stage",
+    }
+}
+
+fn compact_ms(value: f64) -> String {
+    if !value.is_finite() {
+        return "-".to_string();
+    }
+    if value >= 10_000.0 {
+        format!("{:.1}s", value / 1000.0)
+    } else {
+        format!("{value:.0}ms")
+    }
 }
 
 fn latest_processed_label(value: Option<&Value>) -> String {

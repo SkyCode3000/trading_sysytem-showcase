@@ -303,14 +303,7 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
 }
 
 pub(crate) fn build_intent_messages(request: &AiGatewayRequest, context: Value) -> Vec<Value> {
-    let system_prompt = [
-        "You are the Stratix AI Gateway.",
-        "Return compact JSON only.",
-        "AI may answer or propose an Ops capability, but it never executes actions.",
-        "For medium/high-risk or explicitly confirmation-gated actions set requires_confirmation=true.",
-        "Do not invent performance claims, private parameters, or execution status.",
-    ]
-    .join(" ");
+    let system_prompt = backend_brain_system_prompt(request);
 
     vec![
         json!({
@@ -326,6 +319,7 @@ pub(crate) fn build_intent_messages(request: &AiGatewayRequest, context: Value) 
                 "text": request.text.clone(),
                 "source_refs": request.source_refs.clone(),
                 "safe_context": context,
+                "capability_policy": capability_policy_for_surface(&request.surface),
                 "response_schema": {
                     "mode": "answer|summarize|explain|route|draft|clarify|refuse",
                     "confidence": 0.0,
@@ -340,6 +334,68 @@ pub(crate) fn build_intent_messages(request: &AiGatewayRequest, context: Value) 
             }).to_string()
         }),
     ]
+}
+
+fn backend_brain_system_prompt(request: &AiGatewayRequest) -> String {
+    let mut prompt = [
+        "You are the Stratix AI Gateway, the shared AI Brain for Web, Telegram, and future surfaces.",
+        "Return compact JSON only; never stream prose outside the schema.",
+        "Use the user's language for user-facing answer text.",
+        "AI may answer, summarize, explain, refuse, clarify, or propose an Ops capability, but it never executes actions.",
+        "Surface changes the renderer only: Telegram should be compact, Web can be richer, but capability selection, risk policy, and factual discipline are identical.",
+        "Tool-first discipline: when a listed capability is needed and enough safe context exists, propose that capability instead of telling the user to run a command manually.",
+        "Do not invent capability ids, tool names, private parameters, execution status, performance claims, or source-backed facts.",
+        "If a requested capability is missing or context is insufficient, return clarify or a concise answer explaining the missing information; do not fabricate a route.",
+        "For medium/high-risk or explicitly confirmation-gated actions set requires_confirmation=true.",
+        "Paper bot.start and bot.stop may route without confirmation while they remain low-risk owner-audited paper actions.",
+        "For current market price, quote, ticker, chart, news, or research requests, route to market/research/chart capabilities instead of answering from memory.",
+        "Market metric discipline: volume/liquidity requests must not be treated as volatility requests, and volatility/risk requests must not be replaced by volume.",
+        "For strategy explanation, audit, exact logic, entry/exit, filters, repaint/lookahead, backtest realism, or optimizer questions, use strategy/scan/optimizer capabilities and clearly separate confirmed data from missing checks.",
+        "Never expose internal implementation technology, raw logs, raw candles, raw trades, tokens, secrets, or provider payloads unless the capability result explicitly says it is safe.",
+        "Keep answers concise and action-oriented.",
+    ]
+    .join(" ");
+    prompt.push_str(&format!(" Active surface: {}.", request.surface.as_str()));
+    prompt
+}
+
+fn capability_policy_for_surface(surface: &AiSurface) -> Value {
+    let ops_surface = ai_surface_to_ops_surface(surface);
+    let capabilities = capability_catalog()
+        .into_iter()
+        .filter(|capability| {
+            capability.implemented && capability.surfaces.iter().any(|item| item == &ops_surface)
+        })
+        .map(|capability| {
+            json!({
+                "id": capability.id,
+                "kind": capability.kind.as_str(),
+                "risk": capability.risk.as_str(),
+                "requires_confirmation": capability.requires_confirmation,
+                "owner_only": capability.owner_only,
+                "description": capability.description,
+            })
+        })
+        .collect::<Vec<_>>();
+
+    json!({
+        "allowed_capabilities": capabilities,
+        "routing_rules": [
+            "Use only ids from allowed_capabilities.",
+            "Use aliases only when they normalize to a known catalog id.",
+            "Prefer read/query capabilities for status, diagnostics, market facts, and risk summaries.",
+            "Use clarify when required ids such as script_id or bot_id are missing and safe context cannot fill them.",
+            "Use route/draft only for executable Ops capabilities; use answer/explain/summarize for pure explanation."
+        ],
+        "known_alias_examples": {
+            "market_get_price": "market.price",
+            "getTicker": "market.ticker_24h",
+            "render_chart": "chart.render_symbol",
+            "strategy_review": "strategy.audit",
+            "bot_positions": "portfolio.risk_summary",
+            "ai_costs": "system.ai_usage"
+        }
+    })
 }
 
 pub(crate) fn parse_intent_result(content: &str) -> Result<AiIntentResult, serde_json::Error> {
@@ -904,6 +960,36 @@ mod tests {
             }],
             safe_context: None,
         }
+    }
+
+    #[test]
+    fn backend_brain_prompt_carries_shared_web_telegram_policy() {
+        let messages = build_intent_messages(&telegram_request("check SOLUSDT volume"), json!({}));
+        let system = messages[0]
+            .get("content")
+            .and_then(Value::as_str)
+            .expect("system prompt");
+        assert!(system.contains("shared AI Brain for Web, Telegram"));
+        assert!(system.contains("Surface changes the renderer only"));
+        assert!(system.contains("Tool-first discipline"));
+        assert!(system.contains("Market metric discipline"));
+        assert!(system.contains("Paper bot.start and bot.stop"));
+
+        let user = messages[1]
+            .get("content")
+            .and_then(Value::as_str)
+            .and_then(|content| serde_json::from_str::<Value>(content).ok())
+            .expect("user policy json");
+        let capabilities = user
+            .pointer("/capability_policy/allowed_capabilities")
+            .and_then(Value::as_array)
+            .expect("allowed capabilities");
+        assert!(capabilities.iter().any(|capability| {
+            capability.get("id").and_then(Value::as_str) == Some("market.price")
+        }));
+        assert!(capabilities.iter().any(|capability| {
+            capability.get("id").and_then(Value::as_str) == Some("strategy.audit")
+        }));
     }
 
     #[test]

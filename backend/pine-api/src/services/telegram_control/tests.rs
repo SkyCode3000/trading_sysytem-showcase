@@ -10,8 +10,9 @@ use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_mess
 use super::inbound::{
     callback_message_is_stale, friendly_ai_error_reply, inbound_event_kind, inbound_rate_limit,
     inbound_text_preview, pending_input_expired, redacted_preview, redacted_voice_audit_preview,
-    voice_answer_reply_text, voice_command_reply_text,
+    should_send_voice_processing_action, voice_answer_reply_text, voice_command_reply_text,
 };
+use super::settings::TelegramControlSettings;
 use super::types::{
     TelegramControlAiPreviewRequest, TelegramControlCallbackQuery, TelegramControlChat,
     TelegramControlInboundPreviewRequest, TelegramControlMessage, TelegramControlUpdate,
@@ -145,6 +146,35 @@ fn deserializes_voice_update() {
 }
 
 #[test]
+fn voice_processing_action_is_limited_to_long_voice_work() {
+    let enabled = TelegramControlSettings {
+        voice_enabled: true,
+        ..TelegramControlSettings::default()
+    };
+    let disabled = TelegramControlSettings {
+        voice_enabled: false,
+        ..TelegramControlSettings::default()
+    };
+
+    assert!(!should_send_voice_processing_action(
+        &voice_update(Some(3)),
+        &enabled
+    ));
+    assert!(should_send_voice_processing_action(
+        &voice_update(Some(4)),
+        &enabled
+    ));
+    assert!(should_send_voice_processing_action(
+        &voice_update(None),
+        &enabled
+    ));
+    assert!(!should_send_voice_processing_action(
+        &voice_update(Some(30)),
+        &disabled
+    ));
+}
+
+#[test]
 fn deserializes_synthetic_voice_preview_request() {
     let request: TelegramControlInboundPreviewRequest = serde_json::from_value(json!({
         "synthetic_voice_transcript": "/help",
@@ -163,6 +193,25 @@ fn deserializes_synthetic_voice_preview_request() {
     assert_eq!(request.synthetic_voice_transcript.as_deref(), Some("/help"));
     assert_eq!(request.synthetic_voice_language.as_deref(), Some("en"));
     assert!(request.update.message.unwrap().voice.is_some());
+}
+
+fn voice_update(duration: Option<u64>) -> TelegramControlUpdate {
+    let mut voice = json!({
+        "file_id": "voice-1",
+        "mime_type": "audio/ogg"
+    });
+    if let Some(duration) = duration {
+        voice["duration"] = json!(duration);
+    }
+    serde_json::from_value(json!({
+        "update_id": 42,
+        "message": {
+            "message_id": 7,
+            "chat": {"id": 123, "type": "private"},
+            "voice": voice
+        }
+    }))
+    .unwrap()
 }
 
 #[test]

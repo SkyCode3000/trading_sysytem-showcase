@@ -754,9 +754,24 @@ pub(super) async fn execute_system_ai_usage(
         .usage_summary_for_user(user_id, lookback_hours)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
+    let telegram_control = TelegramControlInboundRepository::new(state.db().pool().clone())
+        .usage_summary_for_user(user_id, lookback_hours)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
 
-    serde_json::to_value(summary)
-        .map_err(|error| ApiError::internal(format!("Failed to serialize AI usage: {error}")))
+    let mut value = serde_json::to_value(summary)
+        .map_err(|error| ApiError::internal(format!("Failed to serialize AI usage: {error}")))?;
+    if let Some(object) = value.as_object_mut() {
+        object.insert(
+            "telegram_control".to_string(),
+            serde_json::to_value(telegram_control).map_err(|error| {
+                ApiError::internal(format!(
+                    "Failed to serialize Telegram control usage: {error}"
+                ))
+            })?,
+        );
+    }
+    Ok(value)
 }
 
 pub(super) async fn load_market_stat(

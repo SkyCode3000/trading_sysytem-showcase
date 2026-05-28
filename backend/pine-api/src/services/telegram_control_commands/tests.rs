@@ -2023,6 +2023,40 @@ fn renders_stats_and_ai_usage_for_telegram() {
                 "avg_voice_total_ms": 900.0,
                 "avg_voice_ai_ms": 250.0,
                 "avg_voice_command_ms": 80.0,
+                "voice_latency_stages": [
+                    {
+                        "stage": "transcription",
+                        "sample_count": 3,
+                        "avg_ms": 420.0,
+                        "p50_ms": 390.0,
+                        "p95_ms": 820.0,
+                        "max_ms": 900.0
+                    },
+                    {
+                        "stage": "ai_route",
+                        "sample_count": 2,
+                        "avg_ms": 250.0,
+                        "p50_ms": 240.0,
+                        "p95_ms": 500.0,
+                        "max_ms": 520.0
+                    },
+                    {
+                        "stage": "command_render",
+                        "sample_count": 3,
+                        "avg_ms": 80.0,
+                        "p50_ms": 70.0,
+                        "p95_ms": 120.0,
+                        "max_ms": 130.0
+                    },
+                    {
+                        "stage": "total",
+                        "sample_count": 3,
+                        "avg_ms": 900.0,
+                        "p50_ms": 870.0,
+                        "p95_ms": 1500.0,
+                        "max_ms": 1600.0
+                    }
+                ],
                 "latest_processed_at": "2026-05-28T12:34:00Z"
             }
         }),
@@ -2038,6 +2072,9 @@ fn renders_stats_and_ai_usage_for_telegram() {
     assert!(rendered.contains("Estimated cost: <code>$0.001200</code>"));
     assert!(rendered.contains("Telegram control (24h)"));
     assert!(rendered.contains("Voice timing: <code>transcribe 420 ms"));
+    assert!(rendered.contains("Voice p50/p95:"));
+    assert!(rendered.contains("total 870ms/1500ms"));
+    assert!(rendered.contains("Slowest p95 stage: <code>transcribe 820ms</code>"));
     assert!(rendered.contains("Last control: <code>05-28 12:34 UTC</code>"));
 }
 

@@ -52,6 +52,8 @@ use super::voice::{
     telegram_voice_mime_type,
 };
 
+const VOICE_PROGRESS_MIN_DURATION_SECONDS: u64 = 4;
+
 #[derive(Debug, Clone, Default)]
 struct VoiceProcessingTimings {
     download_ms: Option<u64>,
@@ -439,7 +441,8 @@ async fn process_webhook_update(
             message: Some(message),
         });
     }
-    if event_kind == "voice" {
+    let control_settings = parse_telegram_control_settings(&profile.settings);
+    if event_kind == "voice" && should_send_voice_processing_action(&update, &control_settings) {
         send_voice_processing_action(state, &chat_id, &profile.settings).await;
     }
     let processing_result = async {
@@ -1179,6 +1182,26 @@ pub(super) fn redacted_voice_audit_preview(voice: &TelegramControlVoicePreview) 
         "timings_ms": voice.timings_ms.as_ref(),
         "next_step": voice.next_step,
     })
+}
+
+pub(super) fn should_send_voice_processing_action(
+    update: &TelegramControlUpdate,
+    settings: &TelegramControlSettings,
+) -> bool {
+    if !settings.enabled || !settings.voice_enabled {
+        return false;
+    }
+    let Some(voice) = update
+        .message
+        .as_ref()
+        .and_then(|message| message.voice.as_ref())
+    else {
+        return false;
+    };
+    voice
+        .duration
+        .map(|duration| duration >= VOICE_PROGRESS_MIN_DURATION_SECONDS)
+        .unwrap_or(true)
 }
 
 pub(super) fn inbound_event_kind(update: &TelegramControlUpdate) -> &'static str {

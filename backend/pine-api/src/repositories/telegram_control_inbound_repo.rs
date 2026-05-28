@@ -37,7 +37,18 @@ pub struct TelegramControlUsageSummary {
     pub avg_voice_total_ms: Option<f64>,
     pub avg_voice_ai_ms: Option<f64>,
     pub avg_voice_command_ms: Option<f64>,
+    pub voice_latency_stages: Vec<TelegramControlVoiceLatencyStageSummary>,
     pub latest_processed_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TelegramControlVoiceLatencyStageSummary {
+    pub stage: String,
+    pub sample_count: i64,
+    pub avg_ms: Option<f64>,
+    pub p50_ms: Option<f64>,
+    pub p95_ms: Option<f64>,
+    pub max_ms: Option<f64>,
 }
 
 pub struct CreateTelegramControlInboundEventParams<'a> {
@@ -326,6 +337,10 @@ impl TelegramControlInboundRepository {
         .fetch_one(&self.pool)
         .await?;
 
+        let voice_latency_stages = self
+            .voice_latency_stage_summary_for_user(user_id, lookback_hours)
+            .await?;
+
         Ok(TelegramControlUsageSummary {
             lookback_hours,
             total_events: row.get("total_events"),
@@ -338,8 +353,88 @@ impl TelegramControlInboundRepository {
             avg_voice_total_ms: row.get("avg_voice_total_ms"),
             avg_voice_ai_ms: row.get("avg_voice_ai_ms"),
             avg_voice_command_ms: row.get("avg_voice_command_ms"),
+            voice_latency_stages,
             latest_processed_at: row.get("latest_processed_at"),
         })
+    }
+
+    async fn voice_latency_stage_summary_for_user(
+        &self,
+        user_id: Uuid,
+        lookback_hours: i64,
+    ) -> Result<Vec<TelegramControlVoiceLatencyStageSummary>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            WITH stage_samples AS (
+                SELECT
+                    samples.stage,
+                    samples.sort_order,
+                    samples.value_ms
+                FROM telegram_control_inbound_events
+                CROSS JOIN LATERAL (
+                    VALUES
+                        ('download', 1, CASE
+                            WHEN voice_preview #>> '{timings_ms,download_ms}' ~ '^[0-9]+$'
+                            THEN (voice_preview #>> '{timings_ms,download_ms}')::float8
+                        END),
+                        ('model_notice', 2, CASE
+                            WHEN voice_preview #>> '{timings_ms,model_notice_ms}' ~ '^[0-9]+$'
+                            THEN (voice_preview #>> '{timings_ms,model_notice_ms}')::float8
+                        END),
+                        ('queue_wait', 3, CASE
+                            WHEN voice_preview #>> '{timings_ms,queue_wait_ms}' ~ '^[0-9]+$'
+                            THEN (voice_preview #>> '{timings_ms,queue_wait_ms}')::float8
+                        END),
+                        ('transcription', 4, CASE
+                            WHEN voice_preview #>> '{timings_ms,transcription_ms}' ~ '^[0-9]+$'
+                            THEN (voice_preview #>> '{timings_ms,transcription_ms}')::float8
+                        END),
+                        ('ai_route', 5, CASE
+                            WHEN voice_preview #>> '{timings_ms,ai_ms}' ~ '^[0-9]+$'
+                            THEN (voice_preview #>> '{timings_ms,ai_ms}')::float8
+                        END),
+                        ('command_render', 6, CASE
+                            WHEN voice_preview #>> '{timings_ms,command_ms}' ~ '^[0-9]+$'
+                            THEN (voice_preview #>> '{timings_ms,command_ms}')::float8
+                        END),
+                        ('total', 7, CASE
+                            WHEN voice_preview #>> '{timings_ms,total_ms}' ~ '^[0-9]+$'
+                            THEN (voice_preview #>> '{timings_ms,total_ms}')::float8
+                        END)
+                ) AS samples(stage, sort_order, value_ms)
+                WHERE user_id = $1
+                  AND event_kind = 'voice'
+                  AND created_at >= now() - make_interval(hours => $2::int)
+                  AND samples.value_ms IS NOT NULL
+            )
+            SELECT
+                stage,
+                COUNT(*)::bigint AS sample_count,
+                AVG(value_ms)::float8 AS avg_ms,
+                (percentile_cont(0.50) WITHIN GROUP (ORDER BY value_ms))::float8 AS p50_ms,
+                (percentile_cont(0.95) WITHIN GROUP (ORDER BY value_ms))::float8 AS p95_ms,
+                MAX(value_ms)::float8 AS max_ms
+            FROM stage_samples
+            GROUP BY stage, sort_order
+            ORDER BY sort_order
+            "#,
+        )
+        .bind(user_id)
+        .bind(lookback_hours as i32)
+        .fetch_all(&self.pool)
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|row| TelegramControlVoiceLatencyStageSummary {
+                stage: row.get("stage"),
+                sample_count: row.get("sample_count"),
+                avg_ms: row.get("avg_ms"),
+                p50_ms: row.get("p50_ms"),
+                p95_ms: row.get("p95_ms"),
+                max_ms: row.get("max_ms"),
+            })
+            .collect())
     }
 }
 
