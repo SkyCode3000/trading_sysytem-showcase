@@ -157,6 +157,13 @@ pub(crate) enum TelegramParsedCommand {
         list: String,
         direction: ParamAdjustDirection,
     },
+    PaginationPageSizeEdit {
+        list: String,
+    },
+    PaginationPageSizeSetExact {
+        list: String,
+        value: String,
+    },
     ChartThemeSettings,
     ChartThemeSet {
         theme: String,

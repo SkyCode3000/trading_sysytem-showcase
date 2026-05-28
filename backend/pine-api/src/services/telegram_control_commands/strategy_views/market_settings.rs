@@ -25,9 +25,9 @@ use super::common::{
 };
 
 const DEFAULT_MARKET_SYMBOLS: &[&str] = &[
-    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT", "XRPUSDT",
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT",
 ];
-const DEFAULT_MARKET_TIMEFRAMES: &[&str] = &["1m", "5m", "15m", "1h", "4h", "1d"];
+const DEFAULT_MARKET_TIMEFRAMES: &[&str] = &["5m", "15m", "1h", "4h", "1d", "1w"];
 const PENDING_INPUT_TTL_MINUTES: i64 = 5;
 
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_chart_market_command(

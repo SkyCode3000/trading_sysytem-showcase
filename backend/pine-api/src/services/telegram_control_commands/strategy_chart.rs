@@ -23,8 +23,11 @@ use super::renderers::render_strategy_chart_result;
 use super::types::TelegramControlCommandPreview;
 
 pub(super) const CHART_BAR_LIMIT: u32 = 500;
-const DEFAULT_CHART_SYMBOLS: &[&str] = &["BTCUSDT", "ETHUSDT", "SOLUSDT"];
-const DEFAULT_CHART_TIMEFRAMES: &[&str] = &["1m", "5m", "15m"];
+const DEFAULT_CHART_SYMBOLS: &[&str] = &[
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT",
+];
+const DEFAULT_CHART_TIMEFRAMES: &[&str] = &["5m", "15m", "1h", "4h", "1d", "1w"];
+const CHART_THEME_PREVIEW_TTL_SECS: u64 = 24 * 60 * 60;
 
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_chart_command(
     state: &AppState,
@@ -114,8 +117,17 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_cha
                 {
                     Ok(rendered) => {
                         backtest_summary = rendered.backtest_summary;
+                        let bytes_base64 = rendered.bytes_base64;
+                        cache_chart_theme_preview(
+                            state,
+                            user_id,
+                            chat_id,
+                            chart_theme,
+                            &bytes_base64,
+                        )
+                        .await;
                         photo = Some(DeliveryPhoto {
-                            bytes_base64: rendered.bytes_base64,
+                            bytes_base64,
                             filename: format!(
                                 "stratix-chart-{}-{}.png",
                                 symbol.to_ascii_lowercase(),
@@ -134,6 +146,14 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_cha
                         .await
                         {
                             Ok(bytes_base64) => {
+                                cache_chart_theme_preview(
+                                    state,
+                                    user_id,
+                                    chat_id,
+                                    chart_theme,
+                                    &bytes_base64,
+                                )
+                                .await;
                                 render_error = Some(format!(
                                     "Strategy visuals are unavailable: {strategy_error}"
                                 ));
@@ -187,6 +207,82 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_cha
         photo,
         ops: Some(ops),
     })
+}
+
+pub(super) async fn cache_chart_theme_preview(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    theme: TelegramChartTheme,
+    bytes_base64: &str,
+) {
+    if bytes_base64.trim().is_empty() {
+        return;
+    }
+    state
+        .cache()
+        .set_json(
+            &chart_theme_preview_cache_key(Some((user_id, chat_id)), theme),
+            &bytes_base64.to_string(),
+            CHART_THEME_PREVIEW_TTL_SECS,
+        )
+        .await;
+    state
+        .cache()
+        .set_json(
+            &chart_theme_preview_cache_key(None, theme),
+            &bytes_base64.to_string(),
+            CHART_THEME_PREVIEW_TTL_SECS,
+        )
+        .await;
+}
+
+pub(super) async fn cached_chart_theme_preview_photo(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    theme: TelegramChartTheme,
+) -> Option<DeliveryPhoto> {
+    let bytes_base64 = if let Some(bytes_base64) = state
+        .cache()
+        .get_json::<String>(
+            &chart_theme_preview_cache_key(Some((user_id, chat_id)), theme),
+            CHART_THEME_PREVIEW_TTL_SECS,
+        )
+        .await
+    {
+        bytes_base64
+    } else {
+        state
+            .cache()
+            .get_json::<String>(
+                &chart_theme_preview_cache_key(None, theme),
+                CHART_THEME_PREVIEW_TTL_SECS,
+            )
+            .await?
+    };
+    Some(DeliveryPhoto {
+        bytes_base64,
+        filename: format!("stratix-chart-theme-{}.png", theme.as_str()),
+    })
+}
+
+fn chart_theme_preview_cache_key(
+    target: Option<(Uuid, &str)>,
+    theme: TelegramChartTheme,
+) -> String {
+    match target {
+        Some((user_id, chat_id)) => {
+            format!(
+                "telegram_control:chart_theme_preview:{user_id}:{chat_id}:{}",
+                theme.as_str()
+            )
+        }
+        None => format!(
+            "telegram_control:chart_theme_preview:global:{}",
+            theme.as_str()
+        ),
+    }
 }
 
 pub(super) async fn render_strategy_visual_chart(
@@ -736,7 +832,7 @@ mod tests {
         );
 
         assert_eq!(selected.symbol.as_deref(), Some("BTCUSDT"));
-        assert_eq!(selected.timeframe.as_deref(), Some("1m"));
+        assert_eq!(selected.timeframe.as_deref(), Some("5m"));
     }
 
     #[test]

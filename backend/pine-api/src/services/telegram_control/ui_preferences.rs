@@ -16,7 +16,6 @@ const CLEANUP_KEY: &str = "cleanup";
 
 pub(crate) const PAGE_STRATEGIES: &str = "strategies";
 pub(crate) const PAGE_BOTS: &str = "bots";
-pub(crate) const PAGE_BOT_CREATE_STRATEGIES: &str = "bot_create_strategies";
 pub(crate) const PAGE_BOT_TRADES: &str = "bot_trades";
 pub(crate) const PAGE_STRATEGY_TRADES: &str = "strategy_trades";
 pub(crate) const PAGE_AI_HISTORY: &str = "ai_history";
@@ -90,14 +89,6 @@ pub(crate) const PAGINATION_LIST_OPTIONS: &[TelegramPaginationList] = &[
         default: 10,
         min: 1,
         max: 50,
-    },
-    TelegramPaginationList {
-        key: PAGE_BOT_CREATE_STRATEGIES,
-        callback_key: "bnew",
-        label: "Create bot",
-        default: 10,
-        min: 1,
-        max: 25,
     },
     TelegramPaginationList {
         key: PAGE_BOT_TRADES,
@@ -273,6 +264,31 @@ pub(crate) async fn adjust_page_size(
     let preferences = parse_ui_preferences(&settings);
     let next = (preferences.page_size(option.key) + delta).clamp(option.min, option.max);
     upsert_page_size(&mut settings, option.key, next)?;
+    repo.upsert(user_id, chat_id, settings.clone())
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(parse_ui_preferences(&settings))
+}
+
+pub(crate) async fn set_page_size(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    callback_key: &str,
+    value: i64,
+) -> Result<TelegramUiPreferences, ApiError> {
+    let Some(option) = pagination_option_by_callback(callback_key) else {
+        return Err(ApiError::invalid_request(
+            "Unknown Telegram pagination list.",
+        ));
+    };
+    let repo = TelegramControlUserSettingsRepository::new(state.db().pool().clone());
+    let mut settings = load_settings_with_repo(&repo, user_id, chat_id).await?;
+    upsert_page_size(
+        &mut settings,
+        option.key,
+        value.clamp(option.min, option.max),
+    )?;
     repo.upsert(user_id, chat_id, settings.clone())
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;

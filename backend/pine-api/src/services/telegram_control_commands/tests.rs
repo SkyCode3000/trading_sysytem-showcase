@@ -1385,8 +1385,8 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(settings_root_labels.contains(&"Voice"));
     assert!(settings_root_labels.contains(&"AI history"));
     assert!(!settings_root_labels.contains(&"Menu"));
-    assert!(settings_root_callbacks.contains(&"tgctl:mnav:msym"));
-    assert!(settings_root_callbacks.contains(&"tgctl:mnav:mtf"));
+    assert!(settings_root_callbacks.contains(&"tgctl:msym"));
+    assert!(settings_root_callbacks.contains(&"tgctl:mtf"));
 
     let global_settings_root_buttons =
         response_buttons("chart_market_settings", &json!({}), &response);
@@ -1588,9 +1588,9 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .iter()
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
-    assert!(timeframe_labels.contains(&"Reset"));
-    assert!(timeframe_labels.contains(&"✅ 4h"));
-    assert!(timeframe_labels.contains(&"⬜ 3m"));
+    assert!(!timeframe_labels.contains(&"Reset"));
+    assert!(timeframe_labels.contains(&"\u{2713} 4h"));
+    assert!(timeframe_labels.contains(&"3m"));
 }
 
 #[test]
@@ -2003,7 +2003,7 @@ fn renders_bot_status_result_for_telegram() {
     assert!(callbacks.contains(&"tgctl:bstop:12345678-aaaa-bbbb-cccc-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:bstart:12345678-aaaa-bbbb-cccc-123456789abc"));
     assert!(callbacks.contains(&"tgctl:bparams:12345678-aaaa-bbbb-cccc-123456789abc"));
-    assert!(callbacks.contains(&"tgctl:bot:12345678-aaaa-bbbb-cccc-123456789abc"));
+    assert!(callbacks.contains(&"tgctl:bdet:12345678-aaaa-bbbb-cccc-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:bchart:12345678-aaaa-bbbb-cccc-123456789abc"));
     assert!(callbacks
         .iter()
@@ -2070,8 +2070,8 @@ fn renders_bot_params_with_strategy_input_labels() {
 
     let rendered = renderers::render_bot_params_result(&response, &params);
 
-    assert!(rendered.contains("Squeeze Regime Strategy parameters"));
-    assert!(rendered.contains("Parameters"));
+    assert!(rendered.contains("Squeeze Regime Strategy"));
+    assert!(!rendered.contains("Parameters"));
     assert!(!rendered.contains("Inputs"));
     assert!(rendered.contains("Short Mode"));
     assert!(rendered.contains("Off"));

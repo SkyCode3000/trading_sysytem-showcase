@@ -357,7 +357,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_params_result(
         .map(Vec::as_slice)
         .unwrap_or(&[]);
     let mut lines = vec![
-        html_bold(&format!("{title} parameters")),
+        html_bold(&title),
         format!(
             "{} {} / {} • {}",
             bot_status_dot(status),
@@ -371,7 +371,6 @@ pub(in crate::services::telegram_control_commands) fn render_bot_params_result(
         lines.push("No saved strategy parameters found for this bot.".to_string());
         return lines.join("\n");
     }
-    lines.push(html_bold("Parameters"));
     for (index, input) in schema.iter().take(20).enumerate() {
         let id = input_id(input, index);
         let label = input_label(input, &id);
@@ -382,7 +381,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_params_result(
             .unwrap_or_else(|| "-".to_string());
         lines.push(format!(
             "{}  {}",
-            html_escape(&truncate_text(&label, 28)),
+            html_bold(&truncate_text(&label, 28)),
             html_code(&value)
         ));
     }
@@ -396,7 +395,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_params_result(
             for (offset, (key, value)) in values.into_iter().take(20).enumerate() {
                 lines.push(format!(
                     "{}  {}",
-                    html_escape(&truncate_text(&fallback_param_label(key, offset), 28)),
+                    html_bold(&truncate_text(&fallback_param_label(key, offset), 28)),
                     html_code(&render_param_value(value))
                 ));
             }
@@ -420,19 +419,15 @@ pub(in crate::services::telegram_control_commands) fn render_bot_trades_result(
     let page = page.max(0).min(total_pages.saturating_sub(1) as i64) as usize;
     let start = page * page_size;
     let end = (start + fills.len()).min(total_count);
-    let mut lines = vec![
-        html_bold(&format!("{} fills", bot_title(bot))),
-        format!(
-            "Market: {} / {}",
-            html_escape(str_value(bot.get("symbol")).unwrap_or("-")),
-            html_escape(str_value(bot.get("timeframe")).unwrap_or("-"))
-        ),
-        String::new(),
-    ];
+    let symbol = str_value(bot.get("symbol")).unwrap_or("-");
+    let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
+    let mut lines = vec![html_bold(&format!("{symbol} / {timeframe} fills"))];
     if total_count == 0 {
+        lines.push(String::new());
         lines.push("No bot fills recorded yet.".to_string());
         return lines.join("\n");
     }
+    lines.push(String::new());
     lines.push(format!("Fills {}-{} of {}", start + 1, end, total_count));
     for (offset, fill) in fills.iter().enumerate() {
         let number = start + offset + 1;

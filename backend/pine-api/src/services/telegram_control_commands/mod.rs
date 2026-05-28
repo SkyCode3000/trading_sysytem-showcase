@@ -17,8 +17,8 @@ use crate::services::telegram_control::settings::{
     command_group_allowed, is_group_chat_kind, parse_telegram_control_settings,
 };
 use crate::services::telegram_control::ui_preferences::{
-    resolve_page_size, PAGE_AI_HISTORY, PAGE_BOTS, PAGE_BOT_CREATE_STRATEGIES, PAGE_BOT_TRADES,
-    PAGE_STRATEGIES, PAGE_STRATEGY_TRADES,
+    resolve_page_size, PAGE_AI_HISTORY, PAGE_BOTS, PAGE_BOT_TRADES, PAGE_STRATEGIES,
+    PAGE_STRATEGY_TRADES,
 };
 use crate::services::telegram_control::{TelegramControlMessage, TelegramControlSettings};
 use crate::state::AppState;
@@ -95,7 +95,8 @@ use user_settings::{
     execute_display_settings_command, execute_notification_bind_chat_command,
     execute_notification_frequency_set_command, execute_notification_settings_command,
     execute_notification_test_command, execute_notification_toggle_command,
-    execute_pagination_page_size_adjust_command, execute_pagination_settings_command,
+    execute_pagination_page_size_adjust_command, execute_pagination_page_size_edit_command,
+    execute_pagination_page_size_set_exact_command, execute_pagination_settings_command,
 };
 
 const TELEGRAM_MENU_IMAGE_BYTES: &[u8] =
@@ -245,9 +246,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
             .await
         }
         TelegramParsedCommand::BotCreateStrategies { limit, offset } => {
-            let limit =
-                resolve_page_size(state, user_id, chat_id, PAGE_BOT_CREATE_STRATEGIES, limit)
-                    .await?;
+            let limit = resolve_page_size(state, user_id, chat_id, PAGE_STRATEGIES, limit).await?;
             execute_bot_create_strategy_list_command(
                 state,
                 user_id,
@@ -462,6 +461,13 @@ pub(crate) async fn execute_telegram_command_from_origin(
         }
         TelegramParsedCommand::PaginationPageSizeAdjust { list, direction } => {
             execute_pagination_page_size_adjust_command(state, user_id, chat_id, &list, direction)
+                .await
+        }
+        TelegramParsedCommand::PaginationPageSizeEdit { list } => {
+            execute_pagination_page_size_edit_command(state, user_id, chat_id, &list).await
+        }
+        TelegramParsedCommand::PaginationPageSizeSetExact { list, value } => {
+            execute_pagination_page_size_set_exact_command(state, user_id, chat_id, &list, &value)
                 .await
         }
         TelegramParsedCommand::ChartThemeSettings => {
@@ -1534,6 +1540,8 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         | TelegramParsedCommand::DisplayModeSet { .. }
         | TelegramParsedCommand::PaginationSettings
         | TelegramParsedCommand::PaginationPageSizeAdjust { .. }
+        | TelegramParsedCommand::PaginationPageSizeEdit { .. }
+        | TelegramParsedCommand::PaginationPageSizeSetExact { .. }
         | TelegramParsedCommand::ChartThemeSettings
         | TelegramParsedCommand::ChartThemeSet { .. }
         | TelegramParsedCommand::CleanupSettings
@@ -1786,9 +1794,17 @@ fn apply_brand_photo_for_entry_or_empty_state(preview: &mut TelegramControlComma
     if preview.photo.is_some() {
         return;
     }
-    if preview.command == "help" || is_empty_state_reply(&preview.reply_text) {
+    if preview.command == "help"
+        || preview.command == "menu"
+        || (is_branded_empty_state_command(&preview.command)
+            && is_empty_state_reply(&preview.reply_text))
+    {
         preview.photo = Some(telegram_menu_photo());
     }
+}
+
+fn is_branded_empty_state_command(command: &str) -> bool {
+    matches!(command, "bots" | "strategies" | "bot_create_strategies")
 }
 
 fn is_empty_state_reply(reply_text: &str) -> bool {

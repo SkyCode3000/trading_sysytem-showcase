@@ -14,8 +14,8 @@ use crate::services::telegram_control::display_preferences::{
     TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS,
 };
 use crate::services::telegram_control::ui_preferences::{
-    adjust_page_size, load_ui_preferences, save_chart_theme, toggle_cleanup_preference,
-    TelegramChartTheme, TelegramUiPreferences,
+    adjust_page_size, load_ui_preferences, pagination_option_by_callback, save_chart_theme,
+    set_page_size, toggle_cleanup_preference, TelegramChartTheme, TelegramUiPreferences,
 };
 use crate::state::AppState;
 
@@ -25,6 +25,7 @@ use super::renderers::{
     render_display_mode_updated_result, render_display_settings_result,
     render_notification_settings_result, render_pagination_settings_result,
 };
+use super::strategy_chart::cached_chart_theme_preview_photo;
 use super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
 
 pub(super) async fn execute_display_settings_command(
@@ -103,18 +104,89 @@ pub(super) async fn execute_pagination_page_size_adjust_command(
     ))
 }
 
+pub(super) async fn execute_pagination_page_size_edit_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    list: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(option) = pagination_option_by_callback(list) else {
+        return Ok(static_settings_preview(
+            "pagination_settings",
+            "invalid_params",
+            "Unknown pagination setting.",
+        ));
+    };
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let mut params = ui_settings_params(&preferences);
+    params["pending_input"] = json!({
+        "kind": "pagination_page_size",
+        "list": option.callback_key,
+        "expires_at": (chrono::Utc::now() + chrono::Duration::minutes(5)).to_rfc3339(),
+    });
+    Ok(TelegramControlCommandPreview {
+        command: "pagination_settings".to_string(),
+        status: "succeeded".to_string(),
+        capability_id: Some("telegram.pagination_settings".to_string()),
+        reply_text: format!(
+            "Send rows per page for {} ({}-{}).",
+            option.label, option.min, option.max
+        ),
+        buttons: Vec::new(),
+        params,
+        photo: None,
+        ops: None,
+    })
+}
+
+pub(super) async fn execute_pagination_page_size_set_exact_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    list: &str,
+    value: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(option) = pagination_option_by_callback(list) else {
+        return Ok(static_settings_preview(
+            "pagination_settings",
+            "invalid_params",
+            "Unknown pagination setting.",
+        ));
+    };
+    let Some(value) = value.trim().parse::<i64>().ok() else {
+        let mut preview =
+            execute_pagination_page_size_edit_command(state, user_id, chat_id, list).await?;
+        preview.status = "invalid_params".to_string();
+        preview.reply_text = format!(
+            "Send a whole number for {} ({}-{}).",
+            option.label, option.min, option.max
+        );
+        return Ok(preview);
+    };
+    let preferences = set_page_size(state, user_id, chat_id, list, value).await?;
+    Ok(ui_settings_preview(
+        "pagination_settings",
+        "telegram.pagination_settings",
+        ui_settings_params(&preferences),
+        render_pagination_settings_result(&preferences),
+    ))
+}
+
 pub(super) async fn execute_chart_theme_settings_command(
     state: &AppState,
     user_id: Uuid,
     chat_id: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let preferences = load_ui_preferences(state, user_id, chat_id).await?;
-    Ok(ui_settings_preview(
+    let mut preview = ui_settings_preview(
         "chart_theme_settings",
         "telegram.chart_theme",
         ui_settings_params(&preferences),
         render_chart_theme_settings_result(&preferences),
-    ))
+    );
+    preview.photo =
+        cached_chart_theme_preview_photo(state, user_id, chat_id, preferences.chart_theme).await;
+    Ok(preview)
 }
 
 pub(super) async fn execute_chart_theme_set_command(
@@ -131,12 +203,15 @@ pub(super) async fn execute_chart_theme_set_command(
         ));
     };
     let preferences = save_chart_theme(state, user_id, chat_id, theme).await?;
-    Ok(ui_settings_preview(
+    let mut preview = ui_settings_preview(
         "chart_theme_settings",
         "telegram.chart_theme",
         ui_settings_params(&preferences),
         render_chart_theme_settings_result(&preferences),
-    ))
+    );
+    preview.photo =
+        cached_chart_theme_preview_photo(state, user_id, chat_id, preferences.chart_theme).await;
+    Ok(preview)
 }
 
 pub(super) async fn execute_cleanup_settings_command(

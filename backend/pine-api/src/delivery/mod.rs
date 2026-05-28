@@ -800,6 +800,7 @@ fn is_navigation_button(button: &Value, label: &str) -> bool {
             | "Back"
             | "Chart"
             | "Overview"
+            | "AI"
             | "Status"
             | "Details"
             | "Params"
@@ -830,6 +831,9 @@ fn is_navigation_button(button: &Value, label: &str) -> bool {
             value == "tgctl:menu"
                 || value == "tgctl:mset"
                 || value == "tgctl:stats"
+                || value == "tgctl:stov"
+                || value.starts_with("tgctl:aihist:")
+                || value == "tgctl:risk"
                 || value.starts_with("tgctl:chart:")
                 || value.starts_with("tgctl:status:")
                 || value.starts_with("tgctl:params:")
@@ -852,9 +856,7 @@ fn is_menu_navigation_button(button: &Value) -> bool {
     button
         .get("callback_data")
         .and_then(Value::as_str)
-        .is_some_and(|value| {
-            value.starts_with("tgctl:mnav:") || matches!(value, "tgctl:msym" | "tgctl:mtf")
-        })
+        .is_some_and(|value| value.starts_with("tgctl:mnav:"))
 }
 
 fn is_market_pair_manage_button(button: &Value) -> bool {
@@ -956,6 +958,7 @@ fn is_strategy_param_button(button: &Value) -> bool {
                 || value.starts_with("tgctl:pdec:")
                 || value.starts_with("tgctl:pinc:")
                 || value == "tgctl:pgset"
+                || value.starts_with("tgctl:pgedit:")
                 || value.starts_with("tgctl:pgdec:")
                 || value.starts_with("tgctl:pginc:")
                 || value.starts_with("tgctl:pbool:")

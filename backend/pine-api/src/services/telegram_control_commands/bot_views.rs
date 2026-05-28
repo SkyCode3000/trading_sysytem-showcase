@@ -19,7 +19,9 @@ use super::renderers::{
     render_bot_details_result, render_bot_params_result, render_bot_trades_result,
     strategy_list_params,
 };
-use super::strategy_chart::{chart_range_label, render_strategy_visual_chart};
+use super::strategy_chart::{
+    cache_chart_theme_preview, chart_range_label, render_strategy_visual_chart,
+};
 use super::strategy_views::{
     execute_strategy_params_command, load_param_context, load_strategy_input_schema,
 };
@@ -525,18 +527,21 @@ async fn render_bot_main_photo(
         .map_err(ApiError::from),
     };
     match rendered {
-        Ok(bytes_base64) => (
-            Some(DeliveryPhoto {
-                bytes_base64,
-                filename: format!(
-                    "stratix-bot-{}-{}.png",
-                    symbol.to_ascii_lowercase(),
-                    timeframe.to_ascii_lowercase()
-                ),
-            }),
-            range_label,
-            render_note,
-        ),
+        Ok(bytes_base64) => {
+            cache_chart_theme_preview(state, user_id, chat_id, chart_theme, &bytes_base64).await;
+            (
+                Some(DeliveryPhoto {
+                    bytes_base64,
+                    filename: format!(
+                        "stratix-bot-{}-{}.png",
+                        symbol.to_ascii_lowercase(),
+                        timeframe.to_ascii_lowercase()
+                    ),
+                }),
+                range_label,
+                render_note,
+            )
+        }
         Err(error) => (None, range_label, Some(error.message)),
     }
 }

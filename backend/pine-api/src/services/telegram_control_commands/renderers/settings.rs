@@ -2,7 +2,7 @@ use crate::notification_types::NotificationSettingsResponse;
 use crate::repositories::ai_gateway_run_repo::AiGatewayRunRecord;
 use crate::services::telegram_control::{
     display_preferences::{TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS},
-    ui_preferences::{TelegramUiPreferences, CLEANUP_OPTIONS, PAGINATION_LIST_OPTIONS},
+    ui_preferences::{TelegramUiPreferences, CLEANUP_OPTIONS},
     TelegramControlSettingsResponse,
 };
 
@@ -97,46 +97,15 @@ pub(in crate::services::telegram_control_commands) fn render_ai_history_result(
 }
 
 pub(in crate::services::telegram_control_commands) fn render_pagination_settings_result(
-    preferences: &TelegramUiPreferences,
+    _preferences: &TelegramUiPreferences,
 ) -> String {
-    let mut lines = vec![
-        html_bold("Pagination"),
-        String::new(),
-        "Choose how many rows each Telegram list shows per page.".to_string(),
-        "Each list has its own value, so mobile and desktop cards can stay comfortable."
-            .to_string(),
-        String::new(),
-    ];
-    for option in PAGINATION_LIST_OPTIONS {
-        lines.push(format!(
-            "{} - {} rows",
-            html_bold(option.label),
-            html_code(&preferences.page_size(option.key).to_string())
-        ));
-    }
-    lines.push("Use - and + below to tune the list you care about.".to_string());
-    lines.join("\n")
+    html_bold("Pagination")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_chart_theme_settings_result(
-    preferences: &TelegramUiPreferences,
+    _preferences: &TelegramUiPreferences,
 ) -> String {
-    [
-        html_bold("Chart theme"),
-        String::new(),
-        format!(
-            "{} - renders Telegram chart snapshots with the dark TradingView skin.",
-            html_bold("Dark")
-        ),
-        String::new(),
-        format!(
-            "{} - renders Telegram chart snapshots with the light TradingView skin.",
-            html_bold("Light")
-        ),
-        String::new(),
-        format!("Current: {}", html_code(preferences.chart_theme.label())),
-    ]
-    .join("\n")
+    html_bold("Chart theme")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_cleanup_settings_result(

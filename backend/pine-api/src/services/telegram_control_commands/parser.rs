@@ -500,6 +500,11 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             mode: parts.next().unwrap_or_default().to_string(),
         }),
         "pgset" => Some(TelegramParsedCommand::PaginationSettings),
+        "pgedit" => parts
+            .next()
+            .map(|list| TelegramParsedCommand::PaginationPageSizeEdit {
+                list: list.to_string(),
+            }),
         "pgdec" => parse_page_size_adjust(parts.next(), ParamAdjustDirection::Decrease),
         "pginc" => parse_page_size_adjust(parts.next(), ParamAdjustDirection::Increase),
         "ctheme" => Some(TelegramParsedCommand::ChartThemeSettings),

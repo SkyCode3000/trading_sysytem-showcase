@@ -1512,6 +1512,15 @@ async fn pending_exact_param_command(
             list: "timeframes".to_string(),
             value: value.to_string(),
         },
+        Some("pagination_page_size") => {
+            let Some(list) = pending.get("list").and_then(Value::as_str) else {
+                return Ok(None);
+            };
+            TelegramParsedCommand::PaginationPageSizeSetExact {
+                list: list.to_string(),
+                value: value.to_string(),
+            }
+        }
         Some("strategy_import_text") => TelegramParsedCommand::StrategyImportTextAppend {
             value: value.to_string(),
         },
