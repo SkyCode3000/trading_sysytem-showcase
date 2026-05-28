@@ -1932,7 +1932,7 @@ fn renders_bot_status_result_for_telegram() {
             "\u{2713} Main",
             "Params",
             "Fill",
-            "Bots"
+            "Refresh"
         ]
     );
     assert_eq!(
@@ -1942,10 +1942,30 @@ fn renders_bot_status_result_for_telegram() {
     assert!(callbacks.contains(&"tgctl:bstop:12345678-aaaa-bbbb-cccc-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:bstart:12345678-aaaa-bbbb-cccc-123456789abc"));
     assert!(callbacks.contains(&"tgctl:bparams:12345678-aaaa-bbbb-cccc-123456789abc"));
+    assert!(callbacks.contains(&"tgctl:bot:12345678-aaaa-bbbb-cccc-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:bchart:12345678-aaaa-bbbb-cccc-123456789abc"));
     assert!(callbacks
         .iter()
         .all(|data| (1..=64).contains(&data.as_bytes().len())));
+
+    let trade_buttons = response_buttons(
+        "bot_trades",
+        &json!({
+            "bot_id": "12345678-aaaa-bbbb-cccc-123456789abc",
+            "script_id": "87654321-aaaa-bbbb-cccc-123456789abc",
+            "bot_status": "running",
+            "page": 1,
+            "total_pages": 3
+        }),
+        &response,
+    );
+    let trade_labels = trade_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(trade_labels[0], "Prev");
+    assert_eq!(trade_labels[1], "Next");
+    assert_eq!(trade_labels[2], "\u{1F534} Stop Bot");
 }
 
 #[test]

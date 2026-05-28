@@ -143,9 +143,6 @@ fn bot_cockpit_buttons(command: &str, params: &Value) -> Vec<DeliveryButton> {
     let page = int_param(params, "page", 0).max(0);
     let total_pages = int_param(params, "total_pages", 1).max(1);
     let mut buttons = Vec::new();
-    if !script_id.is_empty() {
-        buttons.push(bot_toggle_button(bot_id, params));
-    }
     if command == "bot_trades" {
         if page > 0 {
             buttons.push(callback_button(
@@ -159,6 +156,9 @@ fn bot_cockpit_buttons(command: &str, params: &Value) -> Vec<DeliveryButton> {
                 format!("tgctl:btr:{bot_id}:{}", page + 1),
             ));
         }
+    }
+    if !script_id.is_empty() {
+        buttons.push(bot_toggle_button(bot_id, params));
     }
     buttons.extend(bot_nav_buttons(bot_id, bot_nav_current(command)));
     buttons
@@ -187,7 +187,7 @@ fn bot_nav_buttons(bot_id: &str, current: &str) -> Vec<DeliveryButton> {
             current_page_label("Fill", current == "Fill"),
             format!("tgctl:btr:{bot_id}:0"),
         ),
-        callback_button("Bots", "tgctl:bots:10"),
+        callback_button("Refresh", format!("tgctl:bot:{bot_id}")),
     ]
 }
 
