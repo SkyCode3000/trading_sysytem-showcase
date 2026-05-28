@@ -85,7 +85,12 @@ pub(in crate::services::telegram_control_commands) fn render_scan_status_result(
         .and_then(|value| str_value(value.get("id")))
         .map(short_text)
         .unwrap_or_else(|| "-".to_string());
-    let mut lines = vec![format!("Scan status\n\n{script_name}\nid: {script_id}")];
+    let mut lines = vec![
+        html_bold("Scan status"),
+        String::new(),
+        html_bold(script_name),
+        format!("id: {}", html_code(&script_id)),
+    ];
 
     if let Some(job) = response
         .result
@@ -101,11 +106,19 @@ pub(in crate::services::telegram_control_commands) fn render_scan_status_result(
             .and_then(Value::as_f64)
             .map(|value| format!("{:.0}%", value * 100.0))
             .unwrap_or_else(|| "-".to_string());
-        lines.push(format!("Certification: {status} • {stage} • {progress}"));
+        lines.push(String::new());
+        lines.push(format!(
+            "Certification: {}",
+            html_code(&format!("{status} - {stage} - {progress}"))
+        ));
         if let Some(message) = str_value(job.get("message")) {
-            lines.push(format!("Message: {}", truncate_text(message, 140)));
+            lines.push(format!(
+                "Message: {}",
+                html_escape(&truncate_text(message, 140))
+            ));
         }
     } else {
+        lines.push(String::new());
         lines.push("Certification: none".to_string());
     }
 
@@ -121,11 +134,19 @@ pub(in crate::services::telegram_control_commands) fn render_scan_status_result(
             .and_then(Value::as_f64)
             .map(|value| format!("{:.0}%", value * 100.0))
             .unwrap_or_else(|| "-".to_string());
-        lines.push(format!("Optimizer: {status} • {source} • {progress}"));
+        lines.push(String::new());
+        lines.push(format!(
+            "Optimizer: {}",
+            html_code(&format!("{status} - {source} - {progress}"))
+        ));
         if let Some(error) = str_value(run.get("error")) {
-            lines.push(format!("Error: {}", truncate_text(error, 140)));
+            lines.push(format!(
+                "Error: {}",
+                html_escape(&truncate_text(error, 140))
+            ));
         }
     } else {
+        lines.push(String::new());
         lines.push("Optimizer: no runs yet".to_string());
     }
 
@@ -140,7 +161,10 @@ pub(in crate::services::telegram_control_commands) fn render_scan_status_result(
             .and_then(Value::as_f64)
             .map(format_score)
             .unwrap_or_else(|| "-".to_string());
-        lines.push(format!("Health: {state} • score {score}"));
+        lines.push(format!(
+            "Health: {}",
+            html_code(&format!("{state} - score {score}"))
+        ));
     }
     if let Some(passport) = response
         .result
@@ -153,7 +177,8 @@ pub(in crate::services::telegram_control_commands) fn render_scan_status_result(
         let next = str_value(passport.get("next_action_label"))
             .or_else(|| str_value(passport.get("next_action")))
             .unwrap_or("-");
-        lines.push(format!("Passport: {readiness}\nNext: {next}"));
+        lines.push(format!("Passport: {}", html_code(readiness)));
+        lines.push(format!("Next: {}", html_escape(next)));
     }
     lines.join("\n")
 }
@@ -541,17 +566,32 @@ pub(in crate::services::telegram_control_commands) fn render_confirmation_requir
 ) -> String {
     let token = str_value(response.result.get("confirmation_token")).unwrap_or("-");
     let risk = str_value(response.result.get("risk_level")).unwrap_or("unknown");
-    let expires = confirmation_expiry_label(response)
-        .map(|value| format!("\nExpires: {value}"))
-        .unwrap_or_default();
+    let expires = confirmation_expiry_label(response);
     let script_id = str_value(params.get("script_id")).unwrap_or("-");
     let bot_id = str_value(params.get("bot_id"));
     let target = bot_id
         .map(|bot_id| format!("script={script_id}, bot={bot_id}"))
         .unwrap_or_else(|| format!("script={script_id}"));
-    format!(
-        "Confirmation required\n\nCommand: {command}\nRisk: {risk}\nTarget: {target}{expires}\n\nNothing was changed yet.\nTap Confirm or send /confirm {token}.\nCancel with /cancel {token}."
-    )
+    let mut lines = vec![
+        html_bold("Confirmation required"),
+        String::new(),
+        format!("Command: {}", html_code(command)),
+        format!("Risk: {}", html_code(risk)),
+        format!("Target: {}", html_code(&target)),
+    ];
+    if let Some(expires) = expires {
+        lines.push(format!("Expires: {}", html_code(&expires)));
+    }
+    lines.extend([
+        String::new(),
+        "Nothing was changed yet.".to_string(),
+        format!(
+            "Tap Confirm or send {}",
+            html_code(&format!("/confirm {token}"))
+        ),
+        format!("Cancel with {}", html_code(&format!("/cancel {token}"))),
+    ]);
+    lines.join("\n")
 }
 
 fn confirmation_expiry_label(response: &OpsExecuteResponse) -> Option<String> {
@@ -564,7 +604,12 @@ pub(in crate::services::telegram_control_commands) fn render_generic_result(
     response: &OpsExecuteResponse,
     command: &str,
 ) -> String {
-    format!("{command}\n\nStatus: {}", response.status)
+    [
+        html_bold(command),
+        String::new(),
+        format!("Status: {}", html_code(&response.status)),
+    ]
+    .join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_write_result(
@@ -587,23 +632,25 @@ pub(in crate::services::telegram_control_commands) fn render_write_result(
         })
         .unwrap_or("Operation completed.");
     let mut lines = vec![
-        format!("Action: {command}"),
+        html_bold("Action result"),
         String::new(),
-        format!("Status: {status}"),
-        message.to_string(),
+        format!("Action: {}", html_code(command)),
+        format!("Status: {}", html_code(status)),
+        html_escape(message),
     ];
     if let Some(action) = response.result.get("action") {
         if let Some(outcome) = str_value(action.get("outcome")) {
-            lines.push(format!("Outcome: {outcome}"));
+            lines.push(format!("Outcome: {}", html_code(outcome)));
         }
         if let Some(run_id) = str_value(action.get("optimizer_run_id")) {
-            lines.push(format!("Optimizer run: {run_id}"));
+            lines.push(format!("Optimizer run: {}", html_code(run_id)));
         }
         if let Some(schedule_id) = str_value(action.get("schedule_id")) {
-            lines.push(format!("Schedule: {schedule_id}"));
+            lines.push(format!("Schedule: {}", html_code(schedule_id)));
         }
     }
-    lines.push(format!("\nOps job: {}", response.execution_id));
+    lines.push(String::new());
+    lines.push(format!("Ops job: {}", html_code(&response.execution_id)));
     lines.join("\n")
 }
 

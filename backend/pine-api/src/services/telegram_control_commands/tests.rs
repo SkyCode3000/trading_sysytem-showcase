@@ -586,6 +586,18 @@ fn parses_confirm_commands_and_callbacks() {
         })
     );
     assert_eq!(
+        parse_telegram_callback("tgctl:mnav:msym"),
+        Some(TelegramParsedCommand::StrategyMarketListEdit {
+            list: "symbols".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:mnav:mtf"),
+        Some(TelegramParsedCommand::StrategyMarketListEdit {
+            list: "timeframes".to_string()
+        })
+    );
+    assert_eq!(
         parse_telegram_callback("tgctl:explain:12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::StrategyExplain {
             script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
@@ -625,7 +637,7 @@ fn renders_write_confirmation_with_confirm_command() {
     );
 
     assert!(rendered.contains("Confirmation required"));
-    assert!(rendered.contains("Command: bot_stop"));
+    assert!(rendered.contains("Command: <code>bot_stop</code>"));
     assert!(rendered.contains("/confirm token-1"));
     assert!(rendered.contains("/cancel token-1"));
     assert!(!rendered.contains("hash-1"));
@@ -991,15 +1003,20 @@ fn renders_bots_result_for_telegram() {
 
     assert!(rendered.contains("Trading bots"));
     assert!(rendered.contains("BTCUSDT / 1m"));
-    assert!(rendered.contains("running • paper"));
-    assert!(rendered.contains("Net +12.345"));
-    assert!(rendered.contains("Pos 0.25"));
+    assert!(rendered.contains("<b>Strategy</b>"));
+    assert!(rendered.contains("<code>BTCUSDT / 1m</code> - running - paper"));
+    assert!(rendered.contains("Net <code>+12.345</code> - Pos <code>0.25</code>"));
     let buttons = response_buttons("bots", &json!({"limit": 10}), &response);
     assert_eq!(
         buttons
             .first()
             .and_then(|button| button.callback_data.as_deref()),
         Some("tgctl:bdet:12345678-aaaa-bbbb-cccc-123456789abc")
+    );
+    assert_eq!(buttons[buttons.len() - 2].label, "Create new bot");
+    assert_eq!(
+        buttons.last().map(|button| button.label.as_str()),
+        Some("Menu")
     );
 }
 
@@ -1062,13 +1079,13 @@ fn read_only_responses_include_safe_navigation_buttons() {
         buttons
             .first()
             .and_then(|button| button.callback_data.as_deref()),
-        Some("tgctl:menu")
+        Some("tgctl:bnew:10:0")
     );
     assert_eq!(
         buttons
             .last()
             .and_then(|button| button.callback_data.as_deref()),
-        Some("tgctl:bnew:10:0")
+        Some("tgctl:menu")
     );
     assert!(buttons
         .iter()
@@ -1260,6 +1277,10 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .iter()
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
+    let settings_root_callbacks = settings_root_buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
     assert!(settings_root_labels.contains(&"Trading pairs"));
     assert!(settings_root_labels.contains(&"Timeframes"));
     assert!(settings_root_labels.contains(&"Display mode"));
@@ -1267,6 +1288,9 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(settings_root_labels.contains(&"AI preferences"));
     assert!(settings_root_labels.contains(&"Voice"));
     assert!(settings_root_labels.contains(&"AI history"));
+    assert_eq!(settings_root_labels.last().copied(), Some("Menu"));
+    assert!(settings_root_callbacks.contains(&"tgctl:mnav:msym"));
+    assert!(settings_root_callbacks.contains(&"tgctl:mnav:mtf"));
 
     let global_settings_root_buttons =
         response_buttons("chart_market_settings", &json!({}), &response);
@@ -1408,7 +1432,7 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .filter_map(|button| button.callback_data.as_deref())
         .collect::<Vec<_>>();
     assert!(notification_labels.contains(&"Telegram: This chat"));
-    assert!(notification_labels.contains(&"Spam guard: 15m ✓"));
+    assert!(notification_labels.contains(&"Spam guard: 15m \u{2713}"));
     assert!(notification_labels.contains(&"Optimizer: Off"));
     assert!(notification_labels.contains(&"Compile done: On"));
     assert!(notification_callbacks.contains(&"tgctl:ntog:group_optimizer"));
@@ -1940,9 +1964,9 @@ fn renders_scan_status_result_for_telegram() {
 
     assert!(rendered.contains("Scan status"));
     assert!(rendered.contains("Mean Reversion"));
-    assert!(rendered.contains("Certification: running • Optimizer scan • 25%"));
-    assert!(rendered.contains("Optimizer: running • certification • 50%"));
-    assert!(rendered.contains("Health: healthy • score 0.91"));
+    assert!(rendered.contains("Certification: <code>running - Optimizer scan - 25%</code>"));
+    assert!(rendered.contains("Optimizer: <code>running - certification - 50%</code>"));
+    assert!(rendered.contains("Health: <code>healthy - score 0.91</code>"));
 }
 
 #[test]
@@ -1962,11 +1986,11 @@ fn renders_scan_run_result_with_optimizer_and_ops_ids() {
 
     let rendered = render_write_result(&response, "scan_run");
 
-    assert!(rendered.contains("Action: scan_run"));
-    assert!(rendered.contains("Status: succeeded"));
+    assert!(rendered.contains("Action: <code>scan_run</code>"));
+    assert!(rendered.contains("Status: <code>succeeded</code>"));
     assert!(rendered.contains("Queued optimizer rescan from latest run."));
-    assert!(rendered.contains("Optimizer run: 12345678-aaaa-bbbb-cccc-123456789abc"));
-    assert!(rendered.contains("Ops job: aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb"));
+    assert!(rendered.contains("Optimizer run: <code>12345678-aaaa-bbbb-cccc-123456789abc</code>"));
+    assert!(rendered.contains("Ops job: <code>aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb</code>"));
 }
 
 #[test]
@@ -2100,10 +2124,10 @@ fn renders_market_price_for_telegram() {
     let rendered = render_market_price_result(&response);
 
     assert!(rendered.contains("Market price"));
-    assert!(rendered.contains("Price: 181.2346"));
-    assert!(rendered.contains("24h: 3.46%"));
-    assert!(rendered.contains("volume 123.46M"));
-    assert!(rendered.contains("Bid/ask: 181.2 / 181.25"));
+    assert!(rendered.contains("Price: <code>181.2346</code>"));
+    assert!(rendered.contains("24h: <code>3.46%</code>"));
+    assert!(rendered.contains("Volume <code>123.46M</code>"));
+    assert!(rendered.contains("Bid/ask: <code>181.2 / 181.25</code>"));
 }
 
 #[test]
@@ -2126,8 +2150,8 @@ fn renders_market_quote_and_ticker_for_telegram() {
     };
     let rendered_quote = render_market_quote_result(&quote);
     assert!(rendered_quote.contains("Market quote"));
-    assert!(rendered_quote.contains("Bid/ask: 181.2 / 181.25"));
-    assert!(rendered_quote.contains("Spread: 0.05 (0.03%)"));
+    assert!(rendered_quote.contains("Bid/ask: <code>181.2 / 181.25</code>"));
+    assert!(rendered_quote.contains("Spread: <code>0.05 (0.03%)</code>"));
 
     let ticker = OpsExecuteResponse {
         execution_id: "exec-2".to_string(),
@@ -2148,8 +2172,8 @@ fn renders_market_quote_and_ticker_for_telegram() {
     };
     let rendered_ticker = render_market_ticker_24h_result(&ticker);
     assert!(rendered_ticker.contains("24h ticker"));
-    assert!(rendered_ticker.contains("change 3.46%"));
-    assert!(rendered_ticker.contains("Volume: 123.46M"));
+    assert!(rendered_ticker.contains("Change <code>3.46%</code>"));
+    assert!(rendered_ticker.contains("Volume: <code>123.46M</code>"));
 }
 
 #[test]
@@ -2171,7 +2195,7 @@ fn renders_market_chart_and_digest_for_telegram() {
     let rendered_chart = renderers::render_market_chart_result(&chart);
     assert!(rendered_chart.contains("Market chart"));
     assert!(rendered_chart.contains("SOLUSDT / 15m"));
-    assert!(rendered_chart.contains("Bars: 500"));
+    assert!(rendered_chart.contains("Bars: <code>500</code>"));
 
     let digest = OpsExecuteResponse {
         execution_id: "exec-2".to_string(),
@@ -2220,7 +2244,7 @@ fn renders_strategy_list_result_for_telegram() {
     let rendered = render_strategy_list_result(&response);
 
     assert!(rendered.contains("Recent strategies"));
-    assert!(rendered.contains("Showing 1-1"));
+    assert!(rendered.contains("Showing <code>1-1</code>"));
     assert!(rendered.contains("Open a strategy from the buttons below."));
     assert!(!rendered.contains("Mean Reversion"));
     assert!(!rendered.contains("id:"));

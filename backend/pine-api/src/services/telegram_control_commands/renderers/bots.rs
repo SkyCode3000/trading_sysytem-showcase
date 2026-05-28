@@ -21,7 +21,7 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
 
     let mut lines = vec![
         html_bold("Trading bots"),
-        format!("Showing {}", bots.len().min(10)),
+        format!("Showing {}", html_code(&bots.len().min(10).to_string())),
         String::new(),
     ];
     for (index, bot) in bots.iter().take(10).enumerate() {
@@ -32,27 +32,24 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
         let mode = str_value(bot.get("mode")).unwrap_or("-");
         let strategy = strategy_name(&Value::Null, bot).unwrap_or_else(|| "Strategy".to_string());
         let stats = bot.pointer("/latest_run/stats");
-        let net = stats
-            .and_then(|stats| stats.get("net_pnl"))
-            .and_then(Value::as_f64);
-        let pos = stats
-            .and_then(|stats| stats.get("position_qty"))
-            .and_then(Value::as_f64);
         lines.push(format!(
-            "{}. {} {} / {}\n{}\n{} • {}\n{} Net {}\n{} Pos {}\nid: {}",
+            "{}. {} {}",
             index + 1,
             bot_status_dot(status),
-            html_escape(symbol),
-            html_escape(timeframe),
-            html_escape(&truncate_text(&strategy, 54)),
-            html_escape(status),
-            html_escape(mode),
-            metric_dot(net),
-            html_escape(&stat_metric(stats, "net_pnl", true)),
-            metric_dot(pos),
-            html_escape(&stat_metric(stats, "position_qty", false)),
-            html_code(&id)
+            html_bold(&truncate_text(&strategy, 54))
         ));
+        lines.push(format!(
+            "{} - {} - {}",
+            html_code(&format!("{symbol} / {timeframe}")),
+            html_escape(status),
+            html_escape(mode)
+        ));
+        lines.push(format!(
+            "Net {} - Pos {}",
+            html_code(&stat_metric(stats, "net_pnl", true)),
+            html_code(&stat_metric(stats, "position_qty", false))
+        ));
+        lines.push(format!("id: {}", html_code(&id)));
         lines.push(String::new());
     }
     lines.push("Open a bot from the buttons below.".to_string());

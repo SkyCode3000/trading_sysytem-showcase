@@ -47,8 +47,8 @@ pub(super) fn response_buttons(
         "bots" => vec![
             bot_list_buttons(response),
             vec![
-                callback_button("Menu", "tgctl:menu"),
                 callback_button("Create new bot", "tgctl:bnew:10:0"),
+                callback_button("Menu", "tgctl:menu"),
             ],
         ]
         .concat(),
@@ -495,17 +495,16 @@ fn strategy_chart_market_buttons(
 }
 
 fn strategy_chart_market_settings_root_buttons(_params: &Value) -> Vec<DeliveryButton> {
-    let buttons = vec![
+    vec![
+        callback_button("Trading pairs", "tgctl:mnav:msym"),
+        callback_button("Timeframes", "tgctl:mnav:mtf"),
+        callback_button("Display mode", "tgctl:mnav:dset"),
+        callback_button("Notifications", "tgctl:mnav:nset"),
+        callback_button("AI preferences", "tgctl:mnav:aiset"),
+        callback_button("Voice", "tgctl:mnav:vset"),
+        callback_button("AI history", "tgctl:mnav:aihist:10"),
         callback_button("Menu", "tgctl:menu"),
-        callback_button("Trading pairs", "tgctl:msym"),
-        callback_button("Timeframes", "tgctl:mtf"),
-        callback_button("Display mode", "tgctl:dset"),
-        callback_button("Notifications", "tgctl:nset"),
-        callback_button("AI preferences", "tgctl:aiset"),
-        callback_button("Voice", "tgctl:vset"),
-        callback_button("AI history", "tgctl:aihist:10"),
-    ];
-    buttons
+    ]
 }
 
 fn display_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
@@ -523,8 +522,8 @@ fn display_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         ));
     }
     buttons.extend([
-        callback_button("Menu", "tgctl:menu"),
         callback_button("Back", "tgctl:mset"),
+        callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
 }
@@ -579,8 +578,8 @@ fn ai_preferences_buttons(params: &Value) -> Vec<DeliveryButton> {
     buttons.extend([
         callback_button("AI history", "tgctl:aihist:10"),
         callback_button("Voice", "tgctl:vset"),
-        callback_button("Menu", "tgctl:menu"),
         callback_button("Back", "tgctl:mset"),
+        callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
 }
@@ -602,8 +601,8 @@ fn voice_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     ));
     buttons.extend([
         callback_button("AI preferences", "tgctl:aiset"),
-        callback_button("Menu", "tgctl:menu"),
         callback_button("Back", "tgctl:mset"),
+        callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
 }
@@ -736,8 +735,8 @@ fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         ),
     ]);
     buttons.extend([
-        callback_button("Menu", "tgctl:menu"),
         callback_button("Back", "tgctl:mset"),
+        callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
 }
@@ -753,7 +752,7 @@ fn notification_frequency_buttons(current_seconds: i32) -> Vec<DeliveryButton> {
     .map(|(seconds, label)| {
         let selected = seconds == current_seconds;
         callback_button(
-            format!("{label}{}", if selected { " ✓" } else { "" }),
+            format!("{label}{}", if selected { " \u{2713}" } else { "" }),
             format!("tgctl:nfreq:{seconds}"),
         )
     })
@@ -784,8 +783,8 @@ fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
     }
     buttons.push(callback_button("Add pair", "tgctl:msadd"));
     buttons.extend([
-        callback_button("Menu", "tgctl:menu"),
         callback_button("Back", "tgctl:mset"),
+        callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
 }
@@ -805,8 +804,8 @@ fn strategy_chart_market_timeframe_buttons(params: &Value) -> Vec<DeliveryButton
     }
     buttons.extend([
         callback_button("Reset", "tgctl:mclr:timeframes"),
-        callback_button("Menu", "tgctl:menu"),
         callback_button("Back", "tgctl:mset"),
+        callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
 }

@@ -3,7 +3,7 @@ use serde_json::Value;
 use crate::services::ops::OpsExecuteResponse;
 
 use super::super::helpers::str_value;
-use super::{format_percent, format_price, format_volume};
+use super::{format_percent, format_price, format_volume, html_bold, html_code, html_escape};
 
 pub(in crate::services::telegram_control_commands) fn render_market_price_result(
     response: &OpsExecuteResponse,
@@ -43,9 +43,24 @@ pub(in crate::services::telegram_control_commands) fn render_market_price_result
         .map(format_volume)
         .unwrap_or_else(|| "-".to_string());
 
-    format!(
-        "Market price\n\n{symbol} • {exchange} spot\nPrice: {price}\n24h: {change} • volume {volume}\nBid/ask: {bid} / {ask}\nSpread: {spread}\nFetched: {fetched_at}"
-    )
+    [
+        html_bold("Market price"),
+        String::new(),
+        html_bold(symbol),
+        format!("Exchange: {}", html_code(&format!("{exchange} spot"))),
+        format!("Price: {}", html_code(&price)),
+        String::new(),
+        format!(
+            "24h: {} - Volume {}",
+            html_code(&change),
+            html_code(&volume)
+        ),
+        format!("Bid/ask: {}", html_code(&format!("{bid} / {ask}"))),
+        format!("Spread: {}", html_code(&spread)),
+        String::new(),
+        format!("Fetched: {}", html_code(fetched_at)),
+    ]
+    .join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_market_quote_result(
@@ -86,9 +101,23 @@ pub(in crate::services::telegram_control_commands) fn render_market_quote_result
         .map(format_price)
         .unwrap_or_else(|| "-".to_string());
 
-    format!(
-        "Market quote\n\n{symbol} • {exchange} spot\nBid/ask: {bid} / {ask}\nMid: {mid}\nSpread: {spread} ({spread_percent})\nLast: {last_price}\nFetched: {fetched_at}"
-    )
+    [
+        html_bold("Market quote"),
+        String::new(),
+        html_bold(symbol),
+        format!("Exchange: {}", html_code(&format!("{exchange} spot"))),
+        format!("Bid/ask: {}", html_code(&format!("{bid} / {ask}"))),
+        format!("Mid: {}", html_code(&mid)),
+        String::new(),
+        format!(
+            "Spread: {}",
+            html_code(&format!("{spread} ({spread_percent})"))
+        ),
+        format!("Last: {}", html_code(&last_price)),
+        String::new(),
+        format!("Fetched: {}", html_code(fetched_at)),
+    ]
+    .join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_market_ticker_24h_result(
@@ -134,9 +163,23 @@ pub(in crate::services::telegram_control_commands) fn render_market_ticker_24h_r
         .map(format_percent)
         .unwrap_or_else(|| "-".to_string());
 
-    format!(
-        "24h ticker\n\n{symbol} • {exchange} spot\nLast: {last} • change {change}\nRange: {low} - {high}\nOpen: {open}\nVolume: {volume} • volatility {volatility}\nFetched: {fetched_at}"
-    )
+    [
+        html_bold("24h ticker"),
+        String::new(),
+        html_bold(symbol),
+        format!("Exchange: {}", html_code(&format!("{exchange} spot"))),
+        format!("Last: {} - Change {}", html_code(&last), html_code(&change)),
+        format!("Range: {}", html_code(&format!("{low} - {high}"))),
+        format!("Open: {}", html_code(&open)),
+        String::new(),
+        format!(
+            "Volume: {} - Volatility {}",
+            html_code(&volume),
+            html_code(&volatility)
+        ),
+        format!("Fetched: {}", html_code(fetched_at)),
+    ]
+    .join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_market_symbol_search_result(
@@ -150,7 +193,12 @@ pub(in crate::services::telegram_control_commands) fn render_market_symbol_searc
         .map(Vec::as_slice)
         .unwrap_or(&[]);
     if candidates.is_empty() {
-        return format!("Symbol search\n\nNo market symbols found for '{query}'.");
+        return [
+            html_bold("Symbol search"),
+            String::new(),
+            format!("No market symbols found for {}.", html_code(query)),
+        ]
+        .join("\n");
     }
     let symbols = candidates
         .iter()
@@ -158,7 +206,13 @@ pub(in crate::services::telegram_control_commands) fn render_market_symbol_searc
         .take(10)
         .collect::<Vec<_>>()
         .join(", ");
-    format!("Symbol search\n\nQuery: {query}\nMatches: {symbols}")
+    [
+        html_bold("Symbol search"),
+        String::new(),
+        format!("Query: {}", html_code(query)),
+        format!("Matches: {}", html_code(&symbols)),
+    ]
+    .join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_market_candles_result(
@@ -176,9 +230,15 @@ pub(in crate::services::telegram_control_commands) fn render_market_candles_resu
         .pointer("/range/label")
         .and_then(Value::as_str)
         .unwrap_or("-");
-    format!(
-        "Market candles\n\n{symbol} / {timeframe}\nBars: {bars_count}\nRange: {range}\nFetched: {fetched_at}"
-    )
+    [
+        html_bold("Market candles"),
+        String::new(),
+        html_code(&format!("{symbol} / {timeframe}")),
+        format!("Bars: {}", html_code(&bars_count.to_string())),
+        format!("Range: {}", html_code(range)),
+        format!("Fetched: {}", html_code(fetched_at)),
+    ]
+    .join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_market_chart_result(
@@ -196,9 +256,16 @@ pub(in crate::services::telegram_control_commands) fn render_market_chart_result
         .pointer("/range/label")
         .and_then(Value::as_str)
         .unwrap_or("-");
-    format!(
-        "Market chart\n\n{symbol} / {timeframe}\nBars: {bars_count}\nRange: {range}\nSource: Binance spot klines\nFetched: {fetched_at}"
-    )
+    [
+        html_bold("Market chart"),
+        String::new(),
+        html_code(&format!("{symbol} / {timeframe}")),
+        format!("Bars: {}", html_code(&bars_count.to_string())),
+        format!("Range: {}", html_code(range)),
+        format!("Source: {}", html_code("Binance spot klines")),
+        format!("Fetched: {}", html_code(fetched_at)),
+    ]
+    .join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_market_digest_result(
@@ -216,12 +283,16 @@ pub(in crate::services::telegram_control_commands) fn render_market_digest_resul
         .map(Vec::as_slice)
         .unwrap_or(&[]);
     let mut lines = vec![
-        format!("Market digest\n\n{symbol}"),
-        digest.to_string(),
-        format!("Fetched: {fetched_at}"),
+        html_bold("Market digest"),
+        String::new(),
+        html_bold(symbol),
+        html_escape(digest),
+        String::new(),
+        format!("Fetched: {}", html_code(fetched_at)),
     ];
     if !sources.is_empty() {
-        lines.push("\nSources:".to_string());
+        lines.push(String::new());
+        lines.push(html_bold("Sources"));
         for source in sources.iter().take(3) {
             let title = str_value(source.get("title")).unwrap_or("source");
             let source_id = str_value(source.get("source_id")).unwrap_or("-");
@@ -230,7 +301,11 @@ pub(in crate::services::telegram_control_commands) fn render_market_digest_resul
                 .and_then(Value::as_bool)
                 .map(|value| if value { "current" } else { "degraded" })
                 .unwrap_or("unknown");
-            lines.push(format!("- {title} ({source_id}, {current})"));
+            lines.push(format!(
+                "{} {}",
+                html_escape(title),
+                html_code(&format!("{source_id}, {current}"))
+            ));
         }
     }
     if let Some(policy) = value.get("staleness_policy") {
@@ -239,9 +314,12 @@ pub(in crate::services::telegram_control_commands) fn render_market_digest_resul
             .and_then(Value::as_i64)
             .map(|value| value.to_string())
             .unwrap_or_else(|| "-".to_string());
+        lines.push(String::new());
         lines.push(format!(
-            "Freshness: max source age {max_age}h; old news rejected."
+            "Freshness: {}",
+            html_code(&format!("max source age {max_age}h"))
         ));
+        lines.push("old news rejected.".to_string());
     }
     lines.join("\n")
 }

@@ -40,12 +40,16 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_list_resul
     let start = offset + 1;
     let end = offset + visible as i64;
     let query = str_value(response.result.get("query"));
-    let mut lines = vec![html_bold("Recent strategies")];
-    lines.push(format!("Showing {start}-{end}"));
+    let mut lines = vec![
+        html_bold("Recent strategies"),
+        String::new(),
+        format!("Showing {}", html_code(&format!("{start}-{end}"))),
+    ];
     if let Some(query) = query.filter(|value| !value.is_empty()) {
         lines.push(html_line("Filter", query));
     }
-    lines.push("\nOpen a strategy from the buttons below.".to_string());
+    lines.push(String::new());
+    lines.push("Open a strategy from the buttons below.".to_string());
     lines.join("\n")
 }
 
@@ -1110,26 +1114,32 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
             "{} - global quick symbol buttons for chart screens.",
             html_bold("Trading pairs")
         ),
+        String::new(),
         format!(
             "{} - global quick interval buttons for chart screens.",
             html_bold("Timeframes")
         ),
+        String::new(),
         format!(
             "{} - choose card, messages, or smart mode per screen.",
             html_bold("Display mode")
         ),
+        String::new(),
         format!(
             "{} - choose where operational alerts go and which events are noisy enough.",
             html_bold("Notifications")
         ),
+        String::new(),
         format!(
             "{} - turn natural routing on/off and tune allowed AI modes.",
             html_bold("AI preferences")
         ),
+        String::new(),
         format!(
             "{} - voice command switch and speech engine status.",
             html_bold("Voice")
         ),
+        String::new(),
         format!(
             "{} - review recent AI answers and routed commands.",
             html_bold("AI history")
@@ -1140,41 +1150,30 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_chart_market_pairs_settings_result(
     _response: &OpsExecuteResponse,
-    params: &Value,
+    _params: &Value,
 ) -> String {
-    let symbols = market_setting_label(params, "market_symbols");
     [
         html_bold("Trading pairs"),
         String::new(),
-        html_code(&symbols),
-        String::new(),
         "These global pairs appear as quick buttons on chart screens.".to_string(),
+        String::new(),
+        "Use the buttons below to add or remove pairs.".to_string(),
     ]
     .join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_chart_market_timeframes_settings_result(
     _response: &OpsExecuteResponse,
-    params: &Value,
+    _params: &Value,
 ) -> String {
-    let timeframes = market_setting_label(params, "market_timeframes");
     [
         html_bold("Timeframes"),
         String::new(),
-        html_code(&timeframes),
-        String::new(),
         "Toggle the global timeframes shown as quick buttons on chart screens.".to_string(),
+        String::new(),
+        "Selected intervals are marked on the buttons below.".to_string(),
     ]
     .join("\n")
-}
-
-fn market_setting_label(params: &Value, key: &str) -> String {
-    let value = string_array_label(params.get(key), 12);
-    if value == "-" {
-        "Default list".to_string()
-    } else {
-        value
-    }
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_explain_result(

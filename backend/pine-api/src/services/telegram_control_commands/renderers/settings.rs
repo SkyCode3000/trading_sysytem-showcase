@@ -17,6 +17,8 @@ pub(in crate::services::telegram_control_commands) fn render_display_settings_re
         html_bold("Display mode"),
         String::new(),
         format!("Default: {}", html_code(preferences.default_mode.label())),
+        String::new(),
+        html_bold("Screens"),
     ];
     for (screen, label) in DISPLAY_SCREEN_OPTIONS {
         let mode = preferences.mode_for_screen(screen);
@@ -25,7 +27,9 @@ pub(in crate::services::telegram_control_commands) fn render_display_settings_re
     lines.extend([
         String::new(),
         "Card edits the active panel.".to_string(),
+        String::new(),
         "Messages keeps a readable chat history.".to_string(),
+        String::new(),
         "Smart uses messages for AI/history and cards for control screens.".to_string(),
     ]);
     lines.join("\n")
@@ -197,6 +201,7 @@ pub(in crate::services::telegram_control_commands) fn render_notification_settin
     }
     lines.extend([
         String::new(),
+        html_bold("Channels"),
         format!(
             "{}: {}",
             html_bold("In app"),
@@ -211,6 +216,7 @@ pub(in crate::services::telegram_control_commands) fn render_notification_settin
             ))
         ),
         String::new(),
+        html_bold("Groups"),
         format!(
             "{}: {}",
             html_bold("Compile"),
@@ -227,28 +233,27 @@ pub(in crate::services::telegram_control_commands) fn render_notification_settin
             html_code(on_off(settings.groups.bot_status_enabled))
         ),
         String::new(),
-        format!(
-            "Compile events: queued {}, started {}, completed {}, failed {}",
-            on_off(settings.events.script_compile_queued_enabled),
-            on_off(settings.events.script_compile_started_enabled),
-            on_off(settings.events.script_compile_completed_enabled),
-            on_off(settings.events.script_compile_failed_enabled)
+        html_bold("Compile events"),
+        event_line("Queued", settings.events.script_compile_queued_enabled),
+        event_line("Started", settings.events.script_compile_started_enabled),
+        event_line(
+            "Completed",
+            settings.events.script_compile_completed_enabled,
         ),
-        format!(
-            "Optimizer events: queued {}, started {}, canceling {}, completed {}, failed {}, canceled {}",
-            on_off(settings.events.optimizer_queued_enabled),
-            on_off(settings.events.optimizer_started_enabled),
-            on_off(settings.events.optimizer_canceling_enabled),
-            on_off(settings.events.optimizer_completed_enabled),
-            on_off(settings.events.optimizer_failed_enabled),
-            on_off(settings.events.optimizer_canceled_enabled)
-        ),
-        format!(
-            "Bot events: running {}, stopped {}, error {}",
-            on_off(settings.events.bot_running_enabled),
-            on_off(settings.events.bot_stopped_enabled),
-            on_off(settings.events.bot_error_enabled)
-        ),
+        event_line("Failed", settings.events.script_compile_failed_enabled),
+        String::new(),
+        html_bold("Optimizer events"),
+        event_line("Queued", settings.events.optimizer_queued_enabled),
+        event_line("Started", settings.events.optimizer_started_enabled),
+        event_line("Canceling", settings.events.optimizer_canceling_enabled),
+        event_line("Completed", settings.events.optimizer_completed_enabled),
+        event_line("Failed", settings.events.optimizer_failed_enabled),
+        event_line("Canceled", settings.events.optimizer_canceled_enabled),
+        String::new(),
+        html_bold("Bot events"),
+        event_line("Running", settings.events.bot_running_enabled),
+        event_line("Stopped", settings.events.bot_stopped_enabled),
+        event_line("Error", settings.events.bot_error_enabled),
     ]);
     lines.join("\n")
 }
@@ -259,6 +264,10 @@ fn on_off(value: bool) -> &'static str {
     } else {
         "Off"
     }
+}
+
+fn event_line(label: &str, enabled: bool) -> String {
+    format!("{label}: {}", html_code(on_off(enabled)))
 }
 
 fn notification_frequency_label(seconds: i32) -> String {

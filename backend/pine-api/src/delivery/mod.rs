@@ -751,6 +751,11 @@ fn is_full_row_control_button(button: &Value) -> bool {
         .and_then(Value::as_str)
         .is_some_and(|value| {
             value == "tgctl:msadd"
+                || value == "tgctl:nbind"
+                || value == "tgctl:ntest"
+                || value == "tgctl:nset"
+                || value.starts_with("tgctl:ntog:")
+                || value.starts_with("tgctl:nfreq:")
                 || (label == "Create new bot" && value.starts_with("tgctl:bnew:"))
                 || value == "tgctl:bcreate"
                 || value.starts_with("tgctl:bstart:")
@@ -857,7 +862,17 @@ fn is_chart_timeframe_button(button: &Value, label: &str) -> bool {
 }
 
 fn strip_selected_button_marker(label: &str) -> &str {
-    for prefix in ["🟢 ", "🔵 ", "🟣 ", "🔹 ", "⚫ ", "✔️ ", "✅ ", "* "] {
+    for prefix in [
+        "\u{2713} ",
+        "🟢 ",
+        "🔵 ",
+        "🟣 ",
+        "🔹 ",
+        "⚫ ",
+        "✔️ ",
+        "✅ ",
+        "* ",
+    ] {
         if let Some(value) = label.strip_prefix(prefix) {
             return value;
         }
@@ -1231,6 +1246,73 @@ mod tests {
                 }, {
                     "text": "✅ 5m",
                     "callback_data": "tgctl:mtog:5m"
+                }]
+            ])
+        );
+    }
+
+    #[test]
+    fn telegram_reply_markup_keeps_settings_and_notification_rows_readable() {
+        let settings_markup = telegram_reply_markup(&[
+            DeliveryButton::callback("Trading pairs", "tgctl:mnav:msym"),
+            DeliveryButton::callback("Timeframes", "tgctl:mnav:mtf"),
+            DeliveryButton::callback("Display mode", "tgctl:mnav:dset"),
+            DeliveryButton::callback("Menu", "tgctl:menu"),
+        ])
+        .expect("settings reply markup");
+
+        assert_eq!(
+            settings_markup["inline_keyboard"],
+            json!([
+                [{
+                    "text": "Trading pairs",
+                    "callback_data": "tgctl:mnav:msym"
+                }],
+                [{
+                    "text": "Timeframes",
+                    "callback_data": "tgctl:mnav:mtf"
+                }],
+                [{
+                    "text": "Display mode",
+                    "callback_data": "tgctl:mnav:dset"
+                }],
+                [{
+                    "text": "Menu",
+                    "callback_data": "tgctl:menu"
+                }]
+            ])
+        );
+
+        let notification_markup = telegram_reply_markup(&[
+            DeliveryButton::callback("In app: On", "tgctl:ntog:channel_in_app"),
+            DeliveryButton::callback("Telegram: This chat", "tgctl:nbind"),
+            DeliveryButton::callback("Spam guard: 15m \u{2713}", "tgctl:nfreq:900"),
+            DeliveryButton::callback("Back", "tgctl:mset"),
+            DeliveryButton::callback("Menu", "tgctl:menu"),
+        ])
+        .expect("notification reply markup");
+
+        assert_eq!(
+            notification_markup["inline_keyboard"],
+            json!([
+                [{
+                    "text": "In app: On",
+                    "callback_data": "tgctl:ntog:channel_in_app"
+                }],
+                [{
+                    "text": "Telegram: This chat",
+                    "callback_data": "tgctl:nbind"
+                }],
+                [{
+                    "text": "Spam guard: 15m \u{2713}",
+                    "callback_data": "tgctl:nfreq:900"
+                }],
+                [{
+                    "text": "Back",
+                    "callback_data": "tgctl:mset"
+                }, {
+                    "text": "Menu",
+                    "callback_data": "tgctl:menu"
                 }]
             ])
         );

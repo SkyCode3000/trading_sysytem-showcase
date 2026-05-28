@@ -5,6 +5,7 @@ use crate::services::ops::OpsExecuteResponse;
 use crate::services::telegram_control::TelegramControlMessage;
 
 use super::super::helpers::str_value;
+use super::{html_bold, html_code, html_escape};
 
 pub(in crate::services::telegram_control_commands) fn telegram_help_text() -> String {
     telegram_help_commands().join("\n")
@@ -50,7 +51,7 @@ pub(in crate::services::telegram_control_commands) fn telegram_help_commands() -
 
 pub(in crate::services::telegram_control_commands) fn render_telegram_menu_text() -> String {
     vec![
-        super::html_bold("Stratix"),
+        html_bold("Stratix"),
         "AI workspace for strategy charts, market context, bots and operational control."
             .to_string(),
         String::new(),
@@ -109,5 +110,12 @@ pub(in crate::services::telegram_control_commands) fn render_telegram_session_re
                 .unwrap_or_else(|| id.to_string())
         })
         .unwrap_or_else(|| "-".to_string());
-    format!("Session\n\nUser: {telegram_user}\nChat: {chat_id} ({chat_type})\nStratix: {user_id}")
+    [
+        html_bold("Session"),
+        String::new(),
+        format!("User: {}", html_escape(&telegram_user)),
+        format!("Chat: {}", html_code(&format!("{chat_id} ({chat_type})"))),
+        format!("Stratix: {}", html_code(user_id)),
+    ]
+    .join("\n")
 }

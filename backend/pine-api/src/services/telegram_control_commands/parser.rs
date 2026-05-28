@@ -564,6 +564,12 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
             symbol: args.first().map(|value| value.to_string()),
         }),
         "mset" => Some(TelegramParsedCommand::StrategyMarketSettings),
+        "msym" => Some(TelegramParsedCommand::StrategyMarketListEdit {
+            list: "symbols".to_string(),
+        }),
+        "mtf" => Some(TelegramParsedCommand::StrategyMarketListEdit {
+            list: "timeframes".to_string(),
+        }),
         "dset" => Some(TelegramParsedCommand::DisplaySettings),
         "aiset" | "ai_settings" => Some(TelegramParsedCommand::AiPreferences),
         "vset" | "voice" => Some(TelegramParsedCommand::VoiceSettings),
