@@ -38,7 +38,7 @@ use super::auth::{
 use super::delivery::{
     answer_callback_query, deliver_webhook_reply, send_control_reply_keyboard,
     send_voice_model_download_notice, send_voice_processing_action, TelegramControlDeliveryOutcome,
-    CANCEL_REPLY_KEYBOARD_VERSION, CONTROL_REPLY_KEYBOARD_VERSION,
+    CANCEL_REPLY_KEYBOARD_VERSION,
 };
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
 use super::settings::{ai_mode_allowed, parse_telegram_control_settings, TelegramControlSettings};
@@ -1029,7 +1029,9 @@ async fn ensure_control_reply_keyboard(
     else {
         return Ok(());
     };
-    if context.reply_keyboard_version.as_deref() == Some(CONTROL_REPLY_KEYBOARD_VERSION) {
+    let (_, reply_keyboard_version) =
+        super::delivery::load_control_reply_keyboard(state, user_id, chat_id).await?;
+    if context.reply_keyboard_version.as_deref() == Some(reply_keyboard_version.as_str()) {
         return Ok(());
     }
 
@@ -1051,7 +1053,7 @@ async fn ensure_control_reply_keyboard(
         active_message_id: context.active_message_id,
         active_route: None,
         last_control_message_at: Some(Utc::now()),
-        reply_keyboard_version: Some(CONTROL_REPLY_KEYBOARD_VERSION.to_string()),
+        reply_keyboard_version: Some(reply_keyboard_version),
         pending_input: context.pending_input,
         pending_input_expires_at: context.pending_input_expires_at,
         locale: context.locale,

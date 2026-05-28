@@ -126,6 +126,10 @@ fn parses_deterministic_read_only_commands() {
         Some(TelegramParsedCommand::CleanupSettings)
     );
     assert_eq!(
+        parse_telegram_command("/keyboard"),
+        Some(TelegramParsedCommand::KeyboardSettings)
+    );
+    assert_eq!(
         parse_telegram_command("/import_strategy"),
         Some(TelegramParsedCommand::StrategyImportTextPrompt)
     );
@@ -510,6 +514,30 @@ fn parses_confirm_commands_and_callbacks() {
         parse_telegram_callback("tgctl:cltog:files"),
         Some(TelegramParsedCommand::CleanupToggle {
             key: "files".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:kset"),
+        Some(TelegramParsedCommand::KeyboardSettings)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:ktog:market"),
+        Some(TelegramParsedCommand::KeyboardButtonToggle {
+            key: "market".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:kup:market"),
+        Some(TelegramParsedCommand::KeyboardButtonMove {
+            key: "market".to_string(),
+            direction: ParamAdjustDirection::Decrease,
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:kdown:market"),
+        Some(TelegramParsedCommand::KeyboardButtonMove {
+            key: "market".to_string(),
+            direction: ParamAdjustDirection::Increase,
         })
     );
     assert_eq!(
@@ -1380,6 +1408,7 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(settings_root_labels.contains(&"Trading pairs"));
     assert!(settings_root_labels.contains(&"Timeframes"));
     assert!(settings_root_labels.contains(&"Display mode"));
+    assert!(settings_root_labels.contains(&"Keyboard"));
     assert!(settings_root_labels.contains(&"Notifications"));
     assert!(settings_root_labels.contains(&"AI"));
     assert!(settings_root_labels.contains(&"Voice"));
@@ -1400,6 +1429,7 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(!global_settings_text.contains("Telegram settings"));
     assert!(global_settings_root_labels.contains(&"Trading pairs"));
     assert!(global_settings_root_labels.contains(&"Timeframes"));
+    assert!(global_settings_root_labels.contains(&"Keyboard"));
 
     let display_mode_buttons = response_buttons(
         "display_settings",

@@ -122,19 +122,23 @@ pub struct DeliveryReplyKeyboard {
 
 impl DeliveryReplyKeyboard {
     pub fn control() -> Self {
-        Self {
-            rows: vec![
-                vec![
-                    "Strategies".to_string(),
-                    "Bots".to_string(),
-                    "Market".to_string(),
-                ],
-                vec![
-                    "Stats".to_string(),
-                    "Settings".to_string(),
-                    "New Card".to_string(),
-                ],
+        Self::control_with_rows(vec![
+            vec![
+                "Strategies".to_string(),
+                "Bots".to_string(),
+                "Market".to_string(),
             ],
+            vec![
+                "Stats".to_string(),
+                "Settings".to_string(),
+                "New Card".to_string(),
+            ],
+        ])
+    }
+
+    pub fn control_with_rows(rows: Vec<Vec<String>>) -> Self {
+        Self {
+            rows,
             resize_keyboard: true,
             is_persistent: true,
             one_time_keyboard: false,

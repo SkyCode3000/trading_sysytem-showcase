@@ -373,6 +373,7 @@ fn active_route_command_from_context(
         "voice_settings" => Some(TelegramParsedCommand::VoiceSettings),
         "notification_settings" => Some(TelegramParsedCommand::NotificationSettings),
         "cleanup_settings" => Some(TelegramParsedCommand::CleanupSettings),
+        "keyboard_settings" => Some(TelegramParsedCommand::KeyboardSettings),
         "ai_history" => Some(TelegramParsedCommand::AiHistory { limit: 10 }),
         "strategy_import_text" => Some(TelegramParsedCommand::StrategyImportTextPrompt),
         "strategy_import_file" => Some(TelegramParsedCommand::StrategyImportFilePrompt),
@@ -461,6 +462,7 @@ fn last_command_from_context(context: &TelegramControlContextRecord) -> Telegram
         Some("voice_settings") => TelegramParsedCommand::VoiceSettings,
         Some("notification_settings") => TelegramParsedCommand::NotificationSettings,
         Some("cleanup_settings") => TelegramParsedCommand::CleanupSettings,
+        Some("keyboard_settings") => TelegramParsedCommand::KeyboardSettings,
         Some("strategy_import_text") => TelegramParsedCommand::StrategyImportTextPrompt,
         Some("strategy_import_file") => TelegramParsedCommand::StrategyImportFilePrompt,
         Some("strategies") => TelegramParsedCommand::Strategies {
@@ -606,6 +608,7 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "voice_settings" => Some("voice_settings"),
         "notification_settings" => Some("notification_settings"),
         "cleanup_settings" => Some("cleanup_settings"),
+        "keyboard_settings" => Some("keyboard_settings"),
         "ai_history" => Some("ai_history"),
         "strategy_import_text" => Some("strategy_import_text"),
         "strategy_import_file" => Some("strategy_import_file"),
@@ -657,7 +660,8 @@ fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
         | "ai_preferences"
         | "voice_settings"
         | "notification_settings"
-        | "cleanup_settings" => Some("settings"),
+        | "cleanup_settings"
+        | "keyboard_settings" => Some("settings"),
         "strategy_import_text" | "strategy_import_file" => Some("strategy"),
         "ai_history" => Some("ai"),
         "stats" | "stats_root" => Some("stats"),

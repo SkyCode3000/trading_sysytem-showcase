@@ -6,7 +6,7 @@ use crate::services::telegram_control::display_preferences::{
     TelegramDisplayMode, DISPLAY_SCREEN_OPTIONS,
 };
 use crate::services::telegram_control::ui_preferences::{
-    TelegramChartTheme, CLEANUP_OPTIONS, PAGINATION_LIST_OPTIONS,
+    TelegramChartTheme, CLEANUP_OPTIONS, PAGINATION_LIST_OPTIONS, REPLY_KEYBOARD_OPTIONS,
 };
 
 use super::helpers::{
@@ -71,6 +71,7 @@ pub(super) fn response_buttons(
         "pagination_settings" => pagination_settings_buttons(params),
         "chart_theme_settings" => chart_theme_settings_buttons(params),
         "cleanup_settings" => cleanup_settings_buttons(params),
+        "keyboard_settings" => keyboard_settings_buttons(params),
         "ai_preferences" => ai_preferences_buttons(params),
         "voice_settings" => voice_settings_buttons(params),
         "notification_settings" => notification_settings_buttons(params),
@@ -534,6 +535,7 @@ fn strategy_chart_market_settings_root_buttons(_params: &Value) -> Vec<DeliveryB
         callback_button("Pagination", "tgctl:mnav:pgset"),
         callback_button("Chart theme", "tgctl:mnav:ctheme"),
         callback_button("Chat cleanup", "tgctl:mnav:clset"),
+        callback_button("Keyboard", "tgctl:mnav:kset"),
         callback_button("Notifications", "tgctl:mnav:nset"),
         callback_button("AI", "tgctl:mnav:aiset"),
         callback_button("Voice", "tgctl:mnav:vset"),
@@ -633,6 +635,44 @@ fn cleanup_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             "tgctl:clset",
             format!("tgctl:cltog:{}", option.callback_key),
         ));
+    }
+    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons
+}
+
+fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let mut buttons = Vec::new();
+    if let Some(items) = params
+        .pointer("/reply_keyboard/items")
+        .and_then(Value::as_array)
+    {
+        for item in items {
+            let callback_key = str_value(item.get("callback_key")).unwrap_or("");
+            if callback_key.is_empty() {
+                continue;
+            }
+            let label = str_value(item.get("label")).unwrap_or("Button");
+            let enabled = item.get("enabled").and_then(Value::as_bool).unwrap_or(true);
+            buttons.extend([
+                callback_button(
+                    current_page_label(label, enabled),
+                    format!("tgctl:ktog:{callback_key}"),
+                ),
+                callback_button("\u{2191}", format!("tgctl:kup:{callback_key}")),
+                callback_button("\u{2193}", format!("tgctl:kdown:{callback_key}")),
+            ]);
+        }
+    } else {
+        for option in REPLY_KEYBOARD_OPTIONS {
+            buttons.extend([
+                callback_button(
+                    current_page_label(option.label, option.default_enabled),
+                    format!("tgctl:ktog:{}", option.callback_key),
+                ),
+                callback_button("\u{2191}", format!("tgctl:kup:{}", option.callback_key)),
+                callback_button("\u{2193}", format!("tgctl:kdown:{}", option.callback_key)),
+            ]);
+        }
     }
     buttons.push(callback_button("Back", "tgctl:mset"));
     buttons

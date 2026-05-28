@@ -90,6 +90,12 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     }
     if matches!(
         normalized.as_str(),
+        "keyboard" | "reply keyboard" | "control keyboard" | "buttons"
+    ) {
+        return Some(TelegramParsedCommand::KeyboardSettings);
+    }
+    if matches!(
+        normalized.as_str(),
         "ai settings" | "ai preferences" | "ai prefs" | "ии настройки" | "настройки ии"
     ) {
         return Some(TelegramParsedCommand::AiPreferences);
@@ -287,6 +293,9 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         }
         "chart_theme" | "theme" => Some(TelegramParsedCommand::ChartThemeSettings),
         "cleanup" | "chat_cleanup" => Some(TelegramParsedCommand::CleanupSettings),
+        "keyboard" | "reply_keyboard" | "control_keyboard" | "buttons" => {
+            Some(TelegramParsedCommand::KeyboardSettings)
+        }
         "ai_settings" | "ai_preferences" | "ai_prefs" => Some(TelegramParsedCommand::AiPreferences),
         "voice" | "voice_settings" => Some(TelegramParsedCommand::VoiceSettings),
         "notifications" | "notification_settings" | "alerts" | "alert_settings" => {
@@ -515,6 +524,12 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         "cltog" => Some(TelegramParsedCommand::CleanupToggle {
             key: parts.next().unwrap_or("enabled").to_string(),
         }),
+        "kset" => Some(TelegramParsedCommand::KeyboardSettings),
+        "ktog" => Some(TelegramParsedCommand::KeyboardButtonToggle {
+            key: parts.next().unwrap_or_default().to_string(),
+        }),
+        "kup" => parse_keyboard_button_move(parts.next(), ParamAdjustDirection::Decrease),
+        "kdown" => parse_keyboard_button_move(parts.next(), ParamAdjustDirection::Increase),
         "aiset" => Some(TelegramParsedCommand::AiPreferences),
         "aitog" => Some(TelegramParsedCommand::AiPreferenceToggle {
             key: parts.next().unwrap_or("ai_enabled").to_string(),
@@ -633,6 +648,7 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
         "pgset" | "pagination" => Some(TelegramParsedCommand::PaginationSettings),
         "ctheme" | "chart_theme" => Some(TelegramParsedCommand::ChartThemeSettings),
         "clset" | "cleanup" | "chat_cleanup" => Some(TelegramParsedCommand::CleanupSettings),
+        "kset" | "keyboard" | "reply_keyboard" => Some(TelegramParsedCommand::KeyboardSettings),
         "aiset" | "ai_settings" => Some(TelegramParsedCommand::AiPreferences),
         "vset" | "voice" => Some(TelegramParsedCommand::VoiceSettings),
         "nset" | "notifications" => Some(TelegramParsedCommand::NotificationSettings),
@@ -677,6 +693,20 @@ fn parse_page_size_adjust(
     }
     Some(TelegramParsedCommand::PaginationPageSizeAdjust {
         list: list.to_string(),
+        direction,
+    })
+}
+
+fn parse_keyboard_button_move(
+    key: Option<&str>,
+    direction: ParamAdjustDirection,
+) -> Option<TelegramParsedCommand> {
+    let key = key?.trim();
+    if key.is_empty() {
+        return None;
+    }
+    Some(TelegramParsedCommand::KeyboardButtonMove {
+        key: key.to_string(),
         direction,
     })
 }

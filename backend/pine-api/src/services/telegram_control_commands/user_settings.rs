@@ -14,8 +14,9 @@ use crate::services::telegram_control::display_preferences::{
     TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS,
 };
 use crate::services::telegram_control::ui_preferences::{
-    adjust_page_size, load_ui_preferences, pagination_option_by_callback, save_chart_theme,
-    set_page_size, toggle_cleanup_preference, TelegramChartTheme, TelegramUiPreferences,
+    adjust_page_size, load_ui_preferences, move_reply_keyboard_button,
+    pagination_option_by_callback, save_chart_theme, set_page_size, toggle_cleanup_preference,
+    toggle_reply_keyboard_button, TelegramChartTheme, TelegramUiPreferences,
 };
 use crate::state::AppState;
 
@@ -23,7 +24,8 @@ use super::buttons::response_buttons;
 use super::renderers::{
     render_ai_history_result, render_chart_theme_settings_result, render_cleanup_settings_result,
     render_display_mode_updated_result, render_display_settings_result,
-    render_notification_settings_result, render_pagination_settings_result,
+    render_keyboard_settings_result, render_notification_settings_result,
+    render_pagination_settings_result,
 };
 use super::strategy_chart::cached_chart_theme_preview_photo;
 use super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
@@ -243,6 +245,55 @@ pub(super) async fn execute_cleanup_toggle_command(
     ))
 }
 
+pub(super) async fn execute_keyboard_settings_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(ui_settings_preview(
+        "keyboard_settings",
+        "telegram.keyboard_settings",
+        ui_settings_params(&preferences),
+        render_keyboard_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_keyboard_button_toggle_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = toggle_reply_keyboard_button(state, user_id, chat_id, key).await?;
+    Ok(ui_settings_preview(
+        "keyboard_settings",
+        "telegram.keyboard_settings",
+        ui_settings_params(&preferences),
+        render_keyboard_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_keyboard_button_move_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+    direction: ParamAdjustDirection,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let delta = match direction {
+        ParamAdjustDirection::Decrease => -1,
+        ParamAdjustDirection::Increase => 1,
+    };
+    let preferences = move_reply_keyboard_button(state, user_id, chat_id, key, delta).await?;
+    Ok(ui_settings_preview(
+        "keyboard_settings",
+        "telegram.keyboard_settings",
+        ui_settings_params(&preferences),
+        render_keyboard_settings_result(&preferences),
+    ))
+}
+
 pub(super) async fn execute_ai_history_command(
     state: &AppState,
     user_id: Uuid,
@@ -432,6 +483,7 @@ fn ui_settings_params(preferences: &TelegramUiPreferences) -> Value {
         "pagination": preferences.page_sizes.clone(),
         "chart_theme": preferences.chart_theme.as_str(),
         "cleanup": preferences.cleanup,
+        "reply_keyboard": preferences.reply_keyboard,
     })
 }
 

@@ -9,13 +9,14 @@ use crate::state::AppState;
 
 use super::display_preferences::{force_new_message_for_preview, load_display_preferences};
 use super::types::TelegramControlInboundPreviewResponse;
+use super::ui_preferences::{load_ui_preferences, TelegramUiPreferences};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct TelegramControlDeliveryOutcome {
     pub(super) provider_message_id: Option<i64>,
 }
 
-pub(super) const CONTROL_REPLY_KEYBOARD_VERSION: &str = "control-v2";
+pub(super) const CONTROL_REPLY_KEYBOARD_VERSION: &str = "control-v3";
 pub(super) const CANCEL_REPLY_KEYBOARD_VERSION: &str = "cancel-v1";
 
 pub(super) async fn deliver_webhook_reply(
@@ -41,8 +42,11 @@ pub(super) async fn deliver_webhook_reply(
         preview.message_id.unwrap_or_default()
     );
     let display_preferences = load_display_preferences(state, user_id, chat_id).await?;
+    let control_keyboard = load_control_reply_keyboard(state, user_id, chat_id)
+        .await?
+        .0;
     let force_new_message = force_new_message_for_preview(&display_preferences, preview);
-    let payload = webhook_reply_payload(preview, reply_text, force_new_message);
+    let payload = webhook_reply_payload(preview, reply_text, force_new_message, &control_keyboard);
     let mut delivery = state
         .notification_service()
         .send_telegram_payload_destination(
@@ -87,7 +91,7 @@ pub(super) async fn deliver_webhook_reply(
         }
     }
     if !delivery.is_sent() && !force_new_message && should_edit_existing_message(preview) {
-        let fallback_payload = webhook_reply_payload(preview, reply_text, true);
+        let fallback_payload = webhook_reply_payload(preview, reply_text, true, &control_keyboard);
         let fallback_idempotency_key = format!("{idempotency_key}-new-message-fallback");
         delivery = state
             .notification_service()
@@ -130,9 +134,10 @@ pub(super) async fn send_control_reply_keyboard(
     update_id: i64,
     settings: &Value,
 ) -> Result<TelegramControlDeliveryOutcome, ApiError> {
+    let (reply_keyboard, reply_keyboard_version) =
+        load_control_reply_keyboard(state, user_id, chat_id).await?;
     let source_id = update_id.to_string();
-    let idempotency_key =
-        format!("telegram-control-keyboard-{update_id}-{CONTROL_REPLY_KEYBOARD_VERSION}");
+    let idempotency_key = format!("telegram-control-keyboard-{update_id}-{reply_keyboard_version}");
     let delivery = state
         .notification_service()
         .send_telegram_payload_destination(
@@ -141,10 +146,7 @@ pub(super) async fn send_control_reply_keyboard(
             user_id,
             "chat",
             chat_id,
-            DeliveryPayload::text_with_reply_keyboard(
-                "Keyboard ready.",
-                DeliveryReplyKeyboard::control(),
-            ),
+            DeliveryPayload::text_with_reply_keyboard("Keyboard updated.", reply_keyboard),
             DeliveryAuditContext {
                 event_kind: "telegram_control_reply_keyboard",
                 source_kind: Some("telegram_control"),
@@ -171,10 +173,32 @@ pub(super) async fn send_control_reply_keyboard(
     })
 }
 
+pub(super) async fn load_control_reply_keyboard(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<(DeliveryReplyKeyboard, String), ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let version = control_reply_keyboard_version(&preferences);
+    Ok((
+        DeliveryReplyKeyboard::control_with_rows(preferences.reply_keyboard_rows()),
+        version,
+    ))
+}
+
+pub(super) fn control_reply_keyboard_version(preferences: &TelegramUiPreferences) -> String {
+    format!(
+        "{}:{}",
+        CONTROL_REPLY_KEYBOARD_VERSION,
+        preferences.reply_keyboard.version_signature()
+    )
+}
+
 fn webhook_reply_payload(
     preview: &TelegramControlInboundPreviewResponse,
     reply_text: &str,
     force_new_message: bool,
+    control_keyboard: &DeliveryReplyKeyboard,
 ) -> DeliveryPayload {
     let Some(command) = preview.command.as_ref() else {
         return DeliveryPayload::text(reply_text);
@@ -188,10 +212,7 @@ fn webhook_reply_payload(
         );
     }
     if command.params.get("reply_keyboard").and_then(Value::as_str) == Some("control") {
-        return DeliveryPayload::text_with_reply_keyboard(
-            reply_text,
-            DeliveryReplyKeyboard::control(),
-        );
+        return DeliveryPayload::text_with_reply_keyboard(reply_text, control_keyboard.clone());
     }
     if !has_buttons && photo.is_none() {
         return DeliveryPayload::text(reply_text);
@@ -367,7 +388,12 @@ mod tests {
             filename: "chart.png".to_string(),
         }));
 
-        let payload = webhook_reply_payload(&preview, "Strategy chart", false);
+        let payload = webhook_reply_payload(
+            &preview,
+            "Strategy chart",
+            false,
+            &DeliveryReplyKeyboard::control(),
+        );
 
         let edit = payload.telegram_edit().expect("edit target");
         assert_eq!(edit.message_id, 42);
@@ -379,7 +405,12 @@ mod tests {
     fn callback_text_reply_edits_text_in_same_message() {
         let preview = callback_preview(None);
 
-        let payload = webhook_reply_payload(&preview, "Strategy status", false);
+        let payload = webhook_reply_payload(
+            &preview,
+            "Strategy status",
+            false,
+            &DeliveryReplyKeyboard::control(),
+        );
 
         let edit = payload.telegram_edit().expect("edit target");
         assert_eq!(edit.message_id, 42);
@@ -394,7 +425,12 @@ mod tests {
             filename: "chart.png".to_string(),
         }));
 
-        let payload = webhook_reply_payload(&preview, "Strategy chart", true);
+        let payload = webhook_reply_payload(
+            &preview,
+            "Strategy chart",
+            true,
+            &DeliveryReplyKeyboard::control(),
+        );
 
         assert!(payload.telegram_edit().is_none());
         assert!(payload.photo().is_some());
@@ -406,7 +442,12 @@ mod tests {
         preview.command.as_mut().expect("command").params["pending_input"] =
             json!({ "kind": "strategy_param_exact" });
 
-        let payload = webhook_reply_payload(&preview, "Send the exact value.", false);
+        let payload = webhook_reply_payload(
+            &preview,
+            "Send the exact value.",
+            false,
+            &DeliveryReplyKeyboard::control(),
+        );
 
         assert!(payload.telegram_edit().is_none());
         assert_eq!(
@@ -426,7 +467,12 @@ mod tests {
         command.buttons.clear();
         command.params = json!({ "reply_keyboard": "control" });
 
-        let payload = webhook_reply_payload(&preview, "Input canceled.", false);
+        let payload = webhook_reply_payload(
+            &preview,
+            "Input canceled.",
+            false,
+            &DeliveryReplyKeyboard::control(),
+        );
 
         assert!(payload.telegram_edit().is_none());
         assert_eq!(

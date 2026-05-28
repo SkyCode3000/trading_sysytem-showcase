@@ -28,8 +28,9 @@ pub(super) use ops::{
 pub(super) use settings::{
     render_ai_history_result, render_ai_preferences_result, render_chart_theme_settings_result,
     render_cleanup_settings_result, render_display_mode_updated_result,
-    render_display_settings_result, render_notification_settings_result,
-    render_pagination_settings_result, render_voice_settings_result,
+    render_display_settings_result, render_keyboard_settings_result,
+    render_notification_settings_result, render_pagination_settings_result,
+    render_voice_settings_result,
 };
 pub(super) use strategy::{
     render_strategy_audit_result, render_strategy_backtest_summary_result,

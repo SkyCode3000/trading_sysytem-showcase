@@ -172,6 +172,14 @@ pub(crate) enum TelegramParsedCommand {
     CleanupToggle {
         key: String,
     },
+    KeyboardSettings,
+    KeyboardButtonToggle {
+        key: String,
+    },
+    KeyboardButtonMove {
+        key: String,
+        direction: ParamAdjustDirection,
+    },
     AiPreferences,
     AiPreferenceToggle {
         key: String,

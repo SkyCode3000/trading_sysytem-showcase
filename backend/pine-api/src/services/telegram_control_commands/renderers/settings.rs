@@ -146,6 +146,12 @@ pub(in crate::services::telegram_control_commands) fn render_cleanup_settings_re
     .join("\n")
 }
 
+pub(in crate::services::telegram_control_commands) fn render_keyboard_settings_result(
+    _preferences: &TelegramUiPreferences,
+) -> String {
+    html_bold("Keyboard")
+}
+
 pub(in crate::services::telegram_control_commands) fn render_display_mode_updated_result(
     _preferences: &TelegramDisplayPreferences,
     _screen: &str,

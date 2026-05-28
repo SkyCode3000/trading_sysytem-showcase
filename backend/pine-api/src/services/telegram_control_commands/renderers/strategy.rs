@@ -1142,6 +1142,11 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
         ),
         String::new(),
         format!(
+            "{} - choose which buttons appear under the message field.",
+            html_bold("Keyboard")
+        ),
+        String::new(),
+        format!(
             "{} - choose where operational alerts go and which events are noisy enough.",
             html_bold("Notifications")
         ),
