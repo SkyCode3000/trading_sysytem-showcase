@@ -183,7 +183,7 @@ fn bot_nav_current(command: &str) -> &'static str {
     match command {
         "bot_params" => "Params",
         "bot_trades" => "Fill",
-        "bot_details" | "bot_status" | "bot_chart" | "bot_start" | "bot_stop" => "Main",
+        "bot_details" | "bot_status" | "bot_chart" | "bot_start" | "bot_stop" => "Overview",
         _ => "",
     }
 }
@@ -191,7 +191,7 @@ fn bot_nav_current(command: &str) -> &'static str {
 fn bot_nav_buttons(bot_id: &str, current: &str) -> Vec<DeliveryButton> {
     vec![
         callback_button(
-            current_page_label("Main", current == "Main"),
+            current_page_label("Overview", current == "Overview"),
             format!("tgctl:bdet:{bot_id}"),
         ),
         callback_button(
@@ -407,7 +407,7 @@ fn strategy_nav_buttons(
 ) -> Vec<DeliveryButton> {
     vec![
         callback_button(
-            current_page_label("Chart", current == "Chart"),
+            current_page_label("Overview", current == "Overview"),
             chart_callback(script_id, symbol, timeframe),
         ),
         callback_button(
@@ -454,7 +454,7 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
         script_id,
         current_symbol,
         current_timeframe,
-        "Chart",
+        "Overview",
     ));
     buttons
 }
@@ -498,7 +498,7 @@ fn strategy_chart_market_buttons(
         script_id,
         current_symbol,
         current_timeframe,
-        "Chart",
+        "Overview",
     ));
     buttons
 }
@@ -511,7 +511,7 @@ fn strategy_chart_market_settings_root_buttons(_params: &Value) -> Vec<DeliveryB
         callback_button("Pagination", "tgctl:mnav:pgset"),
         callback_button("Chart theme", "tgctl:mnav:ctheme"),
         callback_button("Notifications", "tgctl:mnav:nset"),
-        callback_button("AI preferences", "tgctl:mnav:aiset"),
+        callback_button("AI", "tgctl:mnav:aiset"),
         callback_button("Voice", "tgctl:mnav:vset"),
         callback_button("AI history", "tgctl:mnav:aihist:10"),
     ]
@@ -587,20 +587,23 @@ fn ai_preferences_buttons(params: &Value) -> Vec<DeliveryButton> {
         .and_then(Value::as_i64)
         .unwrap_or(24);
     let modes = string_array_path(params, &["settings", "allowed_ai_modes"]);
-    let mut buttons = vec![
-        control_toggle_button("AI", "tgctl:aitog:ai_enabled", ai_enabled),
-        callback_button(
-            format!(
-                "Group safety: {}",
-                if group_read_only {
-                    "Read-only"
-                } else {
-                    "Confirm"
-                }
-            ),
-            "tgctl:aitog:group_read_only",
-        ),
-    ];
+    let mut buttons = Vec::new();
+    buttons.extend(setting_pair_buttons(
+        "AI",
+        on_off(ai_enabled),
+        "tgctl:aiset",
+        "tgctl:aitog:ai_enabled",
+    ));
+    buttons.extend(setting_pair_buttons(
+        "Group safety",
+        if group_read_only {
+            "Read-only"
+        } else {
+            "Confirm"
+        },
+        "tgctl:aiset",
+        "tgctl:aitog:group_read_only",
+    ));
     buttons.extend(
         [
             ("Route", "route"),
@@ -610,22 +613,21 @@ fn ai_preferences_buttons(params: &Value) -> Vec<DeliveryButton> {
             ("Draft", "draft"),
         ]
         .into_iter()
-        .map(|(label, mode)| {
-            control_toggle_button(
+        .flat_map(|(label, mode)| {
+            setting_pair_buttons(
                 label,
+                on_off(modes.iter().any(|value| value == mode)),
+                "tgctl:aiset",
                 format!("tgctl:aimode:{mode}"),
-                modes.iter().any(|value| value == mode),
             )
         }),
     );
-    buttons.extend([6, 24, 72].into_iter().map(|hours| {
-        let label = if ttl == hours {
-            format!("Memory: {hours}h")
-        } else {
-            format!("{hours}h")
-        };
-        callback_button(label, format!("tgctl:cttl:{hours}"))
-    }));
+    buttons.extend(setting_pair_buttons(
+        "Memory",
+        &format!("{}h", ttl.max(1)),
+        "tgctl:aiset",
+        format!("tgctl:cttl:{}", next_context_ttl_hours(ttl)),
+    ));
     buttons.extend([
         callback_button("AI history", "tgctl:aihist:10"),
         callback_button("Voice", "tgctl:vset"),
@@ -638,33 +640,49 @@ fn voice_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     let voice_enabled = bool_path(params, &["settings", "voice_enabled"]);
     let ai_enabled = bool_path(params, &["settings", "ai_enabled"]);
     let speech_ready = bool_path(params, &["speech", "ready"]);
-    let mut buttons = vec![
-        control_toggle_button("Voice", "tgctl:vtog:voice_enabled", voice_enabled),
-        control_toggle_button("AI routing", "tgctl:vtog:ai_enabled", ai_enabled),
-    ];
-    buttons.push(callback_button(
-        format!(
-            "Speech: {}",
-            if speech_ready { "Ready" } else { "Not ready" }
-        ),
+    let mut buttons = Vec::new();
+    buttons.extend(setting_pair_buttons(
+        "Voice",
+        on_off(voice_enabled),
+        "tgctl:vset",
+        "tgctl:vtog:voice_enabled",
+    ));
+    buttons.extend(setting_pair_buttons(
+        "AI routing",
+        on_off(ai_enabled),
+        "tgctl:vset",
+        "tgctl:vtog:ai_enabled",
+    ));
+    buttons.extend(setting_pair_buttons(
+        "Speech",
+        if speech_ready { "Ready" } else { "Not ready" },
+        "tgctl:vset",
         "tgctl:vset",
     ));
-    buttons.extend([
-        callback_button("AI preferences", "tgctl:aiset"),
-        callback_button("Back", "tgctl:mset"),
-    ]);
+    buttons.push(callback_button("Back", "tgctl:mset"));
     buttons
 }
 
-fn control_toggle_button(
+fn setting_pair_buttons(
     label: &str,
-    callback_data: impl Into<String>,
-    enabled: bool,
-) -> DeliveryButton {
-    callback_button(
-        format!("{label}: {}", if enabled { "On" } else { "Off" }),
-        callback_data,
-    )
+    value: &str,
+    label_callback_data: impl Into<String>,
+    value_callback_data: impl Into<String>,
+) -> [DeliveryButton; 2] {
+    let label_callback_data = label_callback_data.into();
+    let value_callback_data = value_callback_data.into();
+    [
+        callback_button(label, label_callback_data),
+        callback_button(value, value_callback_data),
+    ]
+}
+
+fn next_context_ttl_hours(current: i64) -> i64 {
+    match current {
+        6 => 24,
+        24 => 72,
+        _ => 6,
+    }
 }
 
 fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButton> {

@@ -679,7 +679,7 @@ enum TelegramButtonLayout {
 impl TelegramButtonLayout {
     fn max_buttons_per_row(self) -> usize {
         match self {
-            Self::Navigation => 3,
+            Self::Navigation => 4,
             Self::Param => 4,
             Self::ParamBool => 2,
             Self::ParamText => 2,
@@ -761,6 +761,11 @@ fn is_settings_pair_button(button: &Value) -> bool {
                 || value == "tgctl:ntest"
                 || value == "tgctl:ctheme"
                 || value.starts_with("tgctl:ctset:")
+                || value == "tgctl:aiset"
+                || value.starts_with("tgctl:aitog:")
+                || value.starts_with("tgctl:aimode:")
+                || value.starts_with("tgctl:cttl:")
+                || value.starts_with("tgctl:vtog:")
                 || value.starts_with("tgctl:ntog:")
                 || value.starts_with("tgctl:nfreq:")
         })
@@ -792,6 +797,7 @@ fn is_navigation_button(button: &Value, label: &str) -> bool {
         "Menu"
             | "Back"
             | "Chart"
+            | "Overview"
             | "Status"
             | "Details"
             | "Params"
@@ -1152,8 +1158,7 @@ mod tests {
                     }, {
                         "text": "Params",
                         "callback_data": "tgctl:params:script"
-                    }],
-                    [{
+                    }, {
                         "text": "Optimizer",
                         "callback_data": "tgctl:optimizer:script"
                     }],
@@ -1433,7 +1438,7 @@ mod tests {
             DeliveryButton::callback("Prev", "tgctl:t:script:SOLUSDT:1h:0:r"),
             DeliveryButton::callback("Next", "tgctl:t:script:SOLUSDT:1h:2:r"),
             DeliveryButton::callback("Menu", "tgctl:menu"),
-            DeliveryButton::callback("Chart", "tgctl:chart:script:SOLUSDT:1h"),
+            DeliveryButton::callback("Overview", "tgctl:chart:script:SOLUSDT:1h"),
             DeliveryButton::callback("Params", "tgctl:params:script:SOLUSDT:1h"),
             DeliveryButton::callback("Details", "tgctl:status:script:SOLUSDT:1h"),
         ])
@@ -1460,13 +1465,12 @@ mod tests {
                     "text": "Menu",
                     "callback_data": "tgctl:menu"
                 }, {
-                    "text": "Chart",
+                    "text": "Overview",
                     "callback_data": "tgctl:chart:script:SOLUSDT:1h"
                 }, {
                     "text": "Params",
                     "callback_data": "tgctl:params:script:SOLUSDT:1h"
-                }],
-                [{
+                }, {
                     "text": "Details",
                     "callback_data": "tgctl:status:script:SOLUSDT:1h"
                 }]

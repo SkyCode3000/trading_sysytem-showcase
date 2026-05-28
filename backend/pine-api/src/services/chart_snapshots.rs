@@ -5,10 +5,10 @@ use serde_json::{json, Value};
 use crate::error::ApiError;
 use crate::services::chart_render::{render_chart_to_bytes, RenderChartRequest};
 
-const DEFAULT_WIDTH: u32 = 1200;
-const DEFAULT_HEIGHT: u32 = 675;
-const DEFAULT_DEVICE_SCALE: f64 = 1.0;
-const DEFAULT_WAIT_MS: u64 = 80;
+const DEFAULT_WIDTH: u32 = 1600;
+const DEFAULT_HEIGHT: u32 = 900;
+const DEFAULT_DEVICE_SCALE: f64 = 2.0;
+const DEFAULT_WAIT_MS: u64 = 120;
 
 pub async fn render_chart_payload_base64(payload: Value) -> Result<String, ApiError> {
     let bytes = render_chart_to_bytes(&RenderChartRequest {

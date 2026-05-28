@@ -167,72 +167,62 @@ pub(in crate::services::telegram_control_commands) fn render_display_mode_update
 }
 
 pub(in crate::services::telegram_control_commands) fn render_ai_preferences_result(
-    response: &TelegramControlSettingsResponse,
+    _response: &TelegramControlSettingsResponse,
     notice: Option<&str>,
 ) -> String {
-    let settings = &response.settings;
-    let modes = if settings.allowed_ai_modes.is_empty() {
-        "-".to_string()
-    } else {
-        settings.allowed_ai_modes.join(", ")
-    };
-    let mut lines = vec![html_bold("AI preferences")];
+    let mut lines = vec![html_bold("AI")];
     if let Some(notice) = notice {
         lines.extend([String::new(), html_escape(notice)]);
     }
     lines.extend([
         String::new(),
-        format!("AI: {}", html_code(on_off(settings.ai_enabled))),
-        format!("Allowed modes: {}", html_code(&modes)),
-        format!(
-            "Context memory: {}",
-            html_code(&format!("{}h", settings.context_ttl_hours))
-        ),
-        format!(
-            "Group safety: {}",
-            html_code(if settings.group_chats_read_only {
-                "read-only"
-            } else {
-                "write confirmations allowed"
-            })
+        display_mode_description(
+            "AI",
+            "turns natural-language control and answers on or off for Telegram.",
         ),
         String::new(),
-        "AI can route natural text to Telegram screens and answer questions when enabled."
-            .to_string(),
+        display_mode_description(
+            "Group safety",
+            "keeps group chats read-only or allows guarded confirmations.",
+        ),
+        String::new(),
+        display_mode_description(
+            "Modes",
+            "chooses which AI actions are available: routing, answers, explanations, summaries, and drafts.",
+        ),
+        String::new(),
+        display_mode_description(
+            "Memory",
+            "sets how long recent Telegram context remains useful for follow-up requests.",
+        ),
     ]);
     lines.join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_voice_settings_result(
-    response: &TelegramControlSettingsResponse,
+    _response: &TelegramControlSettingsResponse,
     notice: Option<&str>,
 ) -> String {
-    let settings = &response.settings;
-    let speech = &response.speech;
     let mut lines = vec![html_bold("Voice")];
     if let Some(notice) = notice {
         lines.extend([String::new(), html_escape(notice)]);
     }
     lines.extend([
         String::new(),
-        format!(
-            "Voice commands: {}",
-            html_code(on_off(settings.voice_enabled))
-        ),
-        format!("AI routing: {}", html_code(on_off(settings.ai_enabled))),
-        format!("Speech engine: {}", html_code(on_off(speech.ready))),
-        format!("Provider: {}", html_code(&speech.provider)),
-        format!("Model: {}", html_code(&speech.model)),
-        format!(
-            "Limits: {}",
-            html_code(&format!(
-                "{}s, {} MB",
-                speech.max_duration_seconds,
-                speech.max_bytes / 1_048_576
-            ))
+        display_mode_description(
+            "Voice",
+            "lets voice notes control Telegram screens and actions.",
         ),
         String::new(),
-        html_escape(&speech.message),
+        display_mode_description(
+            "AI routing",
+            "passes recognized speech into the same natural command router.",
+        ),
+        String::new(),
+        display_mode_description(
+            "Speech",
+            "shows whether the transcription engine is ready for voice messages.",
+        ),
     ]);
     lines.join("\n")
 }
@@ -268,12 +258,4 @@ pub(in crate::services::telegram_control_commands) fn render_notification_settin
 
 fn display_mode_description(label: &str, description: &str) -> String {
     format!("{} - {}", html_bold(label), html_escape(description))
-}
-
-fn on_off(value: bool) -> &'static str {
-    if value {
-        "On"
-    } else {
-        "Off"
-    }
 }

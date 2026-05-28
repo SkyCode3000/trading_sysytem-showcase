@@ -1351,7 +1351,7 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(settings_root_labels.contains(&"Timeframes"));
     assert!(settings_root_labels.contains(&"Display mode"));
     assert!(settings_root_labels.contains(&"Notifications"));
-    assert!(settings_root_labels.contains(&"AI preferences"));
+    assert!(settings_root_labels.contains(&"AI"));
     assert!(settings_root_labels.contains(&"Voice"));
     assert!(settings_root_labels.contains(&"AI history"));
     assert!(!settings_root_labels.contains(&"Menu"));
@@ -1434,10 +1434,10 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .iter()
         .filter_map(|button| button.callback_data.as_deref())
         .collect::<Vec<_>>();
-    assert!(ai_labels.contains(&"AI: On"));
-    assert!(ai_labels.contains(&"Route: On"));
-    assert!(ai_labels.contains(&"Explain: Off"));
-    assert!(ai_labels.contains(&"Memory: 24h"));
+    assert!(ai_labels.windows(2).any(|pair| pair == ["AI", "On"]));
+    assert!(ai_labels.windows(2).any(|pair| pair == ["Route", "On"]));
+    assert!(ai_labels.windows(2).any(|pair| pair == ["Explain", "Off"]));
+    assert!(ai_labels.windows(2).any(|pair| pair == ["Memory", "24h"]));
     assert!(ai_callbacks.contains(&"tgctl:aimode:explain"));
     assert!(ai_callbacks.contains(&"tgctl:cttl:72"));
 
@@ -1458,9 +1458,14 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .iter()
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
-    assert!(voice_labels.contains(&"Voice: Off"));
-    assert!(voice_labels.contains(&"AI routing: On"));
-    assert!(voice_labels.contains(&"Speech: Not ready"));
+    assert!(voice_labels.windows(2).any(|pair| pair == ["Voice", "Off"]));
+    assert!(voice_labels
+        .windows(2)
+        .any(|pair| pair == ["AI routing", "On"]));
+    assert!(voice_labels
+        .windows(2)
+        .any(|pair| pair == ["Speech", "Not ready"]));
+    assert!(!voice_labels.contains(&"AI preferences"));
 
     let notification_buttons = response_buttons(
         "notification_settings",
@@ -1954,7 +1959,7 @@ fn renders_bot_status_result_for_telegram() {
         labels,
         vec![
             "\u{1F534} Stop Bot",
-            "\u{2713} Main",
+            "\u{2713} Overview",
             "Params",
             "Fill",
             "Refresh"

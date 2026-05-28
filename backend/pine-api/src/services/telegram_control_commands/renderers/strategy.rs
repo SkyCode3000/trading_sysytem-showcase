@@ -1127,13 +1127,23 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
         ),
         String::new(),
         format!(
+            "{} - tune how many rows each Telegram list shows per page.",
+            html_bold("Pagination")
+        ),
+        String::new(),
+        format!(
+            "{} - choose dark or light chart snapshots.",
+            html_bold("Chart theme")
+        ),
+        String::new(),
+        format!(
             "{} - choose where operational alerts go and which events are noisy enough.",
             html_bold("Notifications")
         ),
         String::new(),
         format!(
             "{} - turn natural routing on/off and tune allowed AI modes.",
-            html_bold("AI preferences")
+            html_bold("AI")
         ),
         String::new(),
         format!(
@@ -1212,7 +1222,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_explain_re
         .unwrap_or_default();
 
     format!(
-        "Strategy explain\n\n{name}\nMarkets: {symbols}\nTimeframes: {timeframes}\nMarket slots: {market_slots}\nOptimizer: {optimizer_status}\nBest candidate: {best_label}\nLinked bots: {bots}\n\nNext useful actions: open Chart, inspect Params, then run Optimizer when the market scope changes."
+        "Strategy explain\n\n{name}\nMarkets: {symbols}\nTimeframes: {timeframes}\nMarket slots: {market_slots}\nOptimizer: {optimizer_status}\nBest candidate: {best_label}\nLinked bots: {bots}\n\nNext useful actions: open Overview, inspect Params, then run Optimizer when the market scope changes."
     )
 }
 
