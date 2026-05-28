@@ -989,6 +989,7 @@ fn renders_bots_result_for_telegram() {
                 "symbol": "BTCUSDT",
                 "timeframe": "1m",
                 "mode": "paper",
+                "strategy_name": "HF Paper Pulse Isolated 2026-05-23 0100",
                 "latest_run": {
                     "stats": {
                         "net_pnl": 12.345,
@@ -1003,9 +1004,11 @@ fn renders_bots_result_for_telegram() {
 
     assert!(rendered.contains("Trading bots"));
     assert!(rendered.contains("BTCUSDT / 1m"));
-    assert!(rendered.contains("<b>Strategy</b>"));
-    assert!(rendered.contains("<code>BTCUSDT / 1m</code> - running - paper"));
-    assert!(rendered.contains("Net <code>+12.345</code> - Pos <code>0.25</code>"));
+    assert!(rendered.contains("1. <code>BTCUSDT / 1m</code> - running"));
+    assert!(rendered.contains("🟢 <b>HF Paper Pulse Isolated 2026-05-23 0100</b>"));
+    assert!(rendered.contains("🟢 Net <code>+12.345</code> - 🟢 Pos <code>0.25</code>"));
+    assert!(!rendered.contains("- paper"));
+    assert!(!rendered.contains("- strategy"));
     let buttons = response_buttons("bots", &json!({"limit": 10}), &response);
     assert_eq!(
         buttons
