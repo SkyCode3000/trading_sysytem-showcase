@@ -25,11 +25,16 @@ export interface PermissionDefinition {
 }
 
 export interface RoleDefinition {
+  id: string
   name: string
   display_name: string
   description: string
+  system_role: boolean
   rank: number
   permissions: string[]
+  active_users: number
+  created_at: string
+  updated_at: string
 }
 
 export interface UserAccessResponse {
@@ -62,6 +67,21 @@ export interface UpdateUserRequest {
   display_name?: string | null
   status?: string
   roles?: string[]
+}
+
+export interface CreateRoleRequest {
+  name: string
+  display_name: string
+  description: string
+  rank?: number
+  permissions: string[]
+}
+
+export interface UpdateRoleRequest {
+  display_name?: string
+  description?: string
+  rank?: number
+  permissions?: string[]
 }
 
 export interface RolesResponse {
@@ -110,4 +130,42 @@ export interface UserActionSummaryItem {
 export interface UserActionSummaryResponse {
   since: string
   actions: UserActionSummaryItem[]
+}
+
+export interface UserActionDailyItem {
+  day: string
+  total: number
+  succeeded: number
+  failed: number
+}
+
+export interface UserActionBreakdownItem {
+  key: string
+  total: number
+  failed: number
+}
+
+export interface UserActionUserItem {
+  user_id?: string | null
+  email?: string | null
+  display_name?: string | null
+  total: number
+  failed: number
+  latest_at: string
+}
+
+export interface UserActionAnalyticsResponse {
+  since: string
+  total_events: number
+  succeeded: number
+  failed: number
+  failure_rate: number
+  active_users: number
+  avg_duration_ms?: number | null
+  daily: UserActionDailyItem[]
+  categories: UserActionBreakdownItem[]
+  risk_levels: UserActionBreakdownItem[]
+  sources: UserActionBreakdownItem[]
+  top_users: UserActionUserItem[]
+  top_actions: UserActionSummaryItem[]
 }

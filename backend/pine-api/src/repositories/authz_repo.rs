@@ -19,6 +19,20 @@ pub struct UserAccessRecord {
     pub is_admin: bool,
 }
 
+#[derive(Debug, Clone)]
+pub struct RoleAccessRecord {
+    pub id: Uuid,
+    pub name: String,
+    pub display_name: String,
+    pub description: String,
+    pub system_role: bool,
+    pub rank: i32,
+    pub permissions: Vec<String>,
+    pub active_users: i64,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
 pub struct AuthorizationRepository {
     pool: PgPool,
 }
@@ -119,6 +133,165 @@ impl AuthorizationRepository {
 
         tx.commit().await?;
         Ok(())
+    }
+
+    pub async fn role_names_exist(
+        &self,
+        role_names: &[String],
+    ) -> Result<BTreeSet<String>, sqlx::Error> {
+        if role_names.is_empty() {
+            return Ok(BTreeSet::new());
+        }
+
+        let rows = sqlx::query(
+            r#"
+            SELECT name
+            FROM roles
+            WHERE name = ANY($1)
+            "#,
+        )
+        .bind(role_names)
+        .fetch_all(&self.pool)
+        .await?;
+
+        Ok(rows.into_iter().map(|row| row.get("name")).collect())
+    }
+
+    pub async fn list_roles(&self) -> Result<Vec<RoleAccessRecord>, sqlx::Error> {
+        let query = role_access_query("", "ORDER BY roles.rank DESC, roles.display_name ASC");
+        let rows = sqlx::query(&query).fetch_all(&self.pool).await?;
+
+        rows.into_iter().map(row_to_role_access_record).collect()
+    }
+
+    pub async fn get_role(&self, role_name: &str) -> Result<Option<RoleAccessRecord>, sqlx::Error> {
+        let query = role_access_query(
+            "WHERE roles.name = $1",
+            "ORDER BY roles.rank DESC, roles.display_name ASC",
+        );
+        let row = sqlx::query(&query)
+            .bind(role_name)
+            .fetch_optional(&self.pool)
+            .await?;
+
+        row.map(row_to_role_access_record).transpose()
+    }
+
+    pub async fn create_role(
+        &self,
+        name: &str,
+        display_name: &str,
+        description: &str,
+        rank: i32,
+        permissions: &[String],
+    ) -> Result<RoleAccessRecord, sqlx::Error> {
+        let mut tx = self.pool.begin().await?;
+        let role_id: Uuid = sqlx::query(
+            r#"
+            INSERT INTO roles (name, display_name, description, system_role, rank)
+            VALUES ($1, $2, $3, false, $4)
+            RETURNING id
+            "#,
+        )
+        .bind(name)
+        .bind(display_name)
+        .bind(description)
+        .bind(rank)
+        .fetch_one(&mut *tx)
+        .await?
+        .get("id");
+
+        replace_role_permissions_tx(&mut tx, role_id, permissions).await?;
+        tx.commit().await?;
+
+        self.get_role(name)
+            .await?
+            .ok_or_else(|| sqlx::Error::RowNotFound)
+    }
+
+    pub async fn update_role(
+        &self,
+        name: &str,
+        display_name: Option<&str>,
+        description: Option<&str>,
+        rank: Option<i32>,
+        permissions: Option<&[String]>,
+    ) -> Result<Option<RoleAccessRecord>, sqlx::Error> {
+        let mut tx = self.pool.begin().await?;
+        let row = sqlx::query(
+            r#"
+            SELECT id
+            FROM roles
+            WHERE name = $1
+            FOR UPDATE
+            "#,
+        )
+        .bind(name)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        let Some(row) = row else {
+            tx.rollback().await?;
+            return Ok(None);
+        };
+        let role_id: Uuid = row.get("id");
+
+        sqlx::query(
+            r#"
+            UPDATE roles
+            SET display_name = COALESCE($2, display_name),
+                description = COALESCE($3, description),
+                rank = COALESCE($4, rank),
+                updated_at = now()
+            WHERE id = $1
+            "#,
+        )
+        .bind(role_id)
+        .bind(display_name)
+        .bind(description)
+        .bind(rank)
+        .execute(&mut *tx)
+        .await?;
+
+        if let Some(permissions) = permissions {
+            replace_role_permissions_tx(&mut tx, role_id, permissions).await?;
+        }
+
+        tx.commit().await?;
+        self.get_role(name).await
+    }
+
+    pub async fn active_role_assignment_count(&self, role_name: &str) -> Result<i64, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT COUNT(DISTINCT user_roles.user_id)::bigint AS active_users
+            FROM roles
+            JOIN user_roles ON user_roles.role_id = roles.id
+            WHERE roles.name = $1
+              AND user_roles.revoked_at IS NULL
+              AND (user_roles.expires_at IS NULL OR user_roles.expires_at > now())
+            "#,
+        )
+        .bind(role_name)
+        .fetch_one(&self.pool)
+        .await?;
+
+        Ok(row.get("active_users"))
+    }
+
+    pub async fn delete_role(&self, role_name: &str) -> Result<bool, sqlx::Error> {
+        let result = sqlx::query(
+            r#"
+            DELETE FROM roles
+            WHERE name = $1
+              AND system_role = false
+            "#,
+        )
+        .bind(role_name)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(result.rows_affected() > 0)
     }
 
     pub async fn update_user_status(
@@ -294,4 +467,88 @@ impl AuthorizationRepository {
             is_admin: snapshot.is_admin,
         })
     }
+}
+
+fn role_access_query(where_clause: &str, order_clause: &str) -> String {
+    format!(
+        r#"
+        SELECT roles.id,
+               roles.name,
+               roles.display_name,
+               roles.description,
+               roles.system_role,
+               roles.rank,
+               roles.created_at,
+               roles.updated_at,
+               COUNT(DISTINCT user_roles.user_id) FILTER (
+                   WHERE user_roles.revoked_at IS NULL
+                     AND (user_roles.expires_at IS NULL OR user_roles.expires_at > now())
+               )::bigint AS active_users,
+               COALESCE(
+                   array_agg(DISTINCT role_permissions.permission_id ORDER BY role_permissions.permission_id)
+                       FILTER (WHERE role_permissions.permission_id IS NOT NULL),
+                   ARRAY[]::text[]
+               ) AS permissions
+        FROM roles
+        LEFT JOIN user_roles ON user_roles.role_id = roles.id
+        LEFT JOIN role_permissions ON role_permissions.role_id = roles.id
+        {where_clause}
+        GROUP BY roles.id,
+                 roles.name,
+                 roles.display_name,
+                 roles.description,
+                 roles.system_role,
+                 roles.rank,
+                 roles.created_at,
+                 roles.updated_at
+        {order_clause}
+        "#
+    )
+}
+
+async fn replace_role_permissions_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    role_id: Uuid,
+    permissions: &[String],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+        DELETE FROM role_permissions
+        WHERE role_id = $1
+        "#,
+    )
+    .bind(role_id)
+    .execute(&mut **tx)
+    .await?;
+
+    for permission in permissions {
+        sqlx::query(
+            r#"
+            INSERT INTO role_permissions (role_id, permission_id)
+            VALUES ($1, $2)
+            ON CONFLICT DO NOTHING
+            "#,
+        )
+        .bind(role_id)
+        .bind(permission)
+        .execute(&mut **tx)
+        .await?;
+    }
+
+    Ok(())
+}
+
+fn row_to_role_access_record(row: sqlx::postgres::PgRow) -> Result<RoleAccessRecord, sqlx::Error> {
+    Ok(RoleAccessRecord {
+        id: row.get("id"),
+        name: row.get("name"),
+        display_name: row.get("display_name"),
+        description: row.get("description"),
+        system_role: row.get("system_role"),
+        rank: row.get("rank"),
+        permissions: row.get("permissions"),
+        active_users: row.get("active_users"),
+        created_at: row.get("created_at"),
+        updated_at: row.get("updated_at"),
+    })
 }

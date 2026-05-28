@@ -79,7 +79,14 @@ fn required_permission(method: &str, path: &str) -> Option<&'static str> {
         }
         return Some(permissions::USERS_READ);
     }
-    if path.starts_with("/v1/admin/roles") || path.starts_with("/v1/admin/permissions") {
+    if path.starts_with("/v1/admin/roles") {
+        return if is_read(method) {
+            Some(permissions::USERS_READ)
+        } else {
+            Some(permissions::USERS_MANAGE_ROLES)
+        };
+    }
+    if path.starts_with("/v1/admin/permissions") {
         return Some(permissions::USERS_READ);
     }
     if path.starts_with("/v1/profile") {
@@ -366,4 +373,70 @@ fn auth_response(status: StatusCode, message: impl Into<String>) -> Response {
         })),
     )
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn admin_user_mutations_require_user_management_permissions() {
+        assert_eq!(
+            required_permission("POST", "/v1/admin/users"),
+            Some(permissions::USERS_MANAGE)
+        );
+        assert_eq!(
+            required_permission(
+                "PATCH",
+                "/v1/admin/users/0190e9b4-c7d2-7fb2-bba8-21e32760f851"
+            ),
+            Some(permissions::USERS_MANAGE)
+        );
+        assert_eq!(
+            required_permission(
+                "DELETE",
+                "/v1/admin/users/0190e9b4-c7d2-7fb2-bba8-21e32760f851"
+            ),
+            Some(permissions::USERS_MANAGE)
+        );
+        assert_eq!(
+            required_permission(
+                "PUT",
+                "/v1/admin/users/0190e9b4-c7d2-7fb2-bba8-21e32760f851/roles"
+            ),
+            Some(permissions::USERS_MANAGE_ROLES)
+        );
+    }
+
+    #[test]
+    fn role_mutations_are_separated_from_role_reads() {
+        assert_eq!(
+            required_permission("GET", "/v1/admin/roles"),
+            Some(permissions::USERS_READ)
+        );
+        assert_eq!(
+            required_permission("POST", "/v1/admin/roles"),
+            Some(permissions::USERS_MANAGE_ROLES)
+        );
+        assert_eq!(
+            required_permission("PATCH", "/v1/admin/roles/custom_research"),
+            Some(permissions::USERS_MANAGE_ROLES)
+        );
+        assert_eq!(
+            required_permission("DELETE", "/v1/admin/roles/custom_research"),
+            Some(permissions::USERS_MANAGE_ROLES)
+        );
+    }
+
+    #[test]
+    fn audit_routes_require_audit_permission() {
+        assert_eq!(
+            required_permission("GET", "/v1/admin/audit/events"),
+            Some(permissions::USERS_AUDIT)
+        );
+        assert_eq!(
+            required_permission("GET", "/v1/admin/audit/analytics"),
+            Some(permissions::USERS_AUDIT)
+        );
+    }
 }

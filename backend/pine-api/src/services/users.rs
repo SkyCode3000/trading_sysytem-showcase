@@ -4,9 +4,9 @@ use serde_json::json;
 use std::collections::BTreeSet;
 use uuid::Uuid;
 
-use crate::authorization::{self, PermissionDefinition, RoleDefinition};
+use crate::authorization::{self, PermissionDefinition};
 use crate::error::ApiError;
-use crate::repositories::authz_repo::UserAccessRecord;
+use crate::repositories::authz_repo::{RoleAccessRecord, UserAccessRecord};
 use crate::repositories::user_action_log_repo::UserActionLogParams;
 use crate::repositories::user_repo::UserRepository;
 use crate::state::AppState;
@@ -65,12 +65,43 @@ pub struct UpdateUserStatusRequest {
 
 #[derive(Debug, Serialize)]
 pub struct RolesResponse {
-    pub roles: &'static [RoleDefinition],
+    pub roles: Vec<RoleResponse>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct PermissionsResponse {
     pub permissions: &'static [PermissionDefinition],
+}
+
+#[derive(Debug, Serialize)]
+pub struct RoleResponse {
+    pub id: String,
+    pub name: String,
+    pub display_name: String,
+    pub description: String,
+    pub system_role: bool,
+    pub rank: i32,
+    pub permissions: Vec<String>,
+    pub active_users: i64,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateRoleRequest {
+    pub name: String,
+    pub display_name: String,
+    pub description: String,
+    pub rank: Option<i32>,
+    pub permissions: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateRoleRequest {
+    pub display_name: Option<String>,
+    pub description: Option<String>,
+    pub rank: Option<i32>,
+    pub permissions: Option<Vec<String>>,
 }
 
 pub async fn list_users(
@@ -107,11 +138,10 @@ pub async fn create_user(
         .map(normalize_status)
         .transpose()?
         .unwrap_or_else(|| "active".to_string());
-    let roles = request
-        .roles
-        .map(normalize_roles)
-        .transpose()?
-        .unwrap_or_else(|| vec![authorization::roles::VIEWER.to_string()]);
+    let roles = match request.roles {
+        Some(roles) => normalize_roles(state, roles).await?,
+        None => vec![authorization::roles::VIEWER.to_string()],
+    };
 
     let user_repo = UserRepository::new(state.db().pool().clone());
     let existing = user_repo
@@ -185,7 +215,10 @@ pub async fn update_user(
             "Changing your own status is blocked to prevent accidental lockout",
         ));
     }
-    let roles = request.roles.map(normalize_roles).transpose()?;
+    let roles = match request.roles {
+        Some(roles) => Some(normalize_roles(state, roles).await?),
+        None => None,
+    };
     if actor_id == target_user_id && roles.is_some() {
         return Err(ApiError::forbidden(
             "Changing your own roles is blocked to prevent accidental lockout",
@@ -263,7 +296,7 @@ pub async fn update_user_roles(
         ));
     }
 
-    let roles = normalize_roles(request.roles)?;
+    let roles = normalize_roles(state, request.roles).await?;
     state
         .authorization_repo()
         .replace_user_roles(target_user_id, &roles, actor_id)
@@ -352,16 +385,174 @@ pub async fn delete_user(
     get_user_access(state, target_user_id).await
 }
 
-pub fn list_roles() -> RolesResponse {
-    RolesResponse {
-        roles: authorization::ROLE_CATALOG,
-    }
+pub async fn list_roles(state: &AppState) -> Result<RolesResponse, ApiError> {
+    let roles = state
+        .authorization_repo()
+        .list_roles()
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .into_iter()
+        .map(role_response)
+        .collect();
+    Ok(RolesResponse { roles })
 }
 
 pub fn list_permissions() -> PermissionsResponse {
     PermissionsResponse {
         permissions: authorization::PERMISSION_CATALOG,
     }
+}
+
+pub async fn create_role(
+    state: &AppState,
+    actor_id: Uuid,
+    request: CreateRoleRequest,
+) -> Result<RoleResponse, ApiError> {
+    let name = normalize_role_name(&request.name)?;
+    let display_name = normalize_role_display_name(&request.display_name)?;
+    let description = normalize_role_description(&request.description)?;
+    let rank = normalize_custom_role_rank(request.rank.unwrap_or(400))?;
+    let permissions = normalize_permissions(request.permissions)?;
+
+    if state
+        .authorization_repo()
+        .get_role(&name)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .is_some()
+    {
+        return Err(ApiError::conflict("Role already exists"));
+    }
+
+    let role = state
+        .authorization_repo()
+        .create_role(&name, &display_name, &description, rank, &permissions)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+
+    record_role_admin_action(
+        state,
+        actor_id,
+        "roles.create",
+        &name,
+        true,
+        json!({ "rank": rank, "permissions": permissions }),
+    )
+    .await;
+
+    Ok(role_response(role))
+}
+
+pub async fn update_role(
+    state: &AppState,
+    actor_id: Uuid,
+    role_name: String,
+    request: UpdateRoleRequest,
+) -> Result<RoleResponse, ApiError> {
+    let role_name = normalize_role_name(&role_name)?;
+    let existing = state
+        .authorization_repo()
+        .get_role(&role_name)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::not_found("Role not found"))?;
+    if existing.system_role {
+        return Err(ApiError::forbidden(
+            "System roles are read-only. Create a custom role to change permissions.",
+        ));
+    }
+
+    let display_name = request
+        .display_name
+        .as_deref()
+        .map(normalize_role_display_name)
+        .transpose()?;
+    let description = request
+        .description
+        .as_deref()
+        .map(normalize_role_description)
+        .transpose()?;
+    let rank = request.rank.map(normalize_custom_role_rank).transpose()?;
+    let permissions = request.permissions.map(normalize_permissions).transpose()?;
+
+    let role = state
+        .authorization_repo()
+        .update_role(
+            &role_name,
+            display_name.as_deref(),
+            description.as_deref(),
+            rank,
+            permissions.as_deref(),
+        )
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::not_found("Role not found"))?;
+
+    record_role_admin_action(
+        state,
+        actor_id,
+        "roles.update",
+        &role_name,
+        true,
+        json!({
+            "display_name_changed": display_name.is_some(),
+            "description_changed": description.is_some(),
+            "rank": rank,
+            "permissions": permissions,
+        }),
+    )
+    .await;
+
+    Ok(role_response(role))
+}
+
+pub async fn delete_role(
+    state: &AppState,
+    actor_id: Uuid,
+    role_name: String,
+) -> Result<(), ApiError> {
+    let role_name = normalize_role_name(&role_name)?;
+    let existing = state
+        .authorization_repo()
+        .get_role(&role_name)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::not_found("Role not found"))?;
+    if existing.system_role {
+        return Err(ApiError::forbidden("System roles cannot be deleted"));
+    }
+
+    let active_users = state
+        .authorization_repo()
+        .active_role_assignment_count(&role_name)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    if active_users > 0 {
+        return Err(ApiError::conflict(
+            "Role is assigned to active users and cannot be deleted",
+        ));
+    }
+
+    let deleted = state
+        .authorization_repo()
+        .delete_role(&role_name)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    if !deleted {
+        return Err(ApiError::not_found("Role not found"));
+    }
+
+    record_role_admin_action(
+        state,
+        actor_id,
+        "roles.delete",
+        &role_name,
+        true,
+        json!({ "active_users": active_users }),
+    )
+    .await;
+
+    Ok(())
 }
 
 fn normalize_email(email: &str) -> Result<String, ApiError> {
@@ -382,25 +573,112 @@ fn normalize_status(status: &str) -> Result<String, ApiError> {
     Ok(status)
 }
 
-fn normalize_roles(input: Vec<String>) -> Result<Vec<String>, ApiError> {
+async fn normalize_roles(state: &AppState, input: Vec<String>) -> Result<Vec<String>, ApiError> {
     let mut roles = BTreeSet::new();
     for role in input {
-        let role = role.trim().to_ascii_lowercase();
-        if role.is_empty() {
-            continue;
-        }
-        if !authorization::role_exists(&role) {
-            return Err(ApiError::invalid_request(format!(
-                "Unknown role '{}'",
-                role
-            )));
-        }
+        let role = normalize_optional_role_name(&role)?;
+        let Some(role) = role else { continue };
         roles.insert(role);
     }
     if roles.is_empty() {
         return Err(ApiError::invalid_request("At least one role is required"));
     }
-    Ok(roles.into_iter().collect())
+    let roles = roles.into_iter().collect::<Vec<_>>();
+    let existing = state
+        .authorization_repo()
+        .role_names_exist(&roles)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    if let Some(unknown) = roles.iter().find(|role| !existing.contains(*role)) {
+        return Err(ApiError::invalid_request(format!(
+            "Unknown role '{}'",
+            unknown
+        )));
+    }
+    Ok(roles)
+}
+
+fn normalize_role_name(role: &str) -> Result<String, ApiError> {
+    normalize_optional_role_name(role)?
+        .ok_or_else(|| ApiError::invalid_request("Role name is required"))
+}
+
+fn normalize_optional_role_name(role: &str) -> Result<Option<String>, ApiError> {
+    let role = role.trim().to_ascii_lowercase();
+    if role.is_empty() {
+        return Ok(None);
+    }
+    if role.len() > 64 {
+        return Err(ApiError::invalid_request(
+            "Role name must be 64 characters or less",
+        ));
+    }
+    if !role.chars().all(|ch| {
+        ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_' || ch == '-' || ch == '.'
+    }) {
+        return Err(ApiError::invalid_request(
+            "Role name can use lowercase letters, digits, '.', '-', and '_'",
+        ));
+    }
+    Ok(Some(role))
+}
+
+fn normalize_role_display_name(display_name: &str) -> Result<String, ApiError> {
+    let display_name = display_name.trim();
+    if display_name.is_empty() {
+        return Err(ApiError::invalid_request("Role display name is required"));
+    }
+    if display_name.len() > 120 {
+        return Err(ApiError::invalid_request(
+            "Role display name must be 120 characters or less",
+        ));
+    }
+    Ok(display_name.to_string())
+}
+
+fn normalize_role_description(description: &str) -> Result<String, ApiError> {
+    let description = description.trim();
+    if description.is_empty() {
+        return Err(ApiError::invalid_request("Role description is required"));
+    }
+    if description.len() > 600 {
+        return Err(ApiError::invalid_request(
+            "Role description must be 600 characters or less",
+        ));
+    }
+    Ok(description.to_string())
+}
+
+fn normalize_custom_role_rank(rank: i32) -> Result<i32, ApiError> {
+    if !(0..=850).contains(&rank) {
+        return Err(ApiError::invalid_request(
+            "Custom role rank must be between 0 and 850",
+        ));
+    }
+    Ok(rank)
+}
+
+fn normalize_permissions(input: Vec<String>) -> Result<Vec<String>, ApiError> {
+    let mut permissions = BTreeSet::new();
+    for permission in input {
+        let permission = permission.trim().to_ascii_lowercase();
+        if permission.is_empty() {
+            continue;
+        }
+        if !authorization::permission_exists(&permission) {
+            return Err(ApiError::invalid_request(format!(
+                "Unknown permission '{}'",
+                permission
+            )));
+        }
+        permissions.insert(permission);
+    }
+    if permissions.is_empty() {
+        return Err(ApiError::invalid_request(
+            "At least one permission is required",
+        ));
+    }
+    Ok(permissions.into_iter().collect())
 }
 
 fn user_access_response(record: UserAccessRecord) -> UserAccessResponse {
@@ -414,6 +692,21 @@ fn user_access_response(record: UserAccessRecord) -> UserAccessResponse {
         roles: record.roles,
         permissions: record.permissions,
         is_admin: record.is_admin,
+    }
+}
+
+fn role_response(record: RoleAccessRecord) -> RoleResponse {
+    RoleResponse {
+        id: record.id.to_string(),
+        name: record.name,
+        display_name: record.display_name,
+        description: record.description,
+        system_role: record.system_role,
+        rank: record.rank,
+        permissions: record.permissions,
+        active_users: record.active_users,
+        created_at: record.created_at,
+        updated_at: record.updated_at,
     }
 }
 
@@ -440,6 +733,37 @@ async fn record_user_admin_action(
             source: "api",
             target_kind: Some("user"),
             target_id: Some(&target_id),
+            request_id: None,
+            ip_hash: None,
+            user_agent: None,
+            duration_ms: None,
+            metadata,
+        })
+        .await;
+}
+
+async fn record_role_admin_action(
+    state: &AppState,
+    actor_id: Uuid,
+    action: &'static str,
+    role_name: &str,
+    success: bool,
+    metadata: serde_json::Value,
+) {
+    let _ = state
+        .user_action_log_repo()
+        .record(UserActionLogParams {
+            user_id: Some(actor_id),
+            action,
+            category: "roles",
+            risk_level: "high",
+            method: None,
+            path: None,
+            status_code: None,
+            success,
+            source: "api",
+            target_kind: Some("role"),
+            target_id: Some(role_name),
             request_id: None,
             ip_hash: None,
             user_agent: None,

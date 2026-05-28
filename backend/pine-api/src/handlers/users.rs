@@ -12,8 +12,9 @@ use crate::services::users as user_service;
 use crate::state::AppState;
 
 pub use user_service::{
-    CreateUserRequest, ListUsersQuery, PermissionsResponse, RolesResponse, UpdateUserRequest,
-    UpdateUserRolesRequest, UpdateUserStatusRequest, UserAccessResponse, UsersListResponse,
+    CreateRoleRequest, CreateUserRequest, ListUsersQuery, PermissionsResponse, RoleResponse,
+    RolesResponse, UpdateRoleRequest, UpdateUserRequest, UpdateUserRolesRequest,
+    UpdateUserStatusRequest, UserAccessResponse, UsersListResponse,
 };
 
 pub async fn admin_list_users(
@@ -36,6 +37,10 @@ pub async fn admin_create_user(
 ) -> Result<Json<UserAccessResponse>, (StatusCode, Json<ErrorResponse>)> {
     auth.require_permission(permissions::USERS_MANAGE)
         .map_err(error_response)?;
+    if request.roles.is_some() {
+        auth.require_permission(permissions::USERS_MANAGE_ROLES)
+            .map_err(error_response)?;
+    }
     user_service::create_user(&state, auth.id, request)
         .await
         .map(Json)
@@ -63,6 +68,10 @@ pub async fn admin_update_user(
 ) -> Result<Json<UserAccessResponse>, (StatusCode, Json<ErrorResponse>)> {
     auth.require_permission(permissions::USERS_MANAGE)
         .map_err(error_response)?;
+    if request.roles.is_some() {
+        auth.require_permission(permissions::USERS_MANAGE_ROLES)
+            .map_err(error_response)?;
+    }
     user_service::update_user(&state, auth.id, user_id, request)
         .await
         .map(Json)
@@ -111,11 +120,55 @@ pub async fn admin_update_user_status(
 }
 
 pub async fn admin_list_roles(
+    State(state): State<AppState>,
     auth: AuthUser,
 ) -> Result<Json<RolesResponse>, (StatusCode, Json<ErrorResponse>)> {
     auth.require_permission(permissions::USERS_READ)
         .map_err(error_response)?;
-    Ok(Json(user_service::list_roles()))
+    user_service::list_roles(&state)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn admin_create_role(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(request): Json<CreateRoleRequest>,
+) -> Result<Json<RoleResponse>, (StatusCode, Json<ErrorResponse>)> {
+    auth.require_permission(permissions::USERS_MANAGE_ROLES)
+        .map_err(error_response)?;
+    user_service::create_role(&state, auth.id, request)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn admin_update_role(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(role_name): Path<String>,
+    Json(request): Json<UpdateRoleRequest>,
+) -> Result<Json<RoleResponse>, (StatusCode, Json<ErrorResponse>)> {
+    auth.require_permission(permissions::USERS_MANAGE_ROLES)
+        .map_err(error_response)?;
+    user_service::update_role(&state, auth.id, role_name, request)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn admin_delete_role(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(role_name): Path<String>,
+) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+    auth.require_permission(permissions::USERS_MANAGE_ROLES)
+        .map_err(error_response)?;
+    user_service::delete_role(&state, auth.id, role_name)
+        .await
+        .map(|_| StatusCode::NO_CONTENT)
+        .map_err(error_response)
 }
 
 pub async fn admin_list_permissions(

@@ -1,13 +1,17 @@
 import { client, type AuthResponse } from '../apiClient'
 import type {
   CreateUserRequest,
+  CreateRoleRequest,
   MeResponse,
   PermissionsResponse,
+  RoleDefinition,
   ProfileResponse,
   RolesResponse,
   UserAccessResponse,
+  UserActionAnalyticsResponse,
   UserActionEventsResponse,
   UserActionSummaryResponse,
+  UpdateRoleRequest,
   UpdateUserRequest,
   UsersListResponse,
 } from '../apiTypes'
@@ -95,6 +99,23 @@ export const accountApi = {
     return res.data
   },
 
+  async createRole(payload: CreateRoleRequest): Promise<RoleDefinition> {
+    const res = await client.post<RoleDefinition>('/v1/admin/roles', payload)
+    return res.data
+  },
+
+  async updateRole(roleName: string, payload: UpdateRoleRequest): Promise<RoleDefinition> {
+    const res = await client.patch<RoleDefinition>(
+      `/v1/admin/roles/${encodeURIComponent(roleName)}`,
+      payload,
+    )
+    return res.data
+  },
+
+  async deleteRole(roleName: string): Promise<void> {
+    await client.delete(`/v1/admin/roles/${encodeURIComponent(roleName)}`)
+  },
+
   async listPermissions(): Promise<PermissionsResponse> {
     const res = await client.get<PermissionsResponse>('/v1/admin/permissions')
     return res.data
@@ -116,6 +137,16 @@ export const accountApi = {
     user_id?: string
   }): Promise<UserActionSummaryResponse> {
     const res = await client.get<UserActionSummaryResponse>('/v1/admin/audit/summary', { params })
+    return res.data
+  },
+
+  async userActionAnalytics(params?: {
+    days?: number
+    user_id?: string
+  }): Promise<UserActionAnalyticsResponse> {
+    const res = await client.get<UserActionAnalyticsResponse>('/v1/admin/audit/analytics', {
+      params,
+    })
     return res.data
   },
 }

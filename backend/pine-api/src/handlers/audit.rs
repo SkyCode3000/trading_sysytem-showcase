@@ -7,8 +7,8 @@ use crate::services::audit as audit_service;
 use crate::state::AppState;
 
 pub use audit_service::{
-    UserActionEventsQuery, UserActionEventsResponse, UserActionSummaryQuery,
-    UserActionSummaryResponse,
+    UserActionAnalyticsQuery, UserActionAnalyticsResponse, UserActionEventsQuery,
+    UserActionEventsResponse, UserActionSummaryQuery, UserActionSummaryResponse,
 };
 
 pub async fn admin_list_user_action_events(
@@ -32,6 +32,19 @@ pub async fn admin_user_action_summary(
     auth.require_permission(permissions::USERS_AUDIT)
         .map_err(error_response)?;
     audit_service::user_action_summary(&state, query)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn admin_user_action_analytics(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(query): Query<UserActionAnalyticsQuery>,
+) -> Result<Json<UserActionAnalyticsResponse>, (StatusCode, Json<ErrorResponse>)> {
+    auth.require_permission(permissions::USERS_AUDIT)
+        .map_err(error_response)?;
+    audit_service::user_action_analytics(&state, query)
         .await
         .map(Json)
         .map_err(error_response)

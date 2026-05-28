@@ -22,6 +22,12 @@ pub struct UserActionSummaryQuery {
     pub user_id: Option<Uuid>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct UserActionAnalyticsQuery {
+    pub days: Option<i64>,
+    pub user_id: Option<Uuid>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct UserActionEventsResponse {
     pub events: Vec<UserActionEventResponse>,
@@ -31,6 +37,23 @@ pub struct UserActionEventsResponse {
 pub struct UserActionSummaryResponse {
     pub since: DateTime<Utc>,
     pub actions: Vec<UserActionSummaryItem>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UserActionAnalyticsResponse {
+    pub since: DateTime<Utc>,
+    pub total_events: i64,
+    pub succeeded: i64,
+    pub failed: i64,
+    pub failure_rate: f64,
+    pub active_users: i64,
+    pub avg_duration_ms: Option<f64>,
+    pub daily: Vec<UserActionDailyItem>,
+    pub categories: Vec<UserActionBreakdownItem>,
+    pub risk_levels: Vec<UserActionBreakdownItem>,
+    pub sources: Vec<UserActionBreakdownItem>,
+    pub top_users: Vec<UserActionUserItem>,
+    pub top_actions: Vec<UserActionSummaryItem>,
 }
 
 #[derive(Debug, Serialize)]
@@ -62,6 +85,31 @@ pub struct UserActionSummaryItem {
     pub risk_level: String,
     pub total: i64,
     pub succeeded: i64,
+    pub failed: i64,
+    pub latest_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UserActionDailyItem {
+    pub day: String,
+    pub total: i64,
+    pub succeeded: i64,
+    pub failed: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UserActionBreakdownItem {
+    pub key: String,
+    pub total: i64,
+    pub failed: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UserActionUserItem {
+    pub user_id: Option<String>,
+    pub email: Option<String>,
+    pub display_name: Option<String>,
+    pub total: i64,
     pub failed: i64,
     pub latest_at: DateTime<Utc>,
 }
@@ -110,6 +158,68 @@ pub async fn user_action_summary(
     Ok(UserActionSummaryResponse { since, actions })
 }
 
+pub async fn user_action_analytics(
+    state: &AppState,
+    query: UserActionAnalyticsQuery,
+) -> Result<UserActionAnalyticsResponse, ApiError> {
+    let days = query.days.unwrap_or(14).clamp(1, 365);
+    let since = Utc::now() - Duration::days(days);
+    let repo = state.user_action_log_repo();
+    let totals = repo
+        .totals(since, query.user_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let (daily, categories, risk_levels, sources, top_users, top_actions) = tokio::try_join!(
+        repo.daily_activity(since, query.user_id),
+        repo.category_breakdown(since, query.user_id),
+        repo.risk_breakdown(since, query.user_id),
+        repo.source_breakdown(since, query.user_id),
+        repo.top_users(since, query.user_id),
+        repo.summary(since, query.user_id),
+    )
+    .map_err(|error| ApiError::internal(error.to_string()))?;
+
+    let failure_rate = if totals.total > 0 {
+        totals.failed as f64 / totals.total as f64
+    } else {
+        0.0
+    };
+
+    Ok(UserActionAnalyticsResponse {
+        since,
+        total_events: totals.total,
+        succeeded: totals.succeeded,
+        failed: totals.failed,
+        failure_rate,
+        active_users: totals.active_users,
+        avg_duration_ms: totals.avg_duration_ms,
+        daily: daily
+            .into_iter()
+            .map(|item| UserActionDailyItem {
+                day: item.day.to_string(),
+                total: item.total,
+                succeeded: item.succeeded,
+                failed: item.failed,
+            })
+            .collect(),
+        categories: categories.into_iter().map(breakdown_item).collect(),
+        risk_levels: risk_levels.into_iter().map(breakdown_item).collect(),
+        sources: sources.into_iter().map(breakdown_item).collect(),
+        top_users: top_users
+            .into_iter()
+            .map(|item| UserActionUserItem {
+                user_id: item.user_id.map(|id| id.to_string()),
+                email: item.email,
+                display_name: item.display_name,
+                total: item.total,
+                failed: item.failed,
+                latest_at: item.latest_at,
+            })
+            .collect(),
+        top_actions: top_actions.into_iter().map(summary_item).take(20).collect(),
+    })
+}
+
 fn event_response(record: UserActionEventRecord) -> UserActionEventResponse {
     UserActionEventResponse {
         id: record.id.to_string(),
@@ -142,5 +252,15 @@ fn summary_item(record: UserActionSummaryRecord) -> UserActionSummaryItem {
         succeeded: record.succeeded,
         failed: record.failed,
         latest_at: record.latest_at,
+    }
+}
+
+fn breakdown_item(
+    record: crate::repositories::user_action_log_repo::UserActionBreakdownRecord,
+) -> UserActionBreakdownItem {
+    UserActionBreakdownItem {
+        key: record.key,
+        total: record.total,
+        failed: record.failed,
     }
 }

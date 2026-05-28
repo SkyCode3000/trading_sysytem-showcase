@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::Value;
 use sqlx::{postgres::PgPool, Row};
 use uuid::Uuid;
@@ -52,6 +52,40 @@ pub struct UserActionSummaryRecord {
     pub risk_level: String,
     pub total: i64,
     pub succeeded: i64,
+    pub failed: i64,
+    pub latest_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UserActionTotalsRecord {
+    pub total: i64,
+    pub succeeded: i64,
+    pub failed: i64,
+    pub active_users: i64,
+    pub avg_duration_ms: Option<f64>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UserActionDailyRecord {
+    pub day: NaiveDate,
+    pub total: i64,
+    pub succeeded: i64,
+    pub failed: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct UserActionBreakdownRecord {
+    pub key: String,
+    pub total: i64,
+    pub failed: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct UserActionUserRecord {
+    pub user_id: Option<Uuid>,
+    pub email: Option<String>,
+    pub display_name: Option<String>,
+    pub total: i64,
     pub failed: i64,
     pub latest_at: DateTime<Utc>,
 }
@@ -189,6 +223,174 @@ impl UserActionLogRepository {
         .await?;
 
         rows.into_iter().map(row_to_summary).collect()
+    }
+
+    pub async fn totals(
+        &self,
+        since: DateTime<Utc>,
+        user_id: Option<Uuid>,
+    ) -> Result<UserActionTotalsRecord, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT COUNT(*)::bigint AS total,
+                   COUNT(*) FILTER (WHERE success)::bigint AS succeeded,
+                   COUNT(*) FILTER (WHERE NOT success)::bigint AS failed,
+                   COUNT(DISTINCT user_id)::bigint AS active_users,
+                   AVG(duration_ms)::float8 AS avg_duration_ms
+            FROM user_action_events
+            WHERE created_at >= $1
+              AND ($2::uuid IS NULL OR user_id = $2)
+            "#,
+        )
+        .bind(since)
+        .bind(user_id)
+        .fetch_one(&self.pool)
+        .await?;
+
+        Ok(UserActionTotalsRecord {
+            total: row.get("total"),
+            succeeded: row.get("succeeded"),
+            failed: row.get("failed"),
+            active_users: row.get("active_users"),
+            avg_duration_ms: row.get("avg_duration_ms"),
+        })
+    }
+
+    pub async fn daily_activity(
+        &self,
+        since: DateTime<Utc>,
+        user_id: Option<Uuid>,
+    ) -> Result<Vec<UserActionDailyRecord>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT created_at::date AS day,
+                   COUNT(*)::bigint AS total,
+                   COUNT(*) FILTER (WHERE success)::bigint AS succeeded,
+                   COUNT(*) FILTER (WHERE NOT success)::bigint AS failed
+            FROM user_action_events
+            WHERE created_at >= $1
+              AND ($2::uuid IS NULL OR user_id = $2)
+            GROUP BY created_at::date
+            ORDER BY day ASC
+            "#,
+        )
+        .bind(since)
+        .bind(user_id)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter()
+            .map(|row| {
+                Ok(UserActionDailyRecord {
+                    day: row.get("day"),
+                    total: row.get("total"),
+                    succeeded: row.get("succeeded"),
+                    failed: row.get("failed"),
+                })
+            })
+            .collect()
+    }
+
+    pub async fn category_breakdown(
+        &self,
+        since: DateTime<Utc>,
+        user_id: Option<Uuid>,
+    ) -> Result<Vec<UserActionBreakdownRecord>, sqlx::Error> {
+        self.breakdown_by_column("category", since, user_id).await
+    }
+
+    pub async fn risk_breakdown(
+        &self,
+        since: DateTime<Utc>,
+        user_id: Option<Uuid>,
+    ) -> Result<Vec<UserActionBreakdownRecord>, sqlx::Error> {
+        self.breakdown_by_column("risk_level", since, user_id).await
+    }
+
+    pub async fn source_breakdown(
+        &self,
+        since: DateTime<Utc>,
+        user_id: Option<Uuid>,
+    ) -> Result<Vec<UserActionBreakdownRecord>, sqlx::Error> {
+        self.breakdown_by_column("source", since, user_id).await
+    }
+
+    pub async fn top_users(
+        &self,
+        since: DateTime<Utc>,
+        user_id: Option<Uuid>,
+    ) -> Result<Vec<UserActionUserRecord>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT user_action_events.user_id,
+                   users.email,
+                   user_profiles.display_name,
+                   COUNT(*)::bigint AS total,
+                   COUNT(*) FILTER (WHERE NOT user_action_events.success)::bigint AS failed,
+                   MAX(user_action_events.created_at) AS latest_at
+            FROM user_action_events
+            LEFT JOIN users ON users.id = user_action_events.user_id
+            LEFT JOIN user_profiles ON user_profiles.user_id = user_action_events.user_id
+            WHERE user_action_events.created_at >= $1
+              AND ($2::uuid IS NULL OR user_action_events.user_id = $2)
+            GROUP BY user_action_events.user_id, users.email, user_profiles.display_name
+            ORDER BY total DESC, latest_at DESC
+            LIMIT 20
+            "#,
+        )
+        .bind(since)
+        .bind(user_id)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter()
+            .map(|row| {
+                Ok(UserActionUserRecord {
+                    user_id: row.get("user_id"),
+                    email: row.get("email"),
+                    display_name: row.get("display_name"),
+                    total: row.get("total"),
+                    failed: row.get("failed"),
+                    latest_at: row.get("latest_at"),
+                })
+            })
+            .collect()
+    }
+
+    async fn breakdown_by_column(
+        &self,
+        column: &'static str,
+        since: DateTime<Utc>,
+        user_id: Option<Uuid>,
+    ) -> Result<Vec<UserActionBreakdownRecord>, sqlx::Error> {
+        let sql = format!(
+            r#"
+            SELECT {column} AS key,
+                   COUNT(*)::bigint AS total,
+                   COUNT(*) FILTER (WHERE NOT success)::bigint AS failed
+            FROM user_action_events
+            WHERE created_at >= $1
+              AND ($2::uuid IS NULL OR user_id = $2)
+            GROUP BY {column}
+            ORDER BY total DESC, key ASC
+            LIMIT 50
+            "#
+        );
+        let rows = sqlx::query(&sql)
+            .bind(since)
+            .bind(user_id)
+            .fetch_all(&self.pool)
+            .await?;
+
+        rows.into_iter()
+            .map(|row| {
+                Ok(UserActionBreakdownRecord {
+                    key: row.get("key"),
+                    total: row.get("total"),
+                    failed: row.get("failed"),
+                })
+            })
+            .collect()
     }
 }
 

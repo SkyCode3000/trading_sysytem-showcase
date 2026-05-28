@@ -1,7 +1,11 @@
 import { Suspense, lazy } from 'react'
+import { shallow } from 'zustand/shallow'
 import type { AppRoute, StrategyRouteView } from './appRoutes'
 import type { WorkspaceTab } from '../lib/userSettings'
 import WorkspaceFallback from './WorkspaceFallback'
+import AdminAccessDenied from '../components/workspaces/adminWorkspace/AdminAccessDenied'
+import { canOpenAdminWorkspace } from '../components/workspaces/adminWorkspace/types'
+import { useAuthStore } from '../store/authStore'
 
 const EditorWorkspace = lazy(() => import('../components/workspaces/EditorWorkspace'))
 const StrategyHubWorkspace = lazy(
@@ -35,6 +39,11 @@ export default function WorkspaceRouter({
   navigateToStrategy,
   navigateToWorkspace,
 }: WorkspaceRouterProps) {
+  const { user } = useAuthStore((state) => ({ user: state.user }), shallow)
+  const canOpenAdmin = canOpenAdminWorkspace(
+    user ? { id: user.id, isAdmin: user.isAdmin, permissions: user.permissions } : null,
+  )
+
   return (
     <Suspense fallback={<WorkspaceFallback />}>
       {activeTab === 'strategies' && (
@@ -81,7 +90,7 @@ export default function WorkspaceRouter({
         />
       )}
       {activeTab === 'telegram' && <TelegramWorkspace />}
-      {activeTab === 'admin' && <AdminWorkspace />}
+      {activeTab === 'admin' && (canOpenAdmin ? <AdminWorkspace /> : <AdminAccessDenied />)}
     </Suspense>
   )
 }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import type { WorkspaceTab } from '../../lib/userSettings'
+import { canOpenAdminWorkspace } from '../workspaces/adminWorkspace/types'
 import { useAuthStore } from '../../store/authStore'
 import {
   ADMIN_WORKSPACE,
@@ -35,7 +36,10 @@ export default function HeaderWorkspaceNav({
     if (typeof window === 'undefined') return false
     return window.localStorage.getItem('pine_grid_optimizer_showcase') === '1'
   })
-  const isAdmin = useAuthStore((state) => state.user?.isAdmin ?? false)
+  const user = useAuthStore((state) => state.user)
+  const showAdmin = canOpenAdminWorkspace(
+    user ? { id: user.id, isAdmin: user.isAdmin, permissions: user.permissions } : null,
+  )
   const importActive = activeTab === IMPORT_WORKSPACE.id
   const debugActive = DEBUG_WORKSPACES.some((item) => item.id === activeTab)
   const adminActive = activeTab === ADMIN_WORKSPACE.id
@@ -102,7 +106,7 @@ export default function HeaderWorkspaceNav({
         })}
       </div>
 
-      {isAdmin ? (
+      {showAdmin ? (
         <button
           type="button"
           onClick={() => handleWorkspaceChange(ADMIN_WORKSPACE.id)}

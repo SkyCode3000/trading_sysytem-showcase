@@ -96,7 +96,14 @@ fn admin_routes() -> Router<AppState> {
             "/v1/admin/users/:id/status",
             patch(handlers::admin_update_user_status),
         )
-        .route("/v1/admin/roles", get(handlers::admin_list_roles))
+        .route(
+            "/v1/admin/roles",
+            get(handlers::admin_list_roles).post(handlers::admin_create_role),
+        )
+        .route(
+            "/v1/admin/roles/:name",
+            patch(handlers::admin_update_role).delete(handlers::admin_delete_role),
+        )
         .route(
             "/v1/admin/permissions",
             get(handlers::admin_list_permissions),
@@ -108,6 +115,10 @@ fn admin_routes() -> Router<AppState> {
         .route(
             "/v1/admin/audit/summary",
             get(handlers::admin_user_action_summary),
+        )
+        .route(
+            "/v1/admin/audit/analytics",
+            get(handlers::admin_user_action_analytics),
         )
 }
 
