@@ -1,18 +1,30 @@
 import { client, type AuthResponse } from '../apiClient'
 import type {
+  AcceptInviteRequest,
+  CompletePasswordResetRequest,
+  CreateInviteRequest,
   CreateUserRequest,
   CreateRoleRequest,
+  GenericSecurityResponse,
+  InviteResponse,
+  InvitesResponse,
+  LoginHistoryResponse,
   MeResponse,
+  PasswordResetRequest,
   PermissionsResponse,
   RoleDefinition,
   ProfileResponse,
+  RevokeSessionsResponse,
   RolesResponse,
+  SecurityTokenResponse,
+  SessionsResponse,
   UserAccessResponse,
   UserActionAnalyticsResponse,
   UserActionEventsResponse,
   UserActionSummaryResponse,
   UpdateRoleRequest,
   UpdateUserRequest,
+  VerifyEmailRequest,
   UsersListResponse,
 } from '../apiTypes'
 
@@ -38,6 +50,47 @@ export const accountApi = {
 
   async me(): Promise<MeResponse> {
     const res = await client.get<MeResponse>('/v1/auth/me')
+    return res.data
+  },
+
+  async listOwnSessions(): Promise<SessionsResponse> {
+    const res = await client.get<SessionsResponse>('/v1/auth/sessions')
+    return res.data
+  },
+
+  async revokeOwnSession(sessionId: string): Promise<void> {
+    await client.delete(`/v1/auth/sessions/${sessionId}`)
+  },
+
+  async logoutAllSessions(): Promise<RevokeSessionsResponse> {
+    const res = await client.post<RevokeSessionsResponse>('/v1/auth/logout-all')
+    return res.data
+  },
+
+  async listOwnLoginHistory(): Promise<LoginHistoryResponse> {
+    const res = await client.get<LoginHistoryResponse>('/v1/auth/login-history')
+    return res.data
+  },
+
+  async acceptInvite(payload: AcceptInviteRequest): Promise<AuthResponse> {
+    const res = await client.post<AuthResponse>('/v1/auth/invites/accept', payload)
+    return res.data
+  },
+
+  async requestPasswordReset(payload: PasswordResetRequest): Promise<GenericSecurityResponse> {
+    const res = await client.post<GenericSecurityResponse>('/v1/auth/password-reset/request', payload)
+    return res.data
+  },
+
+  async completePasswordReset(
+    payload: CompletePasswordResetRequest,
+  ): Promise<GenericSecurityResponse> {
+    const res = await client.post<GenericSecurityResponse>('/v1/auth/password-reset/complete', payload)
+    return res.data
+  },
+
+  async verifyEmail(payload: VerifyEmailRequest): Promise<GenericSecurityResponse> {
+    const res = await client.post<GenericSecurityResponse>('/v1/auth/email-verification/verify', payload)
     return res.data
   },
 
@@ -94,6 +147,52 @@ export const accountApi = {
     return res.data
   },
 
+  async listAdminUserSessions(userId: string): Promise<SessionsResponse> {
+    const res = await client.get<SessionsResponse>(`/v1/admin/users/${userId}/sessions`)
+    return res.data
+  },
+
+  async revokeAdminUserSession(userId: string, sessionId: string): Promise<void> {
+    await client.delete(`/v1/admin/users/${userId}/sessions/${sessionId}`)
+  },
+
+  async logoutAdminUserSessions(userId: string): Promise<RevokeSessionsResponse> {
+    const res = await client.delete<RevokeSessionsResponse>(`/v1/admin/users/${userId}/sessions`)
+    return res.data
+  },
+
+  async listAdminUserLoginHistory(userId: string): Promise<LoginHistoryResponse> {
+    const res = await client.get<LoginHistoryResponse>(`/v1/admin/users/${userId}/login-history`)
+    return res.data
+  },
+
+  async createPasswordResetToken(userId: string): Promise<SecurityTokenResponse> {
+    const res = await client.post<SecurityTokenResponse>(`/v1/admin/users/${userId}/password-reset`)
+    return res.data
+  },
+
+  async createEmailVerificationToken(userId: string): Promise<SecurityTokenResponse> {
+    const res = await client.post<SecurityTokenResponse>(`/v1/admin/users/${userId}/email-verification`)
+    return res.data
+  },
+
+  async listInvites(params?: {
+    include_closed?: boolean
+    limit?: number
+  }): Promise<InvitesResponse> {
+    const res = await client.get<InvitesResponse>('/v1/admin/invites', { params })
+    return res.data
+  },
+
+  async createInvite(payload: CreateInviteRequest): Promise<InviteResponse> {
+    const res = await client.post<InviteResponse>('/v1/admin/invites', payload)
+    return res.data
+  },
+
+  async revokeInvite(inviteId: string): Promise<void> {
+    await client.delete(`/v1/admin/invites/${inviteId}`)
+  },
+
   async listRoles(): Promise<RolesResponse> {
     const res = await client.get<RolesResponse>('/v1/admin/roles')
     return res.data
@@ -127,6 +226,9 @@ export const accountApi = {
     user_id?: string
     category?: string
     action?: string
+    risk_level?: string
+    success?: boolean
+    days?: number
   }): Promise<UserActionEventsResponse> {
     const res = await client.get<UserActionEventsResponse>('/v1/admin/audit/events', { params })
     return res.data

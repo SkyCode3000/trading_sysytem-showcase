@@ -1,8 +1,10 @@
-use chrono::Utc;
+use chrono::{Duration, Utc};
 use serde_json::json;
 use uuid::Uuid;
 
 use crate::error::ApiError;
+use crate::repositories::account_security_repo::{AccountSecurityRepository, LoginAttemptParams};
+use crate::repositories::session_repo::SessionMetadata;
 use crate::repositories::session_repo::SessionRepository;
 use crate::repositories::user_action_log_repo::UserActionLogParams;
 use crate::repositories::user_repo::UserRepository;
@@ -11,10 +13,14 @@ use crate::state::AppState;
 mod types;
 
 pub use types::{
-    AuthResponse, LoginRequest, MeResponse, OAuthCallbackQuery, OAuthStartResponse, RefreshRequest,
-    RegisterRequest,
+    AcceptInviteRequest, AuthRequestContext, AuthResponse, CompletePasswordResetRequest,
+    GenericSecurityResponse, LoginRequest, MeResponse, OAuthCallbackQuery, OAuthStartResponse,
+    PasswordResetRequest, RefreshRequest, RegisterRequest, VerifyEmailRequest,
 };
 pub(crate) use types::{OAuthStateEntry, SessionCacheEntry};
+
+const LOGIN_FAILURE_LOCK_THRESHOLD: i64 = 5;
+const LOGIN_FAILURE_WINDOW_MINUTES: i64 = 15;
 
 pub(crate) fn refresh_cache_key(token_hash: &str) -> String {
     format!("auth:refresh:{}", token_hash)
@@ -24,7 +30,11 @@ pub(crate) fn refresh_cache_ttl(state: &AppState) -> u64 {
     state.auth().refresh_ttl().num_seconds().max(1) as u64
 }
 
-pub async fn register(state: &AppState, req: RegisterRequest) -> Result<AuthResponse, ApiError> {
+pub async fn register(
+    state: &AppState,
+    req: RegisterRequest,
+    context: AuthRequestContext,
+) -> Result<AuthResponse, ApiError> {
     let email = req.email.trim().to_lowercase();
     if email.is_empty() || !email.contains('@') {
         return Err(ApiError::invalid_request("Invalid email"));
@@ -61,18 +71,68 @@ pub async fn register(state: &AppState, req: RegisterRequest) -> Result<AuthResp
     record_auth_action(state, Some(user.id), "auth.register", true, None).await;
 
     let session_repo = SessionRepository::new(state.db().pool().clone());
-    issue_session(state, &session_repo, user.id).await
+    issue_session(state, &session_repo, user.id, Some(&context)).await
 }
 
-pub async fn login(state: &AppState, req: LoginRequest) -> Result<AuthResponse, ApiError> {
+pub async fn login(
+    state: &AppState,
+    req: LoginRequest,
+    context: AuthRequestContext,
+) -> Result<AuthResponse, ApiError> {
     let email = req.email.trim().to_lowercase();
     let user_repo = UserRepository::new(state.db().pool().clone());
+    let security_repo = AccountSecurityRepository::new(state.db().pool().clone());
+    let failed_count = security_repo
+        .recent_failed_login_count(
+            &email,
+            Utc::now() - Duration::minutes(LOGIN_FAILURE_WINDOW_MINUTES),
+        )
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    if failed_count >= LOGIN_FAILURE_LOCK_THRESHOLD {
+        record_login_attempt(
+            &security_repo,
+            &email,
+            None,
+            false,
+            Some("temporarily_locked"),
+            &context,
+        )
+        .await?;
+        record_auth_action(state, None, "auth.login", false, Some("temporarily_locked")).await;
+        return Err(ApiError::unauthorized("Invalid credentials"));
+    }
+
     let user = user_repo
         .get_by_email(&email)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?
-        .ok_or_else(|| ApiError::unauthorized("Invalid credentials"))?;
+        .ok_or_else(|| ApiError::unauthorized("Invalid credentials"));
+    let user = match user {
+        Ok(user) => user,
+        Err(error) => {
+            record_login_attempt(
+                &security_repo,
+                &email,
+                None,
+                false,
+                Some("unknown_email"),
+                &context,
+            )
+            .await?;
+            return Err(error);
+        }
+    };
     if user.status != "active" {
+        record_login_attempt(
+            &security_repo,
+            &email,
+            Some(user.id),
+            false,
+            Some("inactive_account"),
+            &context,
+        )
+        .await?;
         record_auth_action(
             state,
             Some(user.id),
@@ -89,6 +149,15 @@ pub async fn login(state: &AppState, req: LoginRequest) -> Result<AuthResponse, 
         .verify_password(&req.password, &user.password_hash)
         .map_err(|error| ApiError::internal(error.to_string()))?;
     if !ok {
+        record_login_attempt(
+            &security_repo,
+            &email,
+            Some(user.id),
+            false,
+            Some("bad_password"),
+            &context,
+        )
+        .await?;
         record_auth_action(
             state,
             Some(user.id),
@@ -101,7 +170,12 @@ pub async fn login(state: &AppState, req: LoginRequest) -> Result<AuthResponse, 
     }
 
     let session_repo = SessionRepository::new(state.db().pool().clone());
-    let response = issue_session(state, &session_repo, user.id).await?;
+    let response = issue_session(state, &session_repo, user.id, Some(&context)).await?;
+    user_repo
+        .update_last_login(user.id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    record_login_attempt(&security_repo, &email, Some(user.id), true, None, &context).await?;
     record_auth_action(state, Some(user.id), "auth.login", true, None).await;
     Ok(response)
 }
@@ -133,7 +207,11 @@ pub async fn current_user(state: &AppState, user_id: Uuid) -> Result<MeResponse,
     })
 }
 
-pub async fn refresh(state: &AppState, req: RefreshRequest) -> Result<AuthResponse, ApiError> {
+pub async fn refresh(
+    state: &AppState,
+    req: RefreshRequest,
+    context: AuthRequestContext,
+) -> Result<AuthResponse, ApiError> {
     let session_repo = SessionRepository::new(state.db().pool().clone());
     let refresh_hash = state.auth().hash_refresh_token(&req.refresh_token);
     let cache_key = refresh_cache_key(&refresh_hash);
@@ -172,13 +250,14 @@ pub async fn refresh(state: &AppState, req: RefreshRequest) -> Result<AuthRespon
     state.cache().del(&cache_key).await;
 
     ensure_active_user(state, session_user_id).await?;
-    issue_session(state, &session_repo, session_user_id).await
+    issue_session(state, &session_repo, session_user_id, Some(&context)).await
 }
 
-async fn issue_session(
+pub(crate) async fn issue_session(
     state: &AppState,
     session_repo: &SessionRepository,
     user_id: Uuid,
+    context: Option<&AuthRequestContext>,
 ) -> Result<AuthResponse, ApiError> {
     let access_token = state
         .auth()
@@ -187,8 +266,12 @@ async fn issue_session(
     let refresh_token = state.auth().new_refresh_token();
     let refresh_hash = state.auth().hash_refresh_token(&refresh_token);
     let expires_at = Utc::now() + state.auth().refresh_ttl();
+    let metadata = context.map(|context| SessionMetadata {
+        user_agent: context.user_agent.as_deref(),
+        ip_hash: context.ip_hash.as_deref(),
+    });
     let session = session_repo
-        .create(user_id, &refresh_hash, expires_at)
+        .create(user_id, &refresh_hash, expires_at, metadata.as_ref())
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
     state
@@ -231,6 +314,26 @@ async fn ensure_active_user(state: &AppState, user_id: Uuid) -> Result<(), ApiEr
         .await;
         Err(ApiError::unauthorized("Invalid refresh token"))
     }
+}
+
+async fn record_login_attempt(
+    repo: &AccountSecurityRepository,
+    email: &str,
+    user_id: Option<Uuid>,
+    success: bool,
+    reason: Option<&'static str>,
+    context: &AuthRequestContext,
+) -> Result<(), ApiError> {
+    repo.record_login_attempt(LoginAttemptParams {
+        email,
+        user_id,
+        success,
+        reason,
+        ip_hash: context.ip_hash.as_deref(),
+        user_agent: context.user_agent.as_deref(),
+    })
+    .await
+    .map_err(|error| ApiError::internal(error.to_string()))
 }
 
 async fn record_auth_action(

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   KeyRound,
+  MailPlus,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -18,6 +19,8 @@ import {
   TabButton,
 } from './adminWorkspace/AdminPrimitives'
 import AuditAnalyticsPanel from './adminWorkspace/AuditAnalyticsPanel'
+import InviteEditorModal from './adminWorkspace/InviteEditorModal'
+import InvitesManagementPanel from './adminWorkspace/InvitesManagementPanel'
 import RoleEditorModal from './adminWorkspace/RoleEditorModal'
 import RolesManagementPanel from './adminWorkspace/RolesManagementPanel'
 import UserEditorModal from './adminWorkspace/UserEditorModal'
@@ -74,6 +77,12 @@ export default function AdminWorkspace() {
                 onClick={() => controller.setActiveTab('roles')}
               />
               <TabButton
+                active={controller.activeTab === 'invites'}
+                icon={MailPlus}
+                label="Invites"
+                onClick={() => controller.setActiveTab('invites')}
+              />
+              <TabButton
                 active={controller.activeTab === 'audit'}
                 icon={Activity}
                 label="Audit"
@@ -99,6 +108,16 @@ export default function AdminWorkspace() {
                 >
                   <Plus size={14} />
                   Role
+                </Button>
+              ) : controller.activeTab === 'invites' ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={controller.openCreateInvite}
+                  disabled={!userManagementEnabled}
+                >
+                  <MailPlus size={14} />
+                  Invite
                 </Button>
               ) : (
                 <Button
@@ -142,15 +161,23 @@ export default function AdminWorkspace() {
           <UserManagementPanel
             events={controller.events}
             filteredUsers={controller.filteredUsers}
+            issuedToken={controller.issuedToken}
+            loginAttempts={controller.loginAttempts}
             loading={controller.loading}
             onDisableUser={() => void controller.disableSelectedUser()}
             onEditUser={controller.openEditUser}
+            onIssueEmailVerification={() => void controller.issueEmailVerification()}
+            onIssuePasswordReset={() => void controller.issuePasswordReset()}
             onQueryChange={controller.setUserQuery}
+            onRevokeSession={(sessionId) => void controller.revokeUserSession(sessionId)}
+            onRevokeSessions={() => void controller.revokeUserSessions()}
             onSelectUser={controller.setSelectedUserId}
             query={controller.userQuery}
             roleMap={controller.roleMap}
             saving={controller.saving}
             selectedUser={controller.selectedUser}
+            sessions={controller.sessions}
+            userSecurityLoading={controller.userSecurityLoading}
             viewer={viewer}
           />
         ) : null}
@@ -174,16 +201,38 @@ export default function AdminWorkspace() {
           />
         ) : null}
 
+        {controller.activeTab === 'invites' ? (
+          <InvitesManagementPanel
+            canManageUsers={userManagementEnabled}
+            issuedToken={controller.issuedToken}
+            invites={controller.invites}
+            loading={controller.invitesLoading}
+            saving={controller.saving}
+            onCreateInvite={controller.openCreateInvite}
+            onReload={() => void controller.loadInvites()}
+            onRevokeInvite={(invite) => void controller.revokeInvite(invite)}
+          />
+        ) : null}
+
         {controller.activeTab === 'audit' ? (
           auditEnabled ? (
             <AuditAnalyticsPanel
+              auditAction={controller.auditAction}
+              auditCategory={controller.auditCategory}
               analytics={controller.analytics}
               auditDays={controller.auditDays}
               auditLoading={controller.auditLoading}
+              auditRisk={controller.auditRisk}
               auditScope={controller.auditScope}
+              auditSuccess={controller.auditSuccess}
               events={controller.events}
+              onAuditActionChange={controller.setAuditAction}
+              onAuditCategoryChange={controller.setAuditCategory}
               onAuditDaysChange={controller.setAuditDays}
+              onAuditRiskChange={controller.setAuditRisk}
               onAuditScopeChange={controller.setAuditScope}
+              onAuditSuccessChange={controller.setAuditSuccess}
+              onExportCsv={controller.downloadAuditCsv}
               onReloadAudit={() => void controller.loadAudit()}
               selectedUser={controller.selectedUser}
               summary={controller.summary}
@@ -213,6 +262,17 @@ export default function AdminWorkspace() {
         onClose={controller.closeUserModal}
         onSave={() => void controller.saveUserDraft()}
         onToggleRole={controller.toggleUserRole}
+      />
+      <InviteEditorModal
+        canManageRoles={roleManagementEnabled}
+        draft={controller.inviteDraft}
+        open={controller.inviteModalOpen}
+        roles={controller.roles}
+        saving={controller.saving}
+        onChange={controller.setInviteDraft}
+        onClose={controller.closeInviteModal}
+        onSave={() => void controller.saveInviteDraft()}
+        onToggleRole={controller.toggleInviteRole}
       />
       <RoleEditorModal
         draft={controller.roleDraft}

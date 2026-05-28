@@ -64,7 +64,23 @@ fn required_permission(method: &str, path: &str) -> Option<&'static str> {
     if path.starts_with("/v1/admin/audit/") {
         return Some(permissions::USERS_AUDIT);
     }
+    if path.starts_with("/v1/admin/invites") {
+        return if is_read(method) {
+            Some(permissions::USERS_READ)
+        } else {
+            Some(permissions::USERS_MANAGE)
+        };
+    }
     if path.starts_with("/v1/admin/users") {
+        if path.contains("/login-history") {
+            return Some(permissions::USERS_AUDIT);
+        }
+        if path.contains("/sessions")
+            || path.ends_with("/password-reset")
+            || path.ends_with("/email-verification")
+        {
+            return Some(permissions::USERS_MANAGE);
+        }
         if method.eq_ignore_ascii_case("POST") || method.eq_ignore_ascii_case("DELETE") {
             return Some(permissions::USERS_MANAGE);
         }
@@ -437,6 +453,39 @@ mod tests {
         assert_eq!(
             required_permission("GET", "/v1/admin/audit/analytics"),
             Some(permissions::USERS_AUDIT)
+        );
+    }
+
+    #[test]
+    fn account_security_admin_routes_require_specific_permissions() {
+        assert_eq!(
+            required_permission("GET", "/v1/admin/invites"),
+            Some(permissions::USERS_READ)
+        );
+        assert_eq!(
+            required_permission("POST", "/v1/admin/invites"),
+            Some(permissions::USERS_MANAGE)
+        );
+        assert_eq!(
+            required_permission(
+                "GET",
+                "/v1/admin/users/0190e9b4-c7d2-7fb2-bba8-21e32760f851/sessions"
+            ),
+            Some(permissions::USERS_MANAGE)
+        );
+        assert_eq!(
+            required_permission(
+                "GET",
+                "/v1/admin/users/0190e9b4-c7d2-7fb2-bba8-21e32760f851/login-history"
+            ),
+            Some(permissions::USERS_AUDIT)
+        );
+        assert_eq!(
+            required_permission(
+                "POST",
+                "/v1/admin/users/0190e9b4-c7d2-7fb2-bba8-21e32760f851/password-reset"
+            ),
+            Some(permissions::USERS_MANAGE)
         );
     }
 }

@@ -31,6 +31,8 @@ interface BotCardProps {
   onToggleMenu: (botId: string) => void
   onDuplicateBot: (seed: BotBuilderSeed) => void
   onDeleteBot: (bot: BotResponse) => void
+  canControlBot: boolean
+  canWriteBot: boolean
 }
 
 type MetricTone = 'positive' | 'negative'
@@ -74,6 +76,8 @@ export default function BotCard({
   onToggleMenu,
   onDuplicateBot,
   onDeleteBot,
+  canControlBot,
+  canWriteBot,
 }: BotCardProps) {
   const { t } = useI18n()
   const status = (bot.status ?? 'unknown').toLowerCase()
@@ -146,7 +150,7 @@ export default function BotCard({
                   ? 'border-[hsl(var(--tv-red)/0.3)] text-[hsl(var(--tv-red))]'
                   : 'border-[hsl(var(--tv-green)/0.28)] text-[hsl(var(--tv-green))]',
               )}
-              disabled={isMutating}
+              disabled={isMutating || !canControlBot}
               onClick={(event) => {
                 event.stopPropagation()
                 onRunAction(bot, isRunning ? 'stop' : 'start')
@@ -170,6 +174,7 @@ export default function BotCard({
                 <div className="absolute right-0 top-10 z-20 min-w-[170px] rounded-[14px] border border-border/80 bg-[hsl(var(--surface)/0.98)] p-1.5 shadow-[0_18px_36px_hsl(var(--shadow)/0.32)] backdrop-blur-xl">
                   <button
                     type="button"
+                    disabled={!canWriteBot}
                     className="flex w-full items-center rounded-[10px] px-3 py-2 text-left text-sm text-foreground transition hover:bg-[hsl(var(--surface-soft)/0.7)]"
                     onClick={(event) => {
                       event.stopPropagation()
@@ -181,6 +186,7 @@ export default function BotCard({
                   </button>
                   <button
                     type="button"
+                    disabled={!canWriteBot}
                     className="flex w-full items-center rounded-[10px] px-3 py-2 text-left text-sm text-[hsl(var(--tv-red))] transition hover:bg-[hsl(var(--tv-red)/0.12)]"
                     onClick={(event) => {
                       event.stopPropagation()

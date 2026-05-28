@@ -233,7 +233,7 @@ pub async fn oauth_google_callback(
     let refresh_hash = state.auth().hash_refresh_token(&refresh_token);
     let expires_at = chrono::Utc::now() + state.auth().refresh_ttl();
     let session = session_repo
-        .create(user_id, &refresh_hash, expires_at)
+        .create(user_id, &refresh_hash, expires_at, None)
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     state

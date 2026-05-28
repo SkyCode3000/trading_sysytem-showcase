@@ -1,7 +1,10 @@
 import type { RoleDefinition } from '../../../lib/apiTypes'
+import { appPermissions, hasPermission } from '../../../lib/permissions'
 
-export type AdminTab = 'users' | 'roles' | 'audit'
+export type AdminTab = 'users' | 'roles' | 'invites' | 'audit'
 export type AuditScope = 'selected' | 'all'
+export type AuditRiskFilter = '' | 'read_only' | 'low' | 'medium' | 'high'
+export type AuditSuccessFilter = '' | 'success' | 'failure'
 
 export type AdminViewer = {
   id: string
@@ -25,12 +28,21 @@ export type RoleDraft = {
   permissions: string[]
 }
 
-export const adminPermissions = {
-  audit: 'users.audit',
-  manageRoles: 'users.manage_roles',
-  manageUsers: 'users.manage',
-  readUsers: 'users.read',
-} as const
+export type InviteDraft = {
+  email: string
+  displayName: string
+  expiresInDays: string
+  roles: string[]
+}
+
+export type IssuedSecurityToken = {
+  kind: 'password_reset' | 'email_verification' | 'invite'
+  token: string
+  url: string
+  expiresAt: string
+}
+
+export const adminPermissions = appPermissions.users
 
 export const emptyUserDraft = (): UserDraft => ({
   email: '',
@@ -48,6 +60,13 @@ export const emptyRoleDraft = (): RoleDraft => ({
   permissions: ['workspace.read'],
 })
 
+export const emptyInviteDraft = (): InviteDraft => ({
+  email: '',
+  displayName: '',
+  expiresInDays: '7',
+  roles: ['viewer'],
+})
+
 export const roleDraftFromRole = (role: RoleDefinition): RoleDraft => ({
   name: role.name,
   displayName: role.display_name,
@@ -57,7 +76,7 @@ export const roleDraftFromRole = (role: RoleDefinition): RoleDraft => ({
 })
 
 export const userHasPermission = (viewer: AdminViewer | null, permission: string) =>
-  Boolean(viewer?.permissions.includes(permission))
+  hasPermission(viewer, permission)
 
 export const canOpenAdminWorkspace = (viewer: AdminViewer | null) =>
   Boolean(
@@ -70,6 +89,9 @@ export const canOpenAdminWorkspace = (viewer: AdminViewer | null) =>
 
 export const canManageUsers = (viewer: AdminViewer | null) =>
   userHasPermission(viewer, adminPermissions.manageUsers)
+
+export const canReadUsers = (viewer: AdminViewer | null) =>
+  userHasPermission(viewer, adminPermissions.readUsers)
 
 export const canManageRoles = (viewer: AdminViewer | null) =>
   userHasPermission(viewer, adminPermissions.manageRoles)

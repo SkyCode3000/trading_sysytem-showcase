@@ -14,6 +14,9 @@ pub struct UserActionEventsQuery {
     pub user_id: Option<Uuid>,
     pub category: Option<String>,
     pub action: Option<String>,
+    pub risk_level: Option<String>,
+    pub success: Option<bool>,
+    pub days: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -130,9 +133,26 @@ pub async fn list_user_action_events(
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty());
+    let risk_level = query
+        .risk_level
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let since = query
+        .days
+        .map(|days| Utc::now() - Duration::days(days.clamp(1, 365)));
     let events = state
         .user_action_log_repo()
-        .list(limit, offset, query.user_id, category, action)
+        .list(
+            limit,
+            offset,
+            query.user_id,
+            category,
+            action,
+            risk_level,
+            query.success,
+            since,
+        )
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?
         .into_iter()

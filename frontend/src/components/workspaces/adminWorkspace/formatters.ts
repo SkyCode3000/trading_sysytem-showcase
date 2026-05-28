@@ -18,11 +18,13 @@ export function roleLabel(role: string) {
   return role.replace(/[_-]/g, ' ')
 }
 
-export function formatShortDate(value: string) {
+export function formatShortDate(value?: string | null) {
+  if (!value) return 'n/a'
   return shortDateFormatter.format(new Date(value))
 }
 
-export function formatFullDate(value: string) {
+export function formatFullDate(value?: string | null) {
+  if (!value) return 'n/a'
   return fullDateFormatter.format(new Date(value))
 }
 

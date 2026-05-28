@@ -6,7 +6,7 @@ export type RootRoute =
     }
   | {
       kind: 'auth'
-      mode: 'login' | 'register'
+      mode: 'login' | 'register' | 'acceptInvite' | 'forgotPassword' | 'resetPassword' | 'verifyEmail'
     }
   | {
       kind: 'workspace'
@@ -39,6 +39,22 @@ export const parseRootRoute = (pathname: string): RootRoute => {
 
   if (root === 'register') {
     return { kind: 'auth', mode: 'register' }
+  }
+
+  if (root === 'accept-invite') {
+    return { kind: 'auth', mode: 'acceptInvite' }
+  }
+
+  if (root === 'forgot-password') {
+    return { kind: 'auth', mode: 'forgotPassword' }
+  }
+
+  if (root === 'reset-password') {
+    return { kind: 'auth', mode: 'resetPassword' }
+  }
+
+  if (root === 'verify-email') {
+    return { kind: 'auth', mode: 'verifyEmail' }
   }
 
   if (loginRoots.has(root)) {

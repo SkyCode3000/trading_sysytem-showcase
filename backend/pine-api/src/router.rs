@@ -69,6 +69,29 @@ fn auth_routes() -> Router<AppState> {
         .route("/v1/auth/login", post(handlers::login))
         .route("/v1/auth/refresh", post(handlers::refresh))
         .route("/v1/auth/me", get(handlers::me))
+        .route("/v1/auth/sessions", get(handlers::list_own_sessions))
+        .route(
+            "/v1/auth/sessions/:id",
+            delete(handlers::revoke_own_session),
+        )
+        .route("/v1/auth/logout-all", post(handlers::revoke_own_sessions))
+        .route(
+            "/v1/auth/login-history",
+            get(handlers::list_own_login_history),
+        )
+        .route("/v1/auth/invites/accept", post(handlers::accept_invite))
+        .route(
+            "/v1/auth/password-reset/request",
+            post(handlers::request_password_reset),
+        )
+        .route(
+            "/v1/auth/password-reset/complete",
+            post(handlers::complete_password_reset),
+        )
+        .route(
+            "/v1/auth/email-verification/verify",
+            post(handlers::verify_email),
+        )
         .route("/v1/auth/oauth/google", get(handlers::oauth_google_start))
         .route(
             "/v1/auth/oauth/google/callback",
@@ -95,6 +118,34 @@ fn admin_routes() -> Router<AppState> {
         .route(
             "/v1/admin/users/:id/status",
             patch(handlers::admin_update_user_status),
+        )
+        .route(
+            "/v1/admin/users/:id/sessions",
+            get(handlers::admin_list_user_sessions).delete(handlers::admin_revoke_user_sessions),
+        )
+        .route(
+            "/v1/admin/users/:id/sessions/:session_id",
+            delete(handlers::admin_revoke_user_session),
+        )
+        .route(
+            "/v1/admin/users/:id/login-history",
+            get(handlers::admin_list_user_login_history),
+        )
+        .route(
+            "/v1/admin/users/:id/password-reset",
+            post(handlers::admin_create_password_reset),
+        )
+        .route(
+            "/v1/admin/users/:id/email-verification",
+            post(handlers::admin_create_email_verification),
+        )
+        .route(
+            "/v1/admin/invites",
+            get(handlers::admin_list_invites).post(handlers::admin_create_invite),
+        )
+        .route(
+            "/v1/admin/invites/:id",
+            delete(handlers::admin_revoke_invite),
         )
         .route(
             "/v1/admin/roles",

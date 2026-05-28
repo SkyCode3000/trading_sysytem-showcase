@@ -1,5 +1,11 @@
 import { Search } from 'lucide-react'
-import type { RoleDefinition, UserAccessResponse, UserActionEvent } from '../../../lib/apiTypes'
+import type {
+  LoginAttemptResponse,
+  RoleDefinition,
+  SessionResponse,
+  UserAccessResponse,
+  UserActionEvent,
+} from '../../../lib/apiTypes'
 import { cn } from '../../../lib/cn'
 import Input from '../../ui/Input'
 import {
@@ -10,33 +16,49 @@ import {
   StatusPill,
 } from './AdminPrimitives'
 import UserDetailPanel from './UserDetailPanel'
-import type { AdminViewer } from './types'
+import type { AdminViewer, IssuedSecurityToken } from './types'
 
 export default function UserManagementPanel({
   events,
+  issuedToken,
+  loginAttempts,
   filteredUsers,
   loading,
   onDisableUser,
   onEditUser,
+  onIssueEmailVerification,
+  onIssuePasswordReset,
   onQueryChange,
+  onRevokeSession,
+  onRevokeSessions,
   onSelectUser,
   query,
   roleMap,
   saving,
   selectedUser,
+  sessions,
+  userSecurityLoading,
   viewer,
 }: {
   events: UserActionEvent[]
+  issuedToken: IssuedSecurityToken | null
+  loginAttempts: LoginAttemptResponse[]
   filteredUsers: UserAccessResponse[]
   loading: boolean
   onDisableUser: () => void
   onEditUser: (user: UserAccessResponse) => void
+  onIssueEmailVerification: () => void
+  onIssuePasswordReset: () => void
   onQueryChange: (value: string) => void
+  onRevokeSession: (sessionId: string) => void
+  onRevokeSessions: () => void
   onSelectUser: (userId: string) => void
   query: string
   roleMap: Map<string, RoleDefinition>
   saving: boolean
   selectedUser: UserAccessResponse | null
+  sessions: SessionResponse[]
+  userSecurityLoading: boolean
   viewer: AdminViewer
 }) {
   return (
@@ -103,11 +125,19 @@ export default function UserManagementPanel({
         {selectedUser ? (
           <UserDetailPanel
             events={events}
+            issuedToken={issuedToken}
+            loginAttempts={loginAttempts}
             onDisable={onDisableUser}
             onEdit={() => onEditUser(selectedUser)}
+            onIssueEmailVerification={onIssueEmailVerification}
+            onIssuePasswordReset={onIssuePasswordReset}
+            onRevokeSession={onRevokeSession}
+            onRevokeSessions={onRevokeSessions}
             roleMap={roleMap}
             saving={saving}
+            sessions={sessions}
             user={selectedUser}
+            userSecurityLoading={userSecurityLoading}
             viewer={viewer}
           />
         ) : (

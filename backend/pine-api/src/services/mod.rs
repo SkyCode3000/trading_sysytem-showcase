@@ -2,6 +2,7 @@
 
 pub mod ai;
 pub(crate) mod ai_context_budget;
+pub mod account_security;
 pub mod audit;
 pub mod auth;
 pub mod chart_render;

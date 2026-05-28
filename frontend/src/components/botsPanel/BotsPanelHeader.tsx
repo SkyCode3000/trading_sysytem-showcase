@@ -23,6 +23,7 @@ interface BotsPanelHeaderProps {
   }>
   onScopeChange: (scope: string) => void
   onOpenBuilder: () => void
+  canCreateBot: boolean
 }
 
 export function BotsPanelHeader({
@@ -37,6 +38,7 @@ export function BotsPanelHeader({
   scopeOptions,
   onScopeChange,
   onOpenBuilder,
+  canCreateBot,
 }: BotsPanelHeaderProps) {
   const { t } = useI18n()
   const hasStrategyOptions = scopeOptions.length > 0
@@ -90,6 +92,7 @@ export function BotsPanelHeader({
         variant={builderActive ? 'primary' : 'secondary'}
         size="sm"
         onClick={onOpenBuilder}
+        disabled={!canCreateBot}
         className="rounded-full whitespace-nowrap"
       >
         <Plus size={14} />

@@ -155,6 +155,9 @@ impl UserActionLogRepository {
         user_id: Option<Uuid>,
         category: Option<&str>,
         action: Option<&str>,
+        risk_level: Option<&str>,
+        success: Option<bool>,
+        since: Option<DateTime<Utc>>,
     ) -> Result<Vec<UserActionEventRecord>, sqlx::Error> {
         let rows = sqlx::query(
             r#"
@@ -180,13 +183,19 @@ impl UserActionLogRepository {
             WHERE ($1::uuid IS NULL OR user_id = $1)
               AND ($2::text IS NULL OR category = $2)
               AND ($3::text IS NULL OR action = $3)
+              AND ($4::text IS NULL OR risk_level = $4)
+              AND ($5::boolean IS NULL OR success = $5)
+              AND ($6::timestamptz IS NULL OR created_at >= $6)
             ORDER BY created_at DESC
-            LIMIT $4 OFFSET $5
+            LIMIT $7 OFFSET $8
             "#,
         )
         .bind(user_id)
         .bind(category)
         .bind(action)
+        .bind(risk_level)
+        .bind(success)
+        .bind(since)
         .bind(limit)
         .bind(offset)
         .fetch_all(&self.pool)

@@ -2,7 +2,7 @@
 
 use axum::{
     extract::{Query, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     Json,
 };
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -27,10 +27,12 @@ mod shared;
 
 #[allow(unused_imports)]
 pub use crate::services::auth::{
-    AuthResponse, LoginRequest, MeResponse, OAuthCallbackQuery, OAuthStartResponse, RefreshRequest,
-    RegisterRequest,
+    AcceptInviteRequest, AuthResponse, CompletePasswordResetRequest, GenericSecurityResponse,
+    LoginRequest, MeResponse, OAuthCallbackQuery, OAuthStartResponse, PasswordResetRequest,
+    RefreshRequest, RegisterRequest, VerifyEmailRequest,
 };
 pub(crate) use crate::services::auth::{OAuthStateEntry, SessionCacheEntry};
 pub use local::{login, me, register};
 pub use oauth_google::{oauth_google_callback, oauth_google_start};
 pub use refresh::refresh;
+pub(crate) use shared::request_context;

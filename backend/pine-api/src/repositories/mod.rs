@@ -1,5 +1,6 @@
 pub mod ai_gateway_run_repo;
 pub mod ai_repo;
+pub mod account_security_repo;
 pub mod authz_repo;
 pub mod bot_repo;
 pub mod compiled_ir_repo;

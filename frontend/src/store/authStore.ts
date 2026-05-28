@@ -19,6 +19,10 @@ interface AuthState {
   initialize: () => Promise<void>
   login: (email: string, password: string) => Promise<void>
   register: (email: string, password: string, displayName?: string) => Promise<void>
+  acceptInvite: (token: string, password: string, displayName?: string) => Promise<void>
+  requestPasswordReset: (email: string) => Promise<void>
+  completePasswordReset: (token: string, password: string) => Promise<void>
+  verifyEmail: (token: string) => Promise<void>
   logout: () => void
 }
 
@@ -91,6 +95,62 @@ export const useAuthStore = create<AuthState>((set) => ({
     } catch (err) {
       authTokens.clear()
       set({ user: null, error: err instanceof Error ? err.message : 'Registration failed' })
+      throw err
+    } finally {
+      set({ isLoading: false })
+    }
+  },
+
+  acceptInvite: async (token, password, displayName) => {
+    set({ isLoading: true, error: null })
+    try {
+      const res = await api.acceptInvite({
+        token,
+        password,
+        display_name: displayName?.trim() || null,
+      })
+      authTokens.setTokens(res.access_token, res.refresh_token)
+      const me = await api.me()
+      set({ user: mapUser(me) })
+    } catch (err) {
+      authTokens.clear()
+      set({ user: null, error: err instanceof Error ? err.message : 'Invite acceptance failed' })
+      throw err
+    } finally {
+      set({ isLoading: false })
+    }
+  },
+
+  requestPasswordReset: async (email) => {
+    set({ isLoading: true, error: null })
+    try {
+      await api.requestPasswordReset({ email })
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'Password reset request failed' })
+      throw err
+    } finally {
+      set({ isLoading: false })
+    }
+  },
+
+  completePasswordReset: async (token, password) => {
+    set({ isLoading: true, error: null })
+    try {
+      await api.completePasswordReset({ token, password })
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'Password reset failed' })
+      throw err
+    } finally {
+      set({ isLoading: false })
+    }
+  },
+
+  verifyEmail: async (token) => {
+    set({ isLoading: true, error: null })
+    try {
+      await api.verifyEmail({ token })
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'Email verification failed' })
       throw err
     } finally {
       set({ isLoading: false })

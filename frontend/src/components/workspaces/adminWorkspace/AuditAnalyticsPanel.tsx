@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, Clock3, RefreshCw, Users } from 'lucide-react'
+import { Activity, AlertTriangle, Clock3, Download, RefreshCw, Users } from 'lucide-react'
 import type {
   UserAccessResponse,
   UserActionAnalyticsResponse,
@@ -7,6 +7,7 @@ import type {
 } from '../../../lib/apiTypes'
 import type { ReactNode } from 'react'
 import Button from '../../ui/Button'
+import Input from '../../ui/Input'
 import Select from '../../ui/Select'
 import {
   EmptyBlock,
@@ -17,27 +18,45 @@ import {
   SummaryRow,
 } from './AdminPrimitives'
 import { formatDuration, formatPercent } from './formatters'
-import type { AuditScope } from './types'
+import type { AuditRiskFilter, AuditScope, AuditSuccessFilter } from './types'
 
 export default function AuditAnalyticsPanel({
+  auditAction,
+  auditCategory,
   analytics,
   auditDays,
   auditLoading,
+  auditRisk,
   auditScope,
+  auditSuccess,
   events,
+  onAuditActionChange,
+  onAuditCategoryChange,
   onAuditDaysChange,
+  onAuditRiskChange,
   onAuditScopeChange,
+  onAuditSuccessChange,
+  onExportCsv,
   onReloadAudit,
   selectedUser,
   summary,
 }: {
+  auditAction: string
+  auditCategory: string
   analytics: UserActionAnalyticsResponse
   auditDays: number
   auditLoading: boolean
+  auditRisk: AuditRiskFilter
   auditScope: AuditScope
+  auditSuccess: AuditSuccessFilter
   events: UserActionEvent[]
+  onAuditActionChange: (value: string) => void
+  onAuditCategoryChange: (value: string) => void
   onAuditDaysChange: (days: number) => void
+  onAuditRiskChange: (risk: AuditRiskFilter) => void
   onAuditScopeChange: (scope: AuditScope) => void
+  onAuditSuccessChange: (success: AuditSuccessFilter) => void
+  onExportCsv: () => void
   onReloadAudit: () => void
   selectedUser: UserAccessResponse | null
   summary: UserActionSummaryItem[]
@@ -70,10 +89,51 @@ export default function AuditAnalyticsPanel({
             </Select>
           </div>
         </div>
-        <Button variant="secondary" size="sm" onClick={onReloadAudit} disabled={auditLoading}>
-          <RefreshCw size={14} className={auditLoading ? 'animate-spin' : undefined} />
-          Reload audit
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" size="sm" onClick={onExportCsv} disabled={events.length === 0}>
+            <Download size={14} />
+            CSV
+          </Button>
+          <Button variant="secondary" size="sm" onClick={onReloadAudit} disabled={auditLoading}>
+            <RefreshCw size={14} className={auditLoading ? 'animate-spin' : undefined} />
+            Reload audit
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid gap-2 border-b border-border/60 p-3 md:grid-cols-[1fr_1fr_150px_150px]">
+        <Input
+          value={auditCategory}
+          onChange={(event) => onAuditCategoryChange(event.target.value)}
+          placeholder="Filter category"
+          aria-label="Filter audit category"
+        />
+        <Input
+          value={auditAction}
+          onChange={(event) => onAuditActionChange(event.target.value)}
+          placeholder="Filter action"
+          aria-label="Filter audit action"
+        />
+        <Select
+          value={auditRisk}
+          onChange={(event) => onAuditRiskChange(event.target.value as AuditRiskFilter)}
+          aria-label="Filter risk"
+        >
+          <option value="">All risks</option>
+          <option value="read_only">Read only</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+        </Select>
+        <Select
+          value={auditSuccess}
+          onChange={(event) => onAuditSuccessChange(event.target.value as AuditSuccessFilter)}
+          aria-label="Filter result"
+        >
+          <option value="">All results</option>
+          <option value="success">Succeeded</option>
+          <option value="failure">Failed</option>
+        </Select>
       </div>
 
       <div className="grid gap-3 border-b border-border/60 p-4 md:grid-cols-4">

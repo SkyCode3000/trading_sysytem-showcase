@@ -12,8 +12,10 @@ import {
 import DeleteBotModal from './DeleteBotModal'
 import type { BotResponse } from '../lib/api'
 import { api } from '../lib/api'
+import { appPermissions, hasPermission } from '../lib/permissions'
 import { loadScriptsByIds } from '../lib/scriptCatalog'
 import { useAppEventsStore } from '../store/appEventsStore'
+import { useAuthStore } from '../store/authStore'
 import { PanelContent } from './ui/Panel'
 
 type BotsPanelProps = {
@@ -94,6 +96,7 @@ export default function BotsPanel({
     (state) => ({ lastBotUpdate: state.lastBotUpdate }),
     shallow,
   )
+  const { user } = useAuthStore((state) => ({ user: state.user }), shallow)
 
   const [bots, setBots] = useState<BotResponse[]>([])
   const [allBotsCount, setAllBotsCount] = useState({ running: 0, total: 0 })
@@ -107,6 +110,8 @@ export default function BotsPanel({
   const [isDeleting, setIsDeleting] = useState(false)
   const [scope, setScope] = useState(ALL_BOTS_SCOPE)
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const canCreateBot = hasPermission(user, appPermissions.bot.write)
+  const canControlBot = hasPermission(user, appPermissions.bot.control)
 
   const loadBots = useCallback(
     async () => {
@@ -189,6 +194,10 @@ export default function BotsPanel({
   }, [lastBotUpdate])
 
   const handleRunAction = async (bot: BotResponse, action: 'start' | 'stop') => {
+    if (!canControlBot) {
+      setError('Bot control permission is required.')
+      return
+    }
     setIsMutatingBotId(bot.id)
     setError(null)
     try {
@@ -207,6 +216,10 @@ export default function BotsPanel({
 
   const handleDelete = async () => {
     if (!deleteCandidate) return
+    if (!canCreateBot) {
+      setError('Bot write permission is required.')
+      return
+    }
     setIsDeleting(true)
     setError(null)
     try {
@@ -253,6 +266,7 @@ export default function BotsPanel({
           scopeOptions={scopeOptions}
           onScopeChange={setScope}
           onOpenBuilder={onOpenBuilder}
+          canCreateBot={canCreateBot}
         />
 
         {bots.length > 0 ? (
@@ -273,7 +287,7 @@ export default function BotsPanel({
           {isLoading && bots.length === 0 ? (
             <PanelContent className="px-0 py-6 text-sm text-muted-foreground">{t('bots.loading')}</PanelContent>
           ) : bots.length === 0 ? (
-            <BotsPanelEmptyState onOpenBuilder={onOpenBuilder} />
+            <BotsPanelEmptyState canCreateBot={canCreateBot} onOpenBuilder={onOpenBuilder} />
           ) : (
             <div className="space-y-2.5 pt-3">
               {bots.map((bot) => (
@@ -298,6 +312,8 @@ export default function BotsPanel({
                     setDeleteCandidate(targetBot)
                     setMenuBotId(null)
                   }}
+                  canControlBot={canControlBot}
+                  canWriteBot={canCreateBot}
                 />
               ))}
             </div>

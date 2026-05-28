@@ -16,7 +16,13 @@ import { useI18n, type TranslationKey } from '../i18n'
 import Input from './ui/Input'
 import { useAuthStore } from '../store/authStore'
 
-type AuthMode = 'login' | 'register'
+type AuthMode =
+  | 'login'
+  | 'register'
+  | 'acceptInvite'
+  | 'forgotPassword'
+  | 'resetPassword'
+  | 'verifyEmail'
 
 type AuthScreenProps = {
   initialMode?: AuthMode
@@ -63,10 +69,23 @@ export default function AuthScreen({
   onModeChange,
 }: AuthScreenProps) {
   const { t } = useI18n()
-  const { login, register, isLoading, error } = useAuthStore(
+  const {
+    acceptInvite,
+    completePasswordReset,
+    login,
+    register,
+    requestPasswordReset,
+    verifyEmail,
+    isLoading,
+    error,
+  } = useAuthStore(
     (state) => ({
+      acceptInvite: state.acceptInvite,
+      completePasswordReset: state.completePasswordReset,
       login: state.login,
       register: state.register,
+      requestPasswordReset: state.requestPasswordReset,
+      verifyEmail: state.verifyEmail,
       isLoading: state.isLoading,
       error: state.error,
     }),
@@ -76,6 +95,8 @@ export default function AuthScreen({
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
+  const [token, setToken] = useState(() => new URLSearchParams(window.location.search).get('token') ?? '')
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   useEffect(() => {
     setMode(initialMode)
@@ -83,16 +104,32 @@ export default function AuthScreen({
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode)
-    onModeChange?.(nextMode)
+    if (nextMode === 'login' || nextMode === 'register') {
+      onModeChange?.(nextMode)
+    }
   }
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
+    setSuccessMessage(null)
     try {
       if (mode === 'login') {
         await login(email, password)
-      } else {
+      } else if (mode === 'register') {
         await register(email, password, displayName.trim() || undefined)
+      } else if (mode === 'acceptInvite') {
+        await acceptInvite(token, password, displayName.trim() || undefined)
+      } else if (mode === 'forgotPassword') {
+        await requestPasswordReset(email)
+        setSuccessMessage('If the account exists, a reset instruction has been issued.')
+      } else if (mode === 'resetPassword') {
+        await completePasswordReset(token, password)
+        setSuccessMessage('Password updated. You can sign in with the new password.')
+        setMode('login')
+      } else if (mode === 'verifyEmail') {
+        await verifyEmail(token)
+        setSuccessMessage('Email verified. You can continue to the workspace.')
+        setMode('login')
       }
     } catch {
       // The auth store owns the visible error state.
@@ -100,6 +137,35 @@ export default function AuthScreen({
   }
 
   const isRegister = mode === 'register'
+  const isInvite = mode === 'acceptInvite'
+  const isForgot = mode === 'forgotPassword'
+  const isReset = mode === 'resetPassword'
+  const isVerify = mode === 'verifyEmail'
+  const showAuthTabs = mode === 'login' || mode === 'register'
+  const title =
+    mode === 'acceptInvite'
+      ? 'Accept invitation'
+      : mode === 'forgotPassword'
+        ? 'Reset access'
+        : mode === 'resetPassword'
+          ? 'Set a new password'
+          : mode === 'verifyEmail'
+            ? 'Verify email'
+            : isRegister
+              ? t('auth.createAccountTitle')
+              : t('auth.welcomeTitle')
+  const copy =
+    mode === 'acceptInvite'
+      ? 'Create your password and join the workspace.'
+      : mode === 'forgotPassword'
+        ? 'Enter your email and we will prepare a reset flow.'
+        : mode === 'resetPassword'
+          ? 'Use the reset token from your security flow.'
+          : mode === 'verifyEmail'
+            ? 'Confirm the verification token for this account.'
+            : isRegister
+              ? t('auth.createAccountCopy')
+              : t('auth.welcomeCopy')
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#061014] text-white">
@@ -160,44 +226,44 @@ export default function AuthScreen({
           </div>
 
           <div className="order-1 rounded-lg border border-white/14 bg-[#0b1718]/90 p-5 shadow-[0_28px_80px_rgba(0,0,0,0.34)] backdrop-blur-xl sm:p-6 lg:order-2">
-            <div className="mb-6 flex rounded-lg border border-white/10 bg-white/[0.045] p-1">
-              <button
-                type="button"
-                onClick={() => switchMode('login')}
-                className={`min-h-10 flex-1 rounded-md text-sm font-semibold transition ${
-                  !isRegister
-                    ? 'bg-[linear-gradient(135deg,rgba(72,224,178,0.32),rgba(64,145,245,0.28))] text-white'
-                    : 'text-white/58 hover:bg-white/7 hover:text-white'
-                }`}
-              >
-                {t('auth.signIn')}
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('register')}
-                className={`min-h-10 flex-1 rounded-md text-sm font-semibold transition ${
-                  isRegister
-                    ? 'bg-[linear-gradient(135deg,rgba(72,224,178,0.32),rgba(64,145,245,0.28))] text-white'
-                    : 'text-white/58 hover:bg-white/7 hover:text-white'
-                }`}
-              >
-                {t('auth.register')}
-              </button>
-            </div>
+            {showAuthTabs ? (
+              <div className="mb-6 flex rounded-lg border border-white/10 bg-white/[0.045] p-1">
+                <button
+                  type="button"
+                  onClick={() => switchMode('login')}
+                  className={`min-h-10 flex-1 rounded-md text-sm font-semibold transition ${
+                    !isRegister
+                      ? 'bg-[linear-gradient(135deg,rgba(72,224,178,0.32),rgba(64,145,245,0.28))] text-white'
+                      : 'text-white/58 hover:bg-white/7 hover:text-white'
+                  }`}
+                >
+                  {t('auth.signIn')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchMode('register')}
+                  className={`min-h-10 flex-1 rounded-md text-sm font-semibold transition ${
+                    isRegister
+                      ? 'bg-[linear-gradient(135deg,rgba(72,224,178,0.32),rgba(64,145,245,0.28))] text-white'
+                      : 'text-white/58 hover:bg-white/7 hover:text-white'
+                  }`}
+                >
+                  {t('auth.register')}
+                </button>
+              </div>
+            ) : null}
 
             <div>
               <h2 className="text-2xl font-semibold">
-                {isRegister ? t('auth.createAccountTitle') : t('auth.welcomeTitle')}
+                {title}
               </h2>
               <p className="mt-2 text-sm leading-6 text-white/56">
-                {isRegister
-                  ? t('auth.createAccountCopy')
-                  : t('auth.welcomeCopy')}
+                {copy}
               </p>
             </div>
 
             <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-              {isRegister && (
+              {(isRegister || isInvite) && (
                 <label className="block">
                   <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
                     <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
@@ -215,42 +281,65 @@ export default function AuthScreen({
                 </label>
               )}
 
-              <label className="block">
-                <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
-                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t('auth.email')}
-                </span>
-                <Input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  className={authInputClass}
-                  placeholder="you@example.com"
-                  name="email"
-                  autoComplete="email"
-                  variant="surface"
-                />
-              </label>
+              {!isInvite && !isReset && !isVerify ? (
+                <label className="block">
+                  <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
+                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('auth.email')}
+                  </span>
+                  <Input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className={authInputClass}
+                    placeholder="you@example.com"
+                    name="email"
+                    autoComplete="email"
+                    variant="surface"
+                  />
+                </label>
+              ) : null}
 
-              <label className="block">
-                <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
-                  <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t('auth.password')}
-                </span>
-                <Input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  className={authInputClass}
-                  placeholder="********"
-                  name="password"
-                  autoComplete={isRegister ? 'new-password' : 'current-password'}
-                  variant="surface"
-                />
-              </label>
+              {(isInvite || isReset || isVerify) && (
+                <label className="block">
+                  <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    Token
+                  </span>
+                  <Input
+                    required
+                    value={token}
+                    onChange={(event) => setToken(event.target.value)}
+                    className={authInputClass}
+                    placeholder="Security token"
+                    name="token"
+                    autoComplete="one-time-code"
+                    variant="surface"
+                  />
+                </label>
+              )}
+
+              {!isForgot && !isVerify ? (
+                <label className="block">
+                  <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
+                    <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
+                    {isReset ? 'New password' : t('auth.password')}
+                  </span>
+                  <Input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    className={authInputClass}
+                    placeholder="********"
+                    name="password"
+                    autoComplete={isRegister || isInvite || isReset ? 'new-password' : 'current-password'}
+                    variant="surface"
+                  />
+                </label>
+              ) : null}
 
               {error && (
                 <div
@@ -258,6 +347,15 @@ export default function AuthScreen({
                   role="alert"
                 >
                   {error}
+                </div>
+              )}
+
+              {successMessage && (
+                <div
+                  className="rounded-lg border border-emerald-200/24 bg-emerald-300/10 px-3 py-2 text-sm text-emerald-100"
+                  role="status"
+                >
+                  {successMessage}
                 </div>
               )}
 
@@ -270,10 +368,36 @@ export default function AuthScreen({
                   ? t('auth.pleaseWait')
                   : isRegister
                     ? t('auth.createAccount')
-                    : t('auth.openWorkspace')}
+                    : isInvite
+                      ? 'Accept invite'
+                      : isForgot
+                        ? 'Request reset'
+                        : isReset
+                          ? 'Update password'
+                          : isVerify
+                            ? 'Verify email'
+                            : t('auth.openWorkspace')}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </form>
+
+            {mode === 'login' ? (
+              <button
+                type="button"
+                onClick={() => switchMode('forgotPassword')}
+                className="mt-4 text-sm font-medium text-emerald-100/80 underline-offset-4 hover:text-emerald-100 hover:underline"
+              >
+                Forgot password?
+              </button>
+            ) : !showAuthTabs ? (
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className="mt-4 text-sm font-medium text-emerald-100/80 underline-offset-4 hover:text-emerald-100 hover:underline"
+              >
+                Back to sign in
+              </button>
+            ) : null}
 
             <div className="mt-6 flex items-start gap-3 rounded-lg border border-emerald-200/14 bg-emerald-300/8 p-3 text-sm leading-6 text-white/62">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-100" aria-hidden="true" />

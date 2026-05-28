@@ -11,6 +11,7 @@
 
 mod ai;
 mod ai_contract;
+mod account_security;
 mod audit;
 mod auth;
 mod backtest;
@@ -46,6 +47,7 @@ mod ws_gateway;
 pub use ai::*;
 #[allow(unused_imports)]
 pub use ai_contract::*;
+pub use account_security::*;
 pub use audit::*;
 pub use auth::*;
 #[allow(ambiguous_glob_reexports)]

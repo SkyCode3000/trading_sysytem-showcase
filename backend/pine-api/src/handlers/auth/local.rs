@@ -3,9 +3,10 @@ use crate::services::auth as auth_service;
 
 pub async fn register(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<RegisterRequest>,
 ) -> Result<Json<AuthResponse>, (StatusCode, Json<ErrorResponse>)> {
-    auth_service::register(&state, req)
+    auth_service::register(&state, req, request_context(&headers))
         .await
         .map(Json)
         .map_err(error_response)
@@ -13,9 +14,10 @@ pub async fn register(
 
 pub async fn login(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<LoginRequest>,
 ) -> Result<Json<AuthResponse>, (StatusCode, Json<ErrorResponse>)> {
-    auth_service::login(&state, req)
+    auth_service::login(&state, req, request_context(&headers))
         .await
         .map(Json)
         .map_err(error_response)

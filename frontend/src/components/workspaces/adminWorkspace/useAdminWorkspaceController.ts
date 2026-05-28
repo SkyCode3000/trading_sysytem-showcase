@@ -1,21 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../../../lib/api'
 import type {
+  InviteResponse,
+  LoginAttemptResponse,
   PermissionDefinition,
   RoleDefinition,
+  SecurityTokenResponse,
+  SessionResponse,
   UserAccessResponse,
   UserActionAnalyticsResponse,
   UserActionEvent,
   UserActionSummaryItem,
 } from '../../../lib/apiTypes'
 import {
+  canManageUsers,
+  canReadUsers,
   emptyRoleDraft,
+  emptyInviteDraft,
   emptyUserDraft,
   roleDraftFromRole,
   canReadAudit,
   type AdminTab,
   type AdminViewer,
+  type AuditRiskFilter,
   type AuditScope,
+  type AuditSuccessFilter,
+  type InviteDraft,
+  type IssuedSecurityToken,
   type RoleDraft,
   type UserDraft,
 } from './types'
@@ -52,6 +63,9 @@ const defaultAnalytics = (): UserActionAnalyticsResponse => ({
 
 export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   const auditAllowed = canReadAudit(viewer)
+  const usersReadAllowed = canReadUsers(viewer)
+  const usersManageAllowed = canManageUsers(viewer)
+  const invitesReadAllowed = usersReadAllowed
   const [activeTab, setActiveTab] = useState<AdminTab>('users')
   const [users, setUsers] = useState<UserAccessResponse[]>([])
   const [roles, setRoles] = useState<RoleDefinition[]>([])
@@ -59,21 +73,33 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   const [events, setEvents] = useState<UserActionEvent[]>([])
   const [summary, setSummary] = useState<UserActionSummaryItem[]>([])
   const [analytics, setAnalytics] = useState<UserActionAnalyticsResponse>(() => defaultAnalytics())
+  const [sessions, setSessions] = useState<SessionResponse[]>([])
+  const [loginAttempts, setLoginAttempts] = useState<LoginAttemptResponse[]>([])
+  const [invites, setInvites] = useState<InviteResponse[]>([])
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
   const [selectedRoleName, setSelectedRoleName] = useState<string | null>(null)
   const [auditScope, setAuditScope] = useState<AuditScope>('selected')
   const [auditDays, setAuditDays] = useState(14)
+  const [auditCategory, setAuditCategory] = useState('')
+  const [auditAction, setAuditAction] = useState('')
+  const [auditRisk, setAuditRisk] = useState<AuditRiskFilter>('')
+  const [auditSuccess, setAuditSuccess] = useState<AuditSuccessFilter>('')
   const [userQuery, setUserQuery] = useState('')
   const [roleQuery, setRoleQuery] = useState('')
   const [loading, setLoading] = useState(true)
   const [auditLoading, setAuditLoading] = useState(false)
+  const [userSecurityLoading, setUserSecurityLoading] = useState(false)
+  const [invitesLoading, setInvitesLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
+  const [issuedToken, setIssuedToken] = useState<IssuedSecurityToken | null>(null)
   const [userModalMode, setUserModalMode] = useState<'create' | 'edit' | null>(null)
   const [roleModalMode, setRoleModalMode] = useState<'create' | 'edit' | null>(null)
+  const [inviteModalOpen, setInviteModalOpen] = useState(false)
   const [userDraft, setUserDraft] = useState<UserDraft>(() => emptyUserDraft())
   const [roleDraft, setRoleDraft] = useState<RoleDraft>(() => emptyRoleDraft())
+  const [inviteDraft, setInviteDraft] = useState<InviteDraft>(() => emptyInviteDraft())
 
   const selectedUser = useMemo(
     () => users.find((item) => item.id === selectedUserId) ?? users[0] ?? null,
@@ -148,9 +174,17 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     setAuditLoading(true)
     setError(null)
     try {
+      const filters = {
+        action: auditAction.trim() || undefined,
+        category: auditCategory.trim() || undefined,
+        days: auditDays,
+        risk_level: auditRisk || undefined,
+        success:
+          auditSuccess === 'success' ? true : auditSuccess === 'failure' ? false : undefined,
+      }
       const params = selectedAuditUserId ? { user_id: selectedAuditUserId } : undefined
       const [eventsResponse, summaryResponse, analyticsResponse] = await Promise.all([
-        api.listUserActionEvents({ limit: 150, ...(params ?? {}) }),
+        api.listUserActionEvents({ limit: 150, ...filters, ...(params ?? {}) }),
         api.userActionSummary({ days: auditDays, ...(params ?? {}) }),
         api.userActionAnalytics({ days: auditDays, ...(params ?? {}) }),
       ])
@@ -162,7 +196,53 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     } finally {
       setAuditLoading(false)
     }
-  }, [auditAllowed, auditDays, selectedAuditUserId])
+  }, [auditAction, auditAllowed, auditCategory, auditDays, auditRisk, auditSuccess, selectedAuditUserId])
+
+  const loadUserSecurity = useCallback(async () => {
+    if (!selectedUser) {
+      setSessions([])
+      setLoginAttempts([])
+      return
+    }
+    if (!usersManageAllowed && !auditAllowed) {
+      setSessions([])
+      setLoginAttempts([])
+      return
+    }
+    setUserSecurityLoading(true)
+    try {
+      const [sessionsResponse, historyResponse] = await Promise.all([
+        usersManageAllowed
+          ? api.listAdminUserSessions(selectedUser.id)
+          : Promise.resolve({ sessions: [] }),
+        auditAllowed
+          ? api.listAdminUserLoginHistory(selectedUser.id)
+          : Promise.resolve({ attempts: [] }),
+      ])
+      setSessions(sessionsResponse.sessions)
+      setLoginAttempts(historyResponse.attempts)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load user security data')
+    } finally {
+      setUserSecurityLoading(false)
+    }
+  }, [auditAllowed, selectedUser, usersManageAllowed])
+
+  const loadInvites = useCallback(async () => {
+    if (!invitesReadAllowed) {
+      setInvites([])
+      return
+    }
+    setInvitesLoading(true)
+    try {
+      const response = await api.listInvites({ include_closed: true, limit: 100 })
+      setInvites(response.invites)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load invites')
+    } finally {
+      setInvitesLoading(false)
+    }
+  }, [invitesReadAllowed])
 
   const reloadAll = useCallback(async () => {
     setLoading(true)
@@ -184,6 +264,16 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     if (!viewer) return
     void loadAudit()
   }, [loadAudit, viewer])
+
+  useEffect(() => {
+    if (!viewer) return
+    void loadUserSecurity()
+  }, [loadUserSecurity, viewer])
+
+  useEffect(() => {
+    if (!viewer) return
+    void loadInvites()
+  }, [loadInvites, viewer])
 
   const openCreateUser = () => {
     setFeedback(null)
@@ -284,6 +374,27 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     setRoleModalMode('create')
   }
 
+  const openCreateInvite = () => {
+    setFeedback(null)
+    setIssuedToken(null)
+    setInviteDraft(emptyInviteDraft())
+    setInviteModalOpen(true)
+  }
+
+  const closeInviteModal = () => {
+    if (!saving) setInviteModalOpen(false)
+  }
+
+  const toggleInviteRole = (roleName: string) => {
+    setInviteDraft((current) => {
+      const exists = current.roles.includes(roleName)
+      const roles = exists
+        ? current.roles.filter((item) => item !== roleName)
+        : [...current.roles, roleName]
+      return { ...current, roles: roles.length > 0 ? roles : current.roles }
+    })
+  }
+
   const openEditRole = (role: RoleDefinition) => {
     setFeedback(null)
     setRoleDraft(roleDraftFromRole(role))
@@ -376,22 +487,216 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     }
   }
 
+  const saveInviteDraft = async () => {
+    setSaving(true)
+    setError(null)
+    setFeedback(null)
+    setIssuedToken(null)
+    try {
+      const expiresInDays = Number.parseInt(inviteDraft.expiresInDays, 10)
+      if (Number.isNaN(expiresInDays) || expiresInDays < 1 || expiresInDays > 90) {
+        throw new Error('Invite expiry must be 1-90 days')
+      }
+      const invite = await api.createInvite({
+        display_name: inviteDraft.displayName.trim() || null,
+        email: inviteDraft.email.trim(),
+        expires_in_days: expiresInDays,
+        roles: inviteDraft.roles,
+      })
+      setInvites((current) => [invite, ...current.filter((item) => item.id !== invite.id)])
+      if (invite.invite_token && invite.invite_url) {
+        setIssuedToken({
+          expiresAt: invite.expires_at,
+          kind: 'invite',
+          token: invite.invite_token,
+          url: invite.invite_url,
+        })
+      }
+      setInviteModalOpen(false)
+      setFeedback('Invite created')
+      await loadAudit()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create invite')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const revokeInvite = async (invite: InviteResponse) => {
+    const ok = window.confirm(`Revoke invite for ${invite.email}?`)
+    if (!ok) return
+    setSaving(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      await api.revokeInvite(invite.id)
+      await loadInvites()
+      await loadAudit()
+      setFeedback('Invite revoked')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to revoke invite')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const tokenInfo = (
+    kind: IssuedSecurityToken['kind'],
+    response: SecurityTokenResponse,
+  ): IssuedSecurityToken => ({
+    expiresAt: response.expires_at,
+    kind,
+    token: response.token,
+    url: response.url,
+  })
+
+  const issuePasswordReset = async () => {
+    if (!selectedUser) return
+    setSaving(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const response = await api.createPasswordResetToken(selectedUser.id)
+      setIssuedToken(tokenInfo('password_reset', response))
+      setFeedback('Password reset token issued')
+      await loadAudit()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to issue reset token')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const issueEmailVerification = async () => {
+    if (!selectedUser) return
+    setSaving(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const response = await api.createEmailVerificationToken(selectedUser.id)
+      setIssuedToken(tokenInfo('email_verification', response))
+      setFeedback('Email verification token issued')
+      await loadAudit()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to issue verification token')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const revokeUserSession = async (sessionId: string) => {
+    if (!selectedUser) return
+    setSaving(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      await api.revokeAdminUserSession(selectedUser.id, sessionId)
+      await loadUserSecurity()
+      await loadAudit()
+      setFeedback('Session revoked')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to revoke session')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const revokeUserSessions = async () => {
+    if (!selectedUser) return
+    const ok = window.confirm(`Log out all active sessions for ${selectedUser.email}?`)
+    if (!ok) return
+    setSaving(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const response = await api.logoutAdminUserSessions(selectedUser.id)
+      await loadUserSecurity()
+      await loadAudit()
+      setFeedback(`Revoked ${response.revoked} sessions`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to revoke sessions')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const downloadAuditCsv = () => {
+    const escapeCsv = (value: unknown) => {
+      const text = value == null ? '' : String(value)
+      return `"${text.replace(/"/g, '""')}"`
+    }
+    const rows = [
+      [
+        'created_at',
+        'user_id',
+        'category',
+        'action',
+        'risk_level',
+        'success',
+        'method',
+        'path',
+        'status_code',
+        'target_kind',
+        'target_id',
+        'duration_ms',
+      ],
+      ...events.map((event) => [
+        event.created_at,
+        event.user_id ?? '',
+        event.category,
+        event.action,
+        event.risk_level,
+        event.success ? 'success' : 'failure',
+        event.method ?? '',
+        event.path ?? '',
+        event.status_code ?? '',
+        event.target_kind ?? '',
+        event.target_id ?? '',
+        event.duration_ms ?? '',
+      ]),
+    ]
+    const csv = rows.map((row) => row.map(escapeCsv).join(',')).join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `audit-events-${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
   return {
     activeTab,
+    auditAction,
+    auditCategory,
     analytics,
     auditDays,
     auditLoading,
+    auditRisk,
     auditScope,
+    auditSuccess,
+    closeInviteModal,
     disableSelectedUser,
+    downloadAuditCsv,
     error,
     events,
     feedback,
     filteredRoles,
     filteredUsers,
+    inviteDraft,
+    inviteModalOpen,
+    invites,
+    invitesLoading,
+    issueEmailVerification,
+    issuePasswordReset,
+    issuedToken,
+    loadInvites,
     loading,
+    loginAttempts,
     loadAudit,
     openCloneRole,
     openCreateRole,
+    openCreateInvite,
     openCreateUser,
     openEditRole,
     openEditUser,
@@ -403,15 +708,22 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     roleQuery,
     roles,
     saveRoleDraft,
+    saveInviteDraft,
     saveUserDraft,
     saving,
     selectedRole,
     selectedUser,
+    sessions,
     setActiveTab,
+    setAuditAction,
+    setAuditCategory,
     setAuditDays,
+    setAuditRisk,
     setAuditScope,
+    setAuditSuccess,
     setError,
     setFeedback,
+    setInviteDraft,
     setRoleDraft,
     setRoleQuery,
     setSelectedRoleName,
@@ -420,14 +732,19 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     setUserQuery,
     stats,
     summary,
+    toggleInviteRole,
     toggleRolePermission,
     toggleUserRole,
     userDraft,
     userModalMode,
     userQuery,
+    userSecurityLoading,
     users,
     closeRoleModal,
     closeUserModal,
     deleteSelectedRole,
+    revokeInvite,
+    revokeUserSession,
+    revokeUserSessions,
   }
 }

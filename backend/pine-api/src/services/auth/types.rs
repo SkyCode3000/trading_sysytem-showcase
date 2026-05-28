@@ -19,6 +19,34 @@ pub struct RefreshRequest {
     pub refresh_token: String,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct AcceptInviteRequest {
+    pub token: String,
+    pub password: String,
+    pub display_name: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PasswordResetRequest {
+    pub email: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CompletePasswordResetRequest {
+    pub token: String,
+    pub password: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct VerifyEmailRequest {
+    pub token: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct GenericSecurityResponse {
+    pub ok: bool,
+}
+
 #[derive(Debug, Serialize)]
 pub struct AuthResponse {
     pub access_token: String,
@@ -59,4 +87,10 @@ pub(crate) struct SessionCacheEntry {
     pub(crate) session_id: Uuid,
     pub(crate) user_id: Uuid,
     pub(crate) expires_at: i64,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct AuthRequestContext {
+    pub user_agent: Option<String>,
+    pub ip_hash: Option<String>,
 }

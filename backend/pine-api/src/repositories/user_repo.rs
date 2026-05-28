@@ -11,6 +11,8 @@ pub struct UserRecord {
     pub email: String,
     pub password_hash: String,
     pub status: String,
+    pub email_verified_at: Option<DateTime<Utc>>,
+    pub last_login_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -74,13 +76,15 @@ impl UserRepository {
             status: "active".to_string(),
             created_at: now,
             updated_at: now,
+            email_verified_at: None,
+            last_login_at: None,
         })
     }
 
     pub async fn get_by_email(&self, email: &str) -> Result<Option<UserRecord>, sqlx::Error> {
         let row = sqlx::query(
             r#"
-            SELECT id, email, password_hash, status, created_at, updated_at
+            SELECT id, email, password_hash, status, email_verified_at, last_login_at, created_at, updated_at
             FROM users
             WHERE email = $1
             "#,
@@ -95,7 +99,7 @@ impl UserRepository {
     pub async fn get_by_id(&self, id: Uuid) -> Result<Option<UserRecord>, sqlx::Error> {
         let row = sqlx::query(
             r#"
-            SELECT id, email, password_hash, status, created_at, updated_at
+            SELECT id, email, password_hash, status, email_verified_at, last_login_at, created_at, updated_at
             FROM users
             WHERE id = $1
             "#,
@@ -132,6 +136,36 @@ impl UserRepository {
         .execute(&self.pool)
         .await?;
 
+        Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn update_last_login(&self, id: Uuid) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            r#"
+            UPDATE users
+            SET last_login_at = now(),
+                updated_at = now()
+            WHERE id = $1
+            "#,
+        )
+        .bind(id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn mark_email_verified(&self, id: Uuid) -> Result<bool, sqlx::Error> {
+        let result = sqlx::query(
+            r#"
+            UPDATE users
+            SET email_verified_at = COALESCE(email_verified_at, now()),
+                updated_at = now()
+            WHERE id = $1
+            "#,
+        )
+        .bind(id)
+        .execute(&self.pool)
+        .await?;
         Ok(result.rows_affected() > 0)
     }
 
@@ -233,6 +267,8 @@ fn row_to_user(row: sqlx::postgres::PgRow) -> Result<UserRecord, sqlx::Error> {
         email: row.get("email"),
         password_hash: row.get("password_hash"),
         status: row.get("status"),
+        email_verified_at: row.get("email_verified_at"),
+        last_login_at: row.get("last_login_at"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
     })
