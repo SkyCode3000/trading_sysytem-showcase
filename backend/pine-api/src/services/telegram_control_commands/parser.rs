@@ -13,8 +13,11 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     ) {
         return Some(TelegramParsedCommand::Help);
     }
-    if matches!(normalized.as_str(), "menu" | "start" | "control") {
+    if matches!(normalized.as_str(), "menu" | "start") {
         return Some(TelegramParsedCommand::Menu);
+    }
+    if matches!(normalized.as_str(), "control" | "контроль") {
+        return Some(TelegramParsedCommand::RefreshContext);
     }
     if normalized == "cancel" {
         return Some(TelegramParsedCommand::ClearContext);

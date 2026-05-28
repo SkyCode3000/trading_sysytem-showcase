@@ -1042,6 +1042,24 @@ mod tests {
     }
 
     #[test]
+    fn telegram_reply_keyboard_markup_sets_control_keyboard() {
+        let markup = telegram_reply_keyboard_markup(&DeliveryReplyKeyboard::control());
+
+        assert_eq!(
+            markup,
+            json!({
+                "keyboard": [
+                    ["Control", "Strategies", "Bots"],
+                    ["Market", "Stats", "Settings"]
+                ],
+                "resize_keyboard": true,
+                "is_persistent": true,
+                "one_time_keyboard": false
+            })
+        );
+    }
+
+    #[test]
     fn telegram_reply_markup_groups_market_and_timeframe_controls() {
         let markup = telegram_reply_markup(&[
             DeliveryButton::callback("BTCUSDT", "tgctl:chart:script:BTCUSDT:1m"),

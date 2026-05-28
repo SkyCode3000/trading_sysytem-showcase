@@ -121,6 +121,26 @@ pub struct DeliveryReplyKeyboard {
 }
 
 impl DeliveryReplyKeyboard {
+    pub fn control() -> Self {
+        Self {
+            rows: vec![
+                vec![
+                    "Control".to_string(),
+                    "Strategies".to_string(),
+                    "Bots".to_string(),
+                ],
+                vec![
+                    "Market".to_string(),
+                    "Stats".to_string(),
+                    "Settings".to_string(),
+                ],
+            ],
+            resize_keyboard: true,
+            is_persistent: true,
+            one_time_keyboard: false,
+        }
+    }
+
     pub fn cancel() -> Self {
         Self {
             rows: vec![vec!["Cancel".to_string()]],
@@ -780,6 +800,36 @@ mod tests {
                 "is_persistent": true,
                 "one_time_keyboard": false
             })
+        );
+    }
+
+    #[test]
+    fn text_payload_round_trips_control_reply_keyboard() {
+        let payload = DeliveryPayload::text_with_reply_keyboard(
+            "Control keyboard ready.",
+            DeliveryReplyKeyboard::control(),
+        );
+        let encoded = payload.to_json();
+        let restored = DeliveryPayload::from_json(&encoded).expect("payload");
+
+        assert_eq!(
+            restored
+                .reply_keyboard()
+                .expect("reply keyboard")
+                .rows
+                .as_slice(),
+            &[
+                vec![
+                    "Control".to_string(),
+                    "Strategies".to_string(),
+                    "Bots".to_string()
+                ],
+                vec![
+                    "Market".to_string(),
+                    "Stats".to_string(),
+                    "Settings".to_string()
+                ]
+            ]
         );
     }
 

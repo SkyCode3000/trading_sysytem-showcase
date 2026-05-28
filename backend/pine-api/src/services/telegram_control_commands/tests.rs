@@ -161,7 +161,7 @@ fn parses_deterministic_read_only_commands() {
     );
     assert_eq!(
         parse_telegram_command("Control"),
-        Some(TelegramParsedCommand::Menu)
+        Some(TelegramParsedCommand::RefreshContext)
     );
     assert_eq!(
         parse_telegram_command("Market"),
@@ -592,8 +592,49 @@ fn context_refresh_replays_last_read_command() {
     );
     assert_eq!(
         command_with_context(TelegramParsedCommand::RefreshContext, None),
-        TelegramParsedCommand::MissingContext {
-            command: "refresh".to_string()
+        TelegramParsedCommand::Menu
+    );
+}
+
+#[test]
+fn control_refresh_restores_active_route() {
+    let strategy_id = uuid::Uuid::parse_str("12345678-1234-1234-1234-123456789abc").unwrap();
+    let context = TelegramControlContextRecord {
+        user_id: uuid::Uuid::nil(),
+        chat_id: "42".to_string(),
+        last_command: Some("chart".to_string()),
+        last_message_id: Some(7),
+        last_strategy_id: Some(strategy_id),
+        last_bot_id: None,
+        last_ops_job_id: None,
+        active_message_id: Some(7),
+        active_screen: Some("strategy_trades".to_string()),
+        active_entity_type: Some("strategy".to_string()),
+        active_script_id: Some(strategy_id),
+        active_bot_id: None,
+        active_symbol: Some("SOLUSDT".to_string()),
+        active_timeframe: Some("1h".to_string()),
+        active_page: Some(2),
+        active_view: Some("worst".to_string()),
+        active_route_version: 4,
+        last_control_message_at: None,
+        reply_keyboard_version: Some("control-v1".to_string()),
+        pending_input: None,
+        pending_input_expires_at: None,
+        locale: None,
+        expires_at: Some(chrono::Utc::now() + chrono::Duration::hours(1)),
+        last_result_summary: json!({}),
+        updated_at: chrono::Utc::now(),
+    };
+
+    assert_eq!(
+        command_with_context(TelegramParsedCommand::RefreshContext, Some(&context)),
+        TelegramParsedCommand::StrategyTrades {
+            script_id: Some(strategy_id.to_string()),
+            symbol: Some("SOLUSDT".to_string()),
+            timeframe: Some("1h".to_string()),
+            page: 2,
+            view: "worst".to_string(),
         }
     );
 }

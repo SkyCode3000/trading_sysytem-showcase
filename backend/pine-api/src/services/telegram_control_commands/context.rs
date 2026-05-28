@@ -286,9 +286,7 @@ pub(super) fn command_with_context(
 
 fn missing_context_command(command: TelegramParsedCommand) -> TelegramParsedCommand {
     match command {
-        TelegramParsedCommand::RefreshContext => TelegramParsedCommand::MissingContext {
-            command: "refresh".to_string(),
-        },
+        TelegramParsedCommand::RefreshContext => TelegramParsedCommand::Menu,
         TelegramParsedCommand::DetailsContext => TelegramParsedCommand::MissingContext {
             command: "details".to_string(),
         },
@@ -317,6 +315,105 @@ fn missing_context_command(command: TelegramParsedCommand) -> TelegramParsedComm
 }
 
 fn refresh_command_from_context(context: &TelegramControlContextRecord) -> TelegramParsedCommand {
+    if let Some(command) = active_route_command_from_context(context) {
+        return command;
+    }
+    last_command_from_context(context)
+}
+
+fn active_route_command_from_context(
+    context: &TelegramControlContextRecord,
+) -> Option<TelegramParsedCommand> {
+    match context.active_screen.as_deref()? {
+        "control_menu" => Some(TelegramParsedCommand::Menu),
+        "strategy_list" => Some(TelegramParsedCommand::Strategies {
+            limit: 10,
+            offset: context.active_page.unwrap_or(0).max(0),
+            query: None,
+        }),
+        "strategy_details" => Some(TelegramParsedCommand::StrategyStatus {
+            script_id: context_strategy_id(context),
+            symbol: context.active_symbol.clone(),
+            timeframe: context.active_timeframe.clone(),
+        }),
+        "strategy_chart" | "strategy_chart_market" => Some(TelegramParsedCommand::StrategyChart {
+            script_id: context_strategy_id(context),
+            symbol: context.active_symbol.clone(),
+            timeframe: context.active_timeframe.clone(),
+        }),
+        "strategy_params" => Some(TelegramParsedCommand::StrategyParams {
+            script_id: context_strategy_id(context),
+            symbol: context.active_symbol.clone(),
+            timeframe: context.active_timeframe.clone(),
+        }),
+        "strategy_trades" => Some(TelegramParsedCommand::StrategyTrades {
+            script_id: context_strategy_id(context),
+            symbol: context.active_symbol.clone(),
+            timeframe: context.active_timeframe.clone(),
+            page: context.active_page.unwrap_or(0).max(0),
+            view: context
+                .active_view
+                .clone()
+                .unwrap_or_else(|| "recent".to_string()),
+        }),
+        "strategy_scan" => Some(TelegramParsedCommand::ScanStatus {
+            script_id: context_strategy_id(context),
+        }),
+        "strategy_optimizer" => Some(TelegramParsedCommand::StrategyOptimizer {
+            script_id: context_strategy_id(context),
+        }),
+        "strategy_explain" => Some(TelegramParsedCommand::StrategyExplain {
+            script_id: context_strategy_id(context),
+        }),
+        "settings" | "settings_pairs" | "settings_timeframes" => {
+            Some(TelegramParsedCommand::StrategyMarketSettings)
+        }
+        "bot_list" => Some(TelegramParsedCommand::Bots { limit: 10 }),
+        "bot_main" => Some(TelegramParsedCommand::BotDetails {
+            bot_id: context_bot_id(context),
+        }),
+        "bot_params" => Some(TelegramParsedCommand::BotParams {
+            bot_id: context_bot_id(context),
+        }),
+        "bot_fills" => Some(TelegramParsedCommand::BotTrades {
+            bot_id: context_bot_id(context),
+            page: context.active_page.unwrap_or(0).max(0),
+        }),
+        "bot_create_strategy" => Some(TelegramParsedCommand::BotCreateStrategies {
+            limit: 10,
+            offset: context.active_page.unwrap_or(0).max(0),
+        }),
+        "bot_create_params" => Some(TelegramParsedCommand::BotCreateParams {
+            script_id: context_strategy_id(context),
+            symbol: context.active_symbol.clone(),
+            timeframe: context.active_timeframe.clone(),
+        }),
+        "market" => Some(TelegramParsedCommand::Price {
+            symbol: context
+                .active_symbol
+                .clone()
+                .or_else(|| Some("BTCUSDT".to_string())),
+        }),
+        "stats" => Some(TelegramParsedCommand::Stats),
+        _ => None,
+    }
+}
+
+fn context_strategy_id(context: &TelegramControlContextRecord) -> Option<String> {
+    context
+        .active_script_id
+        .or(context.last_strategy_id)
+        .map(|id| id.to_string())
+}
+
+fn context_bot_id(context: &TelegramControlContextRecord) -> Option<String> {
+    context
+        .active_bot_id
+        .or(context.last_bot_id)
+        .map(|id| id.to_string())
+}
+
+fn last_command_from_context(context: &TelegramControlContextRecord) -> TelegramParsedCommand {
     match context.last_command.as_deref() {
         Some("help") => TelegramParsedCommand::Help,
         Some("menu") | Some("start") => TelegramParsedCommand::Menu,

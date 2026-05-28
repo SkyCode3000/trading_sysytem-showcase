@@ -14,6 +14,9 @@ pub(super) struct TelegramControlDeliveryOutcome {
     pub(super) provider_message_id: Option<i64>,
 }
 
+pub(super) const CONTROL_REPLY_KEYBOARD_VERSION: &str = "control-v1";
+pub(super) const CANCEL_REPLY_KEYBOARD_VERSION: &str = "cancel-v1";
+
 pub(super) async fn deliver_webhook_reply(
     state: &AppState,
     user_id: Uuid,
@@ -115,6 +118,54 @@ pub(super) async fn deliver_webhook_reply(
             || "Telegram control reply delivery failed.".to_string(),
         )))
     }
+}
+
+pub(super) async fn send_control_reply_keyboard(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    update_id: i64,
+    settings: &Value,
+) -> Result<TelegramControlDeliveryOutcome, ApiError> {
+    let source_id = update_id.to_string();
+    let idempotency_key =
+        format!("telegram-control-keyboard-{update_id}-{CONTROL_REPLY_KEYBOARD_VERSION}");
+    let delivery = state
+        .notification_service()
+        .send_telegram_payload_destination(
+            state.db().pool(),
+            settings,
+            user_id,
+            "chat",
+            chat_id,
+            DeliveryPayload::text_with_reply_keyboard(
+                "Control keyboard ready.",
+                DeliveryReplyKeyboard::control(),
+            ),
+            DeliveryAuditContext {
+                event_kind: "telegram_control_reply_keyboard",
+                source_kind: Some("telegram_control"),
+                source_id: Some(&source_id),
+                correlation_id: Some(&source_id),
+                idempotency_key: Some(&idempotency_key),
+            },
+        )
+        .await
+        .map_err(ApiError::internal)?;
+    if !delivery.is_sent() {
+        tracing::warn!(
+            chat_id,
+            error = delivery.error_message.as_deref().unwrap_or("unknown"),
+            "Failed to send Telegram Control reply keyboard"
+        );
+        return Ok(TelegramControlDeliveryOutcome::default());
+    }
+    Ok(TelegramControlDeliveryOutcome {
+        provider_message_id: delivery
+            .provider_message_id
+            .as_deref()
+            .and_then(|value| value.parse::<i64>().ok()),
+    })
 }
 
 fn webhook_reply_payload(
