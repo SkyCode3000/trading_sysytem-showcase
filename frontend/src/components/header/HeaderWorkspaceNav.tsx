@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import type { WorkspaceTab } from '../../lib/userSettings'
+import { useAuthStore } from '../../store/authStore'
 import {
+  ADMIN_WORKSPACE,
   DEBUG_WORKSPACES,
   IMPORT_WORKSPACE,
   MAIN_WORKSPACE_TABS,
@@ -33,11 +35,14 @@ export default function HeaderWorkspaceNav({
     if (typeof window === 'undefined') return false
     return window.localStorage.getItem('pine_grid_optimizer_showcase') === '1'
   })
+  const isAdmin = useAuthStore((state) => state.user?.isAdmin ?? false)
   const importActive = activeTab === IMPORT_WORKSPACE.id
   const debugActive = DEBUG_WORKSPACES.some((item) => item.id === activeTab)
+  const adminActive = activeTab === ADMIN_WORKSPACE.id
   const visibleMainTabs = showcaseMode
     ? MAIN_WORKSPACE_TABS.filter((tab) => tab.id !== 'strategies' && tab.id !== 'bots')
     : MAIN_WORKSPACE_TABS
+  const AdminIcon = ADMIN_WORKSPACE.icon
 
   const handleWorkspaceChange = (tab: WorkspaceTab) => {
     setOpenNavMenu(null)
@@ -96,6 +101,21 @@ export default function HeaderWorkspaceNav({
           )
         })}
       </div>
+
+      {isAdmin ? (
+        <button
+          type="button"
+          onClick={() => handleWorkspaceChange(ADMIN_WORKSPACE.id)}
+          className={cn(navControlClassName, navControlStateClassName(adminActive))}
+          title={t(ADMIN_WORKSPACE.descriptionKey)}
+        >
+          <AdminIcon
+            size={14}
+            className={adminActive ? 'text-[hsl(var(--primary)/0.9)]' : undefined}
+          />
+          <span>{t(ADMIN_WORKSPACE.labelKey)}</span>
+        </button>
+      ) : null}
 
       <div className="relative">
         <button

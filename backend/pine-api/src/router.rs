@@ -78,8 +78,16 @@ fn auth_routes() -> Router<AppState> {
 
 fn admin_routes() -> Router<AppState> {
     Router::new()
-        .route("/v1/admin/users", get(handlers::admin_list_users))
-        .route("/v1/admin/users/:id", get(handlers::admin_get_user))
+        .route(
+            "/v1/admin/users",
+            get(handlers::admin_list_users).post(handlers::admin_create_user),
+        )
+        .route(
+            "/v1/admin/users/:id",
+            get(handlers::admin_get_user)
+                .patch(handlers::admin_update_user)
+                .delete(handlers::admin_delete_user),
+        )
         .route(
             "/v1/admin/users/:id/roles",
             put(handlers::admin_update_user_roles),

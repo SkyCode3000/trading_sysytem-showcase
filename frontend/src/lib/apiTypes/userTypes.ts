@@ -48,6 +48,22 @@ export interface UsersListResponse {
   users: UserAccessResponse[]
 }
 
+export interface CreateUserRequest {
+  email: string
+  password: string
+  display_name?: string | null
+  status?: string
+  roles?: string[]
+}
+
+export interface UpdateUserRequest {
+  email?: string
+  password?: string
+  display_name?: string | null
+  status?: string
+  roles?: string[]
+}
+
 export interface RolesResponse {
   roles: RoleDefinition[]
 }

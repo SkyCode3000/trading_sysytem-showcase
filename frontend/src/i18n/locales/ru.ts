@@ -99,6 +99,10 @@ export const ru = {
   'workspace.imports.description': 'Внутренний корпус, collector и parity diagnostics',
   'workspace.imports.titlePrimary': 'Debug',
   'workspace.imports.titleSecondary': 'Диагностика импорта',
+  'workspace.admin.label': 'Админка',
+  'workspace.admin.description': 'Пользователи, роли и аудит действий',
+  'workspace.admin.titlePrimary': 'Админка',
+  'workspace.admin.titleSecondary': 'Контроль доступа',
   'workspace.untitledScript': 'Безымянный скрипт',
   'workspace.primaryNav': 'Основные рабочие разделы',
 

@@ -107,6 +107,34 @@ impl UserRepository {
         Ok(row.map(row_to_user).transpose()?)
     }
 
+    pub async fn update_user_account(
+        &self,
+        id: Uuid,
+        email: Option<&str>,
+        password_hash: Option<&str>,
+        status: Option<&str>,
+    ) -> Result<bool, sqlx::Error> {
+        let result = sqlx::query(
+            r#"
+            UPDATE users
+            SET email = COALESCE($2, email),
+                password_hash = COALESCE($3, password_hash),
+                status = COALESCE($4, status),
+                updated_at = now()
+            WHERE id = $1
+              AND status <> 'system'
+            "#,
+        )
+        .bind(id)
+        .bind(email)
+        .bind(password_hash)
+        .bind(status)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(result.rows_affected() > 0)
+    }
+
     pub async fn get_profile(&self, id: Uuid) -> Result<Option<UserProfileRecord>, sqlx::Error> {
         let row = sqlx::query(
             r#"

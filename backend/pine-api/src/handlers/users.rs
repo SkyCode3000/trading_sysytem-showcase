@@ -12,8 +12,8 @@ use crate::services::users as user_service;
 use crate::state::AppState;
 
 pub use user_service::{
-    ListUsersQuery, PermissionsResponse, RolesResponse, UpdateUserRolesRequest,
-    UpdateUserStatusRequest, UserAccessResponse, UsersListResponse,
+    CreateUserRequest, ListUsersQuery, PermissionsResponse, RolesResponse, UpdateUserRequest,
+    UpdateUserRolesRequest, UpdateUserStatusRequest, UserAccessResponse, UsersListResponse,
 };
 
 pub async fn admin_list_users(
@@ -29,6 +29,19 @@ pub async fn admin_list_users(
         .map_err(error_response)
 }
 
+pub async fn admin_create_user(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(request): Json<CreateUserRequest>,
+) -> Result<Json<UserAccessResponse>, (StatusCode, Json<ErrorResponse>)> {
+    auth.require_permission(permissions::USERS_MANAGE)
+        .map_err(error_response)?;
+    user_service::create_user(&state, auth.id, request)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
 pub async fn admin_get_user(
     State(state): State<AppState>,
     auth: AuthUser,
@@ -37,6 +50,33 @@ pub async fn admin_get_user(
     auth.require_permission(permissions::USERS_READ)
         .map_err(error_response)?;
     user_service::get_user_access(&state, user_id)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn admin_update_user(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(user_id): Path<Uuid>,
+    Json(request): Json<UpdateUserRequest>,
+) -> Result<Json<UserAccessResponse>, (StatusCode, Json<ErrorResponse>)> {
+    auth.require_permission(permissions::USERS_MANAGE)
+        .map_err(error_response)?;
+    user_service::update_user(&state, auth.id, user_id, request)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn admin_delete_user(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(user_id): Path<Uuid>,
+) -> Result<Json<UserAccessResponse>, (StatusCode, Json<ErrorResponse>)> {
+    auth.require_permission(permissions::USERS_MANAGE)
+        .map_err(error_response)?;
+    user_service::delete_user(&state, auth.id, user_id)
         .await
         .map(Json)
         .map_err(error_response)

@@ -6,6 +6,7 @@ import {
   Globe2,
   Microscope,
   Send,
+  ShieldCheck,
 } from 'lucide-react'
 import type { TranslationKey } from '../../i18n'
 import type { WorkspaceTab } from '../../lib/userSettings'
@@ -88,6 +89,15 @@ export const DEBUG_WORKSPACES = [
   },
 ] satisfies WorkspaceNavItem[]
 
+export const ADMIN_WORKSPACE: WorkspaceNavItem = {
+  id: 'admin',
+  label: 'Admin',
+  labelKey: 'workspace.admin.label',
+  icon: ShieldCheck,
+  description: 'Users, roles and audit trail',
+  descriptionKey: 'workspace.admin.description',
+}
+
 export const WORKSPACE_TITLE_META = {
   strategies: {
     primary: 'Strategies',
@@ -136,6 +146,13 @@ export const WORKSPACE_TITLE_META = {
     secondary: 'Import Diagnostics',
     secondaryKey: 'workspace.imports.titleSecondary',
     icon: Database,
+  },
+  admin: {
+    primary: 'Admin',
+    primaryKey: 'workspace.admin.titlePrimary',
+    secondary: 'Access Control',
+    secondaryKey: 'workspace.admin.titleSecondary',
+    icon: ShieldCheck,
   },
 } satisfies Record<
   WorkspaceTab,

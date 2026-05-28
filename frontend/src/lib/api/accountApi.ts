@@ -1,5 +1,6 @@
 import { client, type AuthResponse } from '../apiClient'
 import type {
+  CreateUserRequest,
   MeResponse,
   PermissionsResponse,
   ProfileResponse,
@@ -7,6 +8,7 @@ import type {
   UserAccessResponse,
   UserActionEventsResponse,
   UserActionSummaryResponse,
+  UpdateUserRequest,
   UsersListResponse,
 } from '../apiTypes'
 
@@ -56,8 +58,23 @@ export const accountApi = {
     return res.data
   },
 
+  async createUser(payload: CreateUserRequest): Promise<UserAccessResponse> {
+    const res = await client.post<UserAccessResponse>('/v1/admin/users', payload)
+    return res.data
+  },
+
   async getUserAccess(userId: string): Promise<UserAccessResponse> {
     const res = await client.get<UserAccessResponse>(`/v1/admin/users/${userId}`)
+    return res.data
+  },
+
+  async updateUser(userId: string, payload: UpdateUserRequest): Promise<UserAccessResponse> {
+    const res = await client.patch<UserAccessResponse>(`/v1/admin/users/${userId}`, payload)
+    return res.data
+  },
+
+  async deleteUser(userId: string): Promise<UserAccessResponse> {
+    const res = await client.delete<UserAccessResponse>(`/v1/admin/users/${userId}`)
     return res.data
   },
 

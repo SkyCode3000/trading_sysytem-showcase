@@ -97,6 +97,10 @@ export const en = {
   'workspace.imports.description': 'Internal corpus, collector and parity diagnostics',
   'workspace.imports.titlePrimary': 'Debug',
   'workspace.imports.titleSecondary': 'Import Diagnostics',
+  'workspace.admin.label': 'Admin',
+  'workspace.admin.description': 'Users, roles and audit trail',
+  'workspace.admin.titlePrimary': 'Admin',
+  'workspace.admin.titleSecondary': 'Access Control',
   'workspace.untitledScript': 'Untitled Script',
   'workspace.primaryNav': 'Primary workspace',
 

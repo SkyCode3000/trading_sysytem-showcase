@@ -65,10 +65,16 @@ fn required_permission(method: &str, path: &str) -> Option<&'static str> {
         return Some(permissions::USERS_AUDIT);
     }
     if path.starts_with("/v1/admin/users") {
+        if method.eq_ignore_ascii_case("POST") || method.eq_ignore_ascii_case("DELETE") {
+            return Some(permissions::USERS_MANAGE);
+        }
         if path.ends_with("/roles") {
             return Some(permissions::USERS_MANAGE_ROLES);
         }
         if path.ends_with("/status") {
+            return Some(permissions::USERS_MANAGE);
+        }
+        if method.eq_ignore_ascii_case("PATCH") || method.eq_ignore_ascii_case("PUT") {
             return Some(permissions::USERS_MANAGE);
         }
         return Some(permissions::USERS_READ);

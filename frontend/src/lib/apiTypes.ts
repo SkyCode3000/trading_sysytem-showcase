@@ -174,15 +174,19 @@ export type {
   Syminfo,
 } from './apiTypes/runtimeTypes'
 export type {
+  CreateUserRequest,
   MeResponse,
+  PermissionDefinition,
   PermissionsResponse,
   ProfileResponse,
+  RoleDefinition,
   RolesResponse,
   UserAccessResponse,
   UserActionEventsResponse,
   UserActionEvent,
   UserActionSummaryItem,
   UserActionSummaryResponse,
+  UpdateUserRequest,
   UsersListResponse,
 } from './apiTypes/userTypes'
 export type {

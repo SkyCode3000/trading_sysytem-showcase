@@ -2,7 +2,15 @@ import { isAppLanguage, type AppLanguage } from '../i18n/locales'
 
 const SETTINGS_STORAGE_KEY = 'strategy_lab_user_settings_v1'
 
-export type WorkspaceTab = 'strategies' | 'studio' | 'scan' | 'telegram' | 'library' | 'imports' | 'bots'
+export type WorkspaceTab =
+  | 'strategies'
+  | 'studio'
+  | 'scan'
+  | 'telegram'
+  | 'library'
+  | 'imports'
+  | 'bots'
+  | 'admin'
 export type AuxPanel = 'ai' | 'monitor' | 'notifications' | null
 export type BotsWorkspaceView = 'monitor' | 'builder'
 export type StrategyReportSubTab = 'metrics' | 'trades'
@@ -148,7 +156,8 @@ const asWorkspaceTab = (value: unknown): WorkspaceTab | undefined => {
     value === 'telegram' ||
     value === 'library' ||
     value === 'imports' ||
-    value === 'bots'
+    value === 'bots' ||
+    value === 'admin'
     ? value
     : undefined
 }
