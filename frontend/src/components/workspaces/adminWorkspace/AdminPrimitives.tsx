@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import type { UserAccessResponse, UserActionEvent } from '../../../lib/apiTypes'
 import { cn } from '../../../lib/cn'
 import { formatFullDate, formatShortDate, roleLabel } from './formatters'
+import OptimizerAuditEventDetails from './OptimizerAuditEventDetails'
 
 export function TabButton({
   active,
@@ -275,6 +276,7 @@ export function EventRow({ compact = false, event }: { compact?: boolean; event:
               {event.target_id ? ` / ${event.target_id}` : ''}
             </div>
           ) : null}
+          {!compact ? <OptimizerAuditEventDetails event={event} /> : null}
           {!compact && Object.keys(event.metadata ?? {}).length > 0 ? (
             <details className="mt-2">
               <summary className="cursor-pointer text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
