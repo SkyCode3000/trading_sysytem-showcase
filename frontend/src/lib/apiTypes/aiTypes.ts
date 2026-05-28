@@ -61,7 +61,29 @@ export interface AiChatRequestMessage {
   name?: string
 }
 
+export interface AiResponseEnvelopeUsage {
+  policy: string
+  estimated_tokens: number
+  input_tokens?: number | null
+  output_tokens?: number | null
+  total_tokens?: number | null
+  estimated_cost_usd?: number | null
+}
+
+export interface AiResponseEnvelope {
+  summary: string
+  details?: string | null
+  cards?: unknown[]
+  actions?: unknown[]
+  buttons?: unknown[]
+  artifacts?: unknown[]
+  citations?: unknown[]
+  risk_flags?: string[]
+  usage: AiResponseEnvelopeUsage
+}
+
 export interface AiChatResponse {
   message: AiMessage
   usage?: unknown
+  envelope: AiResponseEnvelope
 }

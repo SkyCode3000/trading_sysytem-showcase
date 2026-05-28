@@ -1949,6 +1949,7 @@ fn renders_stats_and_ai_usage_for_telegram() {
                 "input_tokens": 800,
                 "output_tokens": 390,
                 "reasoning_tokens": 10,
+                "estimated_cost_usd": 0.0012,
                 "avg_latency_ms": 250.0,
                 "total_latency_ms": 750
             },
@@ -1976,6 +1977,7 @@ fn renders_stats_and_ai_usage_for_telegram() {
     assert!(rendered.contains("SOLUSDT / 1m"));
     assert!(rendered.contains("AI usage (24h)"));
     assert!(rendered.contains("Tokens: <code>1200</code>"));
+    assert!(rendered.contains("Estimated cost: <code>$0.001200</code>"));
     assert!(rendered.contains("Telegram control (24h)"));
     assert!(rendered.contains("Voice timing: <code>transcribe 420 ms"));
     assert!(rendered.contains("Last control: <code>05-28 12:34 UTC</code>"));

@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::services::ai::envelope::AiResponseEnvelope;
 use crate::services::ai::intent::{AiIntentResult, AiSourceRef};
 use crate::services::speech_transcription::SpeechTranscriptionResult;
 use crate::services::telegram_control_commands::TelegramControlCommandPreview;
@@ -101,6 +102,7 @@ pub struct TelegramControlCallbackQuery {
 pub struct TelegramControlAiPreviewResponse {
     pub source: &'static str,
     pub intent: AiIntentResult,
+    pub envelope: AiResponseEnvelope,
     pub audit: TelegramControlAiAuditMetadata,
 }
 

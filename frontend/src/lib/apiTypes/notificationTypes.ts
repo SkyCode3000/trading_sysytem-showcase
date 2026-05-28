@@ -1,3 +1,5 @@
+import type { AiResponseEnvelope } from './aiTypes'
+
 export interface UserNotification {
   id: string
   category: string
@@ -156,6 +158,7 @@ export interface TelegramControlAiIntentResult {
 
 export interface TelegramControlAiPreviewResponse {
   source: string
+  envelope: AiResponseEnvelope
   intent: TelegramControlAiIntentResult
   audit?: {
     surface: string
@@ -183,6 +186,7 @@ export interface TelegramControlAiRunSummary {
   safety_flags: Record<string, unknown>
   usage?: Record<string, unknown> | null
   latency_ms?: number | null
+  error_code?: string | null
   error?: string | null
   redacted_preview?: string | null
   created_at: string

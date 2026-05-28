@@ -8,6 +8,7 @@ use crate::services::ai_context_budget::{
 pub(super) struct OpenRouterStream {
     pub(super) full_content: String,
     pub(super) tool_calls: Vec<serde_json::Value>,
+    pub(super) usage: Option<serde_json::Value>,
 }
 
 pub(super) async fn stream_openrouter_round(
@@ -25,6 +26,9 @@ pub(super) async fn stream_openrouter_round(
         "model": model,
         "messages": messages,
         "stream": true,
+        "stream_options": {
+            "include_usage": true
+        },
         "max_tokens": budgeted_max_tokens(max_tokens),
     });
     if let Some(t) = compact_tools_for_context(tools) {
@@ -57,6 +61,7 @@ async fn stream_sse_response(
 ) -> Result<OpenRouterStream, String> {
     let mut full_content = String::new();
     let mut tool_calls = Vec::new();
+    let mut usage = None;
     let mut text_buf = String::new();
     let mut byte_stream = response.bytes_stream();
 
@@ -74,6 +79,7 @@ async fn stream_sse_response(
                 data.trim(),
                 &mut full_content,
                 &mut tool_calls,
+                &mut usage,
                 out_tx,
                 request_id,
             )
@@ -84,6 +90,7 @@ async fn stream_sse_response(
     Ok(OpenRouterStream {
         full_content,
         tool_calls,
+        usage,
     })
 }
 
@@ -91,6 +98,7 @@ async fn append_stream_delta(
     data: &str,
     full_content: &mut String,
     tool_calls: &mut Vec<serde_json::Value>,
+    usage: &mut Option<serde_json::Value>,
     out_tx: &mpsc::Sender<OutboundMessage>,
     request_id: &str,
 ) {
@@ -100,6 +108,9 @@ async fn append_stream_delta(
     let Ok(val) = serde_json::from_str::<serde_json::Value>(data) else {
         return;
     };
+    if let Some(provider_usage) = val.get("usage").filter(|value| !value.is_null()) {
+        *usage = Some(provider_usage.clone());
+    }
     let Some(delta) = val
         .get("choices")
         .and_then(|choices| choices.get(0))

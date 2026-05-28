@@ -9,14 +9,15 @@ use uuid::Uuid;
 use pine_ir::{ErrorCode, ErrorMetadata};
 
 use crate::error::ApiError;
-use crate::repositories::ai_gateway_run_repo::CreateAiGatewayRunParams;
+use crate::services::ai::audit::{record_ai_gateway_run, AiGatewayRunLog};
+use crate::services::ai::budget::{select_ai_token_budget, AiBudgetSurface, AiTokenBudget};
+use crate::services::ai::envelope::AiResponseEnvelope;
 use crate::services::ai::gateway::{
     build_intent_messages, local_intent_fallback, parse_intent_result, validate_intent_result,
 };
 use crate::services::ai::intent::{
     AiContextScope, AiGatewayRequest, AiIntentMode, AiIntentResult, AiSurface,
 };
-use crate::services::ai::usage::build_usage_ledger;
 use crate::services::ai::{self as ai_service, OpenRouterChatCompletionRequest};
 use crate::state::AppState;
 
@@ -25,8 +26,6 @@ use super::types::{
     TelegramControlAiAuditMetadata, TelegramControlAiPreviewRequest,
     TelegramControlAiPreviewResponse,
 };
-
-const DEFAULT_AI_MAX_TOKENS: u32 = 700;
 
 pub async fn preview_ai(
     state: &AppState,
@@ -58,6 +57,7 @@ pub async fn preview_ai(
             &response.intent,
             None,
             None,
+            None,
         )
         .await?;
         return Ok(response);
@@ -76,6 +76,7 @@ pub async fn preview_ai(
             response.source,
             "refused",
             &response.intent,
+            None,
             None,
             None,
         )
@@ -98,6 +99,7 @@ pub async fn preview_ai(
             &response.intent,
             None,
             None,
+            None,
         )
         .await?;
         return Ok(response);
@@ -114,24 +116,27 @@ pub(super) async fn preview_ai_gateway_request(
         validate_intent_result(AiSurface::Telegram, &intent)
             .map_err(|error| ApiError::invalid_request(error.to_string()))?;
         let audit = ai_audit_metadata(&gateway_request);
-        let response = TelegramControlAiPreviewResponse {
-            source: "local_fallback",
-            intent,
-            audit,
-        };
-        record_ai_gateway_intent(
+        let token_budget = select_ai_token_budget(AiBudgetSurface::Telegram, &gateway_request.text);
+        let usage_ledger = record_ai_gateway_intent(
             state,
             user_id,
             &gateway_request,
             "local_rule_engine",
             None,
-            response.source,
+            "local_fallback",
             "succeeded",
-            &response.intent,
+            &intent,
             None,
             None,
+            Some(&token_budget),
         )
         .await?;
+        let response = TelegramControlAiPreviewResponse {
+            source: "local_fallback",
+            envelope: envelope_for_intent(&intent, Some(&usage_ledger)),
+            intent,
+            audit,
+        };
         return Ok(response);
     }
 
@@ -148,6 +153,7 @@ pub(super) async fn preview_ai_gateway_request(
                 None,
                 "ai_gateway",
                 None,
+                ErrorCode::ApiInvalidRequest.as_str(),
                 message,
             )
             .await?;
@@ -175,6 +181,7 @@ pub(super) async fn preview_ai_gateway_request(
                 None,
                 "ai_gateway",
                 None,
+                ErrorCode::ApiInvalidRequest.as_str(),
                 message,
             )
             .await?;
@@ -189,6 +196,7 @@ pub(super) async fn preview_ai_gateway_request(
 
     let context = gateway_request_context(&gateway_request);
     let messages = build_intent_messages(&gateway_request, context);
+    let token_budget = select_ai_token_budget(AiBudgetSurface::Telegram, &gateway_request.text);
     let started_at = Instant::now();
     let completion = match ai_service::complete_chat(
         &token,
@@ -196,7 +204,7 @@ pub(super) async fn preview_ai_gateway_request(
             model: model.clone(),
             messages,
             tools: None,
-            max_tokens: Some(DEFAULT_AI_MAX_TOKENS),
+            max_tokens: Some(token_budget.max_output_tokens),
         },
     )
     .await
@@ -212,6 +220,7 @@ pub(super) async fn preview_ai_gateway_request(
                 Some(&model),
                 "ai_gateway",
                 Some(started_at.elapsed().as_millis() as i64),
+                error.code.as_str(),
                 &message,
             )
             .await?;
@@ -230,6 +239,7 @@ pub(super) async fn preview_ai_gateway_request(
                 Some(&model),
                 "ai_gateway",
                 Some(started_at.elapsed().as_millis() as i64),
+                ErrorCode::ApiInvalidRequest.as_str(),
                 &message,
             )
             .await?;
@@ -246,30 +256,34 @@ pub(super) async fn preview_ai_gateway_request(
             Some(&model),
             "ai_gateway",
             Some(started_at.elapsed().as_millis() as i64),
+            ErrorCode::ApiInvalidRequest.as_str(),
             &message,
         )
         .await?;
         return Err(ApiError::invalid_request(message));
     }
 
-    let response = TelegramControlAiPreviewResponse {
-        source: "ai_gateway",
-        intent,
-        audit: ai_audit_metadata(&gateway_request),
-    };
-    record_ai_gateway_intent(
+    let usage_ledger = record_ai_gateway_intent(
         state,
         user_id,
         &gateway_request,
         "openrouter",
         Some(&model),
-        response.source,
+        "ai_gateway",
         "succeeded",
-        &response.intent,
+        &intent,
         completion.usage.as_ref(),
         Some(started_at.elapsed().as_millis() as i64),
+        Some(&token_budget),
     )
     .await?;
+
+    let response = TelegramControlAiPreviewResponse {
+        source: "ai_gateway",
+        envelope: envelope_for_intent(&intent, Some(&usage_ledger)),
+        intent,
+        audit: ai_audit_metadata(&gateway_request),
+    };
 
     Ok(response)
 }
@@ -291,6 +305,8 @@ fn ai_policy_refusal(
     let message = message.into();
     TelegramControlAiPreviewResponse {
         source: "telegram_control_policy",
+        envelope: AiResponseEnvelope::text(&message, None)
+            .with_risk_flags(vec!["telegram_control_policy".to_string()]),
         intent: AiIntentResult {
             mode: AiIntentMode::Refuse,
             confidence: 1.0,
@@ -323,17 +339,17 @@ async fn record_ai_gateway_intent(
     intent: &AiIntentResult,
     usage: Option<&Value>,
     latency_ms: Option<i64>,
-) -> Result<(), ApiError> {
+    token_budget: Option<&AiTokenBudget>,
+) -> Result<Value, ApiError> {
     let context_hash = request.safe_context.as_ref().map(stable_value_hash);
     let safety_flags = json!(intent.safety_flags);
     let response_text = intent
         .answer
         .as_deref()
         .unwrap_or(intent.redacted_preview.as_str());
-    let usage_ledger = build_usage_ledger(usage, Some(response_text), 0);
-    state
-        .ai_gateway_run_repo()
-        .create(CreateAiGatewayRunParams {
+    record_ai_gateway_run(
+        state,
+        AiGatewayRunLog {
             user_id,
             surface: request.surface.as_str(),
             task: request.mode.as_str(),
@@ -348,14 +364,17 @@ async fn record_ai_gateway_intent(
             proposed_capability_id: intent.proposed_capability_id.as_deref(),
             requires_confirmation: intent.requires_confirmation,
             safety_flags: &safety_flags,
-            usage: Some(&usage_ledger),
+            provider_usage: usage,
+            response_text: Some(response_text),
+            tool_call_count: 0,
+            token_budget,
             latency_ms,
+            error_code: None,
             error: None,
             redacted_preview: Some(intent.redacted_preview.as_str()),
-        })
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
-    Ok(())
+        },
+    )
+    .await
 }
 
 async fn record_ai_gateway_error(
@@ -366,15 +385,15 @@ async fn record_ai_gateway_error(
     model: Option<&str>,
     source: &str,
     latency_ms: Option<i64>,
+    error_code: &str,
     error: &str,
 ) -> Result<(), ApiError> {
     let context_hash = request.safe_context.as_ref().map(stable_value_hash);
     let safety_flags = json!([]);
     let preview = truncate_preview(error, 500);
-    let usage_ledger = build_usage_ledger(None, Some(error), 0);
-    state
-        .ai_gateway_run_repo()
-        .create(CreateAiGatewayRunParams {
+    record_ai_gateway_run(
+        state,
+        AiGatewayRunLog {
             user_id,
             surface: request.surface.as_str(),
             task: request.mode.as_str(),
@@ -389,14 +408,29 @@ async fn record_ai_gateway_error(
             proposed_capability_id: None,
             requires_confirmation: false,
             safety_flags: &safety_flags,
-            usage: Some(&usage_ledger),
+            provider_usage: None,
+            response_text: Some(error),
+            tool_call_count: 0,
+            token_budget: None,
             latency_ms,
+            error_code: Some(error_code),
             error: Some(error),
             redacted_preview: Some(preview.as_str()),
-        })
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+        },
+    )
+    .await?;
     Ok(())
+}
+
+fn envelope_for_intent(
+    intent: &AiIntentResult,
+    usage_ledger: Option<&Value>,
+) -> AiResponseEnvelope {
+    let summary = intent
+        .answer
+        .as_deref()
+        .unwrap_or(intent.redacted_preview.as_str());
+    AiResponseEnvelope::text(summary, usage_ledger).with_risk_flags(intent.safety_flags.clone())
 }
 
 fn truncate_preview(value: &str, max_chars: usize) -> String {

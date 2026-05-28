@@ -1,4 +1,7 @@
+pub(crate) mod audit;
+pub(crate) mod budget;
 mod conversations;
+pub(crate) mod envelope;
 pub(crate) mod gateway;
 pub(crate) mod intent;
 mod openrouter;

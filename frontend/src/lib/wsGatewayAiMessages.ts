@@ -2,7 +2,7 @@ export type AiChatStreamHandlers = {
   onChunk: (delta: string) => void
   onToolCalls?: (toolCalls: unknown) => void
   onToolResult?: (toolCallId: string, toolName: string, content: string, images: unknown[], tables: unknown[]) => void
-  onDone: () => void
+  onDone: (envelope?: unknown) => void
   onError: (message: string) => void
 }
 
@@ -54,7 +54,7 @@ export const handleAiGatewayMessage = ({
   if (type === 'ai_done') {
     const reqId = readRequestId(payloadObj)
     if (reqId) {
-      aiRequests.get(reqId)?.onDone()
+      aiRequests.get(reqId)?.onDone(payloadObj.envelope)
       clearAiRequest(reqId)
     }
     return true

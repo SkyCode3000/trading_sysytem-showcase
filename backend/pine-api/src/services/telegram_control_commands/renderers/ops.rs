@@ -309,8 +309,12 @@ fn render_ai_usage_lines(value: &Value) -> Vec<String> {
         .get("total_latency_ms")
         .and_then(Value::as_i64)
         .unwrap_or_default();
+    let estimated_cost = value
+        .get("estimated_cost_usd")
+        .and_then(Value::as_f64)
+        .filter(|value| value.is_finite() && *value > 0.0);
 
-    vec![
+    let mut lines = vec![
         html_bold(&format!("AI usage ({hours}h)")),
         format!(
             "Requests: {}",
@@ -324,11 +328,18 @@ fn render_ai_usage_lines(value: &Value) -> Vec<String> {
             html_code(&format!("{input_tokens} / {output_tokens}"))
         ),
         format!("Reasoning: {}", html_code(&reasoning_tokens.to_string())),
-        format!(
-            "Latency: {}",
-            html_code(&format!("avg {avg_latency} • total {total_latency} ms"))
-        ),
-    ]
+    ];
+    if let Some(estimated_cost) = estimated_cost {
+        lines.push(format!(
+            "Estimated cost: {}",
+            html_code(&format!("${estimated_cost:.6}"))
+        ));
+    }
+    lines.push(format!(
+        "Latency: {}",
+        html_code(&format!("avg {avg_latency} • total {total_latency} ms"))
+    ));
+    lines
 }
 
 fn render_telegram_control_lines(value: &Value) -> Vec<String> {

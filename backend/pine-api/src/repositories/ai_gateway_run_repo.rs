@@ -23,6 +23,7 @@ pub struct AiGatewayRunRecord {
     pub safety_flags: Value,
     pub usage: Option<Value>,
     pub latency_ms: Option<i64>,
+    pub error_code: Option<String>,
     pub error: Option<String>,
     pub redacted_preview: Option<String>,
     pub created_at: DateTime<Utc>,
@@ -45,6 +46,7 @@ pub struct CreateAiGatewayRunParams<'a> {
     pub safety_flags: &'a Value,
     pub usage: Option<&'a Value>,
     pub latency_ms: Option<i64>,
+    pub error_code: Option<&'a str>,
     pub error: Option<&'a str>,
     pub redacted_preview: Option<&'a str>,
 }
@@ -65,6 +67,7 @@ pub struct AiGatewayUsageSummary {
     pub cache_read_tokens: i64,
     pub cache_write_tokens: i64,
     pub total_tokens: i64,
+    pub estimated_cost_usd: f64,
     pub total_latency_ms: i64,
     pub avg_latency_ms: Option<f64>,
 }
@@ -84,17 +87,17 @@ impl AiGatewayRunRepository {
                 id, user_id, surface, task, provider, model, request_id,
                 conversation_id, context_hash, source, status, intent_mode,
                 proposed_capability_id, requires_confirmation, safety_flags,
-                usage, latency_ms, error, redacted_preview
+                usage, latency_ms, error_code, error, redacted_preview
             )
             VALUES (
                 $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-                $11, $12, $13, $14, $15, $16, $17, $18, $19
+                $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
             )
             RETURNING
                 id, user_id, surface, task, provider, model, request_id,
                 conversation_id, context_hash, source, status, intent_mode,
                 proposed_capability_id, requires_confirmation, safety_flags,
-                usage, latency_ms, error, redacted_preview, created_at
+                usage, latency_ms, error_code, error, redacted_preview, created_at
             "#,
         )
         .bind(Uuid::new_v4())
@@ -114,6 +117,7 @@ impl AiGatewayRunRepository {
         .bind(params.safety_flags)
         .bind(params.usage)
         .bind(params.latency_ms)
+        .bind(params.error_code)
         .bind(params.error)
         .bind(params.redacted_preview)
         .fetch_one(&self.pool)
@@ -137,7 +141,7 @@ impl AiGatewayRunRepository {
                 id, user_id, surface, task, provider, model, request_id,
                 conversation_id, context_hash, source, status, intent_mode,
                 proposed_capability_id, requires_confirmation, safety_flags,
-                usage, latency_ms, error, redacted_preview, created_at
+                usage, latency_ms, error_code, error, redacted_preview, created_at
             FROM ai_gateway_runs
             WHERE user_id = $1
               AND ($3::text IS NULL OR status = $3)
@@ -205,7 +209,13 @@ impl AiGatewayRunRepository {
                         WHEN usage ? 'total_tokens' AND usage->>'total_tokens' ~ '^[0-9]+$'
                         THEN (usage->>'total_tokens')::bigint
                         ELSE 0
-                    END AS total_tokens
+                    END AS total_tokens,
+                    CASE
+                        WHEN usage ? 'estimated_cost_usd'
+                         AND usage->>'estimated_cost_usd' ~ '^[0-9]+(\.[0-9]+)?$'
+                        THEN (usage->>'estimated_cost_usd')::float8
+                        ELSE 0
+                    END AS estimated_cost_usd
                 FROM ai_gateway_runs
                 WHERE user_id = $1
                   AND created_at >= now() - make_interval(hours => $2::int)
@@ -223,6 +233,7 @@ impl AiGatewayRunRepository {
                     total_tokens,
                     input_tokens + output_tokens + reasoning_tokens
                 )), 0)::bigint AS total_tokens,
+                COALESCE(SUM(estimated_cost_usd), 0)::float8 AS estimated_cost_usd,
                 COALESCE(SUM(latency_ms), 0)::bigint AS total_latency_ms,
                 AVG(latency_ms)::float8 AS avg_latency_ms
             FROM runs
@@ -244,6 +255,7 @@ impl AiGatewayRunRepository {
             cache_read_tokens: row.get("cache_read_tokens"),
             cache_write_tokens: row.get("cache_write_tokens"),
             total_tokens: row.get("total_tokens"),
+            estimated_cost_usd: row.get("estimated_cost_usd"),
             total_latency_ms: row.get("total_latency_ms"),
             avg_latency_ms: row.get("avg_latency_ms"),
         })
@@ -269,6 +281,7 @@ fn row_to_ai_gateway_run(row: sqlx::postgres::PgRow) -> Result<AiGatewayRunRecor
         safety_flags: row.get("safety_flags"),
         usage: row.get("usage"),
         latency_ms: row.get("latency_ms"),
+        error_code: row.get("error_code"),
         error: row.get("error"),
         redacted_preview: row.get("redacted_preview"),
         created_at: row.get("created_at"),
