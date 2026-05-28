@@ -143,6 +143,12 @@ pub(crate) enum TelegramParsedCommand {
         screen: String,
         mode: String,
     },
+    NotificationSettings,
+    NotificationBindChat,
+    NotificationToggle {
+        key: String,
+    },
+    NotificationTest,
     StrategyMarketSymbolAddPrompt,
     StrategyMarketSymbolAdd {
         value: String,

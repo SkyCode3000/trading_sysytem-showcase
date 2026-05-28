@@ -1027,6 +1027,10 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
             html_bold("Display mode")
         ),
         format!(
+            "{} - choose where operational alerts go and which events are noisy enough.",
+            html_bold("Notifications")
+        ),
+        format!(
             "{} - review recent AI answers and routed commands.",
             html_bold("AI history")
         ),

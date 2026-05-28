@@ -76,6 +76,8 @@ pub use types::TelegramControlCommandPreview;
 pub(crate) use types::{TelegramCommandOrigin, TelegramParsedCommand};
 use user_settings::{
     execute_ai_history_command, execute_display_mode_set_command, execute_display_settings_command,
+    execute_notification_bind_chat_command, execute_notification_settings_command,
+    execute_notification_test_command, execute_notification_toggle_command,
 };
 
 const TELEGRAM_MENU_IMAGE_BYTES: &[u8] =
@@ -369,6 +371,18 @@ pub(crate) async fn execute_telegram_command_from_origin(
         }
         TelegramParsedCommand::DisplayModeSet { screen, mode } => {
             execute_display_mode_set_command(state, user_id, chat_id, &screen, &mode).await
+        }
+        TelegramParsedCommand::NotificationSettings => {
+            execute_notification_settings_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::NotificationBindChat => {
+            execute_notification_bind_chat_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::NotificationToggle { key } => {
+            execute_notification_toggle_command(state, user_id, chat_id, &key).await
+        }
+        TelegramParsedCommand::NotificationTest => {
+            execute_notification_test_command(state, user_id, chat_id).await
         }
         TelegramParsedCommand::StrategyMarketSymbolAddPrompt => {
             execute_strategy_market_symbol_add_prompt_command(
@@ -1378,6 +1392,10 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::DisplaySettings | TelegramParsedCommand::DisplayModeSet { .. } => {
             None
         }
+        TelegramParsedCommand::NotificationSettings
+        | TelegramParsedCommand::NotificationBindChat
+        | TelegramParsedCommand::NotificationToggle { .. }
+        | TelegramParsedCommand::NotificationTest => None,
         TelegramParsedCommand::StrategyMarketSymbolAddPrompt => None,
         TelegramParsedCommand::StrategyMarketSymbolAdd { .. } => None,
         TelegramParsedCommand::StrategyMarketSymbolRemove { .. } => None,

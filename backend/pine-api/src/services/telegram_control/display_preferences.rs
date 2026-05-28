@@ -225,6 +225,7 @@ pub(crate) fn display_screen_for_command(command: Option<&str>) -> &'static str 
         | "display_settings" => "settings",
         "stats" => "stats",
         "ai_history" => "ai",
+        "notification_settings" => "notifications",
         _ => "default",
     }
 }

@@ -25,6 +25,7 @@ pub(super) use ops::{
 };
 pub(super) use settings::{
     render_ai_history_result, render_display_mode_updated_result, render_display_settings_result,
+    render_notification_settings_result,
 };
 pub(super) use strategy::{
     render_strategy_chart_market_pairs_settings_result, render_strategy_chart_market_result,

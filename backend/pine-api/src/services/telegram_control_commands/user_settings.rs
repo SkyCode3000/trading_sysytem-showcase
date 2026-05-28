@@ -2,6 +2,12 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::error::ApiError;
+use crate::notification_types::NotificationSettingsResponse;
+use crate::services::notifications::{
+    self as notification_service, UpdateNotificationChannelsRequest,
+    UpdateNotificationEventsRequest, UpdateNotificationGroupsRequest,
+    UpdateNotificationSettingsRequest,
+};
 use crate::services::ops::OpsExecuteResponse;
 use crate::services::telegram_control::display_preferences::{
     load_display_preferences, normalize_display_screen, save_display_mode, TelegramDisplayMode,
@@ -12,6 +18,7 @@ use crate::state::AppState;
 use super::buttons::response_buttons;
 use super::renderers::{
     render_ai_history_result, render_display_mode_updated_result, render_display_settings_result,
+    render_notification_settings_result,
 };
 use super::types::TelegramControlCommandPreview;
 
@@ -82,6 +89,87 @@ pub(super) async fn execute_ai_history_command(
     })
 }
 
+pub(super) async fn execute_notification_settings_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let settings = notification_service::get_settings(state, user_id).await?;
+    Ok(notification_settings_preview(
+        &settings,
+        chat_id,
+        None,
+        "succeeded",
+    ))
+}
+
+pub(super) async fn execute_notification_bind_chat_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let settings = notification_service::update_settings(
+        state,
+        user_id,
+        UpdateNotificationSettingsRequest {
+            channels: Some(UpdateNotificationChannelsRequest {
+                in_app_enabled: None,
+                telegram_enabled: Some(true),
+                telegram_chat_id: Some(chat_id.to_string()),
+            }),
+            ..Default::default()
+        },
+    )
+    .await?;
+    Ok(notification_settings_preview(
+        &settings,
+        chat_id,
+        Some("Telegram notifications now use this chat.".to_string()),
+        "succeeded",
+    ))
+}
+
+pub(super) async fn execute_notification_toggle_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let current = notification_service::get_settings(state, user_id).await?;
+    let Some((label, request)) = notification_toggle_request(&current, key) else {
+        return Ok(static_settings_preview(
+            "notification_settings",
+            "invalid_params",
+            "Unknown notification setting.",
+        ));
+    };
+    let settings = notification_service::update_settings(state, user_id, request).await?;
+    Ok(notification_settings_preview(
+        &settings,
+        chat_id,
+        Some(format!("{label} updated.")),
+        "succeeded",
+    ))
+}
+
+pub(super) async fn execute_notification_test_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let (status, notice) = match notification_service::send_test_telegram(state, user_id).await {
+        Ok(_) => ("succeeded", "Test notification sent.".to_string()),
+        Err(error) => ("test_failed", format!("Test failed: {}", error.message)),
+    };
+    let settings = notification_service::get_settings(state, user_id).await?;
+    Ok(notification_settings_preview(
+        &settings,
+        chat_id,
+        Some(notice),
+        status,
+    ))
+}
+
 fn display_settings_preview(
     preferences: TelegramDisplayPreferences,
     render: impl FnOnce(&TelegramDisplayPreferences) -> String,
@@ -130,6 +218,185 @@ fn static_settings_preview(
         buttons: Vec::new(),
         photo: None,
         ops: None,
+    }
+}
+
+fn notification_settings_preview(
+    settings: &NotificationSettingsResponse,
+    chat_id: &str,
+    notice: Option<String>,
+    status: &str,
+) -> TelegramControlCommandPreview {
+    let params = notification_settings_params(settings, chat_id);
+    let ops = settings_ops(
+        "telegram.notifications",
+        json!({ "notice": notice.as_deref() }),
+    );
+    TelegramControlCommandPreview {
+        command: "notification_settings".to_string(),
+        status: status.to_string(),
+        capability_id: None,
+        reply_text: render_notification_settings_result(settings, chat_id, notice.as_deref()),
+        buttons: response_buttons("notification_settings", &params, &ops),
+        params,
+        photo: None,
+        ops: None,
+    }
+}
+
+fn notification_settings_params(
+    settings: &NotificationSettingsResponse,
+    current_chat_id: &str,
+) -> Value {
+    let mut params = serde_json::to_value(settings).unwrap_or_else(|_| json!({}));
+    if let Some(object) = params.as_object_mut() {
+        object.insert("current_chat_id".to_string(), json!(current_chat_id));
+    }
+    params
+}
+
+fn notification_toggle_request(
+    settings: &NotificationSettingsResponse,
+    key: &str,
+) -> Option<(&'static str, UpdateNotificationSettingsRequest)> {
+    let channels = |request: UpdateNotificationChannelsRequest| UpdateNotificationSettingsRequest {
+        channels: Some(request),
+        ..Default::default()
+    };
+    let groups = |request: UpdateNotificationGroupsRequest| UpdateNotificationSettingsRequest {
+        groups: Some(request),
+        ..Default::default()
+    };
+    let events = |request: UpdateNotificationEventsRequest| UpdateNotificationSettingsRequest {
+        events: Some(request),
+        ..Default::default()
+    };
+
+    match key {
+        "channel_in_app" => Some((
+            "In-app notifications",
+            channels(UpdateNotificationChannelsRequest {
+                in_app_enabled: Some(!settings.channels.in_app_enabled),
+                ..Default::default()
+            }),
+        )),
+        "group_compile" => Some((
+            "Compile alerts",
+            groups(UpdateNotificationGroupsRequest {
+                script_compile_enabled: Some(!settings.groups.script_compile_enabled),
+                ..Default::default()
+            }),
+        )),
+        "group_optimizer" => Some((
+            "Optimizer alerts",
+            groups(UpdateNotificationGroupsRequest {
+                optimizer_enabled: Some(!settings.groups.optimizer_enabled),
+                ..Default::default()
+            }),
+        )),
+        "group_bot" => Some((
+            "Bot status alerts",
+            groups(UpdateNotificationGroupsRequest {
+                bot_status_enabled: Some(!settings.groups.bot_status_enabled),
+                ..Default::default()
+            }),
+        )),
+        "event_compile_queued" => Some((
+            "Compile queued alerts",
+            events(UpdateNotificationEventsRequest {
+                script_compile_queued_enabled: Some(!settings.events.script_compile_queued_enabled),
+                ..Default::default()
+            }),
+        )),
+        "event_compile_started" => Some((
+            "Compile started alerts",
+            events(UpdateNotificationEventsRequest {
+                script_compile_started_enabled: Some(
+                    !settings.events.script_compile_started_enabled,
+                ),
+                ..Default::default()
+            }),
+        )),
+        "event_compile_completed" => Some((
+            "Compile completed alerts",
+            events(UpdateNotificationEventsRequest {
+                script_compile_completed_enabled: Some(
+                    !settings.events.script_compile_completed_enabled,
+                ),
+                ..Default::default()
+            }),
+        )),
+        "event_compile_failed" => Some((
+            "Compile failed alerts",
+            events(UpdateNotificationEventsRequest {
+                script_compile_failed_enabled: Some(!settings.events.script_compile_failed_enabled),
+                ..Default::default()
+            }),
+        )),
+        "event_optimizer_queued" => Some((
+            "Optimizer queued alerts",
+            events(UpdateNotificationEventsRequest {
+                optimizer_queued_enabled: Some(!settings.events.optimizer_queued_enabled),
+                ..Default::default()
+            }),
+        )),
+        "event_optimizer_started" => Some((
+            "Optimizer started alerts",
+            events(UpdateNotificationEventsRequest {
+                optimizer_started_enabled: Some(!settings.events.optimizer_started_enabled),
+                ..Default::default()
+            }),
+        )),
+        "event_optimizer_canceling" => Some((
+            "Optimizer canceling alerts",
+            events(UpdateNotificationEventsRequest {
+                optimizer_canceling_enabled: Some(!settings.events.optimizer_canceling_enabled),
+                ..Default::default()
+            }),
+        )),
+        "event_optimizer_completed" => Some((
+            "Optimizer completed alerts",
+            events(UpdateNotificationEventsRequest {
+                optimizer_completed_enabled: Some(!settings.events.optimizer_completed_enabled),
+                ..Default::default()
+            }),
+        )),
+        "event_optimizer_failed" => Some((
+            "Optimizer failed alerts",
+            events(UpdateNotificationEventsRequest {
+                optimizer_failed_enabled: Some(!settings.events.optimizer_failed_enabled),
+                ..Default::default()
+            }),
+        )),
+        "event_optimizer_canceled" => Some((
+            "Optimizer canceled alerts",
+            events(UpdateNotificationEventsRequest {
+                optimizer_canceled_enabled: Some(!settings.events.optimizer_canceled_enabled),
+                ..Default::default()
+            }),
+        )),
+        "event_bot_running" => Some((
+            "Bot running alerts",
+            events(UpdateNotificationEventsRequest {
+                bot_running_enabled: Some(!settings.events.bot_running_enabled),
+                ..Default::default()
+            }),
+        )),
+        "event_bot_stopped" => Some((
+            "Bot stopped alerts",
+            events(UpdateNotificationEventsRequest {
+                bot_stopped_enabled: Some(!settings.events.bot_stopped_enabled),
+                ..Default::default()
+            }),
+        )),
+        "event_bot_error" => Some((
+            "Bot error alerts",
+            events(UpdateNotificationEventsRequest {
+                bot_error_enabled: Some(!settings.events.bot_error_enabled),
+                ..Default::default()
+            }),
+        )),
+        _ => None,
     }
 }
 

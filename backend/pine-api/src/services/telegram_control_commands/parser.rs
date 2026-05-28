@@ -67,6 +67,12 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     ) {
         return Some(TelegramParsedCommand::DisplaySettings);
     }
+    if matches!(
+        normalized.as_str(),
+        "notifications" | "alerts" | "notification settings" | "alert settings"
+    ) {
+        return Some(TelegramParsedCommand::NotificationSettings);
+    }
     if matches!(normalized.as_str(), "settings" | "настройки") {
         return Some(TelegramParsedCommand::StrategyMarketSettings);
     }
@@ -233,6 +239,9 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             limit: parse_limit(args.first().copied(), 10, 30),
         }),
         "display_settings" | "display_mode" => Some(TelegramParsedCommand::DisplaySettings),
+        "notifications" | "notification_settings" | "alerts" | "alert_settings" => {
+            Some(TelegramParsedCommand::NotificationSettings)
+        }
         "settings" | "preferences" => Some(TelegramParsedCommand::StrategyMarketSettings),
         "strategies" | "strategy_list" => {
             let (limit, query) = parse_list_limit_and_query(&args, 10, 25);
@@ -429,6 +438,12 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             screen: parts.next().unwrap_or_default().to_string(),
             mode: parts.next().unwrap_or_default().to_string(),
         }),
+        "nset" => Some(TelegramParsedCommand::NotificationSettings),
+        "nbind" => Some(TelegramParsedCommand::NotificationBindChat),
+        "ntog" => Some(TelegramParsedCommand::NotificationToggle {
+            key: parts.next().unwrap_or_default().to_string(),
+        }),
+        "ntest" => Some(TelegramParsedCommand::NotificationTest),
         "aihist" => Some(TelegramParsedCommand::AiHistory {
             limit: parse_limit(parts.next(), 10, 30),
         }),
@@ -513,6 +528,7 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
         }),
         "mset" => Some(TelegramParsedCommand::StrategyMarketSettings),
         "dset" => Some(TelegramParsedCommand::DisplaySettings),
+        "nset" | "notifications" => Some(TelegramParsedCommand::NotificationSettings),
         "aihist" => Some(TelegramParsedCommand::AiHistory {
             limit: parse_limit(args.first().copied(), 10, 30),
         }),

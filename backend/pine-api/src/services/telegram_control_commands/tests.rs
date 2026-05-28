@@ -84,6 +84,14 @@ fn parses_deterministic_read_only_commands() {
         Some(TelegramParsedCommand::DisplaySettings)
     );
     assert_eq!(
+        parse_telegram_command("/notifications"),
+        Some(TelegramParsedCommand::NotificationSettings)
+    );
+    assert_eq!(
+        parse_telegram_command("alerts"),
+        Some(TelegramParsedCommand::NotificationSettings)
+    );
+    assert_eq!(
         parse_telegram_command("switch to BTC 1h"),
         Some(TelegramParsedCommand::StrategyChart {
             script_id: None,
@@ -395,6 +403,24 @@ fn parses_confirm_commands_and_callbacks() {
     assert_eq!(
         parse_telegram_callback("tgctl:aihist:10"),
         Some(TelegramParsedCommand::AiHistory { limit: 10 })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:nset"),
+        Some(TelegramParsedCommand::NotificationSettings)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:nbind"),
+        Some(TelegramParsedCommand::NotificationBindChat)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:ntog:group_optimizer"),
+        Some(TelegramParsedCommand::NotificationToggle {
+            key: "group_optimizer".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:ntest"),
+        Some(TelegramParsedCommand::NotificationTest)
     );
     assert_eq!(
         parse_telegram_callback("tgctl:msadd"),
@@ -1137,6 +1163,7 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(settings_root_labels.contains(&"Trading pairs"));
     assert!(settings_root_labels.contains(&"Timeframes"));
     assert!(settings_root_labels.contains(&"Display mode"));
+    assert!(settings_root_labels.contains(&"Notifications"));
     assert!(settings_root_labels.contains(&"AI history"));
 
     let global_settings_root_buttons =
@@ -1176,6 +1203,54 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(display_labels.contains(&"AI/history: Messages"));
     assert!(display_callbacks.contains(&"tgctl:dmode:strategy:messages"));
     assert!(display_callbacks.contains(&"tgctl:dmode:ai:smart"));
+
+    let notification_buttons = response_buttons(
+        "notification_settings",
+        &json!({
+            "current_chat_id": "42",
+            "channels": {
+                "in_app_enabled": true,
+                "telegram_enabled": true,
+                "telegram_chat_id": "42",
+                "telegram_available": true,
+                "telegram_source": "workspace_default"
+            },
+            "groups": {
+                "script_compile_enabled": true,
+                "optimizer_enabled": false,
+                "bot_status_enabled": true
+            },
+            "events": {
+                "script_compile_queued_enabled": false,
+                "script_compile_started_enabled": false,
+                "script_compile_completed_enabled": true,
+                "script_compile_failed_enabled": true,
+                "optimizer_queued_enabled": true,
+                "optimizer_started_enabled": true,
+                "optimizer_canceling_enabled": true,
+                "optimizer_completed_enabled": true,
+                "optimizer_failed_enabled": true,
+                "optimizer_canceled_enabled": true,
+                "bot_running_enabled": true,
+                "bot_stopped_enabled": true,
+                "bot_error_enabled": true
+            }
+        }),
+        &response,
+    );
+    let notification_labels = notification_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    let notification_callbacks = notification_buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+    assert!(notification_labels.contains(&"Telegram: This chat"));
+    assert!(notification_labels.contains(&"Optimizer: Off"));
+    assert!(notification_labels.contains(&"Compile done: On"));
+    assert!(notification_callbacks.contains(&"tgctl:ntog:group_optimizer"));
+    assert!(notification_callbacks.contains(&"tgctl:ntest"));
 
     let settings_buttons = response_buttons(
         "chart_market_pairs",

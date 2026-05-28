@@ -67,6 +67,7 @@ pub(super) fn response_buttons(
         "chart_market_pairs" | "chart_market_edit" => strategy_chart_market_pairs_buttons(params),
         "chart_market_timeframes" => strategy_chart_market_timeframe_buttons(params),
         "display_settings" => display_settings_buttons(params),
+        "notification_settings" => notification_settings_buttons(params),
         "ai_history" => vec![
             callback_button("Menu", "tgctl:menu"),
             callback_button("Refresh", "tgctl:aihist:10"),
@@ -490,6 +491,7 @@ fn strategy_chart_market_settings_root_buttons(_params: &Value) -> Vec<DeliveryB
         callback_button("Trading pairs", "tgctl:msym"),
         callback_button("Timeframes", "tgctl:mtf"),
         callback_button("Display mode", "tgctl:dset"),
+        callback_button("Notifications", "tgctl:nset"),
         callback_button("AI history", "tgctl:aihist:10"),
     ];
     buttons
@@ -514,6 +516,130 @@ fn display_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         callback_button("Back", "tgctl:mset"),
     ]);
     buttons
+}
+
+fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let telegram_available = bool_path(params, &["channels", "telegram_available"]);
+    let telegram_enabled = bool_path(params, &["channels", "telegram_enabled"]);
+    let current_chat_id = str_path(params, &["current_chat_id"]).unwrap_or("");
+    let telegram_chat_id = str_path(params, &["channels", "telegram_chat_id"]);
+    let linked_to_current_chat = telegram_enabled
+        && !current_chat_id.is_empty()
+        && telegram_chat_id == Some(current_chat_id);
+
+    let mut buttons = vec![notification_toggle_button(
+        "In app",
+        "channel_in_app",
+        bool_path(params, &["channels", "in_app_enabled"]),
+    )];
+    if telegram_available {
+        let label = if linked_to_current_chat {
+            "Telegram: This chat".to_string()
+        } else {
+            "Use this chat".to_string()
+        };
+        buttons.push(callback_button(label, "tgctl:nbind"));
+        buttons.push(callback_button("Send test", "tgctl:ntest"));
+    } else {
+        buttons.push(callback_button("Telegram: No bot", "tgctl:nset"));
+    }
+
+    buttons.extend([
+        notification_toggle_button(
+            "Compile",
+            "group_compile",
+            bool_path(params, &["groups", "script_compile_enabled"]),
+        ),
+        notification_toggle_button(
+            "Optimizer",
+            "group_optimizer",
+            bool_path(params, &["groups", "optimizer_enabled"]),
+        ),
+        notification_toggle_button(
+            "Bot status",
+            "group_bot",
+            bool_path(params, &["groups", "bot_status_enabled"]),
+        ),
+    ]);
+    buttons.extend([
+        notification_toggle_button(
+            "Compile queued",
+            "event_compile_queued",
+            bool_path(params, &["events", "script_compile_queued_enabled"]),
+        ),
+        notification_toggle_button(
+            "Compile started",
+            "event_compile_started",
+            bool_path(params, &["events", "script_compile_started_enabled"]),
+        ),
+        notification_toggle_button(
+            "Compile done",
+            "event_compile_completed",
+            bool_path(params, &["events", "script_compile_completed_enabled"]),
+        ),
+        notification_toggle_button(
+            "Compile failed",
+            "event_compile_failed",
+            bool_path(params, &["events", "script_compile_failed_enabled"]),
+        ),
+        notification_toggle_button(
+            "Opt queued",
+            "event_optimizer_queued",
+            bool_path(params, &["events", "optimizer_queued_enabled"]),
+        ),
+        notification_toggle_button(
+            "Opt started",
+            "event_optimizer_started",
+            bool_path(params, &["events", "optimizer_started_enabled"]),
+        ),
+        notification_toggle_button(
+            "Opt canceling",
+            "event_optimizer_canceling",
+            bool_path(params, &["events", "optimizer_canceling_enabled"]),
+        ),
+        notification_toggle_button(
+            "Opt done",
+            "event_optimizer_completed",
+            bool_path(params, &["events", "optimizer_completed_enabled"]),
+        ),
+        notification_toggle_button(
+            "Opt failed",
+            "event_optimizer_failed",
+            bool_path(params, &["events", "optimizer_failed_enabled"]),
+        ),
+        notification_toggle_button(
+            "Opt canceled",
+            "event_optimizer_canceled",
+            bool_path(params, &["events", "optimizer_canceled_enabled"]),
+        ),
+        notification_toggle_button(
+            "Bot running",
+            "event_bot_running",
+            bool_path(params, &["events", "bot_running_enabled"]),
+        ),
+        notification_toggle_button(
+            "Bot stopped",
+            "event_bot_stopped",
+            bool_path(params, &["events", "bot_stopped_enabled"]),
+        ),
+        notification_toggle_button(
+            "Bot error",
+            "event_bot_error",
+            bool_path(params, &["events", "bot_error_enabled"]),
+        ),
+    ]);
+    buttons.extend([
+        callback_button("Menu", "tgctl:menu"),
+        callback_button("Back", "tgctl:mset"),
+    ]);
+    buttons
+}
+
+fn notification_toggle_button(label: &str, key: &str, enabled: bool) -> DeliveryButton {
+    callback_button(
+        format!("{label}: {}", if enabled { "On" } else { "Off" }),
+        format!("tgctl:ntog:{key}"),
+    )
 }
 
 fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
@@ -610,6 +736,21 @@ fn display_mode_param(params: &Value, screen: &str) -> Option<TelegramDisplayMod
         .and_then(|value| value.get(screen))
         .and_then(Value::as_str)
         .and_then(TelegramDisplayMode::parse)
+}
+
+fn bool_path(params: &Value, path: &[&str]) -> bool {
+    path.iter()
+        .try_fold(params, |value, key| value.get(*key))
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+}
+
+fn str_path<'a>(params: &'a Value, path: &[&str]) -> Option<&'a str> {
+    path.iter()
+        .try_fold(params, |value, key| value.get(*key))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
 }
 
 fn strategy_cockpit_buttons(params: &Value) -> Vec<DeliveryButton> {

@@ -1,3 +1,4 @@
+use crate::notification_types::NotificationSettingsResponse;
 use crate::repositories::ai_gateway_run_repo::AiGatewayRunRecord;
 use crate::services::telegram_control::display_preferences::{
     display_screen_label, TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS,
@@ -93,4 +94,97 @@ pub(in crate::services::telegram_control_commands) fn render_display_mode_update
         "Use the buttons below to adjust another screen.".to_string(),
     ]
     .join("\n")
+}
+
+pub(in crate::services::telegram_control_commands) fn render_notification_settings_result(
+    settings: &NotificationSettingsResponse,
+    current_chat_id: &str,
+    notice: Option<&str>,
+) -> String {
+    let telegram_chat = settings.channels.telegram_chat_id.as_deref();
+    let chat_label = match telegram_chat {
+        Some(chat_id) if chat_id == current_chat_id => "this chat",
+        Some(_) => "another chat",
+        None => "not linked",
+    };
+    let telegram_status = if settings.channels.telegram_available {
+        format!(
+            "{} ({chat_label}, {})",
+            on_off(settings.channels.telegram_enabled),
+            source_label(&settings.channels.telegram_source)
+        )
+    } else {
+        "Not configured".to_string()
+    };
+
+    let mut lines = vec![html_bold("Notifications")];
+    if let Some(notice) = notice {
+        lines.extend([String::new(), html_escape(notice)]);
+    }
+    lines.extend([
+        String::new(),
+        format!(
+            "{}: {}",
+            html_bold("In app"),
+            html_code(on_off(settings.channels.in_app_enabled))
+        ),
+        format!("{}: {}", html_bold("Telegram"), html_code(&telegram_status)),
+        String::new(),
+        format!(
+            "{}: {}",
+            html_bold("Compile"),
+            html_code(on_off(settings.groups.script_compile_enabled))
+        ),
+        format!(
+            "{}: {}",
+            html_bold("Optimizer"),
+            html_code(on_off(settings.groups.optimizer_enabled))
+        ),
+        format!(
+            "{}: {}",
+            html_bold("Bot status"),
+            html_code(on_off(settings.groups.bot_status_enabled))
+        ),
+        String::new(),
+        format!(
+            "Compile events: queued {}, started {}, completed {}, failed {}",
+            on_off(settings.events.script_compile_queued_enabled),
+            on_off(settings.events.script_compile_started_enabled),
+            on_off(settings.events.script_compile_completed_enabled),
+            on_off(settings.events.script_compile_failed_enabled)
+        ),
+        format!(
+            "Optimizer events: queued {}, started {}, canceling {}, completed {}, failed {}, canceled {}",
+            on_off(settings.events.optimizer_queued_enabled),
+            on_off(settings.events.optimizer_started_enabled),
+            on_off(settings.events.optimizer_canceling_enabled),
+            on_off(settings.events.optimizer_completed_enabled),
+            on_off(settings.events.optimizer_failed_enabled),
+            on_off(settings.events.optimizer_canceled_enabled)
+        ),
+        format!(
+            "Bot events: running {}, stopped {}, error {}",
+            on_off(settings.events.bot_running_enabled),
+            on_off(settings.events.bot_stopped_enabled),
+            on_off(settings.events.bot_error_enabled)
+        ),
+    ]);
+    lines.join("\n")
+}
+
+fn on_off(value: bool) -> &'static str {
+    if value {
+        "On"
+    } else {
+        "Off"
+    }
+}
+
+fn source_label(value: &str) -> &'static str {
+    match value {
+        "personal_bot" => "personal bot",
+        "workspace_default" => "workspace bot",
+        "not_configured" => "no bot",
+        _ => "bot",
+    }
 }
