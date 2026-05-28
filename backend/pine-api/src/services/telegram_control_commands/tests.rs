@@ -730,7 +730,7 @@ fn strategy_status_buttons_link_report_actions() {
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:params:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:t:12345678-1234-1234-1234-123456789abc:::0:r"));
-    assert!(!callbacks.contains(&"tgctl:status:12345678-1234-1234-1234-123456789abc"));
+    assert!(callbacks.contains(&"tgctl:status:12345678-1234-1234-1234-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:optimizer:12345678-1234-1234-1234-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:market:12345678-1234-1234-1234-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:explain:12345678-1234-1234-1234-123456789abc"));
@@ -771,11 +771,11 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
 
-    assert_eq!(labels.first().copied(), Some("✔️ DOGEUSDT"));
+    assert_eq!(labels.first().copied(), Some("🟢 DOGEUSDT"));
     assert!(labels.contains(&"BTCUSDT"));
-    assert!(labels.contains(&"✔️ DOGEUSDT"));
+    assert!(labels.contains(&"🟢 DOGEUSDT"));
     assert!(!labels.contains(&"* DOGEUSDT"));
-    assert!(labels.contains(&"✔️ 1m"));
+    assert!(labels.contains(&"🔵 1m"));
     assert!(!labels.contains(&"* 1m"));
     assert!(labels.contains(&"5m"));
     assert!(!labels.contains(&"Refresh"));
@@ -816,8 +816,8 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(
         market_callbacks.contains(&"tgctl:t:12345678-1234-1234-1234-123456789abc:DOGEUSDT:1m:0:r")
     );
-    assert!(market_labels.contains(&"✔️ DOGEUSDT"));
-    assert!(market_labels.contains(&"✔️ 1m"));
+    assert!(market_labels.contains(&"🟢 DOGEUSDT"));
+    assert!(market_labels.contains(&"🔵 1m"));
     assert!(market_labels.contains(&"Settings"));
 
     let custom_market_buttons = response_buttons(
@@ -835,10 +835,10 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .iter()
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
-    assert!(custom_labels.contains(&"✔️ BNBUSDT"));
+    assert!(custom_labels.contains(&"🟢 BNBUSDT"));
     assert!(!custom_labels.contains(&"* BNBUSDT"));
     assert!(custom_labels.contains(&"AVAXUSDT"));
-    assert!(custom_labels.contains(&"✔️ 4h"));
+    assert!(custom_labels.contains(&"🔵 4h"));
     assert!(!custom_labels.contains(&"* 4h"));
     assert!(custom_labels.contains(&"1d"));
     assert!(!custom_labels.contains(&"BTCUSDT"));
@@ -1192,7 +1192,7 @@ fn strategy_params_buttons_merge_schema_inputs_and_full_options() {
     ] {
         assert!(option_labels
             .iter()
-            .any(|label| label.trim_start_matches("✔️ ") == expected));
+            .any(|label| label.trim_start_matches("🟣 ") == expected));
     }
 }
 

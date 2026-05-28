@@ -735,6 +735,7 @@ fn is_full_row_control_button(button: &Value) -> bool {
 }
 
 fn is_navigation_button(button: &Value, label: &str) -> bool {
+    let label = strip_selected_button_marker(label);
     if !matches!(
         label,
         "Menu"
@@ -832,11 +833,12 @@ fn is_chart_timeframe_button(button: &Value, label: &str) -> bool {
 }
 
 fn strip_selected_button_marker(label: &str) -> &str {
+    for prefix in ["🟢 ", "🔵 ", "🟣 ", "⚫ ", "✔️ ", "✅ ", "* "] {
+        if let Some(value) = label.strip_prefix(prefix) {
+            return value;
+        }
+    }
     label
-        .strip_prefix("✔️ ")
-        .or_else(|| label.strip_prefix("✅ "))
-        .or_else(|| label.strip_prefix("* "))
-        .unwrap_or(label)
 }
 
 fn is_market_timeframe_settings_button(button: &Value) -> bool {
@@ -861,6 +863,7 @@ fn is_strategy_select_option_button(button: &Value) -> bool {
 }
 
 fn is_trade_view_button(button: &Value, label: &str) -> bool {
+    let label = strip_selected_button_marker(label);
     matches!(label, "Recent" | "Worst" | "Best")
         && button
             .get("callback_data")
