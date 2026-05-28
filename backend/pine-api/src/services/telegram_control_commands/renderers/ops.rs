@@ -26,10 +26,7 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
         let status = str_value(bot.get("status")).unwrap_or("unknown");
         let symbol = str_value(bot.get("symbol")).unwrap_or("-");
         let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
-        let mode = str_value(bot.get("mode")).unwrap_or("-");
-        lines.push(format!(
-            "• {symbol} / {timeframe} • {status} • {mode}\n  id: {id}"
-        ));
+        lines.push(format!("• {symbol} / {timeframe} • {status}\n  id: {id}"));
     }
     lines.join("\n")
 }
@@ -44,7 +41,6 @@ pub(in crate::services::telegram_control_commands) fn render_bot_status_result(
     let status = str_value(bot.get("status")).unwrap_or("unknown");
     let symbol = str_value(bot.get("symbol")).unwrap_or("-");
     let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
-    let mode = str_value(bot.get("mode")).unwrap_or("-");
     let script_id = short_value(bot.get("script_id"));
 
     let mut lines = vec![
@@ -52,7 +48,6 @@ pub(in crate::services::telegram_control_commands) fn render_bot_status_result(
         String::new(),
         format!("Status: {status}"),
         format!("Market: {symbol} / {timeframe}"),
-        format!("Mode: {mode}"),
         format!("Strategy: {script_id}"),
     ];
     if let Some(run) = bot.get("latest_run") {

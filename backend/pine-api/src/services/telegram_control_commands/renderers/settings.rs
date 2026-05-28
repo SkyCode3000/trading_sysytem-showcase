@@ -232,28 +232,6 @@ pub(in crate::services::telegram_control_commands) fn render_notification_settin
             html_bold("Bot status"),
             html_code(on_off(settings.groups.bot_status_enabled))
         ),
-        String::new(),
-        html_bold("Compile events"),
-        event_line("Queued", settings.events.script_compile_queued_enabled),
-        event_line("Started", settings.events.script_compile_started_enabled),
-        event_line(
-            "Completed",
-            settings.events.script_compile_completed_enabled,
-        ),
-        event_line("Failed", settings.events.script_compile_failed_enabled),
-        String::new(),
-        html_bold("Optimizer events"),
-        event_line("Queued", settings.events.optimizer_queued_enabled),
-        event_line("Started", settings.events.optimizer_started_enabled),
-        event_line("Canceling", settings.events.optimizer_canceling_enabled),
-        event_line("Completed", settings.events.optimizer_completed_enabled),
-        event_line("Failed", settings.events.optimizer_failed_enabled),
-        event_line("Canceled", settings.events.optimizer_canceled_enabled),
-        String::new(),
-        html_bold("Bot events"),
-        event_line("Running", settings.events.bot_running_enabled),
-        event_line("Stopped", settings.events.bot_stopped_enabled),
-        event_line("Error", settings.events.bot_error_enabled),
     ]);
     lines.join("\n")
 }
@@ -264,10 +242,6 @@ fn on_off(value: bool) -> &'static str {
     } else {
         "Off"
     }
-}
-
-fn event_line(label: &str, enabled: bool) -> String {
-    format!("{label}: {}", html_code(on_off(enabled)))
 }
 
 fn notification_frequency_label(seconds: i32) -> String {

@@ -125,14 +125,14 @@ impl DeliveryReplyKeyboard {
         Self {
             rows: vec![
                 vec![
-                    "Control".to_string(),
                     "Strategies".to_string(),
                     "Bots".to_string(),
+                    "Market".to_string(),
                 ],
                 vec![
-                    "Market".to_string(),
                     "Stats".to_string(),
                     "Settings".to_string(),
+                    "New card".to_string(),
                 ],
             ],
             resize_keyboard: true,
@@ -806,7 +806,7 @@ mod tests {
     #[test]
     fn text_payload_round_trips_control_reply_keyboard() {
         let payload = DeliveryPayload::text_with_reply_keyboard(
-            "Control keyboard ready.",
+            "Keyboard ready.",
             DeliveryReplyKeyboard::control(),
         );
         let encoded = payload.to_json();
@@ -820,14 +820,14 @@ mod tests {
                 .as_slice(),
             &[
                 vec![
-                    "Control".to_string(),
                     "Strategies".to_string(),
-                    "Bots".to_string()
+                    "Bots".to_string(),
+                    "Market".to_string()
                 ],
                 vec![
-                    "Market".to_string(),
                     "Stats".to_string(),
-                    "Settings".to_string()
+                    "Settings".to_string(),
+                    "New card".to_string()
                 ]
             ]
         );

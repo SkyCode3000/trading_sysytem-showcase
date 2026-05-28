@@ -16,7 +16,10 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     if matches!(normalized.as_str(), "menu" | "start") {
         return Some(TelegramParsedCommand::Menu);
     }
-    if matches!(normalized.as_str(), "control" | "контроль") {
+    if matches!(
+        normalized.as_str(),
+        "control" | "new card" | "new_card" | "clone" | "clone card" | "open card" | "контроль"
+    ) {
         return Some(TelegramParsedCommand::RefreshContext);
     }
     if normalized == "cancel" {

@@ -787,6 +787,7 @@ fn is_navigation_button(button: &Value, label: &str) -> bool {
             | "Run"
             | "Optimizer"
             | "Explain"
+            | "Fill"
             | "Fills"
             | "Main"
     ) {
@@ -1066,8 +1067,8 @@ mod tests {
             markup,
             json!({
                 "keyboard": [
-                    ["Control", "Strategies", "Bots"],
-                    ["Market", "Stats", "Settings"]
+                    ["Strategies", "Bots", "Market"],
+                    ["Stats", "Settings", "New card"]
                 ],
                 "resize_keyboard": true,
                 "is_persistent": true,
@@ -1286,7 +1287,7 @@ mod tests {
         let notification_markup = telegram_reply_markup(&[
             DeliveryButton::callback("In app: On", "tgctl:ntog:channel_in_app"),
             DeliveryButton::callback("Telegram: This chat", "tgctl:nbind"),
-            DeliveryButton::callback("Spam guard: 15m \u{2713}", "tgctl:nfreq:900"),
+            DeliveryButton::callback("\u{2713} Spam guard: 15m", "tgctl:nfreq:900"),
             DeliveryButton::callback("Back", "tgctl:mset"),
             DeliveryButton::callback("Menu", "tgctl:menu"),
         ])
@@ -1304,7 +1305,7 @@ mod tests {
                     "callback_data": "tgctl:nbind"
                 }],
                 [{
-                    "text": "Spam guard: 15m \u{2713}",
+                    "text": "\u{2713} Spam guard: 15m",
                     "callback_data": "tgctl:nfreq:900"
                 }],
                 [{
@@ -1322,11 +1323,11 @@ mod tests {
     fn telegram_reply_markup_keeps_bot_toggle_as_full_width_first_row() {
         let markup = telegram_reply_markup(&[
             DeliveryButton::callback(
-                "Stop paper bot",
+                "\u{1F534} Stop Bot",
                 "tgctl:bstop:12345678-aaaa-bbbb-cccc-123456789abc",
             ),
             DeliveryButton::callback("Details", "tgctl:bdet:12345678-aaaa-bbbb-cccc-123456789abc"),
-            DeliveryButton::callback("Fills", "tgctl:btr:12345678-aaaa-bbbb-cccc-123456789abc:0"),
+            DeliveryButton::callback("Fill", "tgctl:btr:12345678-aaaa-bbbb-cccc-123456789abc:0"),
             DeliveryButton::callback("Menu", "tgctl:menu"),
         ])
         .expect("reply markup");
@@ -1335,14 +1336,14 @@ mod tests {
             markup["inline_keyboard"],
             json!([
                 [{
-                    "text": "Stop paper bot",
+                    "text": "\u{1F534} Stop Bot",
                     "callback_data": "tgctl:bstop:12345678-aaaa-bbbb-cccc-123456789abc"
                 }],
                 [{
                     "text": "Details",
                     "callback_data": "tgctl:bdet:12345678-aaaa-bbbb-cccc-123456789abc"
                 }, {
-                    "text": "Fills",
+                    "text": "Fill",
                     "callback_data": "tgctl:btr:12345678-aaaa-bbbb-cccc-123456789abc:0"
                 }, {
                     "text": "Menu",

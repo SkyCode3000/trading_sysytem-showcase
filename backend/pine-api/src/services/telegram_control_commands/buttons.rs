@@ -178,7 +178,7 @@ fn bot_cockpit_buttons(command: &str, params: &Value) -> Vec<DeliveryButton> {
 fn bot_nav_current(command: &str) -> &'static str {
     match command {
         "bot_params" => "Params",
-        "bot_trades" => "Fills",
+        "bot_trades" => "Fill",
         "bot_details" | "bot_status" | "bot_chart" | "bot_start" | "bot_stop" => "Main",
         _ => "",
     }
@@ -186,8 +186,6 @@ fn bot_nav_current(command: &str) -> &'static str {
 
 fn bot_nav_buttons(bot_id: &str, current: &str) -> Vec<DeliveryButton> {
     vec![
-        callback_button("Menu", "tgctl:menu"),
-        callback_button("Bots", "tgctl:bots:10"),
         callback_button(
             current_page_label("Main", current == "Main"),
             format!("tgctl:bdet:{bot_id}"),
@@ -197,9 +195,11 @@ fn bot_nav_buttons(bot_id: &str, current: &str) -> Vec<DeliveryButton> {
             format!("tgctl:bparams:{bot_id}"),
         ),
         callback_button(
-            current_page_label("Fills", current == "Fills"),
+            current_page_label("Fill", current == "Fill"),
             format!("tgctl:btr:{bot_id}:0"),
         ),
+        callback_button("Menu", "tgctl:menu"),
+        callback_button("Bots", "tgctl:bots:10"),
     ]
 }
 
@@ -208,9 +208,9 @@ fn bot_toggle_button(bot_id: &str, params: &Value) -> DeliveryButton {
         .unwrap_or("stopped")
         .to_ascii_lowercase();
     if matches!(status.as_str(), "running" | "starting" | "stopping") {
-        callback_button("Stop paper bot", format!("tgctl:bstop:{bot_id}"))
+        callback_button("\u{1F534} Stop Bot", format!("tgctl:bstop:{bot_id}"))
     } else {
-        callback_button("Start paper bot", format!("tgctl:bstart:{bot_id}"))
+        callback_button("\u{1F7E2} Start Bot", format!("tgctl:bstart:{bot_id}"))
     }
 }
 
@@ -218,7 +218,6 @@ fn menu_buttons() -> Vec<DeliveryButton> {
     vec![
         callback_button("Strategies", "tgctl:mnav:strategies:10"),
         callback_button("Bots", "tgctl:mnav:bots:10"),
-        callback_button("Risk", "tgctl:mnav:risk"),
         callback_button("Market", "tgctl:mnav:price:BTCUSDT"),
         callback_button("Stats", "tgctl:mnav:stats"),
         callback_button("Settings", "tgctl:mnav:mset"),
@@ -668,73 +667,6 @@ fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         ),
     ]);
     buttons.extend([
-        notification_toggle_button(
-            "Compile queued",
-            "event_compile_queued",
-            bool_path(params, &["events", "script_compile_queued_enabled"]),
-        ),
-        notification_toggle_button(
-            "Compile started",
-            "event_compile_started",
-            bool_path(params, &["events", "script_compile_started_enabled"]),
-        ),
-        notification_toggle_button(
-            "Compile done",
-            "event_compile_completed",
-            bool_path(params, &["events", "script_compile_completed_enabled"]),
-        ),
-        notification_toggle_button(
-            "Compile failed",
-            "event_compile_failed",
-            bool_path(params, &["events", "script_compile_failed_enabled"]),
-        ),
-        notification_toggle_button(
-            "Opt queued",
-            "event_optimizer_queued",
-            bool_path(params, &["events", "optimizer_queued_enabled"]),
-        ),
-        notification_toggle_button(
-            "Opt started",
-            "event_optimizer_started",
-            bool_path(params, &["events", "optimizer_started_enabled"]),
-        ),
-        notification_toggle_button(
-            "Opt canceling",
-            "event_optimizer_canceling",
-            bool_path(params, &["events", "optimizer_canceling_enabled"]),
-        ),
-        notification_toggle_button(
-            "Opt done",
-            "event_optimizer_completed",
-            bool_path(params, &["events", "optimizer_completed_enabled"]),
-        ),
-        notification_toggle_button(
-            "Opt failed",
-            "event_optimizer_failed",
-            bool_path(params, &["events", "optimizer_failed_enabled"]),
-        ),
-        notification_toggle_button(
-            "Opt canceled",
-            "event_optimizer_canceled",
-            bool_path(params, &["events", "optimizer_canceled_enabled"]),
-        ),
-        notification_toggle_button(
-            "Bot running",
-            "event_bot_running",
-            bool_path(params, &["events", "bot_running_enabled"]),
-        ),
-        notification_toggle_button(
-            "Bot stopped",
-            "event_bot_stopped",
-            bool_path(params, &["events", "bot_stopped_enabled"]),
-        ),
-        notification_toggle_button(
-            "Bot error",
-            "event_bot_error",
-            bool_path(params, &["events", "bot_error_enabled"]),
-        ),
-    ]);
-    buttons.extend([
         callback_button("Back", "tgctl:mset"),
         callback_button("Menu", "tgctl:menu"),
     ]);
@@ -752,7 +684,11 @@ fn notification_frequency_buttons(current_seconds: i32) -> Vec<DeliveryButton> {
     .map(|(seconds, label)| {
         let selected = seconds == current_seconds;
         callback_button(
-            format!("{label}{}", if selected { " \u{2713}" } else { "" }),
+            if selected {
+                format!("\u{2713} {label}")
+            } else {
+                label.to_string()
+            },
             format!("tgctl:nfreq:{seconds}"),
         )
     })

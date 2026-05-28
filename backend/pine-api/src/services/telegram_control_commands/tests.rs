@@ -221,6 +221,10 @@ fn parses_deterministic_read_only_commands() {
         Some(TelegramParsedCommand::RefreshContext)
     );
     assert_eq!(
+        parse_telegram_command("New card"),
+        Some(TelegramParsedCommand::RefreshContext)
+    );
+    assert_eq!(
         parse_telegram_command("Market"),
         Some(TelegramParsedCommand::Price {
             symbol: Some("BTCUSDT".to_string())
@@ -1005,8 +1009,13 @@ fn renders_bots_result_for_telegram() {
     assert!(rendered.contains("Trading bots"));
     assert!(rendered.contains("BTCUSDT / 1m"));
     assert!(rendered.contains("1. <code>BTCUSDT / 1m</code> - running"));
-    assert!(rendered.contains("🟢 <b>HF Paper Pulse Isolated 2026-05-23 0100</b>"));
-    assert!(rendered.contains("🟢 Net <code>+12.345</code> - 🟢 Pos <code>0.25</code>"));
+    assert!(rendered.contains("\u{1F7E2} <b>HF Paper Pulse Isolated 2026-05-23 0100</b>"));
+    assert!(
+        rendered.contains("\u{1F7E2} Net <code>+12.345</code> - \u{1F7E2} Pos <code>0.25</code>")
+    );
+    assert!(rendered.contains("Portfolio risk"));
+    assert!(rendered.contains("Bots <code>1/1 running</code>"));
+    assert!(rendered.contains("Open positions <code>1</code>"));
     assert!(!rendered.contains("- paper"));
     assert!(!rendered.contains("- strategy"));
     let buttons = response_buttons("bots", &json!({"limit": 10}), &response);
@@ -1110,7 +1119,7 @@ fn menu_and_help_have_separate_surfaces() {
         .collect::<Vec<_>>();
     assert_eq!(
         menu_labels,
-        vec!["Strategies", "Bots", "Risk", "Market", "Stats", "Settings"]
+        vec!["Strategies", "Bots", "Market", "Stats", "Settings"]
     );
     assert!(menu
         .buttons
@@ -1435,9 +1444,11 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .filter_map(|button| button.callback_data.as_deref())
         .collect::<Vec<_>>();
     assert!(notification_labels.contains(&"Telegram: This chat"));
-    assert!(notification_labels.contains(&"Spam guard: 15m \u{2713}"));
+    assert!(notification_labels.contains(&"\u{2713} Spam guard: 15m"));
     assert!(notification_labels.contains(&"Optimizer: Off"));
-    assert!(notification_labels.contains(&"Compile done: On"));
+    assert!(!notification_callbacks
+        .iter()
+        .any(|callback| callback.starts_with("tgctl:ntog:event_")));
     assert!(notification_callbacks.contains(&"tgctl:ntog:group_optimizer"));
     assert!(notification_callbacks.contains(&"tgctl:nfreq:3600"));
     assert!(notification_callbacks.contains(&"tgctl:ntest"));
@@ -1844,7 +1855,8 @@ fn renders_bot_status_result_for_telegram() {
     let rendered = render_bot_status_result(&response);
 
     assert!(rendered.contains("BTCUSDT 1m bot"));
-    assert!(rendered.contains("BTCUSDT / 1m • running • paper"));
+    assert!(rendered.contains("BTCUSDT / 1m • running"));
+    assert!(!rendered.contains("• paper"));
     assert!(rendered.contains("Net +12.345"));
     assert!(rendered.contains("Position 0.25"));
     assert!(rendered.contains("Realized +10 • Unrealized +2.345"));
@@ -1864,6 +1876,21 @@ fn renders_bot_status_result_for_telegram() {
         .iter()
         .filter_map(|button| button.callback_data.as_deref())
         .collect::<Vec<_>>();
+    let labels = buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        labels,
+        vec![
+            "\u{1F534} Stop Bot",
+            "\u{2713} Main",
+            "Params",
+            "Fill",
+            "Menu",
+            "Bots"
+        ]
+    );
     assert_eq!(
         callbacks.first().copied(),
         Some("tgctl:bstop:12345678-aaaa-bbbb-cccc-123456789abc")

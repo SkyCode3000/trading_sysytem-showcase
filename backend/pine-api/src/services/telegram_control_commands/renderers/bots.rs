@@ -58,6 +58,8 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
         lines.push(format!("id: {}", html_code(&id)));
         lines.push(String::new());
     }
+    append_bots_risk_snapshot(&mut lines, bots);
+    lines.push(String::new());
     lines.push("Open a bot from the buttons below.".to_string());
     lines.join("\n")
 }
@@ -221,7 +223,6 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
     let status = str_value(bot.get("status")).unwrap_or("unknown");
     let symbol = str_value(bot.get("symbol")).unwrap_or("-");
     let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
-    let mode = str_value(bot.get("mode")).unwrap_or("-");
     let stats = bot.pointer("/latest_run/stats");
     let mut lines = Vec::new();
     if let Some((ok, message)) = notice {
@@ -235,12 +236,11 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
     lines.extend([
         html_bold(&title),
         format!(
-            "{} {} / {} • {} • {}",
+            "{} {} / {} • {}",
             bot_status_dot(status),
             html_escape(symbol),
             html_escape(timeframe),
-            html_escape(status),
-            html_escape(mode)
+            html_escape(status)
         ),
     ]);
     if let Some(range_label) = range_label {
@@ -536,6 +536,51 @@ fn bot_status_dot(status: &str) -> &'static str {
         "error" | "failed" => "\u{1F534}",
         _ => "\u{26AA}",
     }
+}
+
+fn append_bots_risk_snapshot(lines: &mut Vec<String>, bots: &[Value]) {
+    let total = bots.len();
+    let running = bots
+        .iter()
+        .filter(|bot| {
+            str_value(bot.get("status"))
+                .map(|status| status.eq_ignore_ascii_case("running"))
+                .unwrap_or(false)
+        })
+        .count();
+    let open_positions = bots
+        .iter()
+        .filter_map(|bot| bot.pointer("/latest_run/stats/position_qty"))
+        .filter_map(Value::as_f64)
+        .filter(|value| value.abs() > f64::EPSILON)
+        .count();
+    let mut net_total = 0.0;
+    let mut net_count = 0;
+    for value in bots
+        .iter()
+        .filter_map(|bot| bot.pointer("/latest_run/stats/net_pnl"))
+        .filter_map(Value::as_f64)
+        .filter(|value| value.is_finite())
+    {
+        net_total += value;
+        net_count += 1;
+    }
+    let net = if net_count > 0 {
+        format_signed_metric(net_total)
+    } else {
+        "-".to_string()
+    };
+
+    lines.push(html_bold("Portfolio risk"));
+    lines.push(format!(
+        "Bots {}",
+        html_code(&format!("{running}/{total} running"))
+    ));
+    lines.push(format!(
+        "Open positions {}",
+        html_code(&open_positions.to_string())
+    ));
+    lines.push(format!("Net {}", html_code(&net)));
 }
 
 fn stat_metric(stats: Option<&Value>, key: &str, signed: bool) -> String {
