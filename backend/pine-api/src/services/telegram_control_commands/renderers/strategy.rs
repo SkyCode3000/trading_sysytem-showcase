@@ -1108,7 +1108,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
     _params: &Value,
 ) -> String {
     [
-        html_bold("Telegram settings"),
+        html_bold("Settings"),
         String::new(),
         format!(
             "{} - global quick symbol buttons for chart screens.",

@@ -987,6 +987,7 @@ fn renders_bots_result_for_telegram() {
         capability_id: "bot.list".to_string(),
         status: "succeeded".to_string(),
         result: json!({
+            "telegram_bot_username": "stratix_bot",
             "bots": [{
                 "id": "12345678-aaaa-bbbb-cccc-123456789abc",
                 "status": "running",
@@ -1016,6 +1017,10 @@ fn renders_bots_result_for_telegram() {
     assert!(rendered.contains("Portfolio risk"));
     assert!(rendered.contains("Bots <code>1/1 running</code>"));
     assert!(rendered.contains("Open positions <code>1</code>"));
+    assert!(rendered.contains(
+        "Open <a href=\"tg://msg?to=@stratix_bot&amp;text=%2Fbot_details%2012345678-aaaa-bbbb-cccc-123456789abc\">bot</a>"
+    ));
+    assert!(!rendered.contains("id:"));
     assert!(!rendered.contains("- paper"));
     assert!(!rendered.contains("- strategy"));
     let buttons = response_buttons("bots", &json!({"limit": 10}), &response);
@@ -1310,6 +1315,10 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .iter()
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
+    let global_settings_text =
+        renderers::render_strategy_chart_market_settings_result(&response, &json!({}));
+    assert!(global_settings_text.contains("<b>Settings</b>"));
+    assert!(!global_settings_text.contains("Telegram settings"));
     assert!(global_settings_root_labels.contains(&"Trading pairs"));
     assert!(global_settings_root_labels.contains(&"Timeframes"));
 
@@ -1337,8 +1346,14 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .iter()
         .filter_map(|button| button.callback_data.as_deref())
         .collect::<Vec<_>>();
-    assert!(display_labels.contains(&"Strategy: Card"));
-    assert!(display_labels.contains(&"AI/history: Messages"));
+    assert!(display_labels
+        .windows(2)
+        .any(|pair| pair == ["Strategy", "Card"]));
+    assert!(display_labels
+        .windows(2)
+        .any(|pair| pair == ["AI/history", "Messages"]));
+    assert!(!display_labels.contains(&"Notifications"));
+    assert!(!display_labels.contains(&"Settings"));
     assert!(display_callbacks.contains(&"tgctl:dmode:strategy:messages"));
     assert!(display_callbacks.contains(&"tgctl:dmode:ai:smart"));
 
@@ -1443,9 +1458,15 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .iter()
         .filter_map(|button| button.callback_data.as_deref())
         .collect::<Vec<_>>();
-    assert!(notification_labels.contains(&"Telegram: This chat"));
-    assert!(notification_labels.contains(&"\u{2713} Spam guard: 15m"));
-    assert!(notification_labels.contains(&"Optimizer: Off"));
+    assert!(notification_labels
+        .windows(2)
+        .any(|pair| pair == ["Telegram", "This chat"]));
+    assert!(notification_labels
+        .windows(2)
+        .any(|pair| pair == ["Spam guard", "15m"]));
+    assert!(notification_labels
+        .windows(2)
+        .any(|pair| pair == ["Optimizer", "Off"]));
     assert!(!notification_callbacks
         .iter()
         .any(|callback| callback.starts_with("tgctl:ntog:event_")));

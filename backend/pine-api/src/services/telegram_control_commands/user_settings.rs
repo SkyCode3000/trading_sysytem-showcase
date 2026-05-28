@@ -169,11 +169,10 @@ pub(super) async fn execute_notification_frequency_set_command(
         },
     )
     .await?;
-    let label = notification_frequency_label(settings.frequency.telegram_dedupe_window_seconds);
     Ok(notification_settings_preview(
         &settings,
         chat_id,
-        Some(format!("Notification spam guard set to {label}.")),
+        Some("Notification spam guard updated.".to_string()),
         "notification_frequency",
     ))
 }
@@ -423,15 +422,6 @@ fn notification_toggle_request(
             }),
         )),
         _ => None,
-    }
-}
-
-fn notification_frequency_label(seconds: i32) -> String {
-    match seconds {
-        0 => "Off".to_string(),
-        value if value % 3600 == 0 => format!("{}h", value / 3600),
-        value if value % 60 == 0 => format!("{}m", value / 60),
-        value => format!("{value}s"),
     }
 }
 

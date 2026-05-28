@@ -100,10 +100,8 @@ pub(crate) const DISPLAY_SCREEN_OPTIONS: &[(&str, &str)] = &[
     ("strategy", "Strategy"),
     ("bot", "Bot"),
     ("market", "Market"),
-    ("settings", "Settings"),
     ("stats", "Stats"),
     ("ai", "AI/history"),
-    ("notifications", "Notifications"),
 ];
 
 pub(crate) async fn load_display_preferences(
@@ -223,10 +221,11 @@ pub(crate) fn display_screen_for_command(command: Option<&str>) -> &'static str 
         | "chart_market_edit"
         | "chart_market_timeframes"
         | "display_settings"
-        | "voice_settings" => "settings",
+        | "voice_settings"
+        | "ai_preferences"
+        | "notification_settings" => "settings",
         "stats" => "stats",
-        "ai_history" | "ai_preferences" => "ai",
-        "notification_settings" => "notifications",
+        "ai_history" => "ai",
         _ => "default",
     }
 }
@@ -245,6 +244,9 @@ pub(crate) fn force_new_message_for_preview(
                 .map(|command| command.command.as_str()),
         )
     };
+    if screen == "settings" {
+        return false;
+    }
     match preferences.mode_for_screen(screen) {
         TelegramDisplayMode::Messages => true,
         TelegramDisplayMode::Card => false,
@@ -285,10 +287,68 @@ fn mode_from_value(value: Option<&Value>) -> Option<TelegramDisplayMode> {
 }
 
 fn smart_mode_uses_message(screen: &str, preview: &TelegramControlInboundPreviewResponse) -> bool {
-    if matches!(screen, "ai" | "notifications") {
+    if screen == "ai" {
         return true;
     }
     preview.command.is_none()
         && preview.ai.is_some()
         && !matches!(preview.kind, TelegramControlInboundKind::Callback)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::services::telegram_control_commands::TelegramControlCommandPreview;
+
+    use super::*;
+
+    fn command_preview(command: &str) -> TelegramControlInboundPreviewResponse {
+        TelegramControlInboundPreviewResponse {
+            update_id: 1,
+            chat_id: Some("42".to_string()),
+            message_id: Some(7),
+            kind: TelegramControlInboundKind::Callback,
+            text: None,
+            reply_text: None,
+            command: Some(TelegramControlCommandPreview {
+                command: command.to_string(),
+                status: "succeeded".to_string(),
+                capability_id: None,
+                params: json!({}),
+                reply_text: String::new(),
+                buttons: Vec::new(),
+                photo: None,
+                ops: None,
+            }),
+            ai: None,
+            voice: None,
+        }
+    }
+
+    #[test]
+    fn settings_screens_are_forced_to_card_mode() {
+        let preferences = TelegramDisplayPreferences {
+            settings: TelegramDisplayMode::Messages,
+            notifications: TelegramDisplayMode::Messages,
+            ..TelegramDisplayPreferences::default()
+        };
+
+        assert_eq!(
+            display_screen_for_command(Some("notification_settings")),
+            "settings"
+        );
+        assert_eq!(
+            display_screen_for_command(Some("ai_preferences")),
+            "settings"
+        );
+        assert!(!force_new_message_for_preview(
+            &preferences,
+            &command_preview("notification_settings")
+        ));
+        assert!(!force_new_message_for_preview(
+            &preferences,
+            &command_preview("ai_preferences")
+        ));
+    }
 }

@@ -509,22 +509,30 @@ fn strategy_chart_market_settings_root_buttons(_params: &Value) -> Vec<DeliveryB
 fn display_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     let mut buttons = Vec::new();
     let default = display_mode_param(params, "default").unwrap_or(TelegramDisplayMode::Smart);
-    buttons.push(callback_button(
-        format!("Default: {}", default.label()),
-        format!("tgctl:dmode:default:{}", default.next().as_str()),
-    ));
+    buttons.extend(display_mode_setting_buttons("default", "Default", default));
     for (screen, label) in DISPLAY_SCREEN_OPTIONS {
         let mode = display_mode_param(params, screen).unwrap_or(TelegramDisplayMode::Smart);
-        buttons.push(callback_button(
-            format!("{label}: {}", mode.label()),
-            format!("tgctl:dmode:{screen}:{}", mode.next().as_str()),
-        ));
+        buttons.extend(display_mode_setting_buttons(screen, label, mode));
     }
     buttons.extend([
         callback_button("Back", "tgctl:mset"),
         callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
+}
+
+fn display_mode_setting_buttons(
+    screen: &str,
+    label: &str,
+    mode: TelegramDisplayMode,
+) -> [DeliveryButton; 2] {
+    [
+        callback_button(label, "tgctl:dset"),
+        callback_button(
+            mode.label(),
+            format!("tgctl:dmode:{screen}:{}", mode.next().as_str()),
+        ),
+    ]
 }
 
 fn ai_preferences_buttons(params: &Value) -> Vec<DeliveryButton> {
@@ -626,46 +634,69 @@ fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         && !current_chat_id.is_empty()
         && telegram_chat_id == Some(current_chat_id);
 
-    let mut buttons = vec![notification_toggle_button(
+    let mut buttons = Vec::new();
+    buttons.extend(notification_setting_buttons(
         "In app",
-        "channel_in_app",
-        bool_path(params, &["channels", "in_app_enabled"]),
-    )];
+        on_off(bool_path(params, &["channels", "in_app_enabled"])),
+        "tgctl:ntog:channel_in_app",
+    ));
     if telegram_available {
-        let label = if linked_to_current_chat {
-            "Telegram: This chat".to_string()
+        let value = if linked_to_current_chat {
+            "This chat"
+        } else if telegram_enabled && telegram_chat_id.is_some() {
+            "Other chat"
         } else {
-            "Use this chat".to_string()
+            "Use this chat"
         };
-        buttons.push(callback_button(label, "tgctl:nbind"));
-        buttons.push(callback_button("Send test", "tgctl:ntest"));
+        buttons.extend(notification_setting_buttons(
+            "Telegram",
+            value,
+            "tgctl:nbind",
+        ));
     } else {
-        buttons.push(callback_button("Telegram: No bot", "tgctl:nset"));
+        buttons.extend(notification_setting_buttons(
+            "Telegram",
+            "No bot",
+            "tgctl:nset",
+        ));
     }
-    buttons.extend(notification_frequency_buttons(
-        params
-            .pointer("/frequency/telegram_dedupe_window_seconds")
-            .and_then(Value::as_i64)
-            .unwrap_or(300) as i32,
+    let dedupe_seconds = params
+        .pointer("/frequency/telegram_dedupe_window_seconds")
+        .and_then(Value::as_i64)
+        .unwrap_or(300) as i32;
+    buttons.extend(notification_setting_buttons(
+        "Spam guard",
+        &notification_frequency_label(dedupe_seconds),
+        format!(
+            "tgctl:nfreq:{}",
+            next_notification_frequency(dedupe_seconds)
+        ),
     ));
 
-    buttons.extend([
-        notification_toggle_button(
-            "Compile",
-            "group_compile",
-            bool_path(params, &["groups", "script_compile_enabled"]),
-        ),
-        notification_toggle_button(
-            "Optimizer",
-            "group_optimizer",
-            bool_path(params, &["groups", "optimizer_enabled"]),
-        ),
-        notification_toggle_button(
-            "Bot status",
-            "group_bot",
-            bool_path(params, &["groups", "bot_status_enabled"]),
-        ),
-    ]);
+    buttons.extend(
+        [
+            (
+                "Compile",
+                "group_compile",
+                bool_path(params, &["groups", "script_compile_enabled"]),
+            ),
+            (
+                "Optimizer",
+                "group_optimizer",
+                bool_path(params, &["groups", "optimizer_enabled"]),
+            ),
+            (
+                "Bot status",
+                "group_bot",
+                bool_path(params, &["groups", "bot_status_enabled"]),
+            ),
+        ]
+        .into_iter()
+        .flat_map(|(label, key, enabled)| {
+            notification_setting_buttons(label, on_off(enabled), format!("tgctl:ntog:{key}"))
+        }),
+    );
+    buttons.extend(notification_setting_buttons("Test", "Send", "tgctl:ntest"));
     buttons.extend([
         callback_button("Back", "tgctl:mset"),
         callback_button("Menu", "tgctl:menu"),
@@ -673,33 +704,42 @@ fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     buttons
 }
 
-fn notification_frequency_buttons(current_seconds: i32) -> Vec<DeliveryButton> {
+fn notification_setting_buttons(
+    label: &str,
+    value: &str,
+    callback_data: impl Into<String>,
+) -> [DeliveryButton; 2] {
+    let callback_data = callback_data.into();
     [
-        (0, "Spam guard: Off"),
-        (300, "Spam guard: 5m"),
-        (900, "Spam guard: 15m"),
-        (3600, "Spam guard: 1h"),
+        callback_button(label, "tgctl:nset"),
+        callback_button(value, callback_data),
     ]
-    .into_iter()
-    .map(|(seconds, label)| {
-        let selected = seconds == current_seconds;
-        callback_button(
-            if selected {
-                format!("\u{2713} {label}")
-            } else {
-                label.to_string()
-            },
-            format!("tgctl:nfreq:{seconds}"),
-        )
-    })
-    .collect()
 }
 
-fn notification_toggle_button(label: &str, key: &str, enabled: bool) -> DeliveryButton {
-    callback_button(
-        format!("{label}: {}", if enabled { "On" } else { "Off" }),
-        format!("tgctl:ntog:{key}"),
-    )
+fn on_off(value: bool) -> &'static str {
+    if value {
+        "On"
+    } else {
+        "Off"
+    }
+}
+
+fn notification_frequency_label(seconds: i32) -> String {
+    match seconds {
+        0 => "Off".to_string(),
+        value if value % 3600 == 0 => format!("{}h", value / 3600),
+        value if value % 60 == 0 => format!("{}m", value / 60),
+        value => format!("{value}s"),
+    }
+}
+
+fn next_notification_frequency(seconds: i32) -> i32 {
+    match seconds {
+        0 => 300,
+        300 => 900,
+        900 => 3600,
+        _ => 0,
+    }
 }
 
 fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {

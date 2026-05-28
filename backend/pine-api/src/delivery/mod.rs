@@ -667,6 +667,7 @@ enum TelegramButtonLayout {
     ParamBool,
     ParamText,
     PairManage,
+    SettingsPair,
     SelectOption,
     TradeView,
     Pagination,
@@ -683,6 +684,7 @@ impl TelegramButtonLayout {
             Self::ParamBool => 2,
             Self::ParamText => 2,
             Self::PairManage => 2,
+            Self::SettingsPair => 2,
             Self::SelectOption => 3,
             Self::TradeView => 3,
             Self::Pagination => 2,
@@ -704,6 +706,9 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
     }
     if is_menu_navigation_button(button) {
         return TelegramButtonLayout::MenuNav;
+    }
+    if is_settings_pair_button(button) {
+        return TelegramButtonLayout::SettingsPair;
     }
     if is_full_row_control_button(button) {
         return TelegramButtonLayout::Full;
@@ -742,6 +747,21 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
         return TelegramButtonLayout::Navigation;
     }
     TelegramButtonLayout::Normal
+}
+
+fn is_settings_pair_button(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| {
+            value == "tgctl:dset"
+                || value.starts_with("tgctl:dmode:")
+                || value == "tgctl:nset"
+                || value == "tgctl:nbind"
+                || value == "tgctl:ntest"
+                || value.starts_with("tgctl:ntog:")
+                || value.starts_with("tgctl:nfreq:")
+        })
 }
 
 fn is_full_row_control_button(button: &Value) -> bool {
@@ -1285,9 +1305,12 @@ mod tests {
         );
 
         let notification_markup = telegram_reply_markup(&[
-            DeliveryButton::callback("In app: On", "tgctl:ntog:channel_in_app"),
-            DeliveryButton::callback("Telegram: This chat", "tgctl:nbind"),
-            DeliveryButton::callback("\u{2713} Spam guard: 15m", "tgctl:nfreq:900"),
+            DeliveryButton::callback("In app", "tgctl:nset"),
+            DeliveryButton::callback("On", "tgctl:ntog:channel_in_app"),
+            DeliveryButton::callback("Telegram", "tgctl:nset"),
+            DeliveryButton::callback("This chat", "tgctl:nbind"),
+            DeliveryButton::callback("Spam guard", "tgctl:nset"),
+            DeliveryButton::callback("15m", "tgctl:nfreq:3600"),
             DeliveryButton::callback("Back", "tgctl:mset"),
             DeliveryButton::callback("Menu", "tgctl:menu"),
         ])
@@ -1297,16 +1320,25 @@ mod tests {
             notification_markup["inline_keyboard"],
             json!([
                 [{
-                    "text": "In app: On",
+                    "text": "In app",
+                    "callback_data": "tgctl:nset"
+                }, {
+                    "text": "On",
                     "callback_data": "tgctl:ntog:channel_in_app"
                 }],
                 [{
-                    "text": "Telegram: This chat",
+                    "text": "Telegram",
+                    "callback_data": "tgctl:nset"
+                }, {
+                    "text": "This chat",
                     "callback_data": "tgctl:nbind"
                 }],
                 [{
-                    "text": "\u{2713} Spam guard: 15m",
-                    "callback_data": "tgctl:nfreq:900"
+                    "text": "Spam guard",
+                    "callback_data": "tgctl:nset"
+                }, {
+                    "text": "15m",
+                    "callback_data": "tgctl:nfreq:3600"
                 }],
                 [{
                     "text": "Back",

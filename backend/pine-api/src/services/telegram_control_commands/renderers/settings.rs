@@ -1,9 +1,7 @@
 use crate::notification_types::NotificationSettingsResponse;
 use crate::repositories::ai_gateway_run_repo::AiGatewayRunRecord;
 use crate::services::telegram_control::{
-    display_preferences::{
-        display_screen_label, TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS,
-    },
+    display_preferences::{TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS},
     TelegramControlSettingsResponse,
 };
 
@@ -11,27 +9,37 @@ use super::super::helpers::truncate_text;
 use super::{html_bold, html_code, html_escape};
 
 pub(in crate::services::telegram_control_commands) fn render_display_settings_result(
-    preferences: &TelegramDisplayPreferences,
+    _preferences: &TelegramDisplayPreferences,
 ) -> String {
-    let mut lines = vec![
+    let lines = vec![
         html_bold("Display mode"),
         String::new(),
-        format!("Default: {}", html_code(preferences.default_mode.label())),
+        display_mode_description(
+            "Card",
+            "updates the active control card, keeping settings and dashboards tidy.",
+        ),
         String::new(),
-        html_bold("Screens"),
+        display_mode_description(
+            "Messages",
+            "sends each result as a separate chat message when history matters.",
+        ),
+        String::new(),
+        display_mode_description(
+            "Smart",
+            "uses cards for control screens and messages for AI/history.",
+        ),
+        String::new(),
+        "Settings screens always stay in Card mode so changes edit the same panel.".to_string(),
+        String::new(),
+        format!(
+            "Use the buttons below to choose a mode for {} screens.",
+            DISPLAY_SCREEN_OPTIONS
+                .iter()
+                .map(|(_, label)| *label)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
     ];
-    for (screen, label) in DISPLAY_SCREEN_OPTIONS {
-        let mode = preferences.mode_for_screen(screen);
-        lines.push(format!("{label}: {}", html_code(mode.label())));
-    }
-    lines.extend([
-        String::new(),
-        "Card edits the active panel.".to_string(),
-        String::new(),
-        "Messages keeps a readable chat history.".to_string(),
-        String::new(),
-        "Smart uses messages for AI/history and cards for control screens.".to_string(),
-    ]);
     lines.join("\n")
 }
 
@@ -88,19 +96,30 @@ pub(in crate::services::telegram_control_commands) fn render_ai_history_result(
 }
 
 pub(in crate::services::telegram_control_commands) fn render_display_mode_updated_result(
-    preferences: &TelegramDisplayPreferences,
-    screen: &str,
+    _preferences: &TelegramDisplayPreferences,
+    _screen: &str,
 ) -> String {
-    let label = display_screen_label(screen);
-    let mode = preferences.mode_for_screen(screen);
-    [
+    let lines = vec![
         html_bold("Display mode updated"),
         String::new(),
-        format!("{label}: {}", html_code(mode.label())),
+        display_mode_description(
+            "Card",
+            "updates the active control card, keeping settings and dashboards tidy.",
+        ),
         String::new(),
-        "Use the buttons below to adjust another screen.".to_string(),
-    ]
-    .join("\n")
+        display_mode_description(
+            "Messages",
+            "sends each result as a separate chat message when history matters.",
+        ),
+        String::new(),
+        display_mode_description(
+            "Smart",
+            "uses cards for control screens and messages for AI/history.",
+        ),
+        String::new(),
+        "Settings screens always stay in Card mode so changes edit the same panel.".to_string(),
+    ];
+    lines.join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_ai_preferences_result(
@@ -175,65 +194,36 @@ pub(in crate::services::telegram_control_commands) fn render_voice_settings_resu
 }
 
 pub(in crate::services::telegram_control_commands) fn render_notification_settings_result(
-    settings: &NotificationSettingsResponse,
-    current_chat_id: &str,
+    _settings: &NotificationSettingsResponse,
+    _current_chat_id: &str,
     notice: Option<&str>,
 ) -> String {
-    let telegram_chat = settings.channels.telegram_chat_id.as_deref();
-    let chat_label = match telegram_chat {
-        Some(chat_id) if chat_id == current_chat_id => "this chat",
-        Some(_) => "another chat",
-        None => "not linked",
-    };
-    let telegram_status = if settings.channels.telegram_available {
-        format!(
-            "{} ({chat_label}, {})",
-            on_off(settings.channels.telegram_enabled),
-            source_label(&settings.channels.telegram_source)
-        )
-    } else {
-        "Not configured".to_string()
-    };
-
     let mut lines = vec![html_bold("Notifications")];
     if let Some(notice) = notice {
         lines.extend([String::new(), html_escape(notice)]);
     }
     lines.extend([
         String::new(),
-        html_bold("Channels"),
-        format!(
-            "{}: {}",
-            html_bold("In app"),
-            html_code(on_off(settings.channels.in_app_enabled))
-        ),
-        format!("{}: {}", html_bold("Telegram"), html_code(&telegram_status)),
-        format!(
-            "{}: {}",
-            html_bold("Spam guard"),
-            html_code(&notification_frequency_label(
-                settings.frequency.telegram_dedupe_window_seconds
-            ))
+        display_mode_description(
+            "Channels",
+            "choose whether alerts stay in the app, go to Telegram, or both.",
         ),
         String::new(),
-        html_bold("Groups"),
-        format!(
-            "{}: {}",
-            html_bold("Compile"),
-            html_code(on_off(settings.groups.script_compile_enabled))
+        display_mode_description(
+            "Spam guard",
+            "keeps repeated Telegram alerts from flooding the chat.",
         ),
-        format!(
-            "{}: {}",
-            html_bold("Optimizer"),
-            html_code(on_off(settings.groups.optimizer_enabled))
-        ),
-        format!(
-            "{}: {}",
-            html_bold("Bot status"),
-            html_code(on_off(settings.groups.bot_status_enabled))
+        String::new(),
+        display_mode_description(
+            "Groups",
+            "switch broad operational alert categories on or off.",
         ),
     ]);
     lines.join("\n")
+}
+
+fn display_mode_description(label: &str, description: &str) -> String {
+    format!("{} - {}", html_bold(label), html_escape(description))
 }
 
 fn on_off(value: bool) -> &'static str {
@@ -241,23 +231,5 @@ fn on_off(value: bool) -> &'static str {
         "On"
     } else {
         "Off"
-    }
-}
-
-fn notification_frequency_label(seconds: i32) -> String {
-    match seconds {
-        0 => "Off".to_string(),
-        value if value % 3600 == 0 => format!("{}h dedupe", value / 3600),
-        value if value % 60 == 0 => format!("{}m dedupe", value / 60),
-        value => format!("{value}s dedupe"),
-    }
-}
-
-fn source_label(value: &str) -> &'static str {
-    match value {
-        "personal_bot" => "personal bot",
-        "workspace_default" => "workspace bot",
-        "not_configured" => "no bot",
-        _ => "bot",
     }
 }

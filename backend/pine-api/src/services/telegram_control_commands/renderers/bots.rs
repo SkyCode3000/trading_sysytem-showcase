@@ -26,6 +26,7 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
     ];
     for (index, bot) in bots.iter().take(10).enumerate() {
         let id = short_value(bot.get("id"));
+        let bot_id = str_value(bot.get("id")).unwrap_or(&id);
         let status = str_value(bot.get("status")).unwrap_or("unknown");
         let symbol = str_value(bot.get("symbol")).unwrap_or("-");
         let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
@@ -55,7 +56,7 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
             metric_dot(pos),
             html_code(&stat_metric(stats, "position_qty", false))
         ));
-        lines.push(format!("id: {}", html_code(&id)));
+        lines.push(bot_open_line(&response.result, bot_id));
         lines.push(String::new());
     }
     append_bots_risk_snapshot(&mut lines, bots);
@@ -536,6 +537,52 @@ fn bot_status_dot(status: &str) -> &'static str {
         "error" | "failed" => "\u{1F534}",
         _ => "\u{26AA}",
     }
+}
+
+fn bot_open_line(result: &Value, bot_id: &str) -> String {
+    let command = format!("/bot_details {bot_id}");
+    let href = telegram_bot_username(result)
+        .map(|username| format!("tg://msg?to=@{username}&text={}", url_encode(&command)))
+        .unwrap_or_else(|| format!("tg://msg?text={}", url_encode(&command)));
+    format!("Open {}", html_link("bot", &href))
+}
+
+fn telegram_bot_username(result: &Value) -> Option<String> {
+    [
+        "telegram_bot_username",
+        "control_bot_username",
+        "bot_username",
+    ]
+    .into_iter()
+    .filter_map(|key| str_value(result.get(key)))
+    .map(|value| value.trim().trim_start_matches('@'))
+    .find(|value| {
+        !value.is_empty()
+            && value
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+    })
+    .map(ToOwned::to_owned)
+}
+
+fn html_link(label: &str, href: &str) -> String {
+    format!(
+        "<a href=\"{}\">{}</a>",
+        html_escape(href),
+        html_escape(label)
+    )
+}
+
+fn url_encode(value: &str) -> String {
+    let mut encoded = String::new();
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            encoded.push(byte as char);
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    encoded
 }
 
 fn append_bots_risk_snapshot(lines: &mut Vec<String>, bots: &[Value]) {
