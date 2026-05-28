@@ -10,6 +10,7 @@ use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_mess
 use super::inbound::{
     callback_message_is_stale, friendly_ai_error_reply, inbound_event_kind, inbound_rate_limit,
     inbound_text_preview, pending_input_expired, redacted_preview, redacted_voice_audit_preview,
+    voice_answer_reply_text, voice_command_reply_text,
 };
 use super::types::{
     TelegramControlAiPreviewRequest, TelegramControlCallbackQuery, TelegramControlChat,
@@ -262,6 +263,26 @@ fn speech_errors_are_mapped_to_actionable_voice_replies() {
     let reply = speech_error_reply_text(&busy);
     assert!(reply.contains("busy"));
     assert_eq!(map_speech_error(busy).status, StatusCode::BAD_REQUEST);
+}
+
+#[test]
+fn voice_replies_keep_transcript_only_when_it_helps() {
+    let transcript = SpeechTranscriptionResult {
+        text: "switch to BTC 1h".to_string(),
+        language: Some("en".to_string()),
+        duration_seconds: Some(2.0),
+        provider: "mock".to_string(),
+        model: Some("mock".to_string()),
+        source: SpeechAudioSource::TelegramVoice,
+    };
+
+    let command_reply = voice_command_reply_text(&transcript, "Chart opened.");
+    assert!(command_reply.contains("Понял: switch to BTC 1h"));
+    assert!(command_reply.contains("Chart opened."));
+
+    let answer_reply = voice_answer_reply_text("SOLUSDT is 150.00.");
+    assert_eq!(answer_reply, "SOLUSDT is 150.00.");
+    assert!(!answer_reply.contains("switch to BTC 1h"));
 }
 
 #[test]

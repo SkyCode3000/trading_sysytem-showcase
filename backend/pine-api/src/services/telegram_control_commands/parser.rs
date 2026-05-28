@@ -70,6 +70,13 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     if matches!(normalized.as_str(), "settings" | "настройки") {
         return Some(TelegramParsedCommand::StrategyMarketSettings);
     }
+    if let Some((symbol, timeframe)) = parse_chart_market_update(&normalized) {
+        return Some(TelegramParsedCommand::StrategyChart {
+            script_id: None,
+            symbol,
+            timeframe,
+        });
+    }
     if asks_for_strategy_list(&normalized) {
         return Some(TelegramParsedCommand::Strategies {
             limit: 10,
@@ -630,6 +637,166 @@ fn asks_for_strategy_chart(normalized: &str) -> bool {
         || normalized.contains("open chart")
         || normalized.contains("покажи график")
         || normalized.contains("открой график")
+}
+
+fn parse_chart_market_update(normalized: &str) -> Option<(Option<String>, Option<String>)> {
+    if normalized.starts_with('/') {
+        return None;
+    }
+    if looks_like_price_or_ticker_question(normalized) {
+        return None;
+    }
+    let symbol = extract_market_symbol(normalized);
+    let timeframe = extract_timeframe(normalized);
+    if symbol.is_none() && timeframe.is_none() {
+        return None;
+    }
+    if timeframe.is_some() || symbol.is_some() && asks_for_market_switch(normalized) {
+        return Some((symbol, timeframe));
+    }
+    None
+}
+
+fn asks_for_market_switch(normalized: &str) -> bool {
+    normalized.contains("switch")
+        || normalized.contains("change")
+        || normalized.contains("set ")
+        || normalized.contains("use ")
+        || normalized.contains("show ")
+        || normalized.contains("open ")
+        || normalized.contains("chart")
+        || normalized.contains("graph")
+        || normalized.contains("market")
+        || normalized.contains("pair")
+        || normalized.contains("timeframe")
+        || normalized.contains("постав")
+        || normalized.contains("поменя")
+        || normalized.contains("переключ")
+}
+
+fn looks_like_price_or_ticker_question(normalized: &str) -> bool {
+    normalized.contains("price")
+        || normalized.contains("quote")
+        || normalized.contains("ticker")
+        || normalized.contains("bid")
+        || normalized.contains("ask")
+        || normalized.contains("spread")
+        || normalized.contains("volume")
+        || normalized.contains("24h")
+        || normalized.contains("цена")
+        || normalized.contains("курс")
+        || normalized.contains("стоит")
+}
+
+fn extract_timeframe(normalized: &str) -> Option<String> {
+    market_tokens(normalized)
+        .into_iter()
+        .map(|token| token.to_ascii_lowercase())
+        .find(|token| {
+            matches!(
+                token.as_str(),
+                "1m" | "3m"
+                    | "5m"
+                    | "15m"
+                    | "30m"
+                    | "1h"
+                    | "2h"
+                    | "4h"
+                    | "6h"
+                    | "8h"
+                    | "12h"
+                    | "1d"
+                    | "3d"
+                    | "1w"
+            )
+        })
+}
+
+fn extract_market_symbol(normalized: &str) -> Option<String> {
+    let tokens = market_tokens(normalized)
+        .into_iter()
+        .map(|token| normalize_symbol_token(&token))
+        .filter(|token| !token.is_empty())
+        .collect::<Vec<_>>();
+    for token in &tokens {
+        if looks_like_market_pair(token) {
+            return Some(token.clone());
+        }
+    }
+    for pair in tokens.windows(2) {
+        let base = pair[0].as_str();
+        let quote = pair[1].as_str();
+        if is_common_base(base) && is_common_quote(quote) {
+            return Some(format!("{base}{quote}"));
+        }
+    }
+    tokens
+        .iter()
+        .find(|token| is_common_base(token))
+        .map(|base| format!("{base}USDT"))
+}
+
+fn market_tokens(value: &str) -> Vec<String> {
+    value
+        .split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == ':' || ch == '@'))
+        .map(str::trim)
+        .filter(|token| !token.is_empty())
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
+fn normalize_symbol_token(token: &str) -> String {
+    token
+        .split_once(':')
+        .map(|(_, symbol)| symbol)
+        .unwrap_or(token)
+        .split('@')
+        .next()
+        .unwrap_or(token)
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric())
+        .map(|ch| ch.to_ascii_uppercase())
+        .collect()
+}
+
+fn looks_like_market_pair(token: &str) -> bool {
+    (5..=24).contains(&token.len())
+        && token.chars().all(|ch| ch.is_ascii_alphanumeric())
+        && ["USDT", "USDC", "BUSD", "BTC", "ETH", "BNB", "USD"]
+            .iter()
+            .any(|quote| token.ends_with(quote) && token.len() > quote.len())
+}
+
+fn is_common_base(token: &str) -> bool {
+    matches!(
+        token,
+        "BTC"
+            | "ETH"
+            | "SOL"
+            | "BNB"
+            | "DOGE"
+            | "XRP"
+            | "ADA"
+            | "AVAX"
+            | "TON"
+            | "TRX"
+            | "DOT"
+            | "LINK"
+            | "LTC"
+            | "BCH"
+            | "APT"
+            | "ARB"
+            | "OP"
+            | "SUI"
+            | "NEAR"
+    )
+}
+
+fn is_common_quote(token: &str) -> bool {
+    matches!(
+        token,
+        "USDT" | "USDC" | "BUSD" | "BTC" | "ETH" | "BNB" | "USD"
+    )
 }
 
 fn asks_for_strategy_params(normalized: &str) -> bool {

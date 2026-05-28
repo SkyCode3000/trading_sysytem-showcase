@@ -84,6 +84,23 @@ fn parses_deterministic_read_only_commands() {
         Some(TelegramParsedCommand::DisplaySettings)
     );
     assert_eq!(
+        parse_telegram_command("switch to BTC 1h"),
+        Some(TelegramParsedCommand::StrategyChart {
+            script_id: None,
+            symbol: Some("BTCUSDT".to_string()),
+            timeframe: Some("1h".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("BTCUSDT 15m"),
+        Some(TelegramParsedCommand::StrategyChart {
+            script_id: None,
+            symbol: Some("BTCUSDT".to_string()),
+            timeframe: Some("15m".to_string())
+        })
+    );
+    assert_eq!(parse_telegram_command("what is SOLUSDT price"), None);
+    assert_eq!(
         parse_telegram_command("боты"),
         Some(TelegramParsedCommand::Bots { limit: 10 })
     );
