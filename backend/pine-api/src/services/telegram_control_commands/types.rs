@@ -46,6 +46,7 @@ pub(crate) enum TelegramParsedCommand {
     Start,
     WhoAmI,
     ClearContext,
+    CancelPendingInput,
     RefreshContext,
     DetailsContext,
     LatestContext,

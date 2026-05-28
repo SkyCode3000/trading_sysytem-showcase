@@ -9,7 +9,7 @@ use crate::repositories::ops_confirmation_repo::OpsConfirmationRepository;
 #[cfg(test)]
 use crate::repositories::telegram_control_context_repo::TelegramControlContextRecord;
 use crate::repositories::telegram_control_context_repo::{
-    empty_context_summary, TelegramControlContextRepository,
+    empty_context_summary, TelegramControlContextRepository, UpsertTelegramControlContextParams,
 };
 use crate::services::ai::intent::{AiIntentMode, AiIntentResult};
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
@@ -113,6 +113,9 @@ pub(crate) async fn execute_telegram_command_from_origin(
     if matches!(command, TelegramParsedCommand::ClearContext) {
         return clear_context_command(state, user_id, chat_id).await;
     }
+    if matches!(command, TelegramParsedCommand::CancelPendingInput) {
+        return cancel_pending_input_command(state, user_id, chat_id, message.message_id).await;
+    }
     let settings = load_control_settings(state, user_id).await?;
     if let Some(blocked) = preflight_command_policy(&settings, message, &command) {
         return Ok(blocked);
@@ -152,6 +155,13 @@ pub(crate) async fn execute_telegram_command_from_origin(
             json!({}),
             "Context reset is planned, but no Telegram conversation context is stored yet."
                 .to_string(),
+        )),
+        TelegramParsedCommand::CancelPendingInput => Ok(render_static_command(
+            "cancel_input",
+            "no_pending_input",
+            None,
+            json!({ "reply_keyboard": "control" }),
+            "No active input to cancel.".to_string(),
         )),
         TelegramParsedCommand::RefreshContext
         | TelegramParsedCommand::DetailsContext
@@ -1300,6 +1310,7 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::Help => Some("telegram.help"),
         TelegramParsedCommand::Menu => None,
         TelegramParsedCommand::WhoAmI => Some("telegram.session"),
+        TelegramParsedCommand::CancelPendingInput => None,
         TelegramParsedCommand::Bots { .. } => Some("bot.list"),
         TelegramParsedCommand::BotStatus { .. } => Some("bot.status"),
         TelegramParsedCommand::BotChart { .. } => Some("bot.status"),
@@ -1373,6 +1384,84 @@ async fn clear_context_command(
         None,
         empty_context_summary(),
         "Telegram Control context cleared for this chat.".to_string(),
+    ))
+}
+
+async fn cancel_pending_input_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    message_id: i64,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    let Some(context) = repo
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Ok(render_static_command(
+            "cancel_input",
+            "no_pending_input",
+            None,
+            json!({ "reply_keyboard": "control" }),
+            "No active input to cancel.".to_string(),
+        ));
+    };
+
+    let pending_input = context.pending_input.clone().or_else(|| {
+        context
+            .last_result_summary
+            .pointer("/params/pending_input")
+            .cloned()
+    });
+    let Some(pending_input) = pending_input else {
+        return Ok(render_static_command(
+            "cancel_input",
+            "no_pending_input",
+            None,
+            json!({ "reply_keyboard": "control" }),
+            "No active input to cancel.".to_string(),
+        ));
+    };
+
+    let mut summary = context.last_result_summary.clone();
+    if let Some(params) = summary.get_mut("params").and_then(Value::as_object_mut) {
+        params.remove("pending_input");
+    }
+    repo.upsert(UpsertTelegramControlContextParams {
+        user_id,
+        chat_id: chat_id.to_string(),
+        last_command: context.last_command,
+        last_message_id: context.last_message_id,
+        last_strategy_id: context.last_strategy_id,
+        last_bot_id: context.last_bot_id,
+        last_ops_job_id: context.last_ops_job_id,
+        active_message_id: context.active_message_id,
+        active_route: None,
+        last_control_message_at: context.last_control_message_at,
+        reply_keyboard_version: context.reply_keyboard_version,
+        pending_input: None,
+        pending_input_expires_at: None,
+        locale: context.locale,
+        last_result_summary: summary,
+    })
+    .await
+    .map_err(|error| ApiError::internal(error.to_string()))?;
+
+    let cleanup_message_ids = pending_input
+        .get("prompt_message_id")
+        .and_then(Value::as_i64)
+        .map(|prompt_message_id| vec![prompt_message_id, message_id])
+        .unwrap_or_else(|| vec![message_id]);
+    Ok(render_static_command(
+        "cancel_input",
+        "input_canceled",
+        None,
+        json!({
+            "cleanup_message_ids": cleanup_message_ids,
+            "reply_keyboard": "control",
+        }),
+        "Input canceled.".to_string(),
     ))
 }
 

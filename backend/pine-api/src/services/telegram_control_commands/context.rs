@@ -44,6 +44,8 @@ pub(super) async fn persist_command_context(
             | "invalid_params"
             | "invalid_confirmation"
             | "confirmation_blocked"
+            | "input_canceled"
+            | "no_pending_input"
     ) {
         return Ok(());
     }

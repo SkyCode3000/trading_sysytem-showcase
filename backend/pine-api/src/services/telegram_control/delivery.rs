@@ -184,6 +184,12 @@ fn webhook_reply_payload(
             DeliveryReplyKeyboard::cancel(),
         );
     }
+    if command.params.get("reply_keyboard").and_then(Value::as_str) == Some("control") {
+        return DeliveryPayload::text_with_reply_keyboard(
+            reply_text,
+            DeliveryReplyKeyboard::control(),
+        );
+    }
     if !has_buttons && photo.is_none() {
         return DeliveryPayload::text(reply_text);
     }
@@ -407,6 +413,37 @@ mod tests {
                 .rows
                 .as_slice(),
             &[vec!["Cancel".to_string()]]
+        );
+    }
+
+    #[test]
+    fn text_reply_can_restore_control_keyboard() {
+        let mut preview = callback_preview(None);
+        let command = preview.command.as_mut().expect("command");
+        command.buttons.clear();
+        command.params = json!({ "reply_keyboard": "control" });
+
+        let payload = webhook_reply_payload(&preview, "Input canceled.", false);
+
+        assert!(payload.telegram_edit().is_none());
+        assert_eq!(
+            payload
+                .reply_keyboard()
+                .expect("reply keyboard")
+                .rows
+                .as_slice(),
+            &[
+                vec![
+                    "Control".to_string(),
+                    "Strategies".to_string(),
+                    "Bots".to_string()
+                ],
+                vec![
+                    "Market".to_string(),
+                    "Stats".to_string(),
+                    "Settings".to_string()
+                ]
+            ]
         );
     }
 

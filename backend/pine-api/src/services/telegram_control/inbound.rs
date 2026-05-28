@@ -943,6 +943,8 @@ async fn ensure_control_reply_keyboard(
     let Some(command) = preview.command.as_ref() else {
         return Ok(());
     };
+    let control_keyboard_already_sent =
+        command.params.get("reply_keyboard").and_then(Value::as_str) == Some("control");
     if command.params.get("pending_input").is_some()
         || matches!(
             command.status.as_str(),
@@ -969,10 +971,12 @@ async fn ensure_control_reply_keyboard(
         return Ok(());
     }
 
-    let delivery =
-        send_control_reply_keyboard(state, user_id, chat_id, update_id, settings).await?;
-    if delivery.provider_message_id.is_none() {
-        return Ok(());
+    if !control_keyboard_already_sent {
+        let delivery =
+            send_control_reply_keyboard(state, user_id, chat_id, update_id, settings).await?;
+        if delivery.provider_message_id.is_none() {
+            return Ok(());
+        }
     }
     repo.upsert(UpsertTelegramControlContextParams {
         user_id,
@@ -1009,7 +1013,9 @@ async fn record_active_delivery_message_id(
     let Some(command) = preview.command.as_ref() else {
         return Ok(());
     };
-    if command.params.get("pending_input").is_some() {
+    if command.params.get("pending_input").is_some()
+        || command.params.get("reply_keyboard").is_some()
+    {
         return Ok(());
     }
 

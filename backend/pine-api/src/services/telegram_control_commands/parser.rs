@@ -20,7 +20,7 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         return Some(TelegramParsedCommand::RefreshContext);
     }
     if normalized == "cancel" {
-        return Some(TelegramParsedCommand::ClearContext);
+        return Some(TelegramParsedCommand::CancelPendingInput);
     }
     if matches!(normalized.as_str(), "боты" | "bots") {
         return Some(TelegramParsedCommand::Bots { limit: 10 });
@@ -90,6 +90,7 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "confirm" => Some(TelegramParsedCommand::Confirm {
             token: args.first().copied().unwrap_or_default().to_string(),
         }),
+        "cancel" if args.is_empty() => Some(TelegramParsedCommand::CancelPendingInput),
         "cancel" | "cancel_confirm" => Some(TelegramParsedCommand::CancelConfirmation {
             token: args.first().copied().unwrap_or_default().to_string(),
         }),

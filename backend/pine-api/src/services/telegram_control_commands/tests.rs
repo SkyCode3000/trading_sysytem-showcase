@@ -179,7 +179,11 @@ fn parses_deterministic_read_only_commands() {
     );
     assert_eq!(
         parse_telegram_command("Cancel"),
-        Some(TelegramParsedCommand::ClearContext)
+        Some(TelegramParsedCommand::CancelPendingInput)
+    );
+    assert_eq!(
+        parse_telegram_command("/cancel"),
+        Some(TelegramParsedCommand::CancelPendingInput)
     );
     assert_eq!(
         parse_telegram_command("/new"),
