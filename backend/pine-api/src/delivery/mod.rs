@@ -640,6 +640,7 @@ enum TelegramButtonLayout {
     Market,
     Param,
     ParamBool,
+    ParamText,
     PairManage,
     Timeframe,
     MenuNav,
@@ -651,6 +652,7 @@ impl TelegramButtonLayout {
         match self {
             Self::Param => 4,
             Self::ParamBool => 1,
+            Self::ParamText => 2,
             Self::PairManage => 2,
             Self::Market | Self::Timeframe => 3,
             Self::MenuNav => 1,
@@ -686,6 +688,9 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
     if is_strategy_param_button(button) {
         if is_strategy_bool_param_button(button) {
             return TelegramButtonLayout::ParamBool;
+        }
+        if is_strategy_text_param_button(button) {
+            return TelegramButtonLayout::ParamText;
         }
         return TelegramButtonLayout::Param;
     }
@@ -773,6 +778,7 @@ fn is_strategy_param_button(button: &Value) -> bool {
                 || value.starts_with("tgctl:pdec:")
                 || value.starts_with("tgctl:pinc:")
                 || value.starts_with("tgctl:pbool:")
+                || value.starts_with("tgctl:ptxt:")
                 || value.starts_with("tgctl:psel:")
         })
 }
@@ -782,6 +788,13 @@ fn is_strategy_bool_param_button(button: &Value) -> bool {
         .get("callback_data")
         .and_then(Value::as_str)
         .is_some_and(|value| value.starts_with("tgctl:pbool:"))
+}
+
+fn is_strategy_text_param_button(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.starts_with("tgctl:ptxt:"))
 }
 
 fn telegram_inline_button(button: &DeliveryButton) -> Option<Value> {
@@ -951,9 +964,11 @@ mod tests {
         let markup = telegram_reply_markup(&[
             DeliveryButton::callback("Short Mode: Off", "tgctl:pbool:0"),
             DeliveryButton::callback("Entry Offset %", "tgctl:pedit:1"),
-            DeliveryButton::callback("‹", "tgctl:pdec:1"),
+            DeliveryButton::callback("-", "tgctl:pdec:1"),
             DeliveryButton::callback("1.2", "tgctl:pedit:1"),
-            DeliveryButton::callback("›", "tgctl:pinc:1"),
+            DeliveryButton::callback("+", "tgctl:pinc:1"),
+            DeliveryButton::callback("Broker", "tgctl:ptxt:2"),
+            DeliveryButton::callback("paper", "tgctl:ptxt:2"),
             DeliveryButton::callback("Close-Based Stop: On", "tgctl:pbool:7"),
         ])
         .expect("reply markup");
@@ -969,14 +984,21 @@ mod tests {
                     "text": "Entry Offset %",
                     "callback_data": "tgctl:pedit:1"
                 }, {
-                    "text": "‹",
+                    "text": "-",
                     "callback_data": "tgctl:pdec:1"
                 }, {
                     "text": "1.2",
                     "callback_data": "tgctl:pedit:1"
                 }, {
-                    "text": "›",
+                    "text": "+",
                     "callback_data": "tgctl:pinc:1"
+                }],
+                [{
+                    "text": "Broker",
+                    "callback_data": "tgctl:ptxt:2"
+                }, {
+                    "text": "paper",
+                    "callback_data": "tgctl:ptxt:2"
                 }],
                 [{
                     "text": "Close-Based Stop: On",

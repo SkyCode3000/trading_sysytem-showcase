@@ -356,7 +356,7 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         "pinc" => parse_param_adjust(parts.next(), ParamAdjustDirection::Increase),
         "pbool" => parse_param_index(parts.next())
             .map(|param_index| TelegramParsedCommand::StrategyParamToggle { param_index }),
-        "pedit" => parse_param_index(parts.next())
+        "pedit" | "ptxt" => parse_param_index(parts.next())
             .map(|param_index| TelegramParsedCommand::StrategyParamEdit { param_index }),
         "psel" => parse_param_index(parts.next())
             .map(|param_index| TelegramParsedCommand::StrategyParamOptions { param_index }),

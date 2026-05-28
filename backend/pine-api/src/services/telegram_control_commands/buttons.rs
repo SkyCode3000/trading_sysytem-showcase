@@ -593,23 +593,40 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
                 let label = truncate_button_label(label, 16);
                 let value = param_current_value(response, params, &param)
                     .unwrap_or_else(|| "-".to_string());
-                let is_bool = param_is_bool(&param);
-                if is_bool {
+                if param_is_bool(params, &param) {
                     return vec![callback_button(
-                        format!("{label}: {}", truncate_button_label(&value, 8)),
+                        format!("{label}: {}", truncate_button_label(&value, 12)),
                         format!("tgctl:pbool:{index}"),
                     )];
                 }
-                let value_callback = if param_is_select(&param) {
-                    format!("tgctl:psel:{index}")
-                } else {
-                    format!("tgctl:pedit:{index}")
-                };
+                if param_is_select(params, &param) {
+                    return vec![
+                        callback_button(label, format!("tgctl:pedit:{index}")),
+                        callback_button("‹", format!("tgctl:pdec:{index}")),
+                        callback_button(
+                            truncate_button_label(&value, 16),
+                            format!("tgctl:psel:{index}"),
+                        ),
+                        callback_button("›", format!("tgctl:pinc:{index}")),
+                    ];
+                }
+                if param_is_numeric(params, &param) {
+                    return vec![
+                        callback_button(label, format!("tgctl:pedit:{index}")),
+                        callback_button("-", format!("tgctl:pdec:{index}")),
+                        callback_button(
+                            truncate_button_label(&value, 16),
+                            format!("tgctl:pedit:{index}"),
+                        ),
+                        callback_button("+", format!("tgctl:pinc:{index}")),
+                    ];
+                }
                 vec![
-                    callback_button(label, format!("tgctl:pedit:{index}")),
-                    callback_button("‹", format!("tgctl:pdec:{index}")),
-                    callback_button(truncate_button_label(&value, 16), value_callback),
-                    callback_button("›", format!("tgctl:pinc:{index}")),
+                    callback_button(label, format!("tgctl:ptxt:{index}")),
+                    callback_button(
+                        truncate_button_label(&value, 24),
+                        format!("tgctl:ptxt:{index}"),
+                    ),
                 ]
             }),
     );
@@ -737,18 +754,60 @@ pub(super) fn strategy_param_options_buttons(
     buttons
 }
 
-fn param_is_select(param: &Value) -> bool {
-    str_value(param.get("kind")).is_some_and(|kind| kind.eq_ignore_ascii_case("select"))
-        || param
-            .get("options")
-            .and_then(Value::as_array)
-            .is_some_and(|items| !items.is_empty())
+fn param_is_select(params: &Value, param: &Value) -> bool {
+    param_kind(params, param).eq_ignore_ascii_case("select")
+        || param_options(params, param).is_some_and(|items| !items.is_empty())
 }
 
-fn param_is_bool(param: &Value) -> bool {
-    str_value(param.get("kind"))
-        .is_some_and(|kind| matches!(kind.to_ascii_lowercase().as_str(), "bool" | "boolean"))
+fn param_is_bool(params: &Value, param: &Value) -> bool {
+    matches!(param_kind(params, param).as_str(), "bool" | "boolean")
         || param.get("default").and_then(Value::as_bool).is_some()
+        || schema_for_param(params, param)
+            .and_then(|input| input.get("default"))
+            .and_then(Value::as_bool)
+            .is_some()
+}
+
+fn param_is_numeric(params: &Value, param: &Value) -> bool {
+    matches!(
+        param_kind(params, param).as_str(),
+        "numeric" | "number" | "float" | "integer" | "int"
+    ) || param.get("min").and_then(Value::as_f64).is_some()
+        || param.get("max").and_then(Value::as_f64).is_some()
+        || param.get("step").and_then(Value::as_f64).is_some()
+        || schema_for_param(params, param).is_some_and(|input| {
+            input.get("min").and_then(Value::as_f64).is_some()
+                || input.get("max").and_then(Value::as_f64).is_some()
+                || input.get("step").and_then(Value::as_f64).is_some()
+        })
+}
+
+fn param_kind(params: &Value, param: &Value) -> String {
+    str_value(param.get("kind"))
+        .or_else(|| {
+            schema_for_param(params, param).and_then(|input| str_value(input.get("input_kind")))
+        })
+        .or_else(|| schema_for_param(params, param).and_then(|input| str_value(input.get("type"))))
+        .unwrap_or("")
+        .to_ascii_lowercase()
+}
+
+fn param_options<'a>(params: &'a Value, param: &'a Value) -> Option<&'a Vec<Value>> {
+    param
+        .get("options")
+        .and_then(Value::as_array)
+        .filter(|items| !items.is_empty())
+        .or_else(|| {
+            schema_for_param(params, param)?
+                .get("options")
+                .and_then(Value::as_array)
+                .filter(|items| !items.is_empty())
+        })
+}
+
+fn schema_for_param<'a>(params: &'a Value, param: &Value) -> Option<&'a Value> {
+    let id = str_value(param.get("id"))?;
+    schema_param(params, id)
 }
 
 fn param_button_label<'a>(params: &'a Value, param: &'a Value) -> &'a str {

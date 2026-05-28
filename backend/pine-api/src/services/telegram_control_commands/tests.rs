@@ -340,6 +340,10 @@ fn parses_confirm_commands_and_callbacks() {
         Some(TelegramParsedCommand::StrategyParamEdit { param_index: 3 })
     );
     assert_eq!(
+        parse_telegram_callback("tgctl:ptxt:5"),
+        Some(TelegramParsedCommand::StrategyParamEdit { param_index: 5 })
+    );
+    assert_eq!(
         parse_telegram_callback("tgctl:psel:4"),
         Some(TelegramParsedCommand::StrategyParamOptions { param_index: 4 })
     );
@@ -1044,8 +1048,10 @@ fn renders_strategy_cockpit_views_for_telegram() {
         .map(|button| button.label.as_str())
         .collect::<Vec<_>>();
     assert!(param_labels.contains(&"Squeeze Length"));
+    assert!(param_labels.contains(&"-"));
     assert!(param_labels.contains(&"‹"));
     assert!(param_labels.contains(&"20"));
+    assert!(param_labels.contains(&"+"));
     assert!(param_labels.contains(&"›"));
     let option_buttons = response_buttons(
         "params_options",
@@ -1108,6 +1114,7 @@ fn strategy_params_buttons_merge_schema_inputs_and_full_options() {
             { "id": "percentEnter", "title": "Entry Offset %", "type": "float", "input_kind": "float", "default": 1.2, "min": 0.0, "max": 25.0, "step": 0.1 },
             { "id": "percentExit", "title": "Exit Offset %", "type": "float", "input_kind": "float", "default": 1.6, "min": 0.1, "max": 30.0, "step": 0.1 },
             { "id": "bindingMode", "title": "Binding Mode", "type": "string", "input_kind": "select", "default": "hl2", "options": ["low", "high", "open", "close", "hl2", "oc2", "ohlc4", "hlc3"] },
+            { "id": "broker", "title": "Broker", "type": "string", "input_kind": "string", "default": "paper" },
             { "id": "oncePerCandle", "title": "One Entry Per Chart Candle", "type": "bool", "input_kind": "bool", "default": true },
             { "id": "stopLossPercent", "title": "Stop Loss %", "type": "float", "input_kind": "float", "default": 0.8, "min": 0.0, "max": 25.0, "step": 0.1 },
             { "id": "stopLossMinutes", "title": "Time Stop Minutes", "type": "int", "input_kind": "int", "default": 0, "min": 0, "max": 10080, "step": 30 },
@@ -1123,6 +1130,8 @@ fn strategy_params_buttons_merge_schema_inputs_and_full_options() {
     assert!(labels.contains(&"Entry Offset %"));
     assert!(labels.contains(&"Exit Offset %"));
     assert!(labels.contains(&"Binding Mode"));
+    assert!(labels.contains(&"Broker"));
+    assert!(labels.contains(&"paper"));
     assert!(labels.contains(&"Short Mode: Off"));
     assert!(labels
         .iter()
@@ -1135,8 +1144,9 @@ fn strategy_params_buttons_merge_schema_inputs_and_full_options() {
         .filter_map(|button| button.callback_data.as_deref())
         .collect::<Vec<_>>();
     assert!(callbacks.contains(&"tgctl:pbool:0"));
-    assert!(callbacks.contains(&"tgctl:pbool:4"));
-    assert!(callbacks.contains(&"tgctl:pbool:7"));
+    assert!(callbacks.contains(&"tgctl:ptxt:4"));
+    assert!(callbacks.contains(&"tgctl:pbool:5"));
+    assert!(callbacks.contains(&"tgctl:pbool:8"));
 
     let options = response_buttons(
         "params_options",
