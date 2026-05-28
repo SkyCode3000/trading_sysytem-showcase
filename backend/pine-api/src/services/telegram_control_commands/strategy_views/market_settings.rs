@@ -10,7 +10,9 @@ use crate::state::AppState;
 use super::super::buttons::{
     chart_symbols_for_params, chart_timeframes_for_params, response_buttons,
 };
-use super::super::market_preferences::{apply_market_settings_from_storage, save_market_settings};
+use super::super::market_preferences::{
+    apply_market_settings_from_storage, load_market_settings_params, save_market_settings,
+};
 use super::super::renderers::{
     render_strategy_chart_market_pairs_settings_result, render_strategy_chart_market_result,
     render_strategy_chart_market_settings_result,
@@ -18,10 +20,13 @@ use super::super::renderers::{
 };
 use super::super::types::TelegramControlCommandPreview;
 use super::common::{
-    load_param_context, load_strategy_status, missing_strategy_command, script_id_from_ops,
-    select_symbol, select_timeframe, strategy_view_preview, valid_script_id,
+    load_strategy_status, missing_strategy_command, script_id_from_ops, select_symbol,
+    select_timeframe, strategy_view_preview, valid_script_id,
 };
 
+const DEFAULT_MARKET_SYMBOLS: &[&str] = &[
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT", "XRPUSDT",
+];
 const DEFAULT_MARKET_TIMEFRAMES: &[&str] = &["1m", "5m", "15m", "1h", "4h", "1d"];
 const PENDING_INPUT_TTL_MINUTES: i64 = 5;
 
@@ -72,30 +77,27 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_cha
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_market_settings_command(
     state: &AppState,
     user_id: Uuid,
-    update_id: i64,
+    _update_id: i64,
     chat_id: &str,
-    message_id: i64,
+    _message_id: i64,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
-    let ctx = load_param_context(state, user_id, chat_id).await?;
-    let mut preview = execute_strategy_chart_market_command(
-        state,
-        user_id,
-        update_id,
-        chat_id,
-        message_id,
-        Some(ctx.script_id),
-        ctx.symbol,
-        ctx.timeframe,
-    )
-    .await?;
-    let Some(ops) = preview.ops.as_ref() else {
-        return Ok(preview);
-    };
-    ensure_market_settings_lists(&mut preview.params, ops);
-    preview.command = "chart_market_settings".to_string();
-    preview.reply_text = render_strategy_chart_market_settings_result(ops, &preview.params);
-    preview.buttons = response_buttons("chart_market_settings", &preview.params, ops);
-    Ok(preview)
+    let mut params = load_market_settings_params(state, user_id, chat_id).await?;
+    ensure_global_market_settings_lists(&mut params);
+    Ok(settings_root_preview(params))
+}
+
+fn settings_root_preview(params: Value) -> TelegramControlCommandPreview {
+    let ops = settings_ops();
+    TelegramControlCommandPreview {
+        command: "chart_market_settings".to_string(),
+        status: "succeeded".to_string(),
+        capability_id: None,
+        reply_text: render_strategy_chart_market_settings_result(&ops, &params),
+        buttons: response_buttons("chart_market_settings", &params, &ops),
+        params,
+        photo: None,
+        ops: None,
+    }
 }
 
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_market_symbol_add_prompt_command(
@@ -161,12 +163,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
     }
     preview.params["market_symbols"] = json!(symbols);
     save_market_settings(state, user_id, chat_id, &preview.params).await?;
-    if let Some(ops) = preview.ops.as_ref() {
-        preview.command = "chart_market_pairs".to_string();
-        preview.reply_text =
-            render_strategy_chart_market_pairs_settings_result(ops, &preview.params);
-        preview.buttons = response_buttons("chart_market_pairs", &preview.params, ops);
-    }
+    render_market_list(&mut preview, "symbols");
     Ok(preview)
 }
 
@@ -195,12 +192,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
         .collect::<Vec<_>>();
     preview.params["market_symbols"] = json!(symbols);
     save_market_settings(state, user_id, chat_id, &preview.params).await?;
-    if let Some(ops) = preview.ops.as_ref() {
-        preview.command = "chart_market_pairs".to_string();
-        preview.reply_text =
-            render_strategy_chart_market_pairs_settings_result(ops, &preview.params);
-        preview.buttons = response_buttons("chart_market_pairs", &preview.params, ops);
-    }
+    render_market_list(&mut preview, "symbols");
     Ok(preview)
 }
 
@@ -237,12 +229,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
     }
     preview.params["market_timeframes"] = json!(timeframes);
     save_market_settings(state, user_id, chat_id, &preview.params).await?;
-    if let Some(ops) = preview.ops.as_ref() {
-        preview.command = "chart_market_timeframes".to_string();
-        preview.reply_text =
-            render_strategy_chart_market_timeframes_settings_result(ops, &preview.params);
-        preview.buttons = response_buttons("chart_market_timeframes", &preview.params, ops);
-    }
+    render_market_list(&mut preview, "timeframes");
     Ok(preview)
 }
 
@@ -308,9 +295,9 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
         "market_symbols"
     };
     preview.params[key] = if list == "timeframes" {
-        json!(DEFAULT_MARKET_TIMEFRAMES)
+        json!(default_market_timeframes())
     } else {
-        json!([])
+        json!(default_market_symbols())
     };
     save_market_settings(state, user_id, chat_id, &preview.params).await?;
     render_market_list(&mut preview, list);
@@ -318,18 +305,24 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
 }
 
 fn render_market_list(preview: &mut TelegramControlCommandPreview, list: &str) {
-    if let Some(ops) = preview.ops.as_ref() {
-        if list == "timeframes" {
-            preview.command = "chart_market_timeframes".to_string();
-            preview.reply_text =
-                render_strategy_chart_market_timeframes_settings_result(ops, &preview.params);
-            preview.buttons = response_buttons("chart_market_timeframes", &preview.params, ops);
-        } else {
-            preview.command = "chart_market_pairs".to_string();
-            preview.reply_text =
-                render_strategy_chart_market_pairs_settings_result(ops, &preview.params);
-            preview.buttons = response_buttons("chart_market_pairs", &preview.params, ops);
-        }
+    ensure_global_market_settings_lists(&mut preview.params);
+    let fallback_ops;
+    let ops = if let Some(ops) = preview.ops.as_ref() {
+        ops
+    } else {
+        fallback_ops = settings_ops();
+        &fallback_ops
+    };
+    if list == "timeframes" {
+        preview.command = "chart_market_timeframes".to_string();
+        preview.reply_text =
+            render_strategy_chart_market_timeframes_settings_result(ops, &preview.params);
+        preview.buttons = response_buttons("chart_market_timeframes", &preview.params, ops);
+    } else {
+        preview.command = "chart_market_pairs".to_string();
+        preview.reply_text =
+            render_strategy_chart_market_pairs_settings_result(ops, &preview.params);
+        preview.buttons = response_buttons("chart_market_pairs", &preview.params, ops);
     }
 }
 
@@ -373,6 +366,37 @@ fn ensure_market_settings_lists(
     }
 }
 
+fn ensure_global_market_settings_lists(params: &mut Value) {
+    if params
+        .get("market_symbols")
+        .and_then(Value::as_array)
+        .is_none_or(Vec::is_empty)
+    {
+        params["market_symbols"] = json!(default_market_symbols());
+    }
+    if params
+        .get("market_timeframes")
+        .and_then(Value::as_array)
+        .is_none_or(Vec::is_empty)
+    {
+        params["market_timeframes"] = json!(default_market_timeframes());
+    }
+}
+
+fn default_market_symbols() -> Vec<String> {
+    DEFAULT_MARKET_SYMBOLS
+        .iter()
+        .map(|value| value.to_string())
+        .collect()
+}
+
+fn default_market_timeframes() -> Vec<String> {
+    DEFAULT_MARKET_TIMEFRAMES
+        .iter()
+        .map(|value| value.to_string())
+        .collect()
+}
+
 fn string_array_from_params(params: &Value, key: &str) -> Vec<String> {
     params
         .get(key)
@@ -385,6 +409,15 @@ fn string_array_from_params(params: &Value, key: &str) -> Vec<String> {
         .filter(|value| !value.is_empty())
         .map(ToOwned::to_owned)
         .collect()
+}
+
+fn settings_ops() -> crate::services::ops::OpsExecuteResponse {
+    crate::services::ops::OpsExecuteResponse {
+        execution_id: String::new(),
+        capability_id: "telegram.settings".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({}),
+    }
 }
 
 fn symbol_candidates(available: &[String], symbol: &str, limit: usize) -> Vec<String> {

@@ -1012,15 +1012,23 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
     _params: &Value,
 ) -> String {
     [
-        html_bold("Settings"),
+        html_bold("Telegram settings"),
         String::new(),
         format!(
-            "{} - quick symbol buttons shown under strategy charts.",
+            "{} - global quick symbol buttons for chart screens.",
             html_bold("Trading pairs")
         ),
         format!(
-            "{} - quick interval buttons shown under strategy charts.",
+            "{} - global quick interval buttons for chart screens.",
             html_bold("Timeframes")
+        ),
+        format!(
+            "{} - choose card, messages, or smart mode per screen.",
+            html_bold("Display mode")
+        ),
+        format!(
+            "{} - review recent AI answers and routed commands.",
+            html_bold("AI history")
         ),
     ]
     .join("\n")
@@ -1036,7 +1044,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
         String::new(),
         html_code(&symbols),
         String::new(),
-        "These pairs appear as quick buttons under the chart.".to_string(),
+        "These global pairs appear as quick buttons on chart screens.".to_string(),
     ]
     .join("\n")
 }
@@ -1051,7 +1059,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
         String::new(),
         html_code(&timeframes),
         String::new(),
-        "Toggle the timeframes that appear as quick buttons under the chart.".to_string(),
+        "Toggle the global timeframes shown as quick buttons on chart screens.".to_string(),
     ]
     .join("\n")
 }

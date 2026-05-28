@@ -55,6 +55,18 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     if matches!(normalized.as_str(), "stats" | "статистика") {
         return Some(TelegramParsedCommand::Stats);
     }
+    if matches!(
+        normalized.as_str(),
+        "ai history" | "ai chat history" | "history ai" | "история ai" | "история ии"
+    ) {
+        return Some(TelegramParsedCommand::AiHistory { limit: 10 });
+    }
+    if matches!(
+        normalized.as_str(),
+        "display settings" | "display mode" | "message mode" | "режим сообщений"
+    ) {
+        return Some(TelegramParsedCommand::DisplaySettings);
+    }
     if matches!(normalized.as_str(), "settings" | "настройки") {
         return Some(TelegramParsedCommand::StrategyMarketSettings);
     }
@@ -210,6 +222,11 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             })
         }
         "ai_usage" | "ai_costs" | "tokens" => Some(TelegramParsedCommand::Stats),
+        "ai_history" | "aihistory" => Some(TelegramParsedCommand::AiHistory {
+            limit: parse_limit(args.first().copied(), 10, 30),
+        }),
+        "display_settings" | "display_mode" => Some(TelegramParsedCommand::DisplaySettings),
+        "settings" | "preferences" => Some(TelegramParsedCommand::StrategyMarketSettings),
         "strategies" | "strategy_list" => {
             let (limit, query) = parse_list_limit_and_query(&args, 10, 25);
             Some(TelegramParsedCommand::Strategies {
@@ -400,6 +417,14 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             timeframe: parts.next().map(ToOwned::to_owned),
         }),
         "mset" => Some(TelegramParsedCommand::StrategyMarketSettings),
+        "dset" => Some(TelegramParsedCommand::DisplaySettings),
+        "dmode" => Some(TelegramParsedCommand::DisplayModeSet {
+            screen: parts.next().unwrap_or_default().to_string(),
+            mode: parts.next().unwrap_or_default().to_string(),
+        }),
+        "aihist" => Some(TelegramParsedCommand::AiHistory {
+            limit: parse_limit(parts.next(), 10, 30),
+        }),
         "msnoop" => Some(TelegramParsedCommand::StrategyMarketListEdit {
             list: "symbols".to_string(),
         }),
@@ -480,6 +505,10 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
             symbol: args.first().map(|value| value.to_string()),
         }),
         "mset" => Some(TelegramParsedCommand::StrategyMarketSettings),
+        "dset" => Some(TelegramParsedCommand::DisplaySettings),
+        "aihist" => Some(TelegramParsedCommand::AiHistory {
+            limit: parse_limit(args.first().copied(), 10, 30),
+        }),
         "stats" => Some(TelegramParsedCommand::Stats),
         "ai_usage" => Some(TelegramParsedCommand::Stats),
         _ => None,

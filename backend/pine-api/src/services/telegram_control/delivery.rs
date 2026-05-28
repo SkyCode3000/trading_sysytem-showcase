@@ -7,6 +7,7 @@ use crate::delivery::{
 use crate::error::ApiError;
 use crate::state::AppState;
 
+use super::display_preferences::{force_new_message_for_preview, load_display_preferences};
 use super::types::TelegramControlInboundPreviewResponse;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -39,7 +40,9 @@ pub(super) async fn deliver_webhook_reply(
         "telegram-control-reply-{update_id}-{}",
         preview.message_id.unwrap_or_default()
     );
-    let payload = webhook_reply_payload(preview, reply_text, false);
+    let display_preferences = load_display_preferences(state, user_id, chat_id).await?;
+    let force_new_message = force_new_message_for_preview(&display_preferences, preview);
+    let payload = webhook_reply_payload(preview, reply_text, force_new_message);
     let mut delivery = state
         .notification_service()
         .send_telegram_payload_destination(
@@ -59,7 +62,7 @@ pub(super) async fn deliver_webhook_reply(
         )
         .await
         .map_err(ApiError::internal)?;
-    if !delivery.is_sent() && should_edit_existing_message(preview) {
+    if !delivery.is_sent() && !force_new_message && should_edit_existing_message(preview) {
         if let Some(caption_payload) = callback_caption_edit_payload(preview, reply_text) {
             let caption_idempotency_key = format!("{idempotency_key}-caption-fallback");
             delivery = state
@@ -83,7 +86,7 @@ pub(super) async fn deliver_webhook_reply(
                 .map_err(ApiError::internal)?;
         }
     }
-    if !delivery.is_sent() && should_edit_existing_message(preview) {
+    if !delivery.is_sent() && !force_new_message && should_edit_existing_message(preview) {
         let fallback_payload = webhook_reply_payload(preview, reply_text, true);
         let fallback_idempotency_key = format!("{idempotency_key}-new-message-fallback");
         delivery = state

@@ -121,14 +121,6 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
                 script_id: None,
                 ..
             }
-            | TelegramParsedCommand::StrategyMarketSettings
-            | TelegramParsedCommand::StrategyMarketSymbolAddPrompt
-            | TelegramParsedCommand::StrategyMarketSymbolAdd { .. }
-            | TelegramParsedCommand::StrategyMarketSymbolRemove { .. }
-            | TelegramParsedCommand::StrategyMarketTimeframeToggle { .. }
-            | TelegramParsedCommand::StrategyMarketListEdit { .. }
-            | TelegramParsedCommand::StrategyMarketListSet { .. }
-            | TelegramParsedCommand::StrategyMarketListReset { .. }
             | TelegramParsedCommand::StrategyParams {
                 script_id: None,
                 ..
@@ -367,9 +359,15 @@ fn active_route_command_from_context(
         "strategy_explain" => Some(TelegramParsedCommand::StrategyExplain {
             script_id: context_strategy_id(context),
         }),
-        "settings" | "settings_pairs" | "settings_timeframes" => {
-            Some(TelegramParsedCommand::StrategyMarketSettings)
-        }
+        "settings" => Some(TelegramParsedCommand::StrategyMarketSettings),
+        "settings_pairs" => Some(TelegramParsedCommand::StrategyMarketListEdit {
+            list: "symbols".to_string(),
+        }),
+        "settings_timeframes" => Some(TelegramParsedCommand::StrategyMarketListEdit {
+            list: "timeframes".to_string(),
+        }),
+        "settings_display" => Some(TelegramParsedCommand::DisplaySettings),
+        "ai_history" => Some(TelegramParsedCommand::AiHistory { limit: 10 }),
         "bot_list" => Some(TelegramParsedCommand::Bots { limit: 10 }),
         "bot_main" => Some(TelegramParsedCommand::BotDetails {
             bot_id: context_bot_id(context),
@@ -444,6 +442,7 @@ fn last_command_from_context(context: &TelegramControlContextRecord) -> Telegram
             script_id: context.last_strategy_id.map(|id| id.to_string()),
         },
         Some("stats") => TelegramParsedCommand::Stats,
+        Some("ai_history") => TelegramParsedCommand::AiHistory { limit: 10 },
         Some("strategies") => TelegramParsedCommand::Strategies {
             limit: 10,
             offset: 0,
@@ -580,6 +579,8 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "chart_market_settings" => Some("settings"),
         "chart_market_pairs" | "chart_market_edit" => Some("settings_pairs"),
         "chart_market_timeframes" => Some("settings_timeframes"),
+        "display_settings" => Some("settings_display"),
+        "ai_history" => Some("ai_history"),
         "params" | "params_edit" | "params_options" => Some("strategy_params"),
         "trades" => Some("strategy_trades"),
         "optimizer" => Some("strategy_optimizer"),
@@ -619,7 +620,9 @@ fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
         "chart_market_settings"
         | "chart_market_pairs"
         | "chart_market_edit"
-        | "chart_market_timeframes" => Some("settings"),
+        | "chart_market_timeframes"
+        | "display_settings" => Some("settings"),
+        "ai_history" => Some("ai"),
         "stats" => Some("stats"),
         "price" | "quote" | "ticker" | "symbol_search" => Some("market"),
         _ => None,

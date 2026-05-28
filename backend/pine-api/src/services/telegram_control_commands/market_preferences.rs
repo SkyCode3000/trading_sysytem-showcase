@@ -28,8 +28,22 @@ pub(super) async fn apply_market_settings_from_storage(
     params: &mut Value,
 ) -> Result<(), ApiError> {
     apply_market_settings_from_user_settings(state, user_id, chat_id, params).await?;
-    apply_market_settings_from_context(state, user_id, chat_id, params).await?;
     Ok(())
+}
+
+pub(super) async fn load_market_settings_params(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<Value, ApiError> {
+    let settings = TelegramControlUserSettingsRepository::new(state.db().pool().clone())
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .map(|record| record.settings);
+    let mut params = json!({});
+    apply_keys(&mut params, settings.as_ref());
+    Ok(params)
 }
 
 pub(super) async fn save_strategy_input_overrides(
@@ -161,23 +175,6 @@ async fn apply_market_settings_from_user_settings(
         .map_err(|error| ApiError::internal(error.to_string()))?
         .map(|record| record.settings);
     apply_keys(params, settings.as_ref());
-    Ok(())
-}
-
-async fn apply_market_settings_from_context(
-    state: &AppState,
-    user_id: Uuid,
-    chat_id: &str,
-    params: &mut Value,
-) -> Result<(), ApiError> {
-    let context = TelegramControlContextRepository::new(state.db().pool().clone())
-        .get(user_id, chat_id)
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
-    let stored_params = context
-        .as_ref()
-        .and_then(|context| context.last_result_summary.get("params"));
-    apply_keys(params, stored_params);
     Ok(())
 }
 

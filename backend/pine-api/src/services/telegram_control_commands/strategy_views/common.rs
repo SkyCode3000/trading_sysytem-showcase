@@ -190,31 +190,3 @@ pub(in crate::services::telegram_control_commands) async fn load_param_context(
         bot_create,
     })
 }
-
-pub(in crate::services::telegram_control_commands) async fn apply_market_settings_from_context(
-    state: &AppState,
-    user_id: Uuid,
-    chat_id: &str,
-    params: &mut Value,
-) -> Result<(), ApiError> {
-    let context = TelegramControlContextRepository::new(state.db().pool().clone())
-        .get(user_id, chat_id)
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
-    let Some(context) = context else {
-        return Ok(());
-    };
-    let stored_params = context
-        .last_result_summary
-        .get("params")
-        .and_then(Value::as_object);
-    for key in ["market_symbols", "market_timeframes"] {
-        if params.get(key).is_some() {
-            continue;
-        }
-        if let Some(value) = stored_params.and_then(|object| object.get(key)).cloned() {
-            params[key] = value;
-        }
-    }
-    Ok(())
-}

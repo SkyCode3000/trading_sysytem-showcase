@@ -2,6 +2,9 @@ use serde_json::Value;
 
 use crate::delivery::DeliveryButton;
 use crate::services::ops::OpsExecuteResponse;
+use crate::services::telegram_control::display_preferences::{
+    TelegramDisplayMode, DISPLAY_SCREEN_OPTIONS,
+};
 
 use super::helpers::{
     color_name_for_hex, color_value_hex_and_alpha, color_value_to_rgba, is_uuid,
@@ -63,6 +66,13 @@ pub(super) fn response_buttons(
         "chart_market_settings" => strategy_chart_market_settings_root_buttons(params),
         "chart_market_pairs" | "chart_market_edit" => strategy_chart_market_pairs_buttons(params),
         "chart_market_timeframes" => strategy_chart_market_timeframe_buttons(params),
+        "display_settings" => display_settings_buttons(params),
+        "ai_history" => vec![
+            callback_button("Menu", "tgctl:menu"),
+            callback_button("Refresh", "tgctl:aihist:10"),
+            callback_button("Stats", "tgctl:stats"),
+            callback_button("Settings", "tgctl:mset"),
+        ],
         "params" | "bot_create_params" => strategy_params_buttons(params, response),
         "params_options" => strategy_param_options_buttons(params, response),
         "trades" => strategy_trades_buttons(params),
@@ -90,6 +100,7 @@ pub(super) fn response_buttons(
         "stats" => vec![
             callback_button("Menu", "tgctl:menu"),
             callback_button("Refresh", "tgctl:stats"),
+            callback_button("AI history", "tgctl:aihist:10"),
         ],
         "price" => str_value(params.get("symbol"))
             .map(|symbol| {
@@ -473,21 +484,39 @@ fn strategy_chart_market_buttons(
     buttons
 }
 
-fn strategy_chart_market_settings_root_buttons(params: &Value) -> Vec<DeliveryButton> {
-    if id_param(params, "script_id").is_none() {
-        return menu_buttons();
-    };
-    vec![
+fn strategy_chart_market_settings_root_buttons(_params: &Value) -> Vec<DeliveryButton> {
+    let buttons = vec![
         callback_button("Menu", "tgctl:menu"),
         callback_button("Trading pairs", "tgctl:msym"),
         callback_button("Timeframes", "tgctl:mtf"),
-    ]
+        callback_button("Display mode", "tgctl:dset"),
+        callback_button("AI history", "tgctl:aihist:10"),
+    ];
+    buttons
+}
+
+fn display_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let mut buttons = Vec::new();
+    let default = display_mode_param(params, "default").unwrap_or(TelegramDisplayMode::Smart);
+    buttons.push(callback_button(
+        format!("Default: {}", default.label()),
+        format!("tgctl:dmode:default:{}", default.next().as_str()),
+    ));
+    for (screen, label) in DISPLAY_SCREEN_OPTIONS {
+        let mode = display_mode_param(params, screen).unwrap_or(TelegramDisplayMode::Smart);
+        buttons.push(callback_button(
+            format!("{label}: {}", mode.label()),
+            format!("tgctl:dmode:{screen}:{}", mode.next().as_str()),
+        ));
+    }
+    buttons.extend([
+        callback_button("Menu", "tgctl:menu"),
+        callback_button("Back", "tgctl:mset"),
+    ]);
+    buttons
 }
 
 fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
-    if id_param(params, "script_id").is_none() {
-        return menu_buttons();
-    };
     let mut buttons = Vec::new();
     for symbol in string_array_param(params, "market_symbols")
         .into_iter()
@@ -511,9 +540,6 @@ fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
 }
 
 fn strategy_chart_market_timeframe_buttons(params: &Value) -> Vec<DeliveryButton> {
-    if id_param(params, "script_id").is_none() {
-        return menu_buttons();
-    };
     let mut buttons = Vec::new();
     for timeframe in system_timeframes() {
         let selected = string_array_param(params, "market_timeframes")
@@ -576,6 +602,14 @@ fn string_array_param(params: &Value, key: &str) -> Vec<String> {
         .filter(|value| !value.is_empty())
         .map(ToOwned::to_owned)
         .collect()
+}
+
+fn display_mode_param(params: &Value, screen: &str) -> Option<TelegramDisplayMode> {
+    params
+        .get("display_modes")
+        .and_then(|value| value.get(screen))
+        .and_then(Value::as_str)
+        .and_then(TelegramDisplayMode::parse)
 }
 
 fn strategy_cockpit_buttons(params: &Value) -> Vec<DeliveryButton> {

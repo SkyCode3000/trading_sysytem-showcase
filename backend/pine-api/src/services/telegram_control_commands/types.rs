@@ -101,6 +101,9 @@ pub(crate) enum TelegramParsedCommand {
     AiUsage {
         lookback_hours: i64,
     },
+    AiHistory {
+        limit: i64,
+    },
     JobStatus {
         job_id: Option<String>,
     },
@@ -135,6 +138,11 @@ pub(crate) enum TelegramParsedCommand {
         view: String,
     },
     StrategyMarketSettings,
+    DisplaySettings,
+    DisplayModeSet {
+        screen: String,
+        mode: String,
+    },
     StrategyMarketSymbolAddPrompt,
     StrategyMarketSymbolAdd {
         value: String,

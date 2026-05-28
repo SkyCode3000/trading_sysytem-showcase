@@ -68,6 +68,22 @@ fn parses_deterministic_read_only_commands() {
         Some(TelegramParsedCommand::Stats)
     );
     assert_eq!(
+        parse_telegram_command("/ai_history 12"),
+        Some(TelegramParsedCommand::AiHistory { limit: 12 })
+    );
+    assert_eq!(
+        parse_telegram_command("/settings"),
+        Some(TelegramParsedCommand::StrategyMarketSettings)
+    );
+    assert_eq!(
+        parse_telegram_command("ai history"),
+        Some(TelegramParsedCommand::AiHistory { limit: 10 })
+    );
+    assert_eq!(
+        parse_telegram_command("display mode"),
+        Some(TelegramParsedCommand::DisplaySettings)
+    );
+    assert_eq!(
         parse_telegram_command("боты"),
         Some(TelegramParsedCommand::Bots { limit: 10 })
     );
@@ -347,6 +363,21 @@ fn parses_confirm_commands_and_callbacks() {
     assert_eq!(
         parse_telegram_callback("tgctl:mset"),
         Some(TelegramParsedCommand::StrategyMarketSettings)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:dset"),
+        Some(TelegramParsedCommand::DisplaySettings)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:dmode:ai:card"),
+        Some(TelegramParsedCommand::DisplayModeSet {
+            screen: "ai".to_string(),
+            mode: "card".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:aihist:10"),
+        Some(TelegramParsedCommand::AiHistory { limit: 10 })
     );
     assert_eq!(
         parse_telegram_callback("tgctl:msadd"),
@@ -1088,16 +1119,50 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .collect::<Vec<_>>();
     assert!(settings_root_labels.contains(&"Trading pairs"));
     assert!(settings_root_labels.contains(&"Timeframes"));
+    assert!(settings_root_labels.contains(&"Display mode"));
+    assert!(settings_root_labels.contains(&"AI history"));
+
+    let global_settings_root_buttons =
+        response_buttons("chart_market_settings", &json!({}), &response);
+    let global_settings_root_labels = global_settings_root_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert!(global_settings_root_labels.contains(&"Trading pairs"));
+    assert!(global_settings_root_labels.contains(&"Timeframes"));
+
+    let display_mode_buttons = response_buttons(
+        "display_settings",
+        &json!({
+            "display_modes": {
+                "default": "smart",
+                "strategy": "card",
+                "bot": "card",
+                "market": "card",
+                "settings": "card",
+                "stats": "card",
+                "ai": "messages",
+                "notifications": "messages"
+            }
+        }),
+        &response,
+    );
+    let display_labels = display_mode_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    let display_callbacks = display_mode_buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+    assert!(display_labels.contains(&"Strategy: Card"));
+    assert!(display_labels.contains(&"AI/history: Messages"));
+    assert!(display_callbacks.contains(&"tgctl:dmode:strategy:messages"));
+    assert!(display_callbacks.contains(&"tgctl:dmode:ai:smart"));
 
     let settings_buttons = response_buttons(
         "chart_market_pairs",
-        &json!({
-            "script_id": script_id,
-            "symbol": "BNBUSDT",
-            "timeframe": "4h",
-            "market_symbols": ["BNBUSDT", "AVAXUSDT"],
-            "market_timeframes": ["4h", "1d"]
-        }),
+        &json!({ "market_symbols": ["BNBUSDT", "AVAXUSDT"] }),
         &response,
     );
     let settings_labels = settings_buttons
@@ -1118,13 +1183,7 @@ fn strategy_chart_buttons_offer_default_market_switches() {
 
     let timeframe_settings = response_buttons(
         "chart_market_timeframes",
-        &json!({
-            "script_id": script_id,
-            "symbol": "BNBUSDT",
-            "timeframe": "4h",
-            "market_symbols": ["BNBUSDT", "AVAXUSDT"],
-            "market_timeframes": ["4h", "1d"]
-        }),
+        &json!({ "market_timeframes": ["4h", "1d"] }),
         &response,
     );
     let timeframe_labels = timeframe_settings

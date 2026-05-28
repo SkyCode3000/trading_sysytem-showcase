@@ -30,6 +30,7 @@ mod renderers;
 mod strategy_chart;
 mod strategy_views;
 mod types;
+mod user_settings;
 
 use bot_views::{
     execute_bot_chart_command, execute_bot_create_params_command,
@@ -73,6 +74,9 @@ use strategy_views::{
 pub(crate) use types::ParamAdjustDirection;
 pub use types::TelegramControlCommandPreview;
 pub(crate) use types::{TelegramCommandOrigin, TelegramParsedCommand};
+use user_settings::{
+    execute_ai_history_command, execute_display_mode_set_command, execute_display_settings_command,
+};
 
 const TELEGRAM_MENU_IMAGE_BYTES: &[u8] =
     include_bytes!("../../../assets/telegram/stratix-menu.png");
@@ -283,6 +287,9 @@ pub(crate) async fn execute_telegram_command_from_origin(
             )
             .await
         }
+        TelegramParsedCommand::AiHistory { limit } => {
+            execute_ai_history_command(state, user_id, limit).await
+        }
         TelegramParsedCommand::JobStatus { .. } => Ok(render_removed_telegram_page("job")),
         TelegramParsedCommand::DeliveryEvents { .. } => Ok(render_removed_telegram_page("events")),
         TelegramParsedCommand::Strategies {
@@ -356,6 +363,12 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 message.message_id,
             )
             .await
+        }
+        TelegramParsedCommand::DisplaySettings => {
+            execute_display_settings_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::DisplayModeSet { screen, mode } => {
+            execute_display_mode_set_command(state, user_id, chat_id, &screen, &mode).await
         }
         TelegramParsedCommand::StrategyMarketSymbolAddPrompt => {
             execute_strategy_market_symbol_add_prompt_command(
@@ -1353,6 +1366,7 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::SymbolSearch { .. } => Some("market.symbol_search"),
         TelegramParsedCommand::Jobs { .. } => None,
         TelegramParsedCommand::AiUsage { .. } => Some("system.ai_usage"),
+        TelegramParsedCommand::AiHistory { .. } => Some("system.ai_usage"),
         TelegramParsedCommand::JobStatus { .. } => None,
         TelegramParsedCommand::DeliveryEvents { .. } => None,
         TelegramParsedCommand::Strategies { .. } => Some("strategy.list"),
@@ -1360,14 +1374,17 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::StrategyChart { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyChartMarket { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyTrades { .. } => Some("strategy.status"),
-        TelegramParsedCommand::StrategyMarketSettings => Some("strategy.status"),
-        TelegramParsedCommand::StrategyMarketSymbolAddPrompt => Some("strategy.status"),
-        TelegramParsedCommand::StrategyMarketSymbolAdd { .. } => Some("strategy.status"),
-        TelegramParsedCommand::StrategyMarketSymbolRemove { .. } => Some("strategy.status"),
-        TelegramParsedCommand::StrategyMarketTimeframeToggle { .. } => Some("strategy.status"),
-        TelegramParsedCommand::StrategyMarketListEdit { .. } => Some("strategy.status"),
-        TelegramParsedCommand::StrategyMarketListSet { .. } => Some("strategy.status"),
-        TelegramParsedCommand::StrategyMarketListReset { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyMarketSettings => None,
+        TelegramParsedCommand::DisplaySettings | TelegramParsedCommand::DisplayModeSet { .. } => {
+            None
+        }
+        TelegramParsedCommand::StrategyMarketSymbolAddPrompt => None,
+        TelegramParsedCommand::StrategyMarketSymbolAdd { .. } => None,
+        TelegramParsedCommand::StrategyMarketSymbolRemove { .. } => None,
+        TelegramParsedCommand::StrategyMarketTimeframeToggle { .. } => None,
+        TelegramParsedCommand::StrategyMarketListEdit { .. } => None,
+        TelegramParsedCommand::StrategyMarketListSet { .. } => None,
+        TelegramParsedCommand::StrategyMarketListReset { .. } => None,
         TelegramParsedCommand::StrategyParams { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamAdjust { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamToggle { .. } => Some("strategy.status"),
