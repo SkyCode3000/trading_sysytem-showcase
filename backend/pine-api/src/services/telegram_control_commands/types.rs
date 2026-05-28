@@ -162,6 +162,9 @@ pub(crate) enum TelegramParsedCommand {
     NotificationToggle {
         key: String,
     },
+    NotificationFrequencySet {
+        seconds: i32,
+    },
     NotificationTest,
     StrategyMarketSymbolAddPrompt,
     StrategyMarketSymbolAdd {

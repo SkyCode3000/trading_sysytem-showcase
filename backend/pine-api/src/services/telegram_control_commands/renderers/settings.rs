@@ -203,6 +203,13 @@ pub(in crate::services::telegram_control_commands) fn render_notification_settin
             html_code(on_off(settings.channels.in_app_enabled))
         ),
         format!("{}: {}", html_bold("Telegram"), html_code(&telegram_status)),
+        format!(
+            "{}: {}",
+            html_bold("Spam guard"),
+            html_code(&notification_frequency_label(
+                settings.frequency.telegram_dedupe_window_seconds
+            ))
+        ),
         String::new(),
         format!(
             "{}: {}",
@@ -251,6 +258,15 @@ fn on_off(value: bool) -> &'static str {
         "On"
     } else {
         "Off"
+    }
+}
+
+fn notification_frequency_label(seconds: i32) -> String {
+    match seconds {
+        0 => "Off".to_string(),
+        value if value % 3600 == 0 => format!("{}h dedupe", value / 3600),
+        value if value % 60 == 0 => format!("{}m dedupe", value / 60),
+        value => format!("{value}s dedupe"),
     }
 }
 

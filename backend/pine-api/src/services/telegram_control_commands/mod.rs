@@ -82,8 +82,9 @@ pub use types::TelegramControlCommandPreview;
 pub(crate) use types::{TelegramCommandOrigin, TelegramParsedCommand};
 use user_settings::{
     execute_ai_history_command, execute_display_mode_set_command, execute_display_settings_command,
-    execute_notification_bind_chat_command, execute_notification_settings_command,
-    execute_notification_test_command, execute_notification_toggle_command,
+    execute_notification_bind_chat_command, execute_notification_frequency_set_command,
+    execute_notification_settings_command, execute_notification_test_command,
+    execute_notification_toggle_command,
 };
 
 const TELEGRAM_MENU_IMAGE_BYTES: &[u8] =
@@ -404,6 +405,9 @@ pub(crate) async fn execute_telegram_command_from_origin(
         }
         TelegramParsedCommand::NotificationToggle { key } => {
             execute_notification_toggle_command(state, user_id, chat_id, &key).await
+        }
+        TelegramParsedCommand::NotificationFrequencySet { seconds } => {
+            execute_notification_frequency_set_command(state, user_id, chat_id, seconds).await
         }
         TelegramParsedCommand::NotificationTest => {
             execute_notification_test_command(state, user_id, chat_id).await
@@ -1425,6 +1429,7 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::NotificationSettings
         | TelegramParsedCommand::NotificationBindChat
         | TelegramParsedCommand::NotificationToggle { .. }
+        | TelegramParsedCommand::NotificationFrequencySet { .. }
         | TelegramParsedCommand::NotificationTest => None,
         TelegramParsedCommand::StrategyMarketSymbolAddPrompt => None,
         TelegramParsedCommand::StrategyMarketSymbolAdd { .. } => None,

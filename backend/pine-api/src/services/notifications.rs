@@ -27,6 +27,11 @@ pub struct UpdateNotificationGroupsRequest {
 }
 
 #[derive(Debug, Deserialize, Default)]
+pub struct UpdateNotificationFrequencyRequest {
+    pub telegram_dedupe_window_seconds: Option<i32>,
+}
+
+#[derive(Debug, Deserialize, Default)]
 pub struct UpdateNotificationEventsRequest {
     pub script_compile_queued_enabled: Option<bool>,
     pub script_compile_started_enabled: Option<bool>,
@@ -46,6 +51,7 @@ pub struct UpdateNotificationEventsRequest {
 #[derive(Debug, Deserialize, Default)]
 pub struct UpdateNotificationSettingsRequest {
     pub channels: Option<UpdateNotificationChannelsRequest>,
+    pub frequency: Option<UpdateNotificationFrequencyRequest>,
     pub groups: Option<UpdateNotificationGroupsRequest>,
     pub events: Option<UpdateNotificationEventsRequest>,
 }
@@ -133,6 +139,7 @@ pub async fn update_settings(
 ) -> Result<NotificationSettingsResponse, ApiError> {
     let (mut preferences, current_settings) = load_preferences(state, user_id).await?;
     apply_channel_updates(&mut preferences, req.channels);
+    apply_frequency_updates(&mut preferences, req.frequency)?;
     apply_group_updates(&mut preferences, req.groups);
     apply_event_updates(&mut preferences, req.events);
 
@@ -278,6 +285,24 @@ fn apply_group_updates(
     if let Some(value) = groups.bot_status_enabled {
         preferences.bot_status_enabled = value;
     }
+}
+
+fn apply_frequency_updates(
+    preferences: &mut NotificationPreferences,
+    frequency: Option<UpdateNotificationFrequencyRequest>,
+) -> Result<(), ApiError> {
+    let Some(frequency) = frequency else {
+        return Ok(());
+    };
+    if let Some(value) = frequency.telegram_dedupe_window_seconds {
+        if !(0..=86_400).contains(&value) {
+            return Err(ApiError::invalid_request(
+                "telegram_dedupe_window_seconds must be between 0 and 86400.",
+            ));
+        }
+        preferences.telegram_dedupe_window_seconds = value;
+    }
+    Ok(())
 }
 
 fn apply_event_updates(

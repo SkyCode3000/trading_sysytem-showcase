@@ -6,6 +6,7 @@ pub struct NotificationPreferences {
     pub in_app_enabled: bool,
     pub telegram_enabled: bool,
     pub telegram_chat_id: Option<String>,
+    pub telegram_dedupe_window_seconds: i32,
     pub script_compile_enabled: bool,
     pub optimizer_enabled: bool,
     pub bot_status_enabled: bool,
@@ -30,6 +31,7 @@ impl Default for NotificationPreferences {
             in_app_enabled: true,
             telegram_enabled: false,
             telegram_chat_id: None,
+            telegram_dedupe_window_seconds: 300,
             script_compile_enabled: true,
             optimizer_enabled: true,
             bot_status_enabled: true,
@@ -64,6 +66,13 @@ fn bool_value(object: Option<&Map<String, Value>>, key: &str) -> Option<bool> {
         .and_then(Value::as_bool)
 }
 
+fn i32_value(object: Option<&Map<String, Value>>, key: &str) -> Option<i32> {
+    object
+        .and_then(|value| value.get(key))
+        .and_then(Value::as_i64)
+        .and_then(|value| i32::try_from(value).ok())
+}
+
 fn nested_object<'a>(
     object: Option<&'a Map<String, Value>>,
     key: &str,
@@ -89,6 +98,7 @@ pub fn parse_notification_preferences(settings: &Value) -> NotificationPreferenc
     let channels = nested_object(notifications, "channels");
     let groups = nested_object(notifications, "groups");
     let events = nested_object(notifications, "events");
+    let frequency = nested_object(notifications, "frequency");
     let script_compile_events = nested_object(events, "script_compile");
     let optimizer_events = nested_object(events, "optimizer");
     let bot_events = nested_object(events, "bot_status");
@@ -117,6 +127,10 @@ pub fn parse_notification_preferences(settings: &Value) -> NotificationPreferenc
                 .and_then(|value| value.get("telegram_chat_id"))
                 .or_else(|| notifications.and_then(|value| value.get("telegram_chat_id"))),
         ),
+        telegram_dedupe_window_seconds: i32_value(frequency, "telegram_dedupe_window_seconds")
+            .or_else(|| i32_value(notifications, "telegram_dedupe_window_seconds"))
+            .filter(|value| (0..=86_400).contains(value))
+            .unwrap_or(defaults.telegram_dedupe_window_seconds),
         script_compile_enabled,
         optimizer_enabled,
         bot_status_enabled,
@@ -201,6 +215,9 @@ pub fn merge_notification_preferences(
                 "telegram_enabled": preferences.telegram_enabled,
                 "telegram_chat_id": preferences.telegram_chat_id,
             },
+            "frequency": {
+                "telegram_dedupe_window_seconds": preferences.telegram_dedupe_window_seconds,
+            },
             "groups": {
                 "script_compile_enabled": preferences.script_compile_enabled,
                 "optimizer_enabled": preferences.optimizer_enabled,
@@ -230,4 +247,48 @@ pub fn merge_notification_preferences(
         }),
     );
     Value::Object(root)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn parses_notification_frequency_with_safe_default() {
+        let parsed = parse_notification_preferences(&json!({
+            "notifications": {
+                "frequency": {
+                    "telegram_dedupe_window_seconds": 900
+                }
+            }
+        }));
+        assert_eq!(parsed.telegram_dedupe_window_seconds, 900);
+
+        let invalid = parse_notification_preferences(&json!({
+            "notifications": {
+                "frequency": {
+                    "telegram_dedupe_window_seconds": 90_000
+                }
+            }
+        }));
+        assert_eq!(
+            invalid.telegram_dedupe_window_seconds,
+            NotificationPreferences::default().telegram_dedupe_window_seconds
+        );
+    }
+
+    #[test]
+    fn merge_notification_preferences_writes_frequency() {
+        let preferences = NotificationPreferences {
+            telegram_dedupe_window_seconds: 3600,
+            ..Default::default()
+        };
+        let merged = merge_notification_preferences(&json!({}), &preferences);
+        assert_eq!(
+            merged["notifications"]["frequency"]["telegram_dedupe_window_seconds"],
+            3600
+        );
+    }
 }

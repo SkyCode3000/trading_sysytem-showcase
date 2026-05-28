@@ -19,6 +19,11 @@ pub struct NotificationGroupSettingsResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NotificationFrequencySettingsResponse {
+    pub telegram_dedupe_window_seconds: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NotificationEventSettingsResponse {
     pub script_compile_queued_enabled: bool,
     pub script_compile_started_enabled: bool,
@@ -38,6 +43,7 @@ pub struct NotificationEventSettingsResponse {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NotificationSettingsResponse {
     pub channels: NotificationChannelSettingsResponse,
+    pub frequency: NotificationFrequencySettingsResponse,
     pub groups: NotificationGroupSettingsResponse,
     pub events: NotificationEventSettingsResponse,
 }
@@ -55,6 +61,9 @@ impl NotificationSettingsResponse {
                 telegram_chat_id: preferences.telegram_chat_id,
                 telegram_available,
                 telegram_source: telegram_source.into(),
+            },
+            frequency: NotificationFrequencySettingsResponse {
+                telegram_dedupe_window_seconds: preferences.telegram_dedupe_window_seconds,
             },
             groups: NotificationGroupSettingsResponse {
                 script_compile_enabled: preferences.script_compile_enabled,

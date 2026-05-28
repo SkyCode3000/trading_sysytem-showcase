@@ -9,6 +9,6 @@ pub use responses::NotificationSettingsResponse;
 #[allow(unused_imports)]
 pub use responses::{
     NotificationChannelSettingsResponse, NotificationEventSettingsResponse,
-    NotificationGroupSettingsResponse,
+    NotificationFrequencySettingsResponse, NotificationGroupSettingsResponse,
 };
 pub use user_notification::UserNotification;

@@ -5,8 +5,8 @@ use crate::error::ApiError;
 use crate::notification_types::NotificationSettingsResponse;
 use crate::services::notifications::{
     self as notification_service, UpdateNotificationChannelsRequest,
-    UpdateNotificationEventsRequest, UpdateNotificationGroupsRequest,
-    UpdateNotificationSettingsRequest,
+    UpdateNotificationEventsRequest, UpdateNotificationFrequencyRequest,
+    UpdateNotificationGroupsRequest, UpdateNotificationSettingsRequest,
 };
 use crate::services::ops::OpsExecuteResponse;
 use crate::services::telegram_control::display_preferences::{
@@ -149,6 +149,32 @@ pub(super) async fn execute_notification_toggle_command(
         chat_id,
         Some(format!("{label} updated.")),
         "succeeded",
+    ))
+}
+
+pub(super) async fn execute_notification_frequency_set_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    seconds: i32,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let settings = notification_service::update_settings(
+        state,
+        user_id,
+        UpdateNotificationSettingsRequest {
+            frequency: Some(UpdateNotificationFrequencyRequest {
+                telegram_dedupe_window_seconds: Some(seconds),
+            }),
+            ..Default::default()
+        },
+    )
+    .await?;
+    let label = notification_frequency_label(settings.frequency.telegram_dedupe_window_seconds);
+    Ok(notification_settings_preview(
+        &settings,
+        chat_id,
+        Some(format!("Notification spam guard set to {label}.")),
+        "notification_frequency",
     ))
 }
 
@@ -397,6 +423,15 @@ fn notification_toggle_request(
             }),
         )),
         _ => None,
+    }
+}
+
+fn notification_frequency_label(seconds: i32) -> String {
+    match seconds {
+        0 => "Off".to_string(),
+        value if value % 3600 == 0 => format!("{}h", value / 3600),
+        value if value % 60 == 0 => format!("{}m", value / 60),
+        value => format!("{value}s"),
     }
 }
 

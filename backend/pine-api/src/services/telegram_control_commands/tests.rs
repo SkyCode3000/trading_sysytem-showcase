@@ -457,6 +457,10 @@ fn parses_confirm_commands_and_callbacks() {
         })
     );
     assert_eq!(
+        parse_telegram_callback("tgctl:nfreq:900"),
+        Some(TelegramParsedCommand::NotificationFrequencySet { seconds: 900 })
+    );
+    assert_eq!(
         parse_telegram_callback("tgctl:ntest"),
         Some(TelegramParsedCommand::NotificationTest)
     );
@@ -1311,6 +1315,9 @@ fn strategy_chart_buttons_offer_default_market_switches() {
                 "telegram_available": true,
                 "telegram_source": "workspace_default"
             },
+            "frequency": {
+                "telegram_dedupe_window_seconds": 900
+            },
             "groups": {
                 "script_compile_enabled": true,
                 "optimizer_enabled": false,
@@ -1343,9 +1350,11 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .filter_map(|button| button.callback_data.as_deref())
         .collect::<Vec<_>>();
     assert!(notification_labels.contains(&"Telegram: This chat"));
+    assert!(notification_labels.contains(&"Spam guard: 15m ✓"));
     assert!(notification_labels.contains(&"Optimizer: Off"));
     assert!(notification_labels.contains(&"Compile done: On"));
     assert!(notification_callbacks.contains(&"tgctl:ntog:group_optimizer"));
+    assert!(notification_callbacks.contains(&"tgctl:nfreq:3600"));
     assert!(notification_callbacks.contains(&"tgctl:ntest"));
 
     let settings_buttons = response_buttons(

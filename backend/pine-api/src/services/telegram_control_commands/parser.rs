@@ -471,6 +471,10 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         "ntog" => Some(TelegramParsedCommand::NotificationToggle {
             key: parts.next().unwrap_or_default().to_string(),
         }),
+        "nfreq" => parts
+            .next()
+            .and_then(|value| value.parse::<i32>().ok())
+            .map(|seconds| TelegramParsedCommand::NotificationFrequencySet { seconds }),
         "ntest" => Some(TelegramParsedCommand::NotificationTest),
         "aihist" => Some(TelegramParsedCommand::AiHistory {
             limit: parse_limit(parts.next(), 10, 30),

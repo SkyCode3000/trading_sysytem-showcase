@@ -637,6 +637,12 @@ fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     } else {
         buttons.push(callback_button("Telegram: No bot", "tgctl:nset"));
     }
+    buttons.extend(notification_frequency_buttons(
+        params
+            .pointer("/frequency/telegram_dedupe_window_seconds")
+            .and_then(Value::as_i64)
+            .unwrap_or(300) as i32,
+    ));
 
     buttons.extend([
         notification_toggle_button(
@@ -727,6 +733,24 @@ fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         callback_button("Back", "tgctl:mset"),
     ]);
     buttons
+}
+
+fn notification_frequency_buttons(current_seconds: i32) -> Vec<DeliveryButton> {
+    [
+        (0, "Spam guard: Off"),
+        (300, "Spam guard: 5m"),
+        (900, "Spam guard: 15m"),
+        (3600, "Spam guard: 1h"),
+    ]
+    .into_iter()
+    .map(|(seconds, label)| {
+        let selected = seconds == current_seconds;
+        callback_button(
+            format!("{label}{}", if selected { " ✓" } else { "" }),
+            format!("tgctl:nfreq:{seconds}"),
+        )
+    })
+    .collect()
 }
 
 fn notification_toggle_button(label: &str, key: &str, enabled: bool) -> DeliveryButton {

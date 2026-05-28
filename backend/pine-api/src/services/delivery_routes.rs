@@ -393,6 +393,7 @@ async fn resolve_routes_for_event(
         .iter()
         .map(|destination| (destination.id, destination.clone()))
         .collect::<HashMap<_, _>>();
+    let preference_dedupe_window = preferences.telegram_dedupe_window_seconds.clamp(0, 86_400);
 
     let routes = route_repo(state)
         .list_for_event(user_id, channel, event_kind)
@@ -410,7 +411,13 @@ async fn resolve_routes_for_event(
     if !active_destinations.is_empty() || !destinations.is_empty() {
         return Ok(active_destinations
             .into_iter()
-            .map(|destination| fallback_destination(destination, "default_destination_profile"))
+            .map(|destination| {
+                fallback_destination(
+                    destination,
+                    "default_destination_profile",
+                    preference_dedupe_window,
+                )
+            })
             .collect());
     }
 
@@ -429,7 +436,7 @@ async fn resolve_routes_for_event(
                     route_id: None,
                     route_label: "legacy_notification_preferences".to_string(),
                     is_legacy: true,
-                    dedupe_window_seconds: DEFAULT_DEDUPE_WINDOW_SECONDS,
+                    dedupe_window_seconds: preference_dedupe_window,
                     group_key: "source".to_string(),
                 }]
             })
@@ -494,6 +501,7 @@ fn push_unique_route(
 fn fallback_destination(
     destination: DeliveryDestinationRecord,
     route_label: &'static str,
+    dedupe_window_seconds: i32,
 ) -> RoutedDeliveryDestination {
     RoutedDeliveryDestination {
         destination_id: Some(destination.id),
@@ -507,7 +515,7 @@ fn fallback_destination(
             .get("legacy")
             .and_then(Value::as_bool)
             .unwrap_or(false),
-        dedupe_window_seconds: DEFAULT_DEDUPE_WINDOW_SECONDS,
+        dedupe_window_seconds,
         group_key: "source".to_string(),
     }
 }
