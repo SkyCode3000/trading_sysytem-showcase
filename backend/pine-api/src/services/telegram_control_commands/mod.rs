@@ -684,6 +684,26 @@ pub(crate) async fn execute_ai_intent_command(
         },
     )
     .await?;
+    if matches!(capability_id, "bot.start" | "bot.stop") && ops.status != "confirmation_required" {
+        if let Some(bot_id) = params
+            .get("bot_id")
+            .and_then(Value::as_str)
+            .filter(|value| is_uuid(value))
+            .map(ToOwned::to_owned)
+        {
+            let notice = bot_action_notice(capability_id, &ops);
+            return execute_bot_details_command_with_notice(
+                state,
+                user_id,
+                update_id,
+                message_id,
+                Some(bot_id),
+                Some(notice),
+            )
+            .await
+            .map(Some);
+        }
+    }
     let reply_text = render_capability_result(&ops, command, &params);
     let buttons = response_buttons(command, &params, &ops);
     Ok(Some(TelegramControlCommandPreview {

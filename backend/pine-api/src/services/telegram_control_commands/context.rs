@@ -166,20 +166,20 @@ pub(super) fn command_with_context(
     };
     match command {
         TelegramParsedCommand::BotStatus { bot_id: None } => TelegramParsedCommand::BotStatus {
-            bot_id: context.last_bot_id.map(|id| id.to_string()),
+            bot_id: context_bot_id(context),
         },
         TelegramParsedCommand::BotChart { bot_id: None } => TelegramParsedCommand::BotChart {
-            bot_id: context.last_bot_id.map(|id| id.to_string()),
+            bot_id: context_bot_id(context),
         },
         TelegramParsedCommand::BotDetails { bot_id: None } => TelegramParsedCommand::BotDetails {
-            bot_id: context.last_bot_id.map(|id| id.to_string()),
+            bot_id: context_bot_id(context),
         },
         TelegramParsedCommand::BotParams { bot_id: None } => TelegramParsedCommand::BotParams {
-            bot_id: context.last_bot_id.map(|id| id.to_string()),
+            bot_id: context_bot_id(context),
         },
         TelegramParsedCommand::BotTrades { bot_id: None, page } => {
             TelegramParsedCommand::BotTrades {
-                bot_id: context.last_bot_id.map(|id| id.to_string()),
+                bot_id: context_bot_id(context),
                 page,
             }
         }
@@ -188,14 +188,14 @@ pub(super) fn command_with_context(
             symbol,
             timeframe,
         } => TelegramParsedCommand::BotCreateParams {
-            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            script_id: context_strategy_id(context),
             symbol,
             timeframe,
         },
         TelegramParsedCommand::BotCreateSubmit => TelegramParsedCommand::BotCreateSubmit,
         TelegramParsedCommand::ScanStatus { script_id: None } => {
             TelegramParsedCommand::ScanStatus {
-                script_id: context.last_strategy_id.map(|id| id.to_string()),
+                script_id: context_strategy_id(context),
             }
         }
         TelegramParsedCommand::ProposedWrite {
@@ -206,7 +206,7 @@ pub(super) fn command_with_context(
         } => TelegramParsedCommand::ProposedWrite {
             command,
             capability_id: "optimizer.run",
-            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            script_id: context_strategy_id(context),
             bot_id,
         },
         TelegramParsedCommand::ProposedWrite {
@@ -217,44 +217,44 @@ pub(super) fn command_with_context(
         } => TelegramParsedCommand::ProposedWrite {
             command,
             capability_id,
-            script_id: context.last_strategy_id.map(|id| id.to_string()),
-            bot_id,
+            script_id: context_strategy_id(context),
+            bot_id: bot_id.or_else(|| context_bot_id(context)),
         },
         TelegramParsedCommand::StrategyStatus {
             script_id: None,
             symbol,
             timeframe,
         } => TelegramParsedCommand::StrategyStatus {
-            script_id: context.last_strategy_id.map(|id| id.to_string()),
-            symbol,
-            timeframe,
+            script_id: context_strategy_id(context),
+            symbol: symbol.or_else(|| context.active_symbol.clone()),
+            timeframe: timeframe.or_else(|| context.active_timeframe.clone()),
         },
         TelegramParsedCommand::StrategyChart {
             script_id: None,
             symbol,
             timeframe,
         } => TelegramParsedCommand::StrategyChart {
-            script_id: context.last_strategy_id.map(|id| id.to_string()),
-            symbol,
-            timeframe,
+            script_id: context_strategy_id(context),
+            symbol: symbol.or_else(|| context.active_symbol.clone()),
+            timeframe: timeframe.or_else(|| context.active_timeframe.clone()),
         },
         TelegramParsedCommand::StrategyChartMarket {
             script_id: None,
             symbol,
             timeframe,
         } => TelegramParsedCommand::StrategyChartMarket {
-            script_id: context.last_strategy_id.map(|id| id.to_string()),
-            symbol,
-            timeframe,
+            script_id: context_strategy_id(context),
+            symbol: symbol.or_else(|| context.active_symbol.clone()),
+            timeframe: timeframe.or_else(|| context.active_timeframe.clone()),
         },
         TelegramParsedCommand::StrategyParams {
             script_id: None,
             symbol,
             timeframe,
         } => TelegramParsedCommand::StrategyParams {
-            script_id: context.last_strategy_id.map(|id| id.to_string()),
-            symbol,
-            timeframe,
+            script_id: context_strategy_id(context),
+            symbol: symbol.or_else(|| context.active_symbol.clone()),
+            timeframe: timeframe.or_else(|| context.active_timeframe.clone()),
         },
         TelegramParsedCommand::StrategyTrades {
             script_id: None,
@@ -263,20 +263,20 @@ pub(super) fn command_with_context(
             page,
             view,
         } => TelegramParsedCommand::StrategyTrades {
-            script_id: context.last_strategy_id.map(|id| id.to_string()),
-            symbol,
-            timeframe,
+            script_id: context_strategy_id(context),
+            symbol: symbol.or_else(|| context.active_symbol.clone()),
+            timeframe: timeframe.or_else(|| context.active_timeframe.clone()),
             page,
             view,
         },
         TelegramParsedCommand::StrategyOptimizer { script_id: None } => {
             TelegramParsedCommand::StrategyOptimizer {
-                script_id: context.last_strategy_id.map(|id| id.to_string()),
+                script_id: context_strategy_id(context),
             }
         }
         TelegramParsedCommand::StrategyExplain { script_id: None } => {
             TelegramParsedCommand::StrategyExplain {
-                script_id: context.last_strategy_id.map(|id| id.to_string()),
+                script_id: context_strategy_id(context),
             }
         }
         TelegramParsedCommand::RefreshContext => refresh_command_from_context(context),
@@ -356,7 +356,7 @@ fn active_route_command_from_context(
             view: context
                 .active_view
                 .clone()
-                .unwrap_or_else(|| "recent".to_string()),
+                .unwrap_or_else(|| "all".to_string()),
         }),
         "strategy_scan" => Some(TelegramParsedCommand::ScanStatus {
             script_id: context_strategy_id(context),

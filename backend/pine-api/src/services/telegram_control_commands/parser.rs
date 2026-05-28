@@ -22,8 +22,30 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     if normalized == "cancel" {
         return Some(TelegramParsedCommand::CancelPendingInput);
     }
-    if matches!(normalized.as_str(), "боты" | "bots") {
+    if asks_for_bot_list(&normalized) {
         return Some(TelegramParsedCommand::Bots { limit: 10 });
+    }
+    if asks_for_bot_fills(&normalized) {
+        return Some(TelegramParsedCommand::BotTrades {
+            bot_id: None,
+            page: 0,
+        });
+    }
+    if asks_for_bot_start(&normalized) {
+        return Some(TelegramParsedCommand::ProposedWrite {
+            command: "bot_start".to_string(),
+            capability_id: "bot.start",
+            script_id: None,
+            bot_id: None,
+        });
+    }
+    if asks_for_bot_stop(&normalized) {
+        return Some(TelegramParsedCommand::ProposedWrite {
+            command: "bot_stop".to_string(),
+            capability_id: "bot.stop",
+            script_id: None,
+            bot_id: None,
+        });
     }
     if matches!(normalized.as_str(), "market" | "рынок") {
         return Some(TelegramParsedCommand::Price {
@@ -41,6 +63,38 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             limit: 10,
             offset: 0,
             query: None,
+        });
+    }
+    if asks_for_trade_analysis(&normalized) {
+        return Some(TelegramParsedCommand::StrategyTrades {
+            script_id: None,
+            symbol: None,
+            timeframe: None,
+            page: 0,
+            view: "analyze".to_string(),
+        });
+    }
+    if asks_for_strategy_trades(&normalized) {
+        return Some(TelegramParsedCommand::StrategyTrades {
+            script_id: None,
+            symbol: None,
+            timeframe: None,
+            page: 0,
+            view: "all".to_string(),
+        });
+    }
+    if asks_for_strategy_params(&normalized) {
+        return Some(TelegramParsedCommand::StrategyParams {
+            script_id: None,
+            symbol: None,
+            timeframe: None,
+        });
+    }
+    if asks_for_strategy_chart(&normalized) {
+        return Some(TelegramParsedCommand::StrategyChart {
+            script_id: None,
+            symbol: None,
+            timeframe: None,
         });
     }
 
@@ -529,6 +583,86 @@ fn asks_for_strategy_list(normalized: &str) -> bool {
         || normalized.contains("список стратег")
         || normalized.contains("какие у меня стратег")
         || normalized.contains("мои стратег")
+}
+
+fn asks_for_bot_list(normalized: &str) -> bool {
+    matches!(normalized, "боты" | "bots" | "bot list" | "my bots")
+        || normalized.contains("show my bots")
+        || normalized.contains("show bots")
+        || normalized.contains("list bots")
+        || normalized.contains("покажи бот")
+        || normalized.contains("список бот")
+        || normalized.contains("мои бот")
+}
+
+fn asks_for_strategy_chart(normalized: &str) -> bool {
+    matches!(normalized, "chart" | "graph" | "график")
+        || normalized.contains("show chart")
+        || normalized.contains("open chart")
+        || normalized.contains("покажи график")
+        || normalized.contains("открой график")
+}
+
+fn asks_for_strategy_params(normalized: &str) -> bool {
+    matches!(
+        normalized,
+        "params" | "parameters" | "inputs" | "settings params" | "параметры"
+    ) || normalized.contains("show params")
+        || normalized.contains("open params")
+        || normalized.contains("strategy params")
+        || normalized.contains("покажи параметр")
+        || normalized.contains("открой параметр")
+}
+
+fn asks_for_strategy_trades(normalized: &str) -> bool {
+    matches!(normalized, "trades" | "deals" | "closed trades" | "сделки")
+        || normalized.contains("show trades")
+        || normalized.contains("open trades")
+        || normalized.contains("strategy trades")
+        || normalized.contains("покажи сдел")
+        || normalized.contains("открой сдел")
+}
+
+fn asks_for_trade_analysis(normalized: &str) -> bool {
+    normalized.contains("what went wrong")
+        || normalized.contains("why losses")
+        || normalized.contains("analyze trades")
+        || normalized.contains("trade analysis")
+        || normalized.contains("пошло не так")
+        || normalized.contains("почему минус")
+        || normalized.contains("анализ сдел")
+}
+
+fn asks_for_bot_fills(normalized: &str) -> bool {
+    matches!(
+        normalized,
+        "fills" | "bot fills" | "executions" | "bot trades" | "исполнения"
+    ) || normalized.contains("show fills")
+        || normalized.contains("open fills")
+        || normalized.contains("покажи фил")
+        || normalized.contains("открой фил")
+}
+
+fn asks_for_bot_start(normalized: &str) -> bool {
+    if normalized.starts_with('/') {
+        return false;
+    }
+    matches!(
+        normalized,
+        "start bot" | "run bot" | "launch bot" | "запусти бот"
+    ) || (normalized.contains("start") && normalized.contains("bot"))
+        || (normalized.contains("run") && normalized.contains("bot"))
+        || (normalized.contains("запус") && normalized.contains("бот"))
+}
+
+fn asks_for_bot_stop(normalized: &str) -> bool {
+    if normalized.starts_with('/') {
+        return false;
+    }
+    matches!(normalized, "stop bot" | "pause bot" | "останови бот")
+        || (normalized.contains("stop") && normalized.contains("bot"))
+        || (normalized.contains("pause") && normalized.contains("bot"))
+        || (normalized.contains("останов") && normalized.contains("бот"))
 }
 
 fn parse_list_limit_and_query(args: &[&str], default: i64, max: i64) -> (i64, Option<String>) {

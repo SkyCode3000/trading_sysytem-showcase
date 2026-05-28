@@ -1399,7 +1399,22 @@ async fn resolve_text_decision(
                 });
             }
             let request = enrich_ai_request_with_context(state, user_id, chat_id, request).await?;
-            let ai = preview_ai_gateway_request(state, user_id, request).await?;
+            let ai = match preview_ai_gateway_request(state, user_id, request).await {
+                Ok(ai) => ai,
+                Err(error) => {
+                    return Ok(TelegramControlInboundPreviewResponse {
+                        update_id,
+                        chat_id: Some(chat_id.to_string()),
+                        message_id: Some(message.message_id),
+                        kind: TelegramControlInboundKind::Text,
+                        text: Some(text),
+                        reply_text: Some(friendly_ai_error_reply(&error.message)),
+                        command: None,
+                        ai: None,
+                        voice: None,
+                    });
+                }
+            };
             let (reply_text, command) =
                 resolve_ai_reply(state, user_id, update_id, &chat_id, message, &ai.intent).await?;
             Ok(TelegramControlInboundPreviewResponse {
@@ -1509,10 +1524,7 @@ async fn resolve_voice_decision(
                         text: Some(text),
                         reply_text: Some(voice_reply_text(
                             &transcript,
-                            &format!(
-                                "AI routing failed: {}. Try a deterministic command like /strategies, /bots or /help.",
-                                error.message
-                            ),
+                            &friendly_ai_error_reply(&error.message),
                         )),
                         command: None,
                         ai: None,
@@ -1740,6 +1752,15 @@ fn voice_reply_text(
         return reply_text.to_string();
     }
     format!("Распознал: {transcript_preview}\n\n{reply_text}")
+}
+
+pub(super) fn friendly_ai_error_reply(_error: &str) -> String {
+    [
+        "Не смог выполнить это как команду.",
+        "Могу открыть Market, Strategies, Bots или ответить текстом.",
+        "Попробуй: Control, Strategies, Bots или Market.",
+    ]
+    .join("\n")
 }
 
 fn voice_next_step_for_command(

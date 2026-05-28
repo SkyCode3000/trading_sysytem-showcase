@@ -8,8 +8,8 @@ use super::ai_preview::{parse_mode, request_to_gateway};
 use super::auth::validate_webhook_secret;
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
 use super::inbound::{
-    callback_message_is_stale, inbound_event_kind, inbound_rate_limit, inbound_text_preview,
-    pending_input_expired, redacted_preview, redacted_voice_audit_preview,
+    callback_message_is_stale, friendly_ai_error_reply, inbound_event_kind, inbound_rate_limit,
+    inbound_text_preview, pending_input_expired, redacted_preview, redacted_voice_audit_preview,
 };
 use super::types::{
     TelegramControlAiPreviewRequest, TelegramControlCallbackQuery, TelegramControlChat,
@@ -55,6 +55,16 @@ fn ai_intent_reply_text_uses_answer_or_clarification_preview() {
 
     let route = AiIntentResult::route("bot.list", json!({}), 0.9, false, "bots");
     assert_eq!(ai_intent_reply_text(&route), None);
+}
+
+#[test]
+fn ai_errors_are_rendered_as_user_friendly_fallbacks() {
+    let reply = friendly_ai_error_reply("AI proposed unknown capability: ops.debug");
+
+    assert!(reply.contains("Не смог выполнить"));
+    assert!(reply.contains("Strategies"));
+    assert!(!reply.contains("unknown capability"));
+    assert!(!reply.contains("ops.debug"));
 }
 
 #[test]

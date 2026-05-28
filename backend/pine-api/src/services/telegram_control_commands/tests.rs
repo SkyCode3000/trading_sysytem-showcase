@@ -189,7 +189,54 @@ fn parses_deterministic_read_only_commands() {
         parse_telegram_command("/new"),
         Some(TelegramParsedCommand::ClearContext)
     );
-    assert_eq!(parse_telegram_command("show my bots"), None);
+    assert_eq!(
+        parse_telegram_command("show my bots"),
+        Some(TelegramParsedCommand::Bots { limit: 10 })
+    );
+    assert_eq!(
+        parse_telegram_command("chart"),
+        Some(TelegramParsedCommand::StrategyChart {
+            script_id: None,
+            symbol: None,
+            timeframe: None
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("trades"),
+        Some(TelegramParsedCommand::StrategyTrades {
+            script_id: None,
+            symbol: None,
+            timeframe: None,
+            page: 0,
+            view: "all".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("what went wrong in trades"),
+        Some(TelegramParsedCommand::StrategyTrades {
+            script_id: None,
+            symbol: None,
+            timeframe: None,
+            page: 0,
+            view: "analyze".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("fills"),
+        Some(TelegramParsedCommand::BotTrades {
+            bot_id: None,
+            page: 0
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("stop bot"),
+        Some(TelegramParsedCommand::ProposedWrite {
+            command: "bot_stop".to_string(),
+            capability_id: "bot.stop",
+            script_id: None,
+            bot_id: None
+        })
+    );
 }
 
 #[test]
@@ -659,6 +706,72 @@ fn control_refresh_restores_active_route() {
             timeframe: Some("1h".to_string()),
             page: 2,
             view: "worst".to_string(),
+        }
+    );
+}
+
+#[test]
+fn context_fills_active_market_and_bot_for_natural_commands() {
+    let strategy_id = uuid::Uuid::parse_str("12345678-1234-1234-1234-123456789abc").unwrap();
+    let bot_id = uuid::Uuid::parse_str("87654321-1234-1234-1234-123456789abc").unwrap();
+    let context = TelegramControlContextRecord {
+        user_id: uuid::Uuid::nil(),
+        chat_id: "42".to_string(),
+        last_command: Some("bot_details".to_string()),
+        last_message_id: Some(7),
+        last_strategy_id: Some(strategy_id),
+        last_bot_id: Some(bot_id),
+        last_ops_job_id: None,
+        active_message_id: Some(7),
+        active_screen: Some("bot_main".to_string()),
+        active_entity_type: Some("bot".to_string()),
+        active_script_id: Some(strategy_id),
+        active_bot_id: Some(bot_id),
+        active_symbol: Some("SOLUSDT".to_string()),
+        active_timeframe: Some("1h".to_string()),
+        active_page: None,
+        active_view: None,
+        active_route_version: 2,
+        last_control_message_at: None,
+        reply_keyboard_version: Some("control-v1".to_string()),
+        pending_input: None,
+        pending_input_expires_at: None,
+        locale: None,
+        expires_at: Some(chrono::Utc::now() + chrono::Duration::hours(1)),
+        last_result_summary: json!({}),
+        updated_at: chrono::Utc::now(),
+    };
+
+    assert_eq!(
+        command_with_context(
+            TelegramParsedCommand::StrategyChart {
+                script_id: None,
+                symbol: None,
+                timeframe: None,
+            },
+            Some(&context)
+        ),
+        TelegramParsedCommand::StrategyChart {
+            script_id: Some(strategy_id.to_string()),
+            symbol: Some("SOLUSDT".to_string()),
+            timeframe: Some("1h".to_string()),
+        }
+    );
+    assert_eq!(
+        command_with_context(
+            TelegramParsedCommand::ProposedWrite {
+                command: "bot_stop".to_string(),
+                capability_id: "bot.stop",
+                script_id: None,
+                bot_id: None,
+            },
+            Some(&context)
+        ),
+        TelegramParsedCommand::ProposedWrite {
+            command: "bot_stop".to_string(),
+            capability_id: "bot.stop",
+            script_id: Some(strategy_id.to_string()),
+            bot_id: Some(bot_id.to_string()),
         }
     );
 }
