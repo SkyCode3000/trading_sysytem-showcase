@@ -637,11 +637,15 @@ fn telegram_reply_markup(buttons: &[DeliveryButton]) -> Option<Value> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TelegramButtonLayout {
     Normal,
+    Navigation,
     Market,
     Param,
     ParamBool,
     ParamText,
     PairManage,
+    SelectOption,
+    TradeView,
+    Pagination,
     Timeframe,
     MenuNav,
     Full,
@@ -650,10 +654,14 @@ enum TelegramButtonLayout {
 impl TelegramButtonLayout {
     fn max_buttons_per_row(self) -> usize {
         match self {
+            Self::Navigation => 4,
             Self::Param => 4,
             Self::ParamBool => 2,
             Self::ParamText => 2,
             Self::PairManage => 2,
+            Self::SelectOption => 3,
+            Self::TradeView => 2,
+            Self::Pagination => 2,
             Self::Market | Self::Timeframe => 3,
             Self::MenuNav => 1,
             Self::Normal => 3,
@@ -685,6 +693,15 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
     if is_market_timeframe_settings_button(button) {
         return TelegramButtonLayout::Timeframe;
     }
+    if is_strategy_select_option_button(button) {
+        return TelegramButtonLayout::SelectOption;
+    }
+    if is_trade_view_button(button, label) {
+        return TelegramButtonLayout::TradeView;
+    }
+    if is_pagination_button(label) {
+        return TelegramButtonLayout::Pagination;
+    }
     if is_strategy_param_button(button) {
         if is_strategy_bool_param_button(button) {
             return TelegramButtonLayout::ParamBool;
@@ -697,19 +714,76 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
     if is_market_pair_manage_button(button) {
         return TelegramButtonLayout::PairManage;
     }
+    if is_navigation_button(button, label) {
+        return TelegramButtonLayout::Navigation;
+    }
     TelegramButtonLayout::Normal
 }
 
 fn is_full_row_control_button(button: &Value) -> bool {
+    let label = button.get("text").and_then(Value::as_str).unwrap_or("");
     button
         .get("callback_data")
         .and_then(Value::as_str)
         .is_some_and(|value| {
             value == "tgctl:msadd"
-                || value.starts_with("tgctl:bnew:")
+                || (label == "Create new bot" && value.starts_with("tgctl:bnew:"))
                 || value == "tgctl:bcreate"
                 || value.starts_with("tgctl:bstart:")
                 || value.starts_with("tgctl:bstop:")
+        })
+}
+
+fn is_navigation_button(button: &Value, label: &str) -> bool {
+    if !matches!(
+        label,
+        "Menu"
+            | "Back"
+            | "Chart"
+            | "Status"
+            | "Details"
+            | "Params"
+            | "Trades"
+            | "Bots"
+            | "Strategies"
+            | "Market"
+            | "Stats"
+            | "Settings"
+            | "Refresh"
+            | "Quote"
+            | "Price"
+            | "24h"
+            | "Scan status"
+            | "Run"
+            | "Optimizer"
+            | "Explain"
+            | "Fills"
+            | "Main"
+    ) {
+        return false;
+    }
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| {
+            value == "tgctl:menu"
+                || value == "tgctl:mset"
+                || value == "tgctl:stats"
+                || value.starts_with("tgctl:chart:")
+                || value.starts_with("tgctl:status:")
+                || value.starts_with("tgctl:params:")
+                || value.starts_with("tgctl:t:")
+                || value.starts_with("tgctl:bots:")
+                || value.starts_with("tgctl:bnew:")
+                || value.starts_with("tgctl:bdet:")
+                || value.starts_with("tgctl:bparams:")
+                || value.starts_with("tgctl:btr:")
+                || value.starts_with("tgctl:price:")
+                || value.starts_with("tgctl:quote:")
+                || value.starts_with("tgctl:ticker:")
+                || value.starts_with("tgctl:scan:")
+                || value.starts_with("tgctl:scanrun:")
+                || value.starts_with("tgctl:optimizer:")
         })
 }
 
@@ -730,6 +804,7 @@ fn is_market_pair_manage_button(button: &Value) -> bool {
 }
 
 fn is_chart_market_button(button: &Value, label: &str) -> bool {
+    let label = strip_selected_button_marker(label);
     is_chart_callback(button)
         && label.len() >= 5
         && label.len() <= 15
@@ -746,6 +821,7 @@ fn is_chart_market_button(button: &Value, label: &str) -> bool {
 }
 
 fn is_chart_timeframe_button(button: &Value, label: &str) -> bool {
+    let label = strip_selected_button_marker(label);
     is_chart_callback(button)
         && (2..=4).contains(&label.len())
         && label.chars().next().is_some_and(|ch| ch.is_ascii_digit())
@@ -753,6 +829,14 @@ fn is_chart_timeframe_button(button: &Value, label: &str) -> bool {
             .chars()
             .last()
             .is_some_and(|ch| matches!(ch, 's' | 'm' | 'h' | 'd' | 'w' | 'M'))
+}
+
+fn strip_selected_button_marker(label: &str) -> &str {
+    label
+        .strip_prefix("✔️ ")
+        .or_else(|| label.strip_prefix("✅ "))
+        .or_else(|| label.strip_prefix("* "))
+        .unwrap_or(label)
 }
 
 fn is_market_timeframe_settings_button(button: &Value) -> bool {
@@ -767,6 +851,25 @@ fn is_chart_callback(button: &Value) -> bool {
         .get("callback_data")
         .and_then(Value::as_str)
         .is_some_and(|value| value.starts_with("tgctl:chart:"))
+}
+
+fn is_strategy_select_option_button(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.starts_with("tgctl:pval:"))
+}
+
+fn is_trade_view_button(button: &Value, label: &str) -> bool {
+    matches!(label, "Recent" | "Worst" | "Best")
+        && button
+            .get("callback_data")
+            .and_then(Value::as_str)
+            .is_some_and(|value| value.starts_with("tgctl:t:"))
+}
+
+fn is_pagination_button(label: &str) -> bool {
+    matches!(label, "Prev" | "Next")
 }
 
 fn is_strategy_param_button(button: &Value) -> bool {
@@ -905,11 +1008,11 @@ mod tests {
             DeliveryButton::callback("5m", "tgctl:chart:script:DOGEUSDT:5m"),
             DeliveryButton::callback("15m", "tgctl:chart:script:DOGEUSDT:15m"),
             DeliveryButton::callback("1h", "tgctl:chart:script:DOGEUSDT:1h"),
+            DeliveryButton::callback("Menu", "tgctl:menu"),
             DeliveryButton::callback("Status", "tgctl:status:script"),
             DeliveryButton::callback("Params", "tgctl:params:script"),
             DeliveryButton::callback("Optimizer", "tgctl:optimizer:script"),
             DeliveryButton::callback("Explain", "tgctl:explain:script"),
-            DeliveryButton::callback("Menu", "tgctl:menu"),
         ])
         .expect("reply markup");
 
@@ -938,6 +1041,9 @@ mod tests {
                         "callback_data": "tgctl:chart:script:DOGEUSDT:1h"
                     }],
                     [{
+                        "text": "Menu",
+                        "callback_data": "tgctl:menu"
+                    }, {
                         "text": "Status",
                         "callback_data": "tgctl:status:script"
                     }, {
@@ -950,9 +1056,6 @@ mod tests {
                     [{
                         "text": "Explain",
                         "callback_data": "tgctl:explain:script"
-                    }, {
-                        "text": "Menu",
-                        "callback_data": "tgctl:menu"
                     }]
                 ]
             })
@@ -1099,6 +1202,54 @@ mod tests {
                 }, {
                     "text": "Menu",
                     "callback_data": "tgctl:menu"
+                }]
+            ])
+        );
+    }
+
+    #[test]
+    fn telegram_reply_markup_separates_trade_views_paging_and_navigation() {
+        let markup = telegram_reply_markup(&[
+            DeliveryButton::callback("Worst", "tgctl:t:script:SOLUSDT:1h:0:w"),
+            DeliveryButton::callback("Best", "tgctl:t:script:SOLUSDT:1h:0:b"),
+            DeliveryButton::callback("Prev", "tgctl:t:script:SOLUSDT:1h:0:r"),
+            DeliveryButton::callback("Next", "tgctl:t:script:SOLUSDT:1h:2:r"),
+            DeliveryButton::callback("Menu", "tgctl:menu"),
+            DeliveryButton::callback("Chart", "tgctl:chart:script:SOLUSDT:1h"),
+            DeliveryButton::callback("Params", "tgctl:params:script:SOLUSDT:1h"),
+            DeliveryButton::callback("Details", "tgctl:status:script:SOLUSDT:1h"),
+        ])
+        .expect("reply markup");
+
+        assert_eq!(
+            markup["inline_keyboard"],
+            json!([
+                [{
+                    "text": "Worst",
+                    "callback_data": "tgctl:t:script:SOLUSDT:1h:0:w"
+                }, {
+                    "text": "Best",
+                    "callback_data": "tgctl:t:script:SOLUSDT:1h:0:b"
+                }],
+                [{
+                    "text": "Prev",
+                    "callback_data": "tgctl:t:script:SOLUSDT:1h:0:r"
+                }, {
+                    "text": "Next",
+                    "callback_data": "tgctl:t:script:SOLUSDT:1h:2:r"
+                }],
+                [{
+                    "text": "Menu",
+                    "callback_data": "tgctl:menu"
+                }, {
+                    "text": "Chart",
+                    "callback_data": "tgctl:chart:script:SOLUSDT:1h"
+                }, {
+                    "text": "Params",
+                    "callback_data": "tgctl:params:script:SOLUSDT:1h"
+                }, {
+                    "text": "Details",
+                    "callback_data": "tgctl:status:script:SOLUSDT:1h"
                 }]
             ])
         );

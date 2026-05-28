@@ -13,14 +13,15 @@ const DEFAULT_CHART_SYMBOLS: &[&str] = &[
 ];
 const DEFAULT_CHART_TIMEFRAMES: &[&str] = &["1m", "5m", "15m", "1h", "4h", "1d"];
 const MAX_STRATEGY_PARAM_BUTTONS: usize = 30;
+const SELECTED_MARK: &str = "✔️ ";
 
 pub(super) fn confirmation_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
     str_value(response.result.get("confirmation_token"))
         .map(|token| {
             vec![
+                callback_button("Menu", "tgctl:menu"),
                 callback_button("Confirm", format!("ops_confirm:{token}")),
                 callback_button("Cancel", format!("ops_cancel:{token}")),
-                callback_button("Menu", "tgctl:menu"),
             ]
         })
         .unwrap_or_default()
@@ -40,8 +41,8 @@ pub(super) fn response_buttons(
         "bots" => vec![
             bot_list_buttons(response),
             vec![
-                callback_button("Create new bot", "tgctl:bnew:10:0"),
                 callback_button("Menu", "tgctl:menu"),
+                callback_button("Create new bot", "tgctl:bnew:10:0"),
             ],
         ]
         .concat(),
@@ -52,10 +53,10 @@ pub(super) fn response_buttons(
                 let symbol = str_value(params.get("symbol")).unwrap_or("");
                 let timeframe = str_value(params.get("timeframe")).unwrap_or("");
                 vec![
+                    callback_button("Menu", "tgctl:menu"),
                     callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
                     callback_button("Params", params_callback(script_id, symbol, timeframe)),
                     callback_button("Trades", trades_callback(script_id, symbol, timeframe)),
-                    callback_button("Menu", "tgctl:menu"),
                 ]
             })
             .unwrap_or_else(menu_buttons),
@@ -71,55 +72,55 @@ pub(super) fn response_buttons(
         "scan_status" => id_param(params, "script_id")
             .map(|script_id| {
                 vec![
+                    callback_button("Menu", "tgctl:menu"),
                     callback_button("Refresh", format!("tgctl:scan:{script_id}")),
                     callback_button("Run", format!("tgctl:scanrun:{script_id}")),
                     callback_button("Details", format!("tgctl:status:{script_id}")),
-                    callback_button("Menu", "tgctl:menu"),
                 ]
             })
             .unwrap_or_else(menu_buttons),
         "scan_run" => id_param(params, "script_id")
             .map(|script_id| {
                 vec![
-                    callback_button("Scan status", format!("tgctl:scan:{script_id}")),
                     callback_button("Menu", "tgctl:menu"),
+                    callback_button("Scan status", format!("tgctl:scan:{script_id}")),
                 ]
             })
             .unwrap_or_else(menu_buttons),
         "bot_chart" | "bot_details" | "bot_params" | "bot_trades" | "bot_status" | "bot_start"
         | "bot_stop" => bot_cockpit_buttons(command, params),
         "stats" => vec![
-            callback_button("Refresh", "tgctl:stats"),
             callback_button("Menu", "tgctl:menu"),
+            callback_button("Refresh", "tgctl:stats"),
         ],
         "price" => str_value(params.get("symbol"))
             .map(|symbol| {
                 vec![
+                    callback_button("Menu", "tgctl:menu"),
                     callback_button("Refresh", format!("tgctl:price:{symbol}")),
                     callback_button("Quote", format!("tgctl:quote:{symbol}")),
                     callback_button("24h", format!("tgctl:ticker:{symbol}")),
-                    callback_button("Menu", "tgctl:menu"),
                 ]
             })
             .unwrap_or_else(menu_buttons),
         "quote" => str_value(params.get("symbol"))
             .map(|symbol| {
                 vec![
+                    callback_button("Menu", "tgctl:menu"),
                     callback_button("Refresh", format!("tgctl:quote:{symbol}")),
                     callback_button("Price", format!("tgctl:price:{symbol}")),
                     callback_button("24h", format!("tgctl:ticker:{symbol}")),
-                    callback_button("Menu", "tgctl:menu"),
                 ]
             })
             .unwrap_or_else(menu_buttons),
         "ticker" => str_value(params.get("symbol"))
             .map(|symbol| {
                 vec![
+                    callback_button("Menu", "tgctl:menu"),
                     callback_button("Refresh", format!("tgctl:ticker:{symbol}")),
                     callback_button("Price", format!("tgctl:price:{symbol}")),
                     callback_button("Quote", format!("tgctl:quote:{symbol}")),
                     callback_button("Stats", "tgctl:stats"),
-                    callback_button("Menu", "tgctl:menu"),
                 ]
             })
             .unwrap_or_else(menu_buttons),
@@ -161,8 +162,8 @@ fn bot_cockpit_buttons(command: &str, params: &Value) -> Vec<DeliveryButton> {
             ));
         }
     }
-    buttons.push(callback_button("Bots", "tgctl:bots:10"));
     buttons.push(callback_button("Menu", "tgctl:menu"));
+    buttons.push(callback_button("Bots", "tgctl:bots:10"));
     buttons
 }
 
@@ -179,11 +180,11 @@ fn bot_toggle_button(bot_id: &str, params: &Value) -> DeliveryButton {
 
 fn menu_buttons() -> Vec<DeliveryButton> {
     vec![
-        callback_button("Bots", "tgctl:mnav:bots:10"),
         callback_button("Strategies", "tgctl:mnav:strategies:10"),
+        callback_button("Bots", "tgctl:mnav:bots:10"),
         callback_button("Market", "tgctl:mnav:price:BTCUSDT"),
-        callback_button("Settings", "tgctl:mnav:mset"),
         callback_button("Stats", "tgctl:mnav:stats"),
+        callback_button("Settings", "tgctl:mnav:mset"),
     ]
 }
 
@@ -263,7 +264,7 @@ fn strategy_list_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<D
             format!("tgctl:strategies:{page_size}:{next}"),
         ));
     }
-    buttons.push(callback_button("Menu", "tgctl:menu"));
+    buttons.insert(0, callback_button("Menu", "tgctl:menu"));
     buttons
 }
 
@@ -313,8 +314,8 @@ fn bot_create_strategy_list_buttons(
             format!("tgctl:bnew:{page_size}:{next}"),
         ));
     }
-    buttons.push(callback_button("Bots", "tgctl:bots:10"));
     buttons.push(callback_button("Menu", "tgctl:menu"));
+    buttons.push(callback_button("Bots", "tgctl:bots:10"));
     buttons
 }
 
@@ -361,28 +362,23 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
     buttons.extend(
         chart_symbols_for_params(params, response)
             .into_iter()
-            .filter(|symbol| symbol != current_symbol)
             .take(6)
             .map(|symbol| {
-                callback_button(
-                    symbol.clone(),
-                    chart_callback(script_id, &symbol, current_timeframe),
-                )
+                let label = selected_label(&symbol, current_symbol);
+                callback_button(label, chart_callback(script_id, &symbol, current_timeframe))
             }),
     );
     buttons.extend(
         chart_timeframes_for_params(params, response)
             .into_iter()
-            .filter(|timeframe| timeframe != current_timeframe)
             .take(6)
             .map(|timeframe| {
-                callback_button(
-                    timeframe.clone(),
-                    chart_callback(script_id, current_symbol, &timeframe),
-                )
+                let label = selected_label(&timeframe, current_timeframe);
+                callback_button(label, chart_callback(script_id, current_symbol, &timeframe))
             }),
     );
     buttons.extend([
+        callback_button("Menu", "tgctl:menu"),
         callback_button(
             "Details",
             status_callback(script_id, current_symbol, current_timeframe),
@@ -395,7 +391,6 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
             "Params",
             params_callback(script_id, current_symbol, current_timeframe),
         ),
-        callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
 }
@@ -415,11 +410,7 @@ fn strategy_chart_market_buttons(
             .into_iter()
             .take(12)
             .map(|symbol| {
-                let label = if symbol == current_symbol {
-                    format!("* {symbol}")
-                } else {
-                    symbol.clone()
-                };
+                let label = selected_label(&symbol, current_symbol);
                 callback_button(label, chart_callback(script_id, &symbol, current_timeframe))
             }),
     );
@@ -428,15 +419,12 @@ fn strategy_chart_market_buttons(
             .into_iter()
             .take(12)
             .map(|timeframe| {
-                let label = if timeframe == current_timeframe {
-                    format!("* {timeframe}")
-                } else {
-                    timeframe.clone()
-                };
+                let label = selected_label(&timeframe, current_timeframe);
                 callback_button(label, chart_callback(script_id, current_symbol, &timeframe))
             }),
     );
     buttons.extend([
+        callback_button("Menu", "tgctl:menu"),
         callback_button("Settings", "tgctl:mset"),
         callback_button(
             "Back",
@@ -454,7 +442,6 @@ fn strategy_chart_market_buttons(
             "Trades",
             trades_callback(script_id, current_symbol, current_timeframe),
         ),
-        callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
 }
@@ -464,9 +451,9 @@ fn strategy_chart_market_settings_root_buttons(params: &Value) -> Vec<DeliveryBu
         return menu_buttons();
     };
     vec![
+        callback_button("Menu", "tgctl:menu"),
         callback_button("Trading pairs", "tgctl:msym"),
         callback_button("Timeframes", "tgctl:mtf"),
-        callback_button("Menu", "tgctl:menu"),
     ]
 }
 
@@ -490,8 +477,8 @@ fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
     }
     buttons.push(callback_button("Add pair", "tgctl:msadd"));
     buttons.extend([
-        callback_button("Back", "tgctl:mset"),
         callback_button("Menu", "tgctl:menu"),
+        callback_button("Back", "tgctl:mset"),
     ]);
     buttons
 }
@@ -514,8 +501,8 @@ fn strategy_chart_market_timeframe_buttons(params: &Value) -> Vec<DeliveryButton
     }
     buttons.extend([
         callback_button("Reset", "tgctl:mclr:timeframes"),
-        callback_button("Back", "tgctl:mset"),
         callback_button("Menu", "tgctl:menu"),
+        callback_button("Back", "tgctl:mset"),
     ]);
     buttons
 }
@@ -571,12 +558,12 @@ fn strategy_cockpit_buttons(params: &Value) -> Vec<DeliveryButton> {
     let symbol = str_value(params.get("symbol")).unwrap_or("");
     let timeframe = str_value(params.get("timeframe")).unwrap_or("");
     vec![
+        callback_button("Menu", "tgctl:menu"),
         callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
         callback_button("Details", status_callback(script_id, symbol, timeframe)),
         callback_button("Trades", trades_callback(script_id, symbol, timeframe)),
         callback_button("Params", params_callback(script_id, symbol, timeframe)),
         callback_button("Optimizer", format!("tgctl:optimizer:{script_id}")),
-        callback_button("Menu", "tgctl:menu"),
     ]
 }
 
@@ -653,16 +640,16 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
     {
         buttons.extend([
             callback_button("Create Bot", "tgctl:bcreate"),
+            callback_button("Menu", "tgctl:menu"),
             callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
             callback_button("Strategies", "tgctl:bnew:10:0"),
-            callback_button("Menu", "tgctl:menu"),
         ]);
     } else {
         buttons.extend([
+            callback_button("Menu", "tgctl:menu"),
             callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
             callback_button("Details", status_callback(script_id, symbol, timeframe)),
             callback_button("Trades", trades_callback(script_id, symbol, timeframe)),
-            callback_button("Menu", "tgctl:menu"),
         ]);
     }
     buttons
@@ -675,10 +662,10 @@ fn strategy_details_buttons(params: &Value) -> Vec<DeliveryButton> {
     let symbol = str_value(params.get("symbol")).unwrap_or("");
     let timeframe = str_value(params.get("timeframe")).unwrap_or("");
     vec![
+        callback_button("Menu", "tgctl:menu"),
         callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
         callback_button("Params", params_callback(script_id, symbol, timeframe)),
         callback_button("Trades", trades_callback(script_id, symbol, timeframe)),
-        callback_button("Menu", "tgctl:menu"),
     ]
 }
 
@@ -706,10 +693,10 @@ fn strategy_trades_buttons(params: &Value) -> Vec<DeliveryButton> {
         ));
     }
     buttons.extend([
+        callback_button("Menu", "tgctl:menu"),
         callback_button("Chart", chart_callback(script_id, symbol, timeframe)),
         callback_button("Params", params_callback(script_id, symbol, timeframe)),
         callback_button("Details", status_callback(script_id, symbol, timeframe)),
-        callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
 }
@@ -746,6 +733,9 @@ pub(super) fn strategy_param_options_buttons(
         .and_then(Value::as_u64)
         .unwrap_or_default() as usize;
     let merged_params = merged_strategy_params(&response.result, params.get("input_schema"));
+    let current = merged_params
+        .get(param_index)
+        .and_then(|param| param_current_raw_value(response, params, param));
     let mut buttons = merged_params
         .get(param_index)
         .and_then(|param| param.get("options"))
@@ -753,20 +743,27 @@ pub(super) fn strategy_param_options_buttons(
         .map(Vec::as_slice)
         .unwrap_or(&[])
         .iter()
-        .take(12)
         .enumerate()
         .map(|(index, option)| {
+            let option_value = option_callback_value(option);
+            let mut label = button_value_label(option);
+            if current
+                .as_ref()
+                .is_some_and(|current| values_match(current, &option_value))
+            {
+                label = selected_label(&label, &label);
+            }
             callback_button(
-                truncate_button_label(&button_value_label(option), 24),
+                truncate_button_label(&label, 24),
                 format!("tgctl:pval:{param_index}:{index}"),
             )
         })
         .collect::<Vec<_>>();
+    buttons.push(callback_button("Menu", "tgctl:menu"));
     buttons.push(callback_button(
         "Back",
         params_callback(script_id, symbol, timeframe),
     ));
-    buttons.push(callback_button("Menu", "tgctl:menu"));
     buttons
 }
 
@@ -886,6 +883,35 @@ fn param_current_value(
         })
 }
 
+fn param_current_raw_value(
+    response: &OpsExecuteResponse,
+    params: &Value,
+    param: &Value,
+) -> Option<Value> {
+    let id = str_value(param.get("id"))?;
+    params
+        .get("input_overrides")
+        .and_then(|value| value.get(id))
+        .cloned()
+        .or_else(|| {
+            response
+                .result
+                .pointer("/opportunity_radar/best_opportunity/inputs")
+                .and_then(Value::as_array)?
+                .iter()
+                .find(|input| str_value(input.get("id")) == Some(id))
+                .and_then(|input| input.get("value"))
+                .filter(|value| param_value_matches_type(params, param, value))
+                .cloned()
+        })
+        .or_else(|| {
+            schema_param(params, id)
+                .and_then(|input| input.get("default"))
+                .or_else(|| param.get("default"))
+                .cloned()
+        })
+}
+
 fn param_value_matches_type(params: &Value, param: &Value, value: &Value) -> bool {
     if value.is_null() {
         return false;
@@ -910,6 +936,28 @@ fn param_value_matches_type(params: &Value, param: &Value, value: &Value) -> boo
         return value.as_str().is_some();
     }
     true
+}
+
+fn option_callback_value(option: &Value) -> Value {
+    match option {
+        Value::Object(object) => object
+            .get("value")
+            .cloned()
+            .unwrap_or_else(|| option.clone()),
+        _ => option.clone(),
+    }
+}
+
+fn values_match(left: &Value, right: &Value) -> bool {
+    left == right || button_value_label(left).eq_ignore_ascii_case(&button_value_label(right))
+}
+
+fn selected_label(value: &str, current: &str) -> String {
+    if !current.is_empty() && value == current {
+        format!("{SELECTED_MARK}{value}")
+    } else {
+        value.to_string()
+    }
 }
 
 fn param_value_label(params: &Value, param: &Value, value: &Value) -> String {
