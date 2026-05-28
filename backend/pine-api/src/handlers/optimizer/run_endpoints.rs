@@ -21,9 +21,25 @@ pub async fn optimizer_run(
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
     state
         .optimizer_queue()
-        .enqueue(record.id, auth.id, req.request)
+        .enqueue(record.id, auth.id, req.request.clone())
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    record_optimizer_activity(
+        &state,
+        auth.id,
+        "optimizer.scan.started",
+        record.id,
+        "/v1/optimizer/run",
+        optimizer_scan_metadata(
+            record.id,
+            req.name.as_deref(),
+            "manual",
+            &req.request,
+            None,
+            false,
+        ),
+    )
+    .await;
     let average_completed_ms = repo
         .average_completed_execution_ms(auth.id, 20)
         .await

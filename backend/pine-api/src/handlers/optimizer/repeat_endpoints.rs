@@ -68,9 +68,25 @@ pub async fn optimizer_repeat(
     }
     state
         .optimizer_queue()
-        .enqueue(record.id, auth.id, request)
+        .enqueue(record.id, auth.id, request.clone())
         .await
         .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+    record_optimizer_activity(
+        &state,
+        auth.id,
+        "optimizer.scan.repeated",
+        record.id,
+        "/v1/optimizer/runs/:id/repeat",
+        optimizer_scan_metadata(
+            record.id,
+            name.as_deref(),
+            "manual",
+            &request,
+            Some(run_id),
+            resume_checkpoint.is_some(),
+        ),
+    )
+    .await;
     let average_completed_ms = repo
         .average_completed_execution_ms(auth.id, 20)
         .await

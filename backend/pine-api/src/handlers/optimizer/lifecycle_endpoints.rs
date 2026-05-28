@@ -165,6 +165,15 @@ pub async fn optimizer_cancel(
                 partial_results: None,
             },
         ));
+        record_optimizer_activity(
+            &state,
+            auth.id,
+            "optimizer.scan.cancel_requested",
+            run_id,
+            "/v1/optimizer/runs/:id/cancel",
+            optimizer_cancel_metadata(run_id, status, &run.request),
+        )
+        .await;
 
         return Ok(Json(OptimizeRunSummary {
             id: run.id.to_string(),
@@ -239,6 +248,15 @@ pub async fn optimizer_cancel(
             partial_results: None,
         },
     ));
+    record_optimizer_activity(
+        &state,
+        auth.id,
+        "optimizer.scan.cancel_requested",
+        run_id,
+        "/v1/optimizer/runs/:id/cancel",
+        optimizer_cancel_metadata(run_id, status, &run.request),
+    )
+    .await;
 
     Ok(Json(OptimizeRunSummary {
         id: run.id.to_string(),
