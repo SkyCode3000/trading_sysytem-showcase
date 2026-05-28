@@ -10,7 +10,8 @@ use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_mess
 use super::inbound::{
     callback_message_is_stale, friendly_ai_error_reply, inbound_event_kind, inbound_rate_limit,
     inbound_text_preview, pending_input_expired, redacted_preview, redacted_voice_audit_preview,
-    should_send_voice_processing_action, voice_answer_reply_text, voice_command_reply_text,
+    should_force_control_reply_keyboard, should_send_voice_processing_action,
+    voice_answer_reply_text, voice_command_reply_text,
 };
 use super::settings::TelegramControlSettings;
 use super::types::{
@@ -24,6 +25,20 @@ use super::voice::{
 use crate::services::speech_transcription::{
     SpeechAudioSource, SpeechTranscriptionError, SpeechTranscriptionResult,
 };
+use crate::services::telegram_control_commands::TelegramControlCommandPreview;
+
+fn preview_command(command: &str) -> TelegramControlCommandPreview {
+    TelegramControlCommandPreview {
+        command: command.to_string(),
+        status: "rendered".to_string(),
+        capability_id: None,
+        params: json!({}),
+        reply_text: String::new(),
+        buttons: Vec::new(),
+        photo: None,
+        ops: None,
+    }
+}
 
 #[test]
 fn converts_text_request_to_telegram_gateway_request() {
@@ -57,6 +72,17 @@ fn ai_intent_reply_text_uses_answer_or_clarification_preview() {
 
     let route = AiIntentResult::route("bot.list", json!({}), 0.9, false, "bots");
     assert_eq!(ai_intent_reply_text(&route), None);
+}
+
+#[test]
+fn start_and_menu_force_reply_keyboard_refresh() {
+    let start = preview_command("start");
+    let menu = preview_command("menu");
+    let stats = preview_command("stats");
+
+    assert!(should_force_control_reply_keyboard(&start));
+    assert!(should_force_control_reply_keyboard(&menu));
+    assert!(!should_force_control_reply_keyboard(&stats));
 }
 
 #[test]

@@ -142,7 +142,7 @@ pub(super) async fn send_control_reply_keyboard(
             "chat",
             chat_id,
             DeliveryPayload::text_with_reply_keyboard(
-                "Control keyboard ready.",
+                "Control keyboard ready. On Telegram Desktop, open it with the keyboard icon near the message field.",
                 DeliveryReplyKeyboard::control(),
             ),
             DeliveryAuditContext {

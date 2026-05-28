@@ -979,7 +979,9 @@ async fn ensure_control_reply_keyboard(
     else {
         return Ok(());
     };
-    if context.reply_keyboard_version.as_deref() == Some(CONTROL_REPLY_KEYBOARD_VERSION) {
+    if context.reply_keyboard_version.as_deref() == Some(CONTROL_REPLY_KEYBOARD_VERSION)
+        && !should_force_control_reply_keyboard(command)
+    {
         return Ok(());
     }
 
@@ -1010,6 +1012,10 @@ async fn ensure_control_reply_keyboard(
     .await
     .map_err(|error| ApiError::internal(error.to_string()))?;
     Ok(())
+}
+
+pub(super) fn should_force_control_reply_keyboard(command: &TelegramControlCommandPreview) -> bool {
+    matches!(command.command.as_str(), "start" | "menu")
 }
 
 async fn record_active_delivery_message_id(
