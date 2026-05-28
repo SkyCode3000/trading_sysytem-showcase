@@ -1299,14 +1299,18 @@ async fn pending_exact_param_command(
     let Some(pending) = pending else {
         return Ok(None);
     };
-    if pending_input_expired(pending) {
-        return Ok(None);
-    }
     let prompt_message_id = pending.get("prompt_message_id").and_then(Value::as_i64);
     let target_message_id = pending
         .get("target_message_id")
         .and_then(Value::as_i64)
         .or(context.last_message_id);
+    if pending_input_expired(pending) {
+        return Ok(Some(PendingTextCommand {
+            command: TelegramParsedCommand::CancelPendingInput,
+            prompt_message_id,
+            target_message_id: None,
+        }));
+    }
     let command = match pending.get("kind").and_then(Value::as_str) {
         Some("strategy_param_exact") => {
             let Some(param_index) = pending
