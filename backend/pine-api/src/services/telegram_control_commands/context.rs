@@ -367,6 +367,8 @@ fn active_route_command_from_context(
             list: "timeframes".to_string(),
         }),
         "settings_display" => Some(TelegramParsedCommand::DisplaySettings),
+        "pagination_settings" => Some(TelegramParsedCommand::PaginationSettings),
+        "chart_theme_settings" => Some(TelegramParsedCommand::ChartThemeSettings),
         "ai_preferences" => Some(TelegramParsedCommand::AiPreferences),
         "voice_settings" => Some(TelegramParsedCommand::VoiceSettings),
         "notification_settings" => Some(TelegramParsedCommand::NotificationSettings),
@@ -398,7 +400,8 @@ fn active_route_command_from_context(
                 .or_else(|| Some("BTCUSDT".to_string())),
         }),
         "risk" => Some(TelegramParsedCommand::PortfolioRisk),
-        "stats" => Some(TelegramParsedCommand::Stats),
+        "stats" => Some(TelegramParsedCommand::StatsOverview),
+        "stats_root" => Some(TelegramParsedCommand::Stats),
         _ => None,
     }
 }
@@ -446,8 +449,11 @@ fn last_command_from_context(context: &TelegramControlContextRecord) -> Telegram
             script_id: context.last_strategy_id.map(|id| id.to_string()),
         },
         Some("risk") => TelegramParsedCommand::PortfolioRisk,
-        Some("stats") => TelegramParsedCommand::Stats,
+        Some("stats") => TelegramParsedCommand::StatsOverview,
+        Some("stats_root") => TelegramParsedCommand::Stats,
         Some("ai_history") => TelegramParsedCommand::AiHistory { limit: 10 },
+        Some("pagination_settings") => TelegramParsedCommand::PaginationSettings,
+        Some("chart_theme_settings") => TelegramParsedCommand::ChartThemeSettings,
         Some("ai_preferences") => TelegramParsedCommand::AiPreferences,
         Some("voice_settings") => TelegramParsedCommand::VoiceSettings,
         Some("notification_settings") => TelegramParsedCommand::NotificationSettings,
@@ -588,6 +594,8 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "chart_market_pairs" | "chart_market_edit" => Some("settings_pairs"),
         "chart_market_timeframes" => Some("settings_timeframes"),
         "display_settings" => Some("settings_display"),
+        "pagination_settings" => Some("pagination_settings"),
+        "chart_theme_settings" => Some("chart_theme_settings"),
         "ai_preferences" => Some("ai_preferences"),
         "voice_settings" => Some("voice_settings"),
         "notification_settings" => Some("notification_settings"),
@@ -605,7 +613,7 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "bot_create_params" => Some("bot_create_params"),
         "bot_create" => Some("bot_create"),
         "risk" => Some("portfolio_risk"),
-        "stats" => Some("stats"),
+        "stats" | "stats_root" => Some("stats"),
         "price" | "quote" | "ticker" | "symbol_search" => Some("market"),
         _ => None,
     }
@@ -635,11 +643,13 @@ fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
         | "chart_market_edit"
         | "chart_market_timeframes"
         | "display_settings"
+        | "pagination_settings"
+        | "chart_theme_settings"
         | "ai_preferences"
         | "voice_settings"
         | "notification_settings" => Some("settings"),
         "ai_history" => Some("ai"),
-        "stats" => Some("stats"),
+        "stats" | "stats_root" => Some("stats"),
         "price" | "quote" | "ticker" | "symbol_search" => Some("market"),
         _ => None,
     }

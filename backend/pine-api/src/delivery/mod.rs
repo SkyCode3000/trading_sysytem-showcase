@@ -759,6 +759,8 @@ fn is_settings_pair_button(button: &Value) -> bool {
                 || value == "tgctl:nset"
                 || value == "tgctl:nbind"
                 || value == "tgctl:ntest"
+                || value == "tgctl:ctheme"
+                || value.starts_with("tgctl:ctset:")
                 || value.starts_with("tgctl:ntog:")
                 || value.starts_with("tgctl:nfreq:")
         })
@@ -945,6 +947,9 @@ fn is_strategy_param_button(button: &Value) -> bool {
             value.starts_with("tgctl:pedit:")
                 || value.starts_with("tgctl:pdec:")
                 || value.starts_with("tgctl:pinc:")
+                || value == "tgctl:pgset"
+                || value.starts_with("tgctl:pgdec:")
+                || value.starts_with("tgctl:pginc:")
                 || value.starts_with("tgctl:pbool:")
                 || value.starts_with("tgctl:ptxt:")
                 || value.starts_with("tgctl:psel:")
@@ -1213,6 +1218,41 @@ mod tests {
                 }, {
                     "text": "On",
                     "callback_data": "tgctl:pbool:7"
+                }]
+            ])
+        );
+    }
+
+    #[test]
+    fn telegram_reply_markup_keeps_pagination_settings_as_numeric_rows() {
+        let markup = telegram_reply_markup(&[
+            DeliveryButton::callback("Bot trades", "tgctl:pgset"),
+            DeliveryButton::callback("-", "tgctl:pgdec:bfill"),
+            DeliveryButton::callback("4", "tgctl:pgset"),
+            DeliveryButton::callback("+", "tgctl:pginc:bfill"),
+            DeliveryButton::callback("Back", "tgctl:mset"),
+        ])
+        .expect("reply markup");
+
+        assert_eq!(
+            markup["inline_keyboard"],
+            json!([
+                [{
+                    "text": "Bot trades",
+                    "callback_data": "tgctl:pgset"
+                }, {
+                    "text": "-",
+                    "callback_data": "tgctl:pgdec:bfill"
+                }, {
+                    "text": "4",
+                    "callback_data": "tgctl:pgset"
+                }, {
+                    "text": "+",
+                    "callback_data": "tgctl:pginc:bfill"
+                }],
+                [{
+                    "text": "Back",
+                    "callback_data": "tgctl:mset"
                 }]
             ])
         );

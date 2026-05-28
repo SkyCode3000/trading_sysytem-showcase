@@ -221,10 +221,12 @@ pub(crate) fn display_screen_for_command(command: Option<&str>) -> &'static str 
         | "chart_market_edit"
         | "chart_market_timeframes"
         | "display_settings"
+        | "pagination_settings"
+        | "chart_theme_settings"
         | "voice_settings"
         | "ai_preferences"
         | "notification_settings" => "settings",
-        "stats" => "stats",
+        "stats" | "stats_root" => "stats",
         "ai_history" => "ai",
         _ => "default",
     }

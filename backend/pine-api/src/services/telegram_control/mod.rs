@@ -11,6 +11,7 @@ mod polling;
 mod queue;
 pub(crate) mod settings;
 mod types;
+pub(crate) mod ui_preferences;
 mod voice;
 
 pub use ai_preview::preview_ai;

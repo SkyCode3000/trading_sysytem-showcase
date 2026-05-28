@@ -10,6 +10,7 @@ use crate::error::ApiError;
 use crate::repositories::bot_repo::{BotFillRecord, BotOrderRecord, BotRepository};
 use crate::services::chart_snapshots;
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
+use crate::services::telegram_control::ui_preferences::load_ui_preferences;
 use crate::state::AppState;
 
 use super::buttons::response_buttons;
@@ -27,7 +28,6 @@ use super::types::TelegramControlCommandPreview;
 const BOT_CHART_BAR_LIMIT: u32 = 260;
 const BOT_CONTEXT_ORDER_LIMIT: i64 = 300;
 const BOT_CONTEXT_FILL_LIMIT: i64 = 300;
-const BOT_FILL_PAGE_SIZE: usize = 4;
 
 #[derive(Debug, Clone)]
 pub(super) struct BotActionNotice {
@@ -39,16 +39,18 @@ pub(super) async fn execute_bot_chart_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     bot_id: Option<String>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
-    execute_bot_details_command(state, user_id, update_id, message_id, bot_id).await
+    execute_bot_details_command(state, user_id, update_id, chat_id, message_id, bot_id).await
 }
 
 pub(super) async fn execute_bot_details_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     bot_id: Option<String>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
@@ -60,13 +62,14 @@ pub(super) async fn execute_bot_details_command(
         ));
     };
     let context = load_bot_context(state, user_id, update_id, message_id, &bot_id).await?;
-    bot_main_preview(state, user_id, context, None).await
+    bot_main_preview(state, user_id, chat_id, context, None).await
 }
 
 pub(super) async fn execute_bot_details_command_with_notice(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     bot_id: Option<String>,
     notice: Option<BotActionNotice>,
@@ -79,7 +82,7 @@ pub(super) async fn execute_bot_details_command_with_notice(
         ));
     };
     let context = load_bot_context(state, user_id, update_id, message_id, &bot_id).await?;
-    bot_main_preview(state, user_id, context, notice).await
+    bot_main_preview(state, user_id, chat_id, context, notice).await
 }
 
 pub(super) async fn execute_bot_params_command(
@@ -117,6 +120,7 @@ pub(super) async fn execute_bot_trades_command(
     message_id: i64,
     bot_id: Option<String>,
     page: i64,
+    page_size: i64,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let Some(bot_id) = bot_id.filter(|value| is_uuid(value)) else {
         return Ok(static_bot_command(
@@ -126,21 +130,15 @@ pub(super) async fn execute_bot_trades_command(
         ));
     };
     let context = load_bot_context(state, user_id, update_id, message_id, &bot_id).await?;
-    let total_pages = (context.total_fills as usize)
-        .div_ceil(BOT_FILL_PAGE_SIZE)
-        .max(1) as i64;
+    let page_size = page_size.clamp(1, 20) as usize;
+    let total_pages = (context.total_fills as usize).div_ceil(page_size).max(1) as i64;
     let page = page.max(0).min(total_pages - 1);
     let bot_uuid = Uuid::parse_str(&bot_id)
         .map_err(|error| ApiError::invalid_request(format!("Invalid bot_id: {error}")))?;
     let since = bot_live_boundary(&context.ops.result["bot"]);
     let repo = BotRepository::new(state.db().pool().clone());
     let page_fills = repo
-        .list_bot_fills_page(
-            bot_uuid,
-            BOT_FILL_PAGE_SIZE as i64,
-            page * BOT_FILL_PAGE_SIZE as i64,
-            since,
-        )
+        .list_bot_fills_page(bot_uuid, page_size as i64, page * page_size as i64, since)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
     let order_ids = fill_order_ids(&page_fills);
@@ -160,7 +158,7 @@ pub(super) async fn execute_bot_trades_command(
             &context.ops,
             &fills,
             page,
-            BOT_FILL_PAGE_SIZE,
+            page_size,
             context.total_fills,
         ),
         buttons: response_buttons("bot_trades", &params, &context.ops),
@@ -307,6 +305,7 @@ pub(super) async fn execute_bot_create_submit_command(
         state,
         user_id,
         update_id,
+        chat_id,
         message_id,
         Some(bot.id.to_string()),
         Some(notice),
@@ -432,10 +431,12 @@ async fn load_bot_strategy_info(
 async fn bot_main_preview(
     state: &AppState,
     user_id: Uuid,
+    chat_id: &str,
     context: BotViewContext,
     notice: Option<BotActionNotice>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
-    let (photo, range_label, render_error) = render_bot_main_photo(state, user_id, &context).await;
+    let (photo, range_label, render_error) =
+        render_bot_main_photo(state, user_id, chat_id, &context).await;
     let params = bot_params(&context, None, None);
     Ok(TelegramControlCommandPreview {
         command: "bot_details".to_string(),
@@ -462,6 +463,7 @@ async fn bot_main_preview(
 async fn render_bot_main_photo(
     state: &AppState,
     user_id: Uuid,
+    chat_id: &str,
     context: &BotViewContext,
 ) -> (Option<DeliveryPhoto>, Option<String>, Option<String>) {
     let bot = &context.ops.result["bot"];
@@ -477,6 +479,10 @@ async fn render_bot_main_photo(
         Err(error) => return (None, None, Some(error.to_string())),
     };
     let range_label = chart_range_label(&bars);
+    let chart_theme = match load_ui_preferences(state, user_id, chat_id).await {
+        Ok(preferences) => preferences.chart_theme,
+        Err(error) => return (None, range_label, Some(error.message)),
+    };
     let overlays = bot_overlays(bot, &context.orders, &context.fills, &bars);
     let mut render_note = None;
     let rendered = match str_value(bot.get("script_id")).filter(|value| is_uuid(value)) {
@@ -490,20 +496,33 @@ async fn render_bot_main_photo(
             &context.ops.result,
             bot_input_overrides(bot).cloned(),
             Some(overlays.clone()),
+            chart_theme,
         )
         .await
         {
             Ok(rendered) => Ok(rendered.bytes_base64),
             Err(error) => {
                 render_note = Some(format!("Strategy layer unavailable: {}", error.message));
-                chart_snapshots::render_market_bot_chart_base64(symbol, timeframe, &bars, overlays)
-                    .await
-                    .map_err(ApiError::from)
+                chart_snapshots::render_market_bot_chart_base64_with_theme(
+                    symbol,
+                    timeframe,
+                    &bars,
+                    overlays,
+                    chart_theme.render_theme_id(),
+                )
+                .await
+                .map_err(ApiError::from)
             }
         },
-        None => chart_snapshots::render_market_bot_chart_base64(symbol, timeframe, &bars, overlays)
-            .await
-            .map_err(ApiError::from),
+        None => chart_snapshots::render_market_bot_chart_base64_with_theme(
+            symbol,
+            timeframe,
+            &bars,
+            overlays,
+            chart_theme.render_theme_id(),
+        )
+        .await
+        .map_err(ApiError::from),
     };
     match rendered {
         Ok(bytes_base64) => (
@@ -790,12 +809,18 @@ fn render_bot_create_strategy_list(response: &OpsExecuteResponse, offset: i64) -
     if strategies.is_empty() {
         return "No strategies found. Import or create a strategy first.".to_string();
     }
+    let page_size = response
+        .result
+        .get("page_size")
+        .and_then(Value::as_u64)
+        .unwrap_or(10)
+        .clamp(1, 25) as usize;
     let mut lines = vec![
         "<b>Create paper bot</b>".to_string(),
         "Choose a strategy. The next screen lets you tune parameters before creation.".to_string(),
         String::new(),
     ];
-    for (index, strategy) in strategies.iter().take(10).enumerate() {
+    for (index, strategy) in strategies.iter().take(page_size).enumerate() {
         let number = offset + index as i64 + 1;
         let name = str_value(strategy.get("name")).unwrap_or("Strategy");
         lines.push(format!(

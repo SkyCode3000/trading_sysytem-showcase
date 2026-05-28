@@ -79,7 +79,7 @@ fn parses_deterministic_read_only_commands() {
     );
     assert_eq!(
         parse_telegram_command("/ai_usage 48"),
-        Some(TelegramParsedCommand::Stats)
+        Some(TelegramParsedCommand::StatsOverview)
     );
     assert_eq!(
         parse_telegram_command("/ai_history 12"),
@@ -96,6 +96,14 @@ fn parses_deterministic_read_only_commands() {
     assert_eq!(
         parse_telegram_command("display mode"),
         Some(TelegramParsedCommand::DisplaySettings)
+    );
+    assert_eq!(
+        parse_telegram_command("pagination"),
+        Some(TelegramParsedCommand::PaginationSettings)
+    );
+    assert_eq!(
+        parse_telegram_command("chart theme"),
+        Some(TelegramParsedCommand::ChartThemeSettings)
     );
     assert_eq!(
         parse_telegram_command("/ai_settings"),
@@ -616,6 +624,23 @@ fn parses_confirm_commands_and_callbacks() {
     assert_eq!(
         parse_telegram_callback("tgctl:stats"),
         Some(TelegramParsedCommand::Stats)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:stov"),
+        Some(TelegramParsedCommand::StatsOverview)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:pginc:bfill"),
+        Some(TelegramParsedCommand::PaginationPageSizeAdjust {
+            list: "bfill".to_string(),
+            direction: ParamAdjustDirection::Increase,
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:ctset:light"),
+        Some(TelegramParsedCommand::ChartThemeSet {
+            theme: "light".to_string(),
+        })
     );
     assert_eq!(
         parse_telegram_callback("tgctl:risk"),
@@ -2402,6 +2427,7 @@ fn renders_strategy_trade_filters_and_analysis() {
         Some(&summary),
         0,
         "losses",
+        3,
     );
     let analysis = renderers::render_strategy_trades_result(
         &response,
@@ -2410,6 +2436,7 @@ fn renders_strategy_trade_filters_and_analysis() {
         Some(&summary),
         0,
         "analyze",
+        3,
     );
     let buttons = response_buttons(
         "trades",

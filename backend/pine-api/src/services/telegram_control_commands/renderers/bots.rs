@@ -18,13 +18,17 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
     if bots.is_empty() {
         return "No bots found.".to_string();
     }
+    let page_size = bot_page_size(response);
 
     let mut lines = vec![
         html_bold("Trading bots"),
-        format!("Showing {}", html_code(&bots.len().min(10).to_string())),
+        format!(
+            "Showing {}",
+            html_code(&bots.len().min(page_size).to_string())
+        ),
         String::new(),
     ];
-    for (index, bot) in bots.iter().take(10).enumerate() {
+    for (index, bot) in bots.iter().take(page_size).enumerate() {
         let id = short_value(bot.get("id"));
         let bot_id = str_value(bot.get("id")).unwrap_or(&id);
         let status = str_value(bot.get("status")).unwrap_or("unknown");
@@ -65,6 +69,15 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
     lines.push(String::new());
     lines.push("Open a bot from the buttons below.".to_string());
     lines.join("\n")
+}
+
+fn bot_page_size(response: &OpsExecuteResponse) -> usize {
+    response
+        .result
+        .get("page_size")
+        .and_then(Value::as_u64)
+        .unwrap_or(10)
+        .clamp(1, 50) as usize
 }
 
 pub(in crate::services::telegram_control_commands) fn render_bot_status_result(

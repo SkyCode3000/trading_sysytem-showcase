@@ -16,6 +16,10 @@ use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteRes
 use crate::services::telegram_control::settings::{
     command_group_allowed, is_group_chat_kind, parse_telegram_control_settings,
 };
+use crate::services::telegram_control::ui_preferences::{
+    resolve_page_size, PAGE_AI_HISTORY, PAGE_BOTS, PAGE_BOT_CREATE_STRATEGIES, PAGE_BOT_TRADES,
+    PAGE_STRATEGIES, PAGE_STRATEGY_TRADES,
+};
 use crate::services::telegram_control::{TelegramControlMessage, TelegramControlSettings};
 use crate::state::AppState;
 
@@ -58,7 +62,7 @@ use renderers::{
     command_for_capability, render_bot_status_result, render_bots_result, render_capability_result,
     render_confirmation_required, render_market_price_result, render_market_quote_result,
     render_market_symbol_search_result, render_market_ticker_24h_result,
-    render_portfolio_risk_summary_result, render_scan_status_result,
+    render_portfolio_risk_summary_result, render_scan_status_result, render_stats_root_result,
     render_strategy_details_result, render_strategy_list_result, render_strategy_trades_result,
     render_telegram_help_result, render_telegram_menu_text, render_telegram_session_result,
     render_workspace_stats_result, render_write_result, strategy_list_params,
@@ -82,10 +86,12 @@ pub(crate) use types::ParamAdjustDirection;
 pub use types::TelegramControlCommandPreview;
 pub(crate) use types::{TelegramCommandOrigin, TelegramParsedCommand};
 use user_settings::{
-    execute_ai_history_command, execute_display_mode_set_command, execute_display_settings_command,
-    execute_notification_bind_chat_command, execute_notification_frequency_set_command,
-    execute_notification_settings_command, execute_notification_test_command,
-    execute_notification_toggle_command,
+    execute_ai_history_command, execute_chart_theme_set_command,
+    execute_chart_theme_settings_command, execute_display_mode_set_command,
+    execute_display_settings_command, execute_notification_bind_chat_command,
+    execute_notification_frequency_set_command, execute_notification_settings_command,
+    execute_notification_test_command, execute_notification_toggle_command,
+    execute_pagination_page_size_adjust_command, execute_pagination_settings_command,
 };
 
 const TELEGRAM_MENU_IMAGE_BYTES: &[u8] =
@@ -181,6 +187,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
         | TelegramParsedCommand::DetailsContext
         | TelegramParsedCommand::LatestContext => Ok(render_missing_context_command("followup")),
         TelegramParsedCommand::Bots { limit } => {
+            let limit = resolve_page_size(state, user_id, chat_id, PAGE_BOTS, limit).await?;
             execute_read_only_command(
                 state,
                 user_id,
@@ -193,22 +200,50 @@ pub(crate) async fn execute_telegram_command_from_origin(
             .await
         }
         TelegramParsedCommand::BotStatus { bot_id } => {
-            execute_bot_details_command(state, user_id, update_id, message.message_id, bot_id).await
+            execute_bot_status_command(state, user_id, update_id, message.message_id, bot_id).await
         }
         TelegramParsedCommand::BotChart { bot_id } => {
-            execute_bot_chart_command(state, user_id, update_id, message.message_id, bot_id).await
+            execute_bot_chart_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                bot_id,
+            )
+            .await
         }
         TelegramParsedCommand::BotDetails { bot_id } => {
-            execute_bot_details_command(state, user_id, update_id, message.message_id, bot_id).await
+            execute_bot_details_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                bot_id,
+            )
+            .await
         }
         TelegramParsedCommand::BotParams { bot_id } => {
             execute_bot_params_command(state, user_id, update_id, message.message_id, bot_id).await
         }
         TelegramParsedCommand::BotTrades { bot_id, page } => {
-            execute_bot_trades_command(state, user_id, update_id, message.message_id, bot_id, page)
-                .await
+            let page_size = resolve_page_size(state, user_id, chat_id, PAGE_BOT_TRADES, 4).await?;
+            execute_bot_trades_command(
+                state,
+                user_id,
+                update_id,
+                message.message_id,
+                bot_id,
+                page,
+                page_size,
+            )
+            .await
         }
         TelegramParsedCommand::BotCreateStrategies { limit, offset } => {
+            let limit =
+                resolve_page_size(state, user_id, chat_id, PAGE_BOT_CREATE_STRATEGIES, limit)
+                    .await?;
             execute_bot_create_strategy_list_command(
                 state,
                 user_id,
@@ -250,7 +285,8 @@ pub(crate) async fn execute_telegram_command_from_origin(
             execute_scan_status_command(state, user_id, update_id, message.message_id, script_id)
                 .await
         }
-        TelegramParsedCommand::Stats => {
+        TelegramParsedCommand::Stats => Ok(render_stats_root_command()),
+        TelegramParsedCommand::StatsOverview => {
             execute_read_only_command(
                 state,
                 user_id,
@@ -310,6 +346,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
             .await
         }
         TelegramParsedCommand::AiHistory { limit } => {
+            let limit = resolve_page_size(state, user_id, chat_id, PAGE_AI_HISTORY, limit).await?;
             execute_ai_history_command(state, user_id, limit).await
         }
         TelegramParsedCommand::JobStatus { .. } => Ok(render_removed_telegram_page("job")),
@@ -319,6 +356,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
             offset,
             query,
         } => {
+            let limit = resolve_page_size(state, user_id, chat_id, PAGE_STRATEGIES, limit).await?;
             execute_read_only_command(
                 state,
                 user_id,
@@ -391,6 +429,19 @@ pub(crate) async fn execute_telegram_command_from_origin(
         }
         TelegramParsedCommand::DisplayModeSet { screen, mode } => {
             execute_display_mode_set_command(state, user_id, chat_id, &screen, &mode).await
+        }
+        TelegramParsedCommand::PaginationSettings => {
+            execute_pagination_settings_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::PaginationPageSizeAdjust { list, direction } => {
+            execute_pagination_page_size_adjust_command(state, user_id, chat_id, &list, direction)
+                .await
+        }
+        TelegramParsedCommand::ChartThemeSettings => {
+            execute_chart_theme_settings_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::ChartThemeSet { theme } => {
+            execute_chart_theme_set_command(state, user_id, chat_id, &theme).await
         }
         TelegramParsedCommand::AiPreferences => {
             execute_ai_preferences_command(state, user_id).await
@@ -515,6 +566,8 @@ pub(crate) async fn execute_telegram_command_from_origin(
             page,
             view,
         } => {
+            let page_size =
+                resolve_page_size(state, user_id, chat_id, PAGE_STRATEGY_TRADES, 3).await?;
             execute_strategy_trades_command(
                 state,
                 user_id,
@@ -526,6 +579,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 timeframe,
                 page,
                 &view,
+                page_size,
             )
             .await
         }
@@ -765,6 +819,7 @@ pub(crate) async fn execute_ai_intent_command(
                 state,
                 user_id,
                 update_id,
+                chat_id,
                 message_id,
                 Some(bot_id),
                 Some(notice),
@@ -859,6 +914,7 @@ async fn execute_write_confirmation_command(
                 state,
                 user_id,
                 update_id,
+                chat_id,
                 message_id,
                 Some(bot_id),
                 Some(notice),
@@ -979,6 +1035,7 @@ async fn execute_strategy_trades_command(
     timeframe: Option<String>,
     page: i64,
     view: &str,
+    page_size: i64,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let Some(script_id) = script_id.filter(|value| is_uuid(value)) else {
         return Ok(render_static_command(
@@ -1006,8 +1063,9 @@ async fn execute_strategy_trades_command(
     };
     preview.command = "trades".to_string();
     let view = normalized_trade_view(view);
+    let page_size = page_size.clamp(1, 12) as usize;
     let total_pages =
-        strategy_trade_page_count(preview.params.get("backtest_summary"), 3, view).max(1);
+        strategy_trade_page_count(preview.params.get("backtest_summary"), page_size, view).max(1);
     let page = page.max(0).min(total_pages - 1);
     preview.reply_text = render_strategy_trades_result(
         &ops,
@@ -1016,6 +1074,7 @@ async fn execute_strategy_trades_command(
         preview.params.get("backtest_summary"),
         page,
         view,
+        page_size,
     );
     preview.params["page"] = json!(page);
     preview.params["trade_view"] = json!(view);
@@ -1415,7 +1474,8 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::BotCreateParams { .. } => Some("strategy.status"),
         TelegramParsedCommand::BotCreateSubmit => Some("bot.start"),
         TelegramParsedCommand::ScanStatus { .. } => Some("scan.status"),
-        TelegramParsedCommand::Stats => Some("workspace.stats"),
+        TelegramParsedCommand::Stats => None,
+        TelegramParsedCommand::StatsOverview => Some("workspace.stats"),
         TelegramParsedCommand::PortfolioRisk => Some("portfolio.risk_summary"),
         TelegramParsedCommand::Price { .. } => Some("market.price"),
         TelegramParsedCommand::Quote { .. } => Some("market.quote"),
@@ -1432,9 +1492,12 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::StrategyChartMarket { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyTrades { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyMarketSettings => None,
-        TelegramParsedCommand::DisplaySettings | TelegramParsedCommand::DisplayModeSet { .. } => {
-            None
-        }
+        TelegramParsedCommand::DisplaySettings
+        | TelegramParsedCommand::DisplayModeSet { .. }
+        | TelegramParsedCommand::PaginationSettings
+        | TelegramParsedCommand::PaginationPageSizeAdjust { .. }
+        | TelegramParsedCommand::ChartThemeSettings
+        | TelegramParsedCommand::ChartThemeSet { .. } => None,
         TelegramParsedCommand::AiPreferences
         | TelegramParsedCommand::AiPreferenceToggle { .. }
         | TelegramParsedCommand::AiModeToggle { .. }
@@ -1625,6 +1688,26 @@ fn render_static_command(
         params,
         reply_text,
         buttons: Vec::new(),
+        photo: None,
+        ops: None,
+    }
+}
+
+fn render_stats_root_command() -> TelegramControlCommandPreview {
+    let params = json!({});
+    let ops = OpsExecuteResponse {
+        execution_id: String::new(),
+        capability_id: "telegram.stats".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({}),
+    };
+    TelegramControlCommandPreview {
+        command: "stats_root".to_string(),
+        status: "succeeded".to_string(),
+        capability_id: None,
+        params: params.clone(),
+        reply_text: render_stats_root_result(),
+        buttons: response_buttons("stats_root", &params, &ops),
         photo: None,
         ops: None,
     }

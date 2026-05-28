@@ -231,6 +231,28 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
     lines.join("\n")
 }
 
+pub(in crate::services::telegram_control_commands) fn render_stats_root_result() -> String {
+    [
+        html_bold("Stats"),
+        String::new(),
+        format!(
+            "{} - workspace totals, bot counts, recent activity and AI usage.",
+            html_bold("Overview")
+        ),
+        String::new(),
+        format!(
+            "{} - portfolio exposure, open positions and bot PnL snapshot.",
+            html_bold("Risk")
+        ),
+        String::new(),
+        format!(
+            "{} - recent Telegram AI answers and routed commands.",
+            html_bold("AI history")
+        ),
+    ]
+    .join("\n")
+}
+
 fn render_recent_strategies_lines(strategies: &[Value]) -> Vec<String> {
     let mut lines = vec![html_bold("Recent strategies")];
     for (index, strategy) in strategies.iter().take(3).enumerate() {

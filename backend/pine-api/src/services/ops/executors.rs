@@ -339,6 +339,7 @@ pub(super) async fn execute_bot_list(
 
     Ok(json!({
         "bots": items,
+        "page_size": limit,
     }))
 }
 

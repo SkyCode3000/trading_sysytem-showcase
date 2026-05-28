@@ -32,7 +32,19 @@ pub async fn render_market_chart_base64(
     timeframe: &str,
     bars: &[Bar],
 ) -> Result<String, ApiError> {
-    render_chart_payload_base64(market_chart_payload(symbol, timeframe, bars)).await
+    render_market_chart_base64_with_theme(symbol, timeframe, bars, "dark-pro").await
+}
+
+pub async fn render_market_chart_base64_with_theme(
+    symbol: &str,
+    timeframe: &str,
+    bars: &[Bar],
+    theme_id: &str,
+) -> Result<String, ApiError> {
+    render_chart_payload_base64(market_chart_payload_with_theme(
+        symbol, timeframe, bars, theme_id,
+    ))
+    .await
 }
 
 pub async fn render_strategy_chart_base64(
@@ -42,12 +54,32 @@ pub async fn render_strategy_chart_base64(
     result: Value,
     script_metadata: Value,
 ) -> Result<String, ApiError> {
-    render_chart_payload_base64(strategy_chart_payload(
+    render_strategy_chart_base64_with_theme(
         symbol,
         timeframe,
         bars,
         result,
         script_metadata,
+        "dark-pro",
+    )
+    .await
+}
+
+pub async fn render_strategy_chart_base64_with_theme(
+    symbol: &str,
+    timeframe: &str,
+    bars: &[Bar],
+    result: Value,
+    script_metadata: Value,
+    theme_id: &str,
+) -> Result<String, ApiError> {
+    render_chart_payload_base64(strategy_chart_payload_with_theme(
+        symbol,
+        timeframe,
+        bars,
+        result,
+        script_metadata,
+        theme_id,
     ))
     .await
 }
@@ -60,7 +92,35 @@ pub async fn render_strategy_bot_chart_base64(
     script_metadata: Value,
     bot_overlays: Value,
 ) -> Result<String, ApiError> {
-    let mut payload = strategy_chart_payload(symbol, timeframe, bars, result, script_metadata);
+    render_strategy_bot_chart_base64_with_theme(
+        symbol,
+        timeframe,
+        bars,
+        result,
+        script_metadata,
+        bot_overlays,
+        "dark-pro",
+    )
+    .await
+}
+
+pub async fn render_strategy_bot_chart_base64_with_theme(
+    symbol: &str,
+    timeframe: &str,
+    bars: &[Bar],
+    result: Value,
+    script_metadata: Value,
+    bot_overlays: Value,
+    theme_id: &str,
+) -> Result<String, ApiError> {
+    let mut payload = strategy_chart_payload_with_theme(
+        symbol,
+        timeframe,
+        bars,
+        result,
+        script_metadata,
+        theme_id,
+    );
     apply_bot_overlays(&mut payload, bot_overlays);
     render_chart_payload_base64(payload).await
 }
@@ -71,23 +131,45 @@ pub async fn render_market_bot_chart_base64(
     bars: &[Bar],
     bot_overlays: Value,
 ) -> Result<String, ApiError> {
-    let mut payload = market_chart_payload(symbol, timeframe, bars);
+    render_market_bot_chart_base64_with_theme(symbol, timeframe, bars, bot_overlays, "dark-pro")
+        .await
+}
+
+pub async fn render_market_bot_chart_base64_with_theme(
+    symbol: &str,
+    timeframe: &str,
+    bars: &[Bar],
+    bot_overlays: Value,
+    theme_id: &str,
+) -> Result<String, ApiError> {
+    let mut payload = market_chart_payload_with_theme(symbol, timeframe, bars, theme_id);
     apply_bot_overlays(&mut payload, bot_overlays);
     render_chart_payload_base64(payload).await
 }
 
 pub fn market_chart_payload(symbol: &str, timeframe: &str, bars: &[Bar]) -> Value {
+    market_chart_payload_with_theme(symbol, timeframe, bars, "dark-pro")
+}
+
+pub fn market_chart_payload_with_theme(
+    symbol: &str,
+    timeframe: &str,
+    bars: &[Bar],
+    theme_id: &str,
+) -> Value {
     let len = bars.len();
     let from_index = len.saturating_sub(96);
     let to_index = len.saturating_sub(1);
+    let palette = chart_snapshot_palette(theme_id);
     json!({
+        "themeId": palette.theme_id,
         "symbol": symbol,
         "timeframe": timeframe,
         "showVolume": true,
         "hideLabels": false,
-        "backgroundTopColor": "#0f172a",
-        "backgroundBottomColor": "#07111f",
-        "gridColor": "rgba(148, 163, 184, 0.14)",
+        "backgroundTopColor": palette.background_top,
+        "backgroundBottomColor": palette.background_bottom,
+        "gridColor": palette.grid,
         "bars": bars.iter().map(|bar| json!({
             "time": bar.time,
             "open": bar.open,
@@ -120,17 +202,30 @@ pub fn strategy_chart_payload(
     result: Value,
     script_metadata: Value,
 ) -> Value {
+    strategy_chart_payload_with_theme(symbol, timeframe, bars, result, script_metadata, "dark-pro")
+}
+
+pub fn strategy_chart_payload_with_theme(
+    symbol: &str,
+    timeframe: &str,
+    bars: &[Bar],
+    result: Value,
+    script_metadata: Value,
+    theme_id: &str,
+) -> Value {
     let len = bars.len();
     let from_index = len.saturating_sub(96);
     let to_index = len.saturating_sub(1);
+    let palette = chart_snapshot_palette(theme_id);
     json!({
+        "themeId": palette.theme_id,
         "symbol": symbol,
         "timeframe": timeframe,
         "showVolume": true,
         "hideLabels": false,
-        "backgroundTopColor": "#101827",
-        "backgroundBottomColor": "#071018",
-        "gridColor": "rgba(148, 163, 184, 0.16)",
+        "backgroundTopColor": palette.background_top,
+        "backgroundBottomColor": palette.background_bottom,
+        "gridColor": palette.grid,
         "bars": bars.iter().map(|bar| json!({
             "time": bar.time,
             "open": bar.open,
@@ -152,6 +247,30 @@ pub fn strategy_chart_payload(
             "bottom": 0.22
         }
     })
+}
+
+struct ChartSnapshotPalette {
+    theme_id: &'static str,
+    background_top: &'static str,
+    background_bottom: &'static str,
+    grid: &'static str,
+}
+
+fn chart_snapshot_palette(theme_id: &str) -> ChartSnapshotPalette {
+    match theme_id.trim().to_ascii_lowercase().as_str() {
+        "light" | "light-pro" | "day" => ChartSnapshotPalette {
+            theme_id: "light-pro",
+            background_top: "#FFFFFF",
+            background_bottom: "#F3F4F7",
+            grid: "#E5E7EB",
+        },
+        _ => ChartSnapshotPalette {
+            theme_id: "dark-pro",
+            background_top: "#101827",
+            background_bottom: "#071018",
+            grid: "rgba(148, 163, 184, 0.16)",
+        },
+    }
 }
 
 fn apply_bot_overlays(payload: &mut Value, bot_overlays: Value) {
@@ -280,6 +399,7 @@ mod tests {
 
         assert_eq!(payload["symbol"], "SOLUSDT");
         assert_eq!(payload["timeframe"], "15m");
+        assert_eq!(payload["themeId"], "dark-pro");
         assert_eq!(payload["bars"].as_array().unwrap().len(), 120);
         assert_eq!(payload["viewRange"]["fromIndex"], 24);
         assert_eq!(payload["viewRange"]["toIndex"], 119);
@@ -311,5 +431,24 @@ mod tests {
         assert_eq!(payload["scriptMetadata"]["title"], "Mean Reversion");
         assert_eq!(payload["hideLabels"], false);
         assert_eq!(payload["viewRange"]["fromIndex"], 24);
+    }
+
+    #[test]
+    fn chart_payload_can_use_light_theme() {
+        let bars = vec![Bar {
+            time: 1_710_000_000_000,
+            open: 100.0,
+            high: 101.0,
+            low: 99.0,
+            close: 100.5,
+            close_time: None,
+            volume: 10.0,
+        }];
+
+        let payload = market_chart_payload_with_theme("BTCUSDT", "1h", &bars, "light");
+
+        assert_eq!(payload["themeId"], "light-pro");
+        assert_eq!(payload["backgroundTopColor"], "#FFFFFF");
+        assert_eq!(payload["gridColor"], "#E5E7EB");
     }
 }

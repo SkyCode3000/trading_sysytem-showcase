@@ -13,6 +13,7 @@ use crate::handlers::{
 use crate::services::chart_snapshots;
 use crate::services::compile::{compile_script, CompileRequest};
 use crate::services::ops::{self as ops_service, OpsExecuteRequest};
+use crate::services::telegram_control::ui_preferences::{load_ui_preferences, TelegramChartTheme};
 use crate::state::AppState;
 
 use super::buttons::response_buttons;
@@ -63,6 +64,10 @@ pub(super) async fn execute_strategy_chart_command(
         params["input_overrides"] = input_overrides;
     }
     apply_chart_preferences_from_storage(state, user_id, chat_id, &mut params).await?;
+    let chart_theme = load_ui_preferences(state, user_id, chat_id)
+        .await?
+        .chart_theme;
+    params["chart_theme"] = json!(chart_theme.as_str());
 
     let selected = resolve_strategy_chart_market(
         &ops.result,
@@ -103,6 +108,7 @@ pub(super) async fn execute_strategy_chart_command(
                     &ops.result,
                     params.get("input_overrides").cloned(),
                     None,
+                    chart_theme,
                 )
                 .await
                 {
@@ -119,8 +125,13 @@ pub(super) async fn execute_strategy_chart_command(
                     }
                     Err(error) => {
                         let strategy_error = error.message;
-                        match chart_snapshots::render_market_chart_base64(symbol, timeframe, &bars)
-                            .await
+                        match chart_snapshots::render_market_chart_base64_with_theme(
+                            symbol,
+                            timeframe,
+                            &bars,
+                            chart_theme.render_theme_id(),
+                        )
+                        .await
                         {
                             Ok(bytes_base64) => {
                                 render_error = Some(format!(
@@ -188,6 +199,7 @@ pub(super) async fn render_strategy_visual_chart(
     status: &Value,
     input_overrides: Option<Value>,
     bot_overlays: Option<Value>,
+    chart_theme: TelegramChartTheme,
 ) -> Result<StrategyChartRender, ApiError> {
     let script_uuid = Uuid::parse_str(script_id)
         .map_err(|error| ApiError::invalid_request(format!("Invalid script_id: {error}")))?;
@@ -266,23 +278,25 @@ pub(super) async fn render_strategy_visual_chart(
     }
     let bytes_base64 = match bot_overlays {
         Some(overlays) => {
-            chart_snapshots::render_strategy_bot_chart_base64(
+            chart_snapshots::render_strategy_bot_chart_base64_with_theme(
                 symbol,
                 timeframe,
                 bars,
                 result.clone(),
                 script_metadata.clone(),
                 overlays,
+                chart_theme.render_theme_id(),
             )
             .await?
         }
         None => {
-            chart_snapshots::render_strategy_chart_base64(
+            chart_snapshots::render_strategy_chart_base64_with_theme(
                 symbol,
                 timeframe,
                 bars,
                 result.clone(),
                 script_metadata.clone(),
+                chart_theme.render_theme_id(),
             )
             .await?
         }

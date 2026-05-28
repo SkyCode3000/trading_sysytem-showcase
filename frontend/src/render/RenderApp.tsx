@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo } from 'react'
-import { TV_THEME } from '../chart/theme'
+import { TV_THEME, setChartTheme } from '../chart/theme'
 import type { BacktestResult, OhlcvBar, PlotStyle, StyleSettings } from '../store/appStore'
 import type { BacktestResponse, ScriptMetadata } from '../lib/api'
 import { mapReportBacktestResponse } from '../lib/reportBacktest'
@@ -24,6 +24,7 @@ type RenderInputBar =
     }
 
 export type ChartRenderPayload = {
+  themeId?: string | null
   maskRects?: Array<{ x: number; y: number; width: number; height: number }> | null
   backgroundColor?: string | null
   backgroundTopColor?: string | null
@@ -128,6 +129,9 @@ declare global {
 
 export default function RenderApp() {
   const payload = window.__PINE_RENDER_PAYLOAD__
+  if (payload?.themeId) {
+    setChartTheme(payload.themeId)
+  }
   const normalizedBars = useMemo(() => normalizeRenderBars(payload?.bars ?? []), [payload])
   const normalizedResult = useMemo(() => normalizeRenderResult(payload?.result ?? null), [payload])
   const backgroundCss = useMemo(() => chartBackgroundCss(payload), [payload])

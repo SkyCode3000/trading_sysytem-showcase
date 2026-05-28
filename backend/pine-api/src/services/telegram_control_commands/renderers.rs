@@ -22,11 +22,13 @@ pub(super) use market::{
 };
 pub(super) use ops::{
     command_for_capability, render_confirmation_required, render_generic_result,
-    render_scan_status_result, render_workspace_stats_result, render_write_result,
+    render_scan_status_result, render_stats_root_result, render_workspace_stats_result,
+    render_write_result,
 };
 pub(super) use settings::{
-    render_ai_history_result, render_ai_preferences_result, render_display_mode_updated_result,
-    render_display_settings_result, render_notification_settings_result,
+    render_ai_history_result, render_ai_preferences_result, render_chart_theme_settings_result,
+    render_display_mode_updated_result, render_display_settings_result,
+    render_notification_settings_result, render_pagination_settings_result,
     render_voice_settings_result,
 };
 pub(super) use strategy::{

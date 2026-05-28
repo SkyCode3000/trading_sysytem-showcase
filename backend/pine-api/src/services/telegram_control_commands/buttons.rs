@@ -5,6 +5,9 @@ use crate::services::ops::OpsExecuteResponse;
 use crate::services::telegram_control::display_preferences::{
     TelegramDisplayMode, DISPLAY_SCREEN_OPTIONS,
 };
+use crate::services::telegram_control::ui_preferences::{
+    TelegramChartTheme, PAGINATION_LIST_OPTIONS,
+};
 
 use super::helpers::{
     color_name_for_hex, color_value_hex_and_alpha, color_value_to_rgba, is_uuid,
@@ -63,14 +66,19 @@ pub(super) fn response_buttons(
         "chart_market_pairs" | "chart_market_edit" => strategy_chart_market_pairs_buttons(params),
         "chart_market_timeframes" => strategy_chart_market_timeframe_buttons(params),
         "display_settings" => display_settings_buttons(params),
+        "pagination_settings" => pagination_settings_buttons(params),
+        "chart_theme_settings" => chart_theme_settings_buttons(params),
         "ai_preferences" => ai_preferences_buttons(params),
         "voice_settings" => voice_settings_buttons(params),
         "notification_settings" => notification_settings_buttons(params),
-        "ai_history" => vec![
-            callback_button("Refresh", "tgctl:aihist:10"),
-            callback_button("Stats", "tgctl:stats"),
-            callback_button("Settings", "tgctl:mset"),
-        ],
+        "ai_history" => {
+            let limit = int_param(params, "limit", 10).clamp(1, 30);
+            vec![
+                callback_button("Refresh", format!("tgctl:aihist:{limit}")),
+                callback_button("Stats", "tgctl:stats"),
+                callback_button("Settings", "tgctl:mset"),
+            ]
+        }
         "params" | "bot_create_params" => strategy_params_buttons(params, response),
         "params_options" => strategy_param_options_buttons(params, response),
         "trades" => strategy_trades_buttons(params),
@@ -94,8 +102,15 @@ pub(super) fn response_buttons(
             .unwrap_or_else(menu_buttons),
         "bot_chart" | "bot_details" | "bot_params" | "bot_trades" | "bot_status" | "bot_start"
         | "bot_stop" => bot_cockpit_buttons(command, params),
+        "stats_root" => vec![
+            callback_button("Overview", "tgctl:stov"),
+            callback_button("Risk", "tgctl:risk"),
+            callback_button("AI history", "tgctl:aihist:10"),
+            callback_button("Settings", "tgctl:mset"),
+        ],
         "stats" => vec![
-            callback_button("Refresh", "tgctl:stats"),
+            callback_button("Refresh", "tgctl:stov"),
+            callback_button("Risk", "tgctl:risk"),
             callback_button("AI history", "tgctl:aihist:10"),
         ],
         "risk" => vec![
@@ -238,6 +253,7 @@ fn strategy_open_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
 }
 
 fn bot_list_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
+    let page_size = bot_page_size(response);
     response
         .result
         .get("bots")
@@ -245,7 +261,7 @@ fn bot_list_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
         .map(Vec::as_slice)
         .unwrap_or(&[])
         .iter()
-        .take(10)
+        .take(page_size)
         .enumerate()
         .filter_map(|(index, bot)| {
             str_value(bot.get("id")).filter(|id| is_uuid(id)).map(|id| {
@@ -253,6 +269,15 @@ fn bot_list_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
             })
         })
         .collect()
+}
+
+fn bot_page_size(response: &OpsExecuteResponse) -> usize {
+    response
+        .result
+        .get("page_size")
+        .and_then(Value::as_u64)
+        .unwrap_or(10)
+        .clamp(1, 50) as usize
 }
 
 fn bot_open_label(_index: usize, bot: &Value) -> String {
@@ -483,6 +508,8 @@ fn strategy_chart_market_settings_root_buttons(_params: &Value) -> Vec<DeliveryB
         callback_button("Trading pairs", "tgctl:mnav:msym"),
         callback_button("Timeframes", "tgctl:mnav:mtf"),
         callback_button("Display mode", "tgctl:mnav:dset"),
+        callback_button("Pagination", "tgctl:mnav:pgset"),
+        callback_button("Chart theme", "tgctl:mnav:ctheme"),
         callback_button("Notifications", "tgctl:mnav:nset"),
         callback_button("AI preferences", "tgctl:mnav:aiset"),
         callback_button("Voice", "tgctl:mnav:vset"),
@@ -513,6 +540,42 @@ fn display_mode_setting_buttons(
             mode.label(),
             format!("tgctl:dmode:{screen}:{}", mode.next().as_str()),
         ),
+    ]
+}
+
+fn pagination_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let mut buttons = Vec::new();
+    for option in PAGINATION_LIST_OPTIONS {
+        let value = params
+            .get("pagination")
+            .and_then(|value| value.get(option.key))
+            .and_then(Value::as_i64)
+            .unwrap_or(option.default)
+            .clamp(option.min, option.max)
+            .to_string();
+        buttons.extend([
+            callback_button(option.label, "tgctl:pgset"),
+            callback_button("-", format!("tgctl:pgdec:{}", option.callback_key)),
+            callback_button(value, "tgctl:pgset"),
+            callback_button("+", format!("tgctl:pginc:{}", option.callback_key)),
+        ]);
+    }
+    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons
+}
+
+fn chart_theme_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let current = str_value(params.get("chart_theme"))
+        .and_then(TelegramChartTheme::parse)
+        .unwrap_or(TelegramChartTheme::Dark);
+    let next = match current {
+        TelegramChartTheme::Dark => TelegramChartTheme::Light,
+        TelegramChartTheme::Light => TelegramChartTheme::Dark,
+    };
+    vec![
+        callback_button("Theme", "tgctl:ctheme"),
+        callback_button(current.label(), format!("tgctl:ctset:{}", next.as_str())),
+        callback_button("Back", "tgctl:mset"),
     ]
 }
 

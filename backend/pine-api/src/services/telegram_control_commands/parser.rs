@@ -75,6 +75,15 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     }
     if matches!(
         normalized.as_str(),
+        "pagination" | "page size" | "page sizes"
+    ) {
+        return Some(TelegramParsedCommand::PaginationSettings);
+    }
+    if matches!(normalized.as_str(), "chart theme" | "theme" | "chart skin") {
+        return Some(TelegramParsedCommand::ChartThemeSettings);
+    }
+    if matches!(
+        normalized.as_str(),
         "ai settings" | "ai preferences" | "ai prefs" | "ии настройки" | "настройки ии"
     ) {
         return Some(TelegramParsedCommand::AiPreferences);
@@ -241,6 +250,7 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         }),
         "risk" | "positions" | "portfolio" | "pnl" => Some(TelegramParsedCommand::PortfolioRisk),
         "stats" => Some(TelegramParsedCommand::Stats),
+        "stov" | "stats_overview" => Some(TelegramParsedCommand::StatsOverview),
         "price" => Some(TelegramParsedCommand::Price {
             symbol: args.first().map(|value| value.to_string()),
         }),
@@ -255,11 +265,15 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
                 query: (!args.is_empty()).then(|| args.join(" ")),
             })
         }
-        "ai_usage" | "ai_costs" | "tokens" => Some(TelegramParsedCommand::Stats),
+        "ai_usage" | "ai_costs" | "tokens" => Some(TelegramParsedCommand::StatsOverview),
         "ai_history" | "aihistory" => Some(TelegramParsedCommand::AiHistory {
             limit: parse_limit(args.first().copied(), 10, 30),
         }),
         "display_settings" | "display_mode" => Some(TelegramParsedCommand::DisplaySettings),
+        "pagination" | "page_size" | "page_sizes" => {
+            Some(TelegramParsedCommand::PaginationSettings)
+        }
+        "chart_theme" | "theme" => Some(TelegramParsedCommand::ChartThemeSettings),
         "ai_settings" | "ai_preferences" | "ai_prefs" => Some(TelegramParsedCommand::AiPreferences),
         "voice" | "voice_settings" => Some(TelegramParsedCommand::VoiceSettings),
         "notifications" | "notification_settings" | "alerts" | "alert_settings" => {
@@ -462,6 +476,13 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             screen: parts.next().unwrap_or_default().to_string(),
             mode: parts.next().unwrap_or_default().to_string(),
         }),
+        "pgset" => Some(TelegramParsedCommand::PaginationSettings),
+        "pgdec" => parse_page_size_adjust(parts.next(), ParamAdjustDirection::Decrease),
+        "pginc" => parse_page_size_adjust(parts.next(), ParamAdjustDirection::Increase),
+        "ctheme" => Some(TelegramParsedCommand::ChartThemeSettings),
+        "ctset" => Some(TelegramParsedCommand::ChartThemeSet {
+            theme: parts.next().unwrap_or("dark").to_string(),
+        }),
         "aiset" => Some(TelegramParsedCommand::AiPreferences),
         "aitog" => Some(TelegramParsedCommand::AiPreferenceToggle {
             key: parts.next().unwrap_or("ai_enabled").to_string(),
@@ -538,6 +559,7 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             bot_id: None,
         }),
         "stats" => Some(TelegramParsedCommand::Stats),
+        "stov" | "stats_overview" => Some(TelegramParsedCommand::StatsOverview),
         "price" => Some(TelegramParsedCommand::Price {
             symbol: parts.next().map(ToOwned::to_owned),
         }),
@@ -550,7 +572,7 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         "symbol_search" => Some(TelegramParsedCommand::SymbolSearch {
             query: parts.next().map(ToOwned::to_owned),
         }),
-        "ai_usage" => Some(TelegramParsedCommand::Stats),
+        "ai_usage" => Some(TelegramParsedCommand::StatsOverview),
         _ => None,
     }
 }
@@ -576,6 +598,8 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
             list: "timeframes".to_string(),
         }),
         "dset" => Some(TelegramParsedCommand::DisplaySettings),
+        "pgset" | "pagination" => Some(TelegramParsedCommand::PaginationSettings),
+        "ctheme" | "chart_theme" => Some(TelegramParsedCommand::ChartThemeSettings),
         "aiset" | "ai_settings" => Some(TelegramParsedCommand::AiPreferences),
         "vset" | "voice" => Some(TelegramParsedCommand::VoiceSettings),
         "nset" | "notifications" => Some(TelegramParsedCommand::NotificationSettings),
@@ -584,7 +608,7 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
         }),
         "risk" => Some(TelegramParsedCommand::PortfolioRisk),
         "stats" => Some(TelegramParsedCommand::Stats),
-        "ai_usage" => Some(TelegramParsedCommand::Stats),
+        "ai_usage" => Some(TelegramParsedCommand::StatsOverview),
         _ => None,
     }
 }
@@ -606,6 +630,20 @@ fn parse_param_adjust(
     let param_index = parse_param_index(index)?;
     Some(TelegramParsedCommand::StrategyParamAdjust {
         param_index,
+        direction,
+    })
+}
+
+fn parse_page_size_adjust(
+    list: Option<&str>,
+    direction: ParamAdjustDirection,
+) -> Option<TelegramParsedCommand> {
+    let list = list?.trim();
+    if list.is_empty() {
+        return None;
+    }
+    Some(TelegramParsedCommand::PaginationPageSizeAdjust {
+        list: list.to_string(),
         direction,
     })
 }

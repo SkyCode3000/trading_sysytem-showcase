@@ -13,14 +13,19 @@ use crate::services::telegram_control::display_preferences::{
     load_display_preferences, normalize_display_screen, save_display_mode, TelegramDisplayMode,
     TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS,
 };
+use crate::services::telegram_control::ui_preferences::{
+    adjust_page_size, load_ui_preferences, save_chart_theme, TelegramChartTheme,
+    TelegramUiPreferences,
+};
 use crate::state::AppState;
 
 use super::buttons::response_buttons;
 use super::renderers::{
-    render_ai_history_result, render_display_mode_updated_result, render_display_settings_result,
-    render_notification_settings_result,
+    render_ai_history_result, render_chart_theme_settings_result,
+    render_display_mode_updated_result, render_display_settings_result,
+    render_notification_settings_result, render_pagination_settings_result,
 };
-use super::types::TelegramControlCommandPreview;
+use super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
 
 pub(super) async fn execute_display_settings_command(
     state: &AppState,
@@ -61,6 +66,76 @@ pub(super) async fn execute_display_mode_set_command(
         preferences,
         |preferences| render_display_mode_updated_result(preferences, screen),
         "display_settings",
+    ))
+}
+
+pub(super) async fn execute_pagination_settings_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(ui_settings_preview(
+        "pagination_settings",
+        "telegram.pagination_settings",
+        ui_settings_params(&preferences),
+        render_pagination_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_pagination_page_size_adjust_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    list: &str,
+    direction: ParamAdjustDirection,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let delta = match direction {
+        ParamAdjustDirection::Decrease => -1,
+        ParamAdjustDirection::Increase => 1,
+    };
+    let preferences = adjust_page_size(state, user_id, chat_id, list, delta).await?;
+    Ok(ui_settings_preview(
+        "pagination_settings",
+        "telegram.pagination_settings",
+        ui_settings_params(&preferences),
+        render_pagination_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_chart_theme_settings_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(ui_settings_preview(
+        "chart_theme_settings",
+        "telegram.chart_theme",
+        ui_settings_params(&preferences),
+        render_chart_theme_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_chart_theme_set_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    theme: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(theme) = TelegramChartTheme::parse(theme) else {
+        return Ok(static_settings_preview(
+            "chart_theme_settings",
+            "invalid_params",
+            "Unknown chart theme.",
+        ));
+    };
+    let preferences = save_chart_theme(state, user_id, chat_id, theme).await?;
+    Ok(ui_settings_preview(
+        "chart_theme_settings",
+        "telegram.chart_theme",
+        ui_settings_params(&preferences),
+        render_chart_theme_settings_result(&preferences),
     ))
 }
 
@@ -227,6 +302,32 @@ fn display_settings_params(preferences: &TelegramDisplayPreferences) -> Value {
         );
     }
     json!({ "display_modes": Value::Object(modes) })
+}
+
+fn ui_settings_preview(
+    command: &str,
+    capability_id: &str,
+    params: Value,
+    reply_text: String,
+) -> TelegramControlCommandPreview {
+    let ops = settings_ops(capability_id, json!({}));
+    TelegramControlCommandPreview {
+        command: command.to_string(),
+        status: "succeeded".to_string(),
+        capability_id: None,
+        reply_text,
+        buttons: response_buttons(command, &params, &ops),
+        params,
+        photo: None,
+        ops: None,
+    }
+}
+
+fn ui_settings_params(preferences: &TelegramUiPreferences) -> Value {
+    json!({
+        "pagination": preferences.page_sizes.clone(),
+        "chart_theme": preferences.chart_theme.as_str(),
+    })
 }
 
 fn static_settings_preview(

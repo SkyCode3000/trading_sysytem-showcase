@@ -247,11 +247,12 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
     backtest_summary: Option<&Value>,
     page: i64,
     view: &str,
+    page_size: usize,
 ) -> String {
     let name = strategy_name(&response.result);
     let symbol = symbol.unwrap_or("-");
     let timeframe = timeframe.unwrap_or("-");
-    let page_size = 3usize;
+    let page_size = page_size.max(1);
     let mut lines = vec![
         html_bold(&format!("{name} trades")),
         chart_caption_row("Market", &format!("{symbol} / {timeframe}")),

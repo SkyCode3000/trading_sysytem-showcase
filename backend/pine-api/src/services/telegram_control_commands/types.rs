@@ -83,6 +83,7 @@ pub(crate) enum TelegramParsedCommand {
         script_id: Option<String>,
     },
     Stats,
+    StatsOverview,
     PortfolioRisk,
     Price {
         symbol: Option<String>,
@@ -143,6 +144,15 @@ pub(crate) enum TelegramParsedCommand {
     DisplayModeSet {
         screen: String,
         mode: String,
+    },
+    PaginationSettings,
+    PaginationPageSizeAdjust {
+        list: String,
+        direction: ParamAdjustDirection,
+    },
+    ChartThemeSettings,
+    ChartThemeSet {
+        theme: String,
     },
     AiPreferences,
     AiPreferenceToggle {
