@@ -48,7 +48,7 @@ fn registered_executors_have_capabilities() {
 }
 
 #[test]
-fn bot_write_capabilities_require_confirmation() {
+fn paper_bot_write_capabilities_do_not_require_confirmation() {
     let capabilities = capability_catalog();
     for capability_id in ["bot.start", "bot.stop"] {
         let capability = capabilities
@@ -56,9 +56,23 @@ fn bot_write_capabilities_require_confirmation() {
             .find(|capability| capability.id == capability_id)
             .unwrap_or_else(|| panic!("{capability_id} capability"));
 
-        assert!(capability.requires_confirmation);
+        assert!(!capability.requires_confirmation);
         assert!(matches!(capability.kind, OpsCapabilityKind::Command));
-        assert!(!matches!(capability.risk, OpsRiskLevel::ReadOnly));
+        assert!(matches!(capability.risk, OpsRiskLevel::Low));
+    }
+}
+
+#[test]
+fn optimizer_write_capabilities_require_confirmation() {
+    let capabilities = capability_catalog();
+    for capability_id in ["optimizer.run", "optimizer.verify_exact"] {
+        let capability = capabilities
+            .iter()
+            .find(|capability| capability.id == capability_id)
+            .unwrap_or_else(|| panic!("{capability_id} capability"));
+
+        assert!(capability.requires_confirmation);
+        assert!(matches!(capability.risk, OpsRiskLevel::Medium));
     }
 }
 
@@ -82,21 +96,21 @@ fn existing_success_reuses_full_result() {
 }
 
 #[test]
-fn confirmation_response_exposes_token_without_executing() {
+fn optimizer_confirmation_response_exposes_token_without_executing() {
     let capability = capability_catalog()
         .into_iter()
-        .find(|capability| capability.id == "bot.start")
-        .expect("bot.start capability");
+        .find(|capability| capability.id == "optimizer.run")
+        .expect("optimizer.run capability");
     let expires_at = Utc::now() + Duration::minutes(10);
     let response = confirmation_response(
         &capability,
         "telegram",
-        confirmation_record("bot.start", "telegram", expires_at),
+        confirmation_record("optimizer.run", "telegram", expires_at),
     )
     .expect("confirmation response");
 
     assert_eq!(response.status, "confirmation_required");
-    assert_eq!(response.capability_id, "bot.start");
+    assert_eq!(response.capability_id, "optimizer.run");
     assert_eq!(response.result["confirmation_token"], "token-1");
     assert_eq!(response.result["request_id"], "request-1");
     assert_eq!(response.result["surface"], "telegram");

@@ -13,7 +13,7 @@ pub enum AiGatewayValidationError {
     UnknownCapability(String),
     #[error("AI proposed capability that is not available on surface: {0}")]
     SurfaceNotAllowed(String),
-    #[error("AI proposed write/risky capability without confirmation: {0}")]
+    #[error("AI proposed confirmation-gated capability without confirmation: {0}")]
     MissingConfirmation(String),
     #[error("AI route/draft result must include proposed capability id")]
     MissingCapability,
@@ -24,7 +24,7 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
 
     if matches!(request.surface, AiSurface::Telegram) && asks_for_capabilities_answer(&text) {
         return Some(AiIntentResult::answer(
-            "Telegram Control can show bots, strategies, scan status, workspace stats, market data and AI usage. Risky actions are drafted through Ops confirmation before execution.",
+            "Telegram Control can show bots, strategies, scan status, workspace stats, market data and AI usage. Medium/high-risk actions are drafted through Ops confirmation; paper bot start/stop is owner-audited and can run without confirmation.",
             request.source_refs.clone(),
         ));
     }
@@ -57,7 +57,7 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
                 "bot.start",
                 json!({ "bot_id": bot_id }),
                 0.82,
-                true,
+                false,
                 "Request bot start",
             ));
         }
@@ -76,7 +76,7 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
                 "bot.stop",
                 json!({ "bot_id": bot_id }),
                 0.82,
-                true,
+                false,
                 "Request bot stop",
             ));
         }
@@ -307,7 +307,7 @@ pub(crate) fn build_intent_messages(request: &AiGatewayRequest, context: Value) 
         "You are the Stratix AI Gateway.",
         "Return compact JSON only.",
         "AI may answer or propose an Ops capability, but it never executes actions.",
-        "For write/risky actions set requires_confirmation=true.",
+        "For medium/high-risk or explicitly confirmation-gated actions set requires_confirmation=true.",
         "Do not invent performance claims, private parameters, or execution status.",
     ]
     .join(" ");
@@ -431,9 +431,9 @@ pub(crate) fn validate_intent_result(
         ));
     }
 
-    if (capability.requires_confirmation || capability.risk != OpsRiskLevel::ReadOnly)
-        && !result.requires_confirmation
-    {
+    let intent_requires_confirmation = capability.requires_confirmation
+        || matches!(capability.risk, OpsRiskLevel::Medium | OpsRiskLevel::High);
+    if intent_requires_confirmation && !result.requires_confirmation {
         return Err(AiGatewayValidationError::MissingConfirmation(
             capability_id.to_string(),
         ));
@@ -1013,7 +1013,7 @@ mod tests {
                 .and_then(Value::as_str),
             Some(bot_id)
         );
-        assert!(result.requires_confirmation);
+        assert!(!result.requires_confirmation);
         validate_intent_result(AiSurface::Telegram, &result).unwrap();
     }
 
@@ -1239,21 +1239,36 @@ mod tests {
     }
 
     #[test]
-    fn write_capability_requires_confirmation() {
+    fn medium_risk_capability_requires_confirmation() {
         let result = AiIntentResult::route(
-            "bot.start",
-            json!({ "bot_id": "bot-1" }),
+            "optimizer.run",
+            json!({ "script_id": "12345678-1234-1234-1234-123456789abc" }),
             0.9,
             false,
-            "start bot",
+            "run optimizer",
         );
 
         assert_eq!(
             validate_intent_result(AiSurface::Telegram, &result),
             Err(AiGatewayValidationError::MissingConfirmation(
-                "bot.start".to_string()
+                "optimizer.run".to_string()
             ))
         );
+    }
+
+    #[test]
+    fn paper_bot_writes_do_not_require_ai_confirmation() {
+        for capability_id in ["bot.start", "bot.stop"] {
+            let result = AiIntentResult::route(
+                capability_id,
+                json!({ "bot_id": "12345678-1234-1234-1234-123456789abc" }),
+                0.9,
+                false,
+                "paper bot action",
+            );
+
+            validate_intent_result(AiSurface::Telegram, &result).unwrap();
+        }
     }
 
     #[test]

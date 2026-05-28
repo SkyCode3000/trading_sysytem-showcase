@@ -277,7 +277,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
             OpsRiskLevel::Low,
             true,
-            true,
+            false,
             true,
         ),
         command(
@@ -287,7 +287,7 @@ pub fn capability_catalog() -> Vec<OpsCapability> {
             vec![OpsSurface::Api, OpsSurface::Ui, OpsSurface::Telegram],
             OpsRiskLevel::Low,
             true,
-            true,
+            false,
             true,
         ),
         delivery(
