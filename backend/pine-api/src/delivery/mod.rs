@@ -651,7 +651,7 @@ impl TelegramButtonLayout {
     fn max_buttons_per_row(self) -> usize {
         match self {
             Self::Param => 4,
-            Self::ParamBool => 1,
+            Self::ParamBool => 2,
             Self::ParamText => 2,
             Self::PairManage => 2,
             Self::Market | Self::Timeframe => 3,
@@ -960,16 +960,18 @@ mod tests {
     }
 
     #[test]
-    fn telegram_reply_markup_keeps_bool_params_single_button_rows() {
+    fn telegram_reply_markup_keeps_bool_params_two_button_rows() {
         let markup = telegram_reply_markup(&[
-            DeliveryButton::callback("Short Mode: Off", "tgctl:pbool:0"),
+            DeliveryButton::callback("Short Mode", "tgctl:pbool:0"),
+            DeliveryButton::callback("Off", "tgctl:pbool:0"),
             DeliveryButton::callback("Entry Offset %", "tgctl:pedit:1"),
             DeliveryButton::callback("-", "tgctl:pdec:1"),
             DeliveryButton::callback("1.2", "tgctl:pedit:1"),
             DeliveryButton::callback("+", "tgctl:pinc:1"),
             DeliveryButton::callback("Broker", "tgctl:ptxt:2"),
             DeliveryButton::callback("paper", "tgctl:ptxt:2"),
-            DeliveryButton::callback("Close-Based Stop: On", "tgctl:pbool:7"),
+            DeliveryButton::callback("Close-Based Stop", "tgctl:pbool:7"),
+            DeliveryButton::callback("On", "tgctl:pbool:7"),
         ])
         .expect("reply markup");
 
@@ -977,7 +979,10 @@ mod tests {
             markup["inline_keyboard"],
             json!([
                 [{
-                    "text": "Short Mode: Off",
+                    "text": "Short Mode",
+                    "callback_data": "tgctl:pbool:0"
+                }, {
+                    "text": "Off",
                     "callback_data": "tgctl:pbool:0"
                 }],
                 [{
@@ -1001,7 +1006,10 @@ mod tests {
                     "callback_data": "tgctl:ptxt:2"
                 }],
                 [{
-                    "text": "Close-Based Stop: On",
+                    "text": "Close-Based Stop",
+                    "callback_data": "tgctl:pbool:7"
+                }, {
+                    "text": "On",
                     "callback_data": "tgctl:pbool:7"
                 }]
             ])

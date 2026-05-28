@@ -628,7 +628,11 @@ fn current_strategy_inputs(
             let Some(id) = str_value(input.get("id")) else {
                 continue;
             };
-            if let Some(value) = input.get("value").filter(|value| !value.is_null()) {
+            let schema = schema_param(input_schema, id);
+            if let Some(value) = input
+                .get("value")
+                .filter(|value| input_value_matches_schema(schema, value))
+            {
                 inputs.insert(id.to_string(), value.clone());
             }
         }
@@ -654,6 +658,36 @@ fn current_strategy_inputs(
         }
     }
     inputs
+}
+
+fn input_value_matches_schema(schema_param: Option<&Value>, value: &Value) -> bool {
+    if value.is_null() {
+        return false;
+    }
+    let kind = schema_param
+        .and_then(|input| {
+            str_value(input.get("input_kind")).or_else(|| str_value(input.get("type")))
+        })
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let has_options = schema_param
+        .and_then(|input| input.get("options"))
+        .and_then(Value::as_array)
+        .is_some_and(|items| !items.is_empty());
+    if has_options || kind == "select" {
+        return true;
+    }
+    match kind.as_str() {
+        "bool" | "boolean" => value.as_bool().is_some(),
+        "numeric" | "number" | "float" | "integer" | "int" => {
+            value.as_f64().is_some()
+                || value
+                    .as_str()
+                    .is_some_and(|raw| raw.trim().replace(',', ".").parse::<f64>().is_ok())
+        }
+        "string" | "text" | "source" => value.as_str().is_some(),
+        _ => true,
+    }
 }
 
 fn strategy_param_label<'a>(param: &'a Value, input_schema: Option<&'a Value>) -> Option<&'a str> {

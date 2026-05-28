@@ -1102,6 +1102,14 @@ fn strategy_params_buttons_merge_schema_inputs_and_full_options() {
                         "options": ["high", "hl2", "hlc3"]
                     }]
                 }
+            },
+            "opportunity_radar": {
+                "best_opportunity": {
+                    "inputs": [
+                        { "id": "broker", "value": 1.0 },
+                        { "id": "percentEnter", "value": 2.4 }
+                    ]
+                }
             }
         }),
     };
@@ -1132,13 +1140,14 @@ fn strategy_params_buttons_merge_schema_inputs_and_full_options() {
     assert!(labels.contains(&"Binding Mode"));
     assert!(labels.contains(&"Broker"));
     assert!(labels.contains(&"paper"));
-    assert!(labels.contains(&"Short Mode: Off"));
+    assert!(!labels.contains(&"1.0"));
+    assert!(labels.contains(&"Short Mode"));
+    assert!(labels.contains(&"Off"));
     assert!(labels
         .iter()
-        .any(|label| label.starts_with("One Entry Per") && label.ends_with(": On")));
-    assert!(labels.contains(&"Close-Based Stop: Off"));
-    assert!(!labels.contains(&"Off"));
-    assert!(!labels.contains(&"On"));
+        .any(|label| label.starts_with("One Entry Per")));
+    assert!(labels.contains(&"On"));
+    assert!(labels.contains(&"Close-Based Stop"));
     let callbacks = param_buttons
         .iter()
         .filter_map(|button| button.callback_data.as_deref())

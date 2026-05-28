@@ -9,6 +9,7 @@ const DEFAULT_CHART_SYMBOLS: &[&str] = &[
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "DOGEUSDT", "XRPUSDT",
 ];
 const DEFAULT_CHART_TIMEFRAMES: &[&str] = &["1m", "5m", "15m", "1h", "4h", "1d"];
+const MAX_STRATEGY_PARAM_BUTTONS: usize = 30;
 
 pub(super) fn confirmation_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
     str_value(response.result.get("confirmation_token"))
@@ -586,7 +587,7 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
     buttons.extend(
         merged_strategy_params(&response.result, params.get("input_schema"))
             .into_iter()
-            .take(12)
+            .take(MAX_STRATEGY_PARAM_BUTTONS)
             .enumerate()
             .flat_map(|(index, param)| {
                 let label = param_button_label(params, &param);
@@ -594,10 +595,13 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
                 let value = param_current_value(response, params, &param)
                     .unwrap_or_else(|| "-".to_string());
                 if param_is_bool(params, &param) {
-                    return vec![callback_button(
-                        format!("{label}: {}", truncate_button_label(&value, 12)),
-                        format!("tgctl:pbool:{index}"),
-                    )];
+                    return vec![
+                        callback_button(label, format!("tgctl:pbool:{index}")),
+                        callback_button(
+                            truncate_button_label(&value, 12),
+                            format!("tgctl:pbool:{index}"),
+                        ),
+                    ];
                 }
                 if param_is_select(params, &param) {
                     return vec![
@@ -849,14 +853,38 @@ fn param_current_value(
                 .iter()
                 .find(|input| str_value(input.get("id")) == Some(id))
                 .and_then(|input| input.get("value"))
+                .filter(|value| param_value_matches_type(params, param, value))
                 .map(button_value_label)
         })
         .or_else(|| {
-            param
-                .get("default")
-                .or_else(|| schema_param(params, id).and_then(|input| input.get("default")))
+            schema_param(params, id)
+                .and_then(|input| input.get("default"))
+                .or_else(|| param.get("default"))
                 .map(button_value_label)
         })
+}
+
+fn param_value_matches_type(params: &Value, param: &Value, value: &Value) -> bool {
+    if value.is_null() {
+        return false;
+    }
+    if param_is_select(params, param) {
+        return true;
+    }
+    if param_is_bool(params, param) {
+        return value.as_bool().is_some();
+    }
+    if param_is_numeric(params, param) {
+        return value.as_f64().is_some()
+            || value
+                .as_str()
+                .is_some_and(|raw| raw.trim().replace(',', ".").parse::<f64>().is_ok());
+    }
+    let kind = param_kind(params, param);
+    if matches!(kind.as_str(), "string" | "text" | "source") {
+        return value.as_str().is_some();
+    }
+    true
 }
 
 fn button_value_label(value: &Value) -> String {
