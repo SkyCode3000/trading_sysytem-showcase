@@ -106,7 +106,9 @@ pub async fn preview_inbound_update(
         if let (Some(data), Some(message)) = (data.as_deref(), callback.message.as_ref()) {
             if let Some(command) = parse_telegram_callback(data) {
                 let chat_id = normalize_chat_id(&message.chat.id);
-                let command = execute_telegram_command_from_origin(
+                let stale_callback_message_id =
+                    stale_callback_message_id(state, user_id, &chat_id, message.message_id).await?;
+                let mut command = execute_telegram_command_from_origin(
                     state,
                     user_id,
                     update_id,
@@ -116,11 +118,18 @@ pub async fn preview_inbound_update(
                     command,
                 )
                 .await?;
+                if let Some(stale_message_id) = stale_callback_message_id {
+                    command.params["stale_callback_message_id"] = json!(stale_message_id);
+                }
                 let reply_text = command.reply_text.clone();
                 return Ok(TelegramControlInboundPreviewResponse {
                     update_id,
                     chat_id: Some(chat_id),
-                    message_id: Some(message.message_id),
+                    message_id: if stale_callback_message_id.is_some() {
+                        None
+                    } else {
+                        Some(message.message_id)
+                    },
                     kind: TelegramControlInboundKind::Callback,
                     text: Some(data.to_string()),
                     reply_text: Some(reply_text),
@@ -1591,6 +1600,31 @@ pub(super) fn telegram_ai_safe_context(
             "last_result_summary": context.last_result_summary.clone(),
         })),
     })
+}
+
+async fn stale_callback_message_id(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    callback_message_id: i64,
+) -> Result<Option<i64>, ApiError> {
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    let context = repo
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let active_message_id = context.and_then(|context| context.active_message_id);
+    Ok(
+        callback_message_is_stale(active_message_id, callback_message_id)
+            .then_some(callback_message_id),
+    )
+}
+
+pub(super) fn callback_message_is_stale(
+    active_message_id: Option<i64>,
+    callback_message_id: i64,
+) -> bool {
+    active_message_id.is_some_and(|active_message_id| active_message_id != callback_message_id)
 }
 
 pub(super) fn pending_input_expired(pending: &serde_json::Map<String, Value>) -> bool {

@@ -8,8 +8,8 @@ use super::ai_preview::{parse_mode, request_to_gateway};
 use super::auth::validate_webhook_secret;
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
 use super::inbound::{
-    inbound_event_kind, inbound_rate_limit, inbound_text_preview, pending_input_expired,
-    redacted_preview, redacted_voice_audit_preview,
+    callback_message_is_stale, inbound_event_kind, inbound_rate_limit, inbound_text_preview,
+    pending_input_expired, redacted_preview, redacted_voice_audit_preview,
 };
 use super::types::{
     TelegramControlAiPreviewRequest, TelegramControlCallbackQuery, TelegramControlChat,
@@ -96,6 +96,13 @@ fn pending_input_expiry_is_enforced_when_present() {
 
     let legacy = json!({ "kind": "strategy_param_exact" });
     assert!(!pending_input_expired(legacy.as_object().expect("object")));
+}
+
+#[test]
+fn callback_stale_guard_compares_active_message_id() {
+    assert!(!callback_message_is_stale(None, 10));
+    assert!(!callback_message_is_stale(Some(10), 10));
+    assert!(callback_message_is_stale(Some(11), 10));
 }
 
 #[test]
