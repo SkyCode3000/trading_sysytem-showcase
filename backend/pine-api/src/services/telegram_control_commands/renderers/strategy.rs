@@ -166,6 +166,9 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
         .map(Vec::as_slice)
         .unwrap_or(&[]);
     let trades = trade_view_items(source_trades, view);
+    if view == "analyze" {
+        return render_strategy_trades_analysis_result(&name, symbol, timeframe, source_trades);
+    }
     if trades.is_empty() {
         lines.push(String::new());
         lines.push("No closed trades are available for this backtest.".to_string());
@@ -267,6 +270,8 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
 fn trade_view_items<'a>(trades: &'a [Value], view: &str) -> Vec<&'a Value> {
     let mut items = trades.iter().collect::<Vec<_>>();
     match view {
+        "wins" => items.retain(|trade| trade_pnl_value(trade) > 0.0),
+        "losses" => items.retain(|trade| trade_pnl_value(trade) < 0.0),
         "worst" => items.sort_by(|left, right| {
             trade_pnl_value(left)
                 .partial_cmp(&trade_pnl_value(right))
@@ -284,9 +289,11 @@ fn trade_view_items<'a>(trades: &'a [Value], view: &str) -> Vec<&'a Value> {
 
 fn trade_view_title(view: &str) -> &'static str {
     match view {
+        "wins" => "Winning trades",
+        "losses" => "Losing trades",
         "worst" => "Worst trades",
         "best" => "Best trades",
-        _ => "Recent trades",
+        _ => "Closed trades",
     }
 }
 
@@ -297,13 +304,162 @@ fn trade_pnl_value(trade: &Value) -> f64 {
 pub(in crate::services::telegram_control_commands) fn strategy_trade_page_count(
     backtest_summary: Option<&Value>,
     page_size: usize,
+    view: &str,
 ) -> i64 {
-    let count = backtest_summary
+    let trades = backtest_summary
         .and_then(|summary| summary.get("trades"))
         .and_then(Value::as_array)
-        .map(Vec::len)
-        .unwrap_or_default();
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let count = if view == "analyze" {
+        1
+    } else {
+        trade_view_items(trades, view).len()
+    };
     count.div_ceil(page_size).max(1) as i64
+}
+
+fn render_strategy_trades_analysis_result(
+    name: &str,
+    symbol: &str,
+    timeframe: &str,
+    trades: &[Value],
+) -> String {
+    let mut lines = vec![
+        html_bold(&format!("{name} trade analysis")),
+        chart_caption_row("Market", &format!("{symbol} / {timeframe}")),
+        String::new(),
+    ];
+    if trades.is_empty() {
+        lines.push("No closed trades are available for analysis.".to_string());
+        return lines.join("\n");
+    }
+
+    let total = trades.len();
+    let wins = trades
+        .iter()
+        .filter(|trade| trade_pnl_value(trade) > 0.0)
+        .count();
+    let losses = trades
+        .iter()
+        .filter(|trade| trade_pnl_value(trade) < 0.0)
+        .count();
+    let net_pnl = trades.iter().map(trade_pnl_value).sum::<f64>();
+    let avg_win = average_pnl(trades.iter().filter(|trade| trade_pnl_value(trade) > 0.0));
+    let avg_loss = average_pnl(trades.iter().filter(|trade| trade_pnl_value(trade) < 0.0));
+    let best = trades.iter().max_by(|left, right| {
+        trade_pnl_value(left)
+            .partial_cmp(&trade_pnl_value(right))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let worst = trades.iter().min_by(|left, right| {
+        trade_pnl_value(left)
+            .partial_cmp(&trade_pnl_value(right))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let drawdown = trades.iter().max_by(|left, right| {
+        trade_drawdown_value(left)
+            .partial_cmp(&trade_drawdown_value(right))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let loss_streak = longest_loss_streak(trades);
+    let pressure = loss_pressure_by_direction(trades);
+
+    lines.push(format!(
+        "Net: {} • Trades: {}",
+        html_code(&format_signed_metric(net_pnl)),
+        html_code(&total.to_string())
+    ));
+    lines.push(format!(
+        "Wins/losses: {} / {}",
+        html_code(&wins.to_string()),
+        html_code(&losses.to_string())
+    ));
+    if let Some(avg_win) = avg_win {
+        lines.push(format!("Avg win: {}", html_code(&format_metric(avg_win))));
+    }
+    if let Some(avg_loss) = avg_loss {
+        lines.push(format!("Avg loss: {}", html_code(&format_metric(avg_loss))));
+    }
+    if let Some(best) = best {
+        lines.push(format!(
+            "Best: {}",
+            html_code(&format_signed_metric(trade_pnl_value(best)))
+        ));
+    }
+    if let Some(worst) = worst {
+        lines.push(format!(
+            "Worst: {}",
+            html_code(&format_signed_metric(trade_pnl_value(worst)))
+        ));
+    }
+    if let Some(drawdown) = drawdown {
+        lines.push(format!(
+            "Max trade DD: {}%",
+            html_code(&format_metric(trade_drawdown_value(drawdown)))
+        ));
+    }
+    lines.push(format!(
+        "Longest loss streak: {}",
+        html_code(&loss_streak.to_string())
+    ));
+    if let Some(pressure) = pressure {
+        lines.push(format!("Loss pressure: {}", html_escape(&pressure)));
+    }
+    lines.extend([
+        String::new(),
+        "Check next: Worst trades, Losses filter, then Params sensitivity.".to_string(),
+    ]);
+    lines.join("\n")
+}
+
+fn average_pnl<'a>(items: impl Iterator<Item = &'a Value>) -> Option<f64> {
+    let mut count = 0usize;
+    let mut sum = 0.0;
+    for item in items {
+        count += 1;
+        sum += trade_pnl_value(item);
+    }
+    (count > 0).then_some(sum / count as f64)
+}
+
+fn trade_drawdown_value(trade: &Value) -> f64 {
+    trade
+        .get("max_drawdown_percent")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0)
+}
+
+fn longest_loss_streak(trades: &[Value]) -> usize {
+    let mut longest = 0usize;
+    let mut current = 0usize;
+    for trade in trades {
+        if trade_pnl_value(trade) < 0.0 {
+            current += 1;
+            longest = longest.max(current);
+        } else {
+            current = 0;
+        }
+    }
+    longest
+}
+
+fn loss_pressure_by_direction(trades: &[Value]) -> Option<String> {
+    let mut long_losses = 0usize;
+    let mut short_losses = 0usize;
+    for trade in trades.iter().filter(|trade| trade_pnl_value(trade) < 0.0) {
+        match str_value(trade.get("direction"))
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+            .as_str()
+        {
+            "long" => long_losses += 1,
+            "short" => short_losses += 1,
+            _ => {}
+        }
+    }
+    (long_losses > 0 || short_losses > 0)
+        .then(|| format!("Long {long_losses} • Short {short_losses}"))
 }
 
 fn compact_trade_time(value: &str) -> String {

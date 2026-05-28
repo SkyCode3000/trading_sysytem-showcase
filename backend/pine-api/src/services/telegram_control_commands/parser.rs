@@ -473,9 +473,13 @@ fn parse_offset(value: Option<&str>) -> i64 {
 
 fn short_trade_view(value: Option<&str>) -> String {
     match value.unwrap_or("r") {
+        "a" | "all" | "r" | "recent" => "all",
         "w" | "worst" => "worst",
         "b" | "best" => "best",
-        _ => "recent",
+        "win" | "wins" => "wins",
+        "loss" | "losses" => "losses",
+        "x" | "analyze" | "analysis" => "analyze",
+        _ => "all",
     }
     .to_string()
 }

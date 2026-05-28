@@ -888,11 +888,13 @@ fn is_strategy_select_option_button(button: &Value) -> bool {
 
 fn is_trade_view_button(button: &Value, label: &str) -> bool {
     let label = strip_selected_button_marker(label);
-    matches!(label, "Recent" | "Worst" | "Best")
-        && button
-            .get("callback_data")
-            .and_then(Value::as_str)
-            .is_some_and(|value| value.starts_with("tgctl:t:"))
+    matches!(
+        label,
+        "All" | "Worst" | "Best" | "Wins" | "Losses" | "Analyze"
+    ) && button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.starts_with("tgctl:t:"))
 }
 
 fn is_pagination_button(label: &str) -> bool {

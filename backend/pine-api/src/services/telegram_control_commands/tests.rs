@@ -381,6 +381,26 @@ fn parses_confirm_commands_and_callbacks() {
         })
     );
     assert_eq!(
+        parse_telegram_callback("tgctl:t:12345678-1234-1234-1234-123456789abc:SOLUSDT:15m:0:loss"),
+        Some(TelegramParsedCommand::StrategyTrades {
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            symbol: Some("SOLUSDT".to_string()),
+            timeframe: Some("15m".to_string()),
+            page: 0,
+            view: "losses".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:t:12345678-1234-1234-1234-123456789abc:SOLUSDT:15m:0:x"),
+        Some(TelegramParsedCommand::StrategyTrades {
+            script_id: Some("12345678-1234-1234-1234-123456789abc".to_string()),
+            symbol: Some("SOLUSDT".to_string()),
+            timeframe: Some("15m".to_string()),
+            page: 0,
+            view: "analyze".to_string()
+        })
+    );
+    assert_eq!(
         parse_telegram_callback("tgctl:optimizer:12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::StrategyOptimizer {
             script_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
@@ -1654,6 +1674,101 @@ fn renders_strategy_list_result_for_telegram() {
     assert!(rendered.contains("Open a strategy from the buttons below."));
     assert!(!rendered.contains("Mean Reversion"));
     assert!(!rendered.contains("id:"));
+}
+
+#[test]
+fn renders_strategy_trade_filters_and_analysis() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "strategy.status".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "script": {
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "name": "Trade Lens"
+            }
+        }),
+    };
+    let summary = json!({
+        "trades": [
+            {
+                "direction": "Long",
+                "pnl": 4.2,
+                "entry_price": 100.0,
+                "exit_price": 104.2,
+                "entry_time_label": "2026-05-20 10:00",
+                "exit_time_label": "2026-05-20 12:00",
+                "max_runup_percent": 5.0,
+                "max_drawdown_percent": 0.5,
+                "bars": 2
+            },
+            {
+                "direction": "Long",
+                "pnl": -2.1,
+                "entry_price": 105.0,
+                "exit_price": 102.9,
+                "entry_time_label": "2026-05-21 10:00",
+                "exit_time_label": "2026-05-21 11:00",
+                "max_runup_percent": 0.2,
+                "max_drawdown_percent": 2.7,
+                "bars": 1
+            },
+            {
+                "direction": "Short",
+                "pnl": -1.4,
+                "entry_price": 103.0,
+                "exit_price": 104.4,
+                "entry_time_label": "2026-05-22 10:00",
+                "exit_time_label": "2026-05-22 11:00",
+                "max_runup_percent": 0.1,
+                "max_drawdown_percent": 1.9,
+                "bars": 1
+            }
+        ]
+    });
+
+    let losses = renderers::render_strategy_trades_result(
+        &response,
+        Some("SOLUSDT"),
+        Some("15m"),
+        Some(&summary),
+        0,
+        "losses",
+    );
+    let analysis = renderers::render_strategy_trades_result(
+        &response,
+        Some("SOLUSDT"),
+        Some("15m"),
+        Some(&summary),
+        0,
+        "analyze",
+    );
+    let buttons = response_buttons(
+        "trades",
+        &json!({
+            "script_id": "12345678-aaaa-bbbb-cccc-123456789abc",
+            "symbol": "SOLUSDT",
+            "timeframe": "15m",
+            "trade_view": "losses",
+            "total_trade_pages": 1
+        }),
+        &response,
+    );
+    let labels = buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+
+    assert!(losses.contains("Losing trades"));
+    assert!(losses.contains("1-2 of 2"));
+    assert!(!losses.contains("PnL +4.2"));
+    assert!(analysis.contains("Trade Lens trade analysis"));
+    assert!(analysis.contains("Longest loss streak"));
+    assert!(analysis.contains("Loss pressure: Long 1 • Short 1"));
+    assert!(labels.contains(&"All"));
+    assert!(labels.contains(&"Wins"));
+    assert!(labels.iter().any(|label| label.contains("Losses")));
+    assert!(labels.contains(&"Analyze"));
 }
 
 #[test]

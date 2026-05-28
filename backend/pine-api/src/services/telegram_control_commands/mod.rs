@@ -916,9 +916,10 @@ async fn execute_strategy_trades_command(
         return Ok(preview);
     };
     preview.command = "trades".to_string();
-    let total_pages = strategy_trade_page_count(preview.params.get("backtest_summary"), 3).max(1);
-    let page = page.max(0).min(total_pages - 1);
     let view = normalized_trade_view(view);
+    let total_pages =
+        strategy_trade_page_count(preview.params.get("backtest_summary"), 3, view).max(1);
+    let page = page.max(0).min(total_pages - 1);
     preview.reply_text = render_strategy_trades_result(
         &ops,
         preview.params.get("symbol").and_then(Value::as_str),
@@ -936,9 +937,13 @@ async fn execute_strategy_trades_command(
 
 fn normalized_trade_view(value: &str) -> &'static str {
     match value {
+        "all" | "recent" => "all",
         "worst" => "worst",
         "best" => "best",
-        _ => "recent",
+        "wins" => "wins",
+        "losses" => "losses",
+        "analyze" => "analyze",
+        _ => "all",
     }
 }
 

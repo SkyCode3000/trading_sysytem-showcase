@@ -691,7 +691,7 @@ fn strategy_trades_buttons(params: &Value) -> Vec<DeliveryButton> {
     let timeframe = str_value(params.get("timeframe")).unwrap_or("");
     let page = int_param(params, "page", 0).max(0);
     let total_pages = int_param(params, "total_trade_pages", 1).max(1);
-    let view = str_value(params.get("trade_view")).unwrap_or("recent");
+    let view = str_value(params.get("trade_view")).unwrap_or("all");
     let mut buttons = Vec::new();
     buttons.extend(trade_view_buttons(script_id, symbol, timeframe, view));
     if page > 0 {
@@ -716,16 +716,23 @@ fn trade_view_buttons(
     timeframe: &str,
     current_view: &str,
 ) -> Vec<DeliveryButton> {
-    [("Recent", "recent"), ("Worst", "worst"), ("Best", "best")]
-        .into_iter()
-        .map(|(label, view)| {
-            let label = current_page_label(label, view == current_view);
-            callback_button(
-                label,
-                trades_page_callback(script_id, symbol, timeframe, 0, view),
-            )
-        })
-        .collect()
+    [
+        ("All", "all"),
+        ("Best", "best"),
+        ("Worst", "worst"),
+        ("Wins", "wins"),
+        ("Losses", "losses"),
+        ("Analyze", "analyze"),
+    ]
+    .into_iter()
+    .map(|(label, view)| {
+        let label = current_page_label(label, view == current_view);
+        callback_button(
+            label,
+            trades_page_callback(script_id, symbol, timeframe, 0, view),
+        )
+    })
+    .collect()
 }
 
 pub(super) fn strategy_param_options_buttons(
@@ -1156,7 +1163,7 @@ fn status_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
 }
 
 fn trades_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
-    trades_page_callback(script_id, symbol, timeframe, 0, "recent")
+    trades_page_callback(script_id, symbol, timeframe, 0, "all")
 }
 
 fn trades_page_callback(
@@ -1167,8 +1174,12 @@ fn trades_page_callback(
     view: &str,
 ) -> String {
     let view = match view {
+        "all" | "recent" => "r",
         "worst" => "w",
         "best" => "b",
+        "wins" => "win",
+        "losses" => "loss",
+        "analyze" => "x",
         _ => "r",
     };
     if symbol.is_empty() || timeframe.is_empty() {
