@@ -1031,6 +1031,14 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
             html_bold("Notifications")
         ),
         format!(
+            "{} - turn natural routing on/off and tune allowed AI modes.",
+            html_bold("AI preferences")
+        ),
+        format!(
+            "{} - voice command switch and speech engine status.",
+            html_bold("Voice")
+        ),
+        format!(
             "{} - review recent AI answers and routed commands.",
             html_bold("AI history")
         ),

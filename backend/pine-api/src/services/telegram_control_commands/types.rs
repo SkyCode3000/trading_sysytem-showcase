@@ -143,6 +143,20 @@ pub(crate) enum TelegramParsedCommand {
         screen: String,
         mode: String,
     },
+    AiPreferences,
+    AiPreferenceToggle {
+        key: String,
+    },
+    AiModeToggle {
+        mode: String,
+    },
+    VoiceSettings,
+    VoicePreferenceToggle {
+        key: String,
+    },
+    ControlContextTtlSet {
+        hours: i64,
+    },
     NotificationSettings,
     NotificationBindChat,
     NotificationToggle {

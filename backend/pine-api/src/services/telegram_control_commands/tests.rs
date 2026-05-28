@@ -84,6 +84,14 @@ fn parses_deterministic_read_only_commands() {
         Some(TelegramParsedCommand::DisplaySettings)
     );
     assert_eq!(
+        parse_telegram_command("/ai_settings"),
+        Some(TelegramParsedCommand::AiPreferences)
+    );
+    assert_eq!(
+        parse_telegram_command("voice settings"),
+        Some(TelegramParsedCommand::VoiceSettings)
+    );
+    assert_eq!(
         parse_telegram_command("/notifications"),
         Some(TelegramParsedCommand::NotificationSettings)
     );
@@ -403,6 +411,36 @@ fn parses_confirm_commands_and_callbacks() {
     assert_eq!(
         parse_telegram_callback("tgctl:aihist:10"),
         Some(TelegramParsedCommand::AiHistory { limit: 10 })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:aiset"),
+        Some(TelegramParsedCommand::AiPreferences)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:aitog:ai_enabled"),
+        Some(TelegramParsedCommand::AiPreferenceToggle {
+            key: "ai_enabled".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:aimode:route"),
+        Some(TelegramParsedCommand::AiModeToggle {
+            mode: "route".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:vset"),
+        Some(TelegramParsedCommand::VoiceSettings)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:vtog:voice_enabled"),
+        Some(TelegramParsedCommand::VoicePreferenceToggle {
+            key: "voice_enabled".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:cttl:72"),
+        Some(TelegramParsedCommand::ControlContextTtlSet { hours: 72 })
     );
     assert_eq!(
         parse_telegram_callback("tgctl:nset"),
@@ -1164,6 +1202,8 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(settings_root_labels.contains(&"Timeframes"));
     assert!(settings_root_labels.contains(&"Display mode"));
     assert!(settings_root_labels.contains(&"Notifications"));
+    assert!(settings_root_labels.contains(&"AI preferences"));
+    assert!(settings_root_labels.contains(&"Voice"));
     assert!(settings_root_labels.contains(&"AI history"));
 
     let global_settings_root_buttons =
@@ -1203,6 +1243,62 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(display_labels.contains(&"AI/history: Messages"));
     assert!(display_callbacks.contains(&"tgctl:dmode:strategy:messages"));
     assert!(display_callbacks.contains(&"tgctl:dmode:ai:smart"));
+
+    let ai_buttons = response_buttons(
+        "ai_preferences",
+        &json!({
+            "settings": {
+                "enabled": true,
+                "ai_enabled": true,
+                "voice_enabled": false,
+                "context_ttl_hours": 24,
+                "group_chats_read_only": true,
+                "allowed_command_groups": ["status", "bots"],
+                "allowed_ai_modes": ["route", "answer"]
+            },
+            "speech": {
+                "ready": true,
+                "provider": "local",
+                "model": "base"
+            }
+        }),
+        &response,
+    );
+    let ai_labels = ai_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    let ai_callbacks = ai_buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+    assert!(ai_labels.contains(&"AI: On"));
+    assert!(ai_labels.contains(&"Route: On"));
+    assert!(ai_labels.contains(&"Explain: Off"));
+    assert!(ai_labels.contains(&"Memory: 24h"));
+    assert!(ai_callbacks.contains(&"tgctl:aimode:explain"));
+    assert!(ai_callbacks.contains(&"tgctl:cttl:72"));
+
+    let voice_buttons = response_buttons(
+        "voice_settings",
+        &json!({
+            "settings": {
+                "voice_enabled": false,
+                "ai_enabled": true
+            },
+            "speech": {
+                "ready": false
+            }
+        }),
+        &response,
+    );
+    let voice_labels = voice_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert!(voice_labels.contains(&"Voice: Off"));
+    assert!(voice_labels.contains(&"AI routing: On"));
+    assert!(voice_labels.contains(&"Speech: Not ready"));
 
     let notification_buttons = response_buttons(
         "notification_settings",

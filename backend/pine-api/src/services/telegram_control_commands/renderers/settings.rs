@@ -1,7 +1,10 @@
 use crate::notification_types::NotificationSettingsResponse;
 use crate::repositories::ai_gateway_run_repo::AiGatewayRunRecord;
-use crate::services::telegram_control::display_preferences::{
-    display_screen_label, TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS,
+use crate::services::telegram_control::{
+    display_preferences::{
+        display_screen_label, TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS,
+    },
+    TelegramControlSettingsResponse,
 };
 
 use super::super::helpers::truncate_text;
@@ -94,6 +97,77 @@ pub(in crate::services::telegram_control_commands) fn render_display_mode_update
         "Use the buttons below to adjust another screen.".to_string(),
     ]
     .join("\n")
+}
+
+pub(in crate::services::telegram_control_commands) fn render_ai_preferences_result(
+    response: &TelegramControlSettingsResponse,
+    notice: Option<&str>,
+) -> String {
+    let settings = &response.settings;
+    let modes = if settings.allowed_ai_modes.is_empty() {
+        "-".to_string()
+    } else {
+        settings.allowed_ai_modes.join(", ")
+    };
+    let mut lines = vec![html_bold("AI preferences")];
+    if let Some(notice) = notice {
+        lines.extend([String::new(), html_escape(notice)]);
+    }
+    lines.extend([
+        String::new(),
+        format!("AI: {}", html_code(on_off(settings.ai_enabled))),
+        format!("Allowed modes: {}", html_code(&modes)),
+        format!(
+            "Context memory: {}",
+            html_code(&format!("{}h", settings.context_ttl_hours))
+        ),
+        format!(
+            "Group safety: {}",
+            html_code(if settings.group_chats_read_only {
+                "read-only"
+            } else {
+                "write confirmations allowed"
+            })
+        ),
+        String::new(),
+        "AI can route natural text to Telegram screens and answer questions when enabled."
+            .to_string(),
+    ]);
+    lines.join("\n")
+}
+
+pub(in crate::services::telegram_control_commands) fn render_voice_settings_result(
+    response: &TelegramControlSettingsResponse,
+    notice: Option<&str>,
+) -> String {
+    let settings = &response.settings;
+    let speech = &response.speech;
+    let mut lines = vec![html_bold("Voice")];
+    if let Some(notice) = notice {
+        lines.extend([String::new(), html_escape(notice)]);
+    }
+    lines.extend([
+        String::new(),
+        format!(
+            "Voice commands: {}",
+            html_code(on_off(settings.voice_enabled))
+        ),
+        format!("AI routing: {}", html_code(on_off(settings.ai_enabled))),
+        format!("Speech engine: {}", html_code(on_off(speech.ready))),
+        format!("Provider: {}", html_code(&speech.provider)),
+        format!("Model: {}", html_code(&speech.model)),
+        format!(
+            "Limits: {}",
+            html_code(&format!(
+                "{}s, {} MB",
+                speech.max_duration_seconds,
+                speech.max_bytes / 1_048_576
+            ))
+        ),
+        String::new(),
+        html_escape(&speech.message),
+    ]);
+    lines.join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_notification_settings_result(

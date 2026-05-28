@@ -45,7 +45,7 @@ impl Default for TelegramControlSettings {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Default)]
 pub struct UpdateTelegramControlSettingsRequest {
     pub enabled: Option<bool>,
     pub voice_enabled: Option<bool>,

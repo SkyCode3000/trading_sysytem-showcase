@@ -26,6 +26,8 @@ pub(in crate::services::telegram_control_commands) fn telegram_help_commands() -
         "/stats - workspace summary",
         "/settings - Telegram display, chart and alert settings",
         "/notifications - alert delivery settings",
+        "/ai_settings - AI routing preferences",
+        "/voice - voice command settings",
         "/ai_history [limit] - recent Telegram AI requests",
         "",
         "Market",

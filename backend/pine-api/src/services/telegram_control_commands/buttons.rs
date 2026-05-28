@@ -67,6 +67,8 @@ pub(super) fn response_buttons(
         "chart_market_pairs" | "chart_market_edit" => strategy_chart_market_pairs_buttons(params),
         "chart_market_timeframes" => strategy_chart_market_timeframe_buttons(params),
         "display_settings" => display_settings_buttons(params),
+        "ai_preferences" => ai_preferences_buttons(params),
+        "voice_settings" => voice_settings_buttons(params),
         "notification_settings" => notification_settings_buttons(params),
         "ai_history" => vec![
             callback_button("Menu", "tgctl:menu"),
@@ -492,6 +494,8 @@ fn strategy_chart_market_settings_root_buttons(_params: &Value) -> Vec<DeliveryB
         callback_button("Timeframes", "tgctl:mtf"),
         callback_button("Display mode", "tgctl:dset"),
         callback_button("Notifications", "tgctl:nset"),
+        callback_button("AI preferences", "tgctl:aiset"),
+        callback_button("Voice", "tgctl:vset"),
         callback_button("AI history", "tgctl:aihist:10"),
     ];
     buttons
@@ -516,6 +520,96 @@ fn display_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         callback_button("Back", "tgctl:mset"),
     ]);
     buttons
+}
+
+fn ai_preferences_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let ai_enabled = bool_path(params, &["settings", "ai_enabled"]);
+    let group_read_only = bool_path(params, &["settings", "group_chats_read_only"]);
+    let ttl = params
+        .pointer("/settings/context_ttl_hours")
+        .and_then(Value::as_i64)
+        .unwrap_or(24);
+    let modes = string_array_path(params, &["settings", "allowed_ai_modes"]);
+    let mut buttons = vec![
+        control_toggle_button("AI", "tgctl:aitog:ai_enabled", ai_enabled),
+        callback_button(
+            format!(
+                "Group safety: {}",
+                if group_read_only {
+                    "Read-only"
+                } else {
+                    "Confirm"
+                }
+            ),
+            "tgctl:aitog:group_read_only",
+        ),
+    ];
+    buttons.extend(
+        [
+            ("Route", "route"),
+            ("Answer", "answer"),
+            ("Explain", "explain"),
+            ("Summarize", "summarize"),
+            ("Draft", "draft"),
+        ]
+        .into_iter()
+        .map(|(label, mode)| {
+            control_toggle_button(
+                label,
+                format!("tgctl:aimode:{mode}"),
+                modes.iter().any(|value| value == mode),
+            )
+        }),
+    );
+    buttons.extend([6, 24, 72].into_iter().map(|hours| {
+        let label = if ttl == hours {
+            format!("Memory: {hours}h")
+        } else {
+            format!("{hours}h")
+        };
+        callback_button(label, format!("tgctl:cttl:{hours}"))
+    }));
+    buttons.extend([
+        callback_button("AI history", "tgctl:aihist:10"),
+        callback_button("Voice", "tgctl:vset"),
+        callback_button("Menu", "tgctl:menu"),
+        callback_button("Back", "tgctl:mset"),
+    ]);
+    buttons
+}
+
+fn voice_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let voice_enabled = bool_path(params, &["settings", "voice_enabled"]);
+    let ai_enabled = bool_path(params, &["settings", "ai_enabled"]);
+    let speech_ready = bool_path(params, &["speech", "ready"]);
+    let mut buttons = vec![
+        control_toggle_button("Voice", "tgctl:vtog:voice_enabled", voice_enabled),
+        control_toggle_button("AI routing", "tgctl:vtog:ai_enabled", ai_enabled),
+    ];
+    buttons.push(callback_button(
+        format!(
+            "Speech: {}",
+            if speech_ready { "Ready" } else { "Not ready" }
+        ),
+        "tgctl:vset",
+    ));
+    buttons.extend([
+        callback_button("AI preferences", "tgctl:aiset"),
+        callback_button("Menu", "tgctl:menu"),
+        callback_button("Back", "tgctl:mset"),
+    ]);
+    buttons
+}
+
+fn control_toggle_button(
+    label: &str,
+    callback_data: impl Into<String>,
+    enabled: bool,
+) -> DeliveryButton {
+    callback_button(
+        format!("{label}: {}", if enabled { "On" } else { "Off" }),
+        callback_data,
+    )
 }
 
 fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
@@ -751,6 +845,20 @@ fn str_path<'a>(params: &'a Value, path: &[&str]) -> Option<&'a str> {
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|value| !value.is_empty())
+}
+
+fn string_array_path(params: &Value, path: &[&str]) -> Vec<String> {
+    path.iter()
+        .try_fold(params, |value, key| value.get(*key))
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+        .collect()
 }
 
 fn strategy_cockpit_buttons(params: &Value) -> Vec<DeliveryButton> {

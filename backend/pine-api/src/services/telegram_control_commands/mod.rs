@@ -22,6 +22,7 @@ use crate::state::AppState;
 mod bot_views;
 mod buttons;
 mod context;
+mod control_preferences;
 mod helpers;
 mod market_preferences;
 mod metric_cards;
@@ -44,6 +45,11 @@ use buttons::response_buttons;
 use context::{apply_context_to_command, persist_command_context};
 #[cfg(test)]
 use context::{command_with_context, context_ids_from_preview};
+use control_preferences::{
+    execute_ai_mode_toggle_command, execute_ai_preference_toggle_command,
+    execute_ai_preferences_command, execute_control_context_ttl_set_command,
+    execute_voice_preference_toggle_command, execute_voice_settings_command,
+};
 use helpers::{command_request_id, is_uuid, request_key_part, str_value};
 pub(crate) use parser::{parse_telegram_callback, parse_telegram_command};
 #[cfg(test)]
@@ -371,6 +377,24 @@ pub(crate) async fn execute_telegram_command_from_origin(
         }
         TelegramParsedCommand::DisplayModeSet { screen, mode } => {
             execute_display_mode_set_command(state, user_id, chat_id, &screen, &mode).await
+        }
+        TelegramParsedCommand::AiPreferences => {
+            execute_ai_preferences_command(state, user_id).await
+        }
+        TelegramParsedCommand::AiPreferenceToggle { key } => {
+            execute_ai_preference_toggle_command(state, user_id, &key).await
+        }
+        TelegramParsedCommand::AiModeToggle { mode } => {
+            execute_ai_mode_toggle_command(state, user_id, &mode).await
+        }
+        TelegramParsedCommand::VoiceSettings => {
+            execute_voice_settings_command(state, user_id).await
+        }
+        TelegramParsedCommand::VoicePreferenceToggle { key } => {
+            execute_voice_preference_toggle_command(state, user_id, &key).await
+        }
+        TelegramParsedCommand::ControlContextTtlSet { hours } => {
+            execute_control_context_ttl_set_command(state, user_id, hours).await
         }
         TelegramParsedCommand::NotificationSettings => {
             execute_notification_settings_command(state, user_id, chat_id).await
@@ -1392,6 +1416,12 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::DisplaySettings | TelegramParsedCommand::DisplayModeSet { .. } => {
             None
         }
+        TelegramParsedCommand::AiPreferences
+        | TelegramParsedCommand::AiPreferenceToggle { .. }
+        | TelegramParsedCommand::AiModeToggle { .. }
+        | TelegramParsedCommand::VoiceSettings
+        | TelegramParsedCommand::VoicePreferenceToggle { .. }
+        | TelegramParsedCommand::ControlContextTtlSet { .. } => None,
         TelegramParsedCommand::NotificationSettings
         | TelegramParsedCommand::NotificationBindChat
         | TelegramParsedCommand::NotificationToggle { .. }

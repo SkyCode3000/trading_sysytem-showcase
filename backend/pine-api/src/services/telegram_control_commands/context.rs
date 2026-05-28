@@ -367,6 +367,8 @@ fn active_route_command_from_context(
             list: "timeframes".to_string(),
         }),
         "settings_display" => Some(TelegramParsedCommand::DisplaySettings),
+        "ai_preferences" => Some(TelegramParsedCommand::AiPreferences),
+        "voice_settings" => Some(TelegramParsedCommand::VoiceSettings),
         "notification_settings" => Some(TelegramParsedCommand::NotificationSettings),
         "ai_history" => Some(TelegramParsedCommand::AiHistory { limit: 10 }),
         "bot_list" => Some(TelegramParsedCommand::Bots { limit: 10 }),
@@ -444,6 +446,8 @@ fn last_command_from_context(context: &TelegramControlContextRecord) -> Telegram
         },
         Some("stats") => TelegramParsedCommand::Stats,
         Some("ai_history") => TelegramParsedCommand::AiHistory { limit: 10 },
+        Some("ai_preferences") => TelegramParsedCommand::AiPreferences,
+        Some("voice_settings") => TelegramParsedCommand::VoiceSettings,
         Some("notification_settings") => TelegramParsedCommand::NotificationSettings,
         Some("strategies") => TelegramParsedCommand::Strategies {
             limit: 10,
@@ -582,6 +586,8 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "chart_market_pairs" | "chart_market_edit" => Some("settings_pairs"),
         "chart_market_timeframes" => Some("settings_timeframes"),
         "display_settings" => Some("settings_display"),
+        "ai_preferences" => Some("ai_preferences"),
+        "voice_settings" => Some("voice_settings"),
         "notification_settings" => Some("notification_settings"),
         "ai_history" => Some("ai_history"),
         "params" | "params_edit" | "params_options" => Some("strategy_params"),
@@ -625,6 +631,8 @@ fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
         | "chart_market_edit"
         | "chart_market_timeframes"
         | "display_settings"
+        | "ai_preferences"
+        | "voice_settings"
         | "notification_settings" => Some("settings"),
         "ai_history" => Some("ai"),
         "stats" => Some("stats"),

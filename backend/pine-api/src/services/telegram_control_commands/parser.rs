@@ -69,6 +69,18 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     }
     if matches!(
         normalized.as_str(),
+        "ai settings" | "ai preferences" | "ai prefs" | "ии настройки" | "настройки ии"
+    ) {
+        return Some(TelegramParsedCommand::AiPreferences);
+    }
+    if matches!(
+        normalized.as_str(),
+        "voice" | "voice settings" | "голос" | "настройки голоса"
+    ) {
+        return Some(TelegramParsedCommand::VoiceSettings);
+    }
+    if matches!(
+        normalized.as_str(),
         "notifications" | "alerts" | "notification settings" | "alert settings"
     ) {
         return Some(TelegramParsedCommand::NotificationSettings);
@@ -239,6 +251,8 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             limit: parse_limit(args.first().copied(), 10, 30),
         }),
         "display_settings" | "display_mode" => Some(TelegramParsedCommand::DisplaySettings),
+        "ai_settings" | "ai_preferences" | "ai_prefs" => Some(TelegramParsedCommand::AiPreferences),
+        "voice" | "voice_settings" => Some(TelegramParsedCommand::VoiceSettings),
         "notifications" | "notification_settings" | "alerts" | "alert_settings" => {
             Some(TelegramParsedCommand::NotificationSettings)
         }
@@ -438,6 +452,20 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             screen: parts.next().unwrap_or_default().to_string(),
             mode: parts.next().unwrap_or_default().to_string(),
         }),
+        "aiset" => Some(TelegramParsedCommand::AiPreferences),
+        "aitog" => Some(TelegramParsedCommand::AiPreferenceToggle {
+            key: parts.next().unwrap_or("ai_enabled").to_string(),
+        }),
+        "aimode" => Some(TelegramParsedCommand::AiModeToggle {
+            mode: parts.next().unwrap_or_default().to_string(),
+        }),
+        "vset" => Some(TelegramParsedCommand::VoiceSettings),
+        "vtog" => Some(TelegramParsedCommand::VoicePreferenceToggle {
+            key: parts.next().unwrap_or("voice_enabled").to_string(),
+        }),
+        "cttl" => Some(TelegramParsedCommand::ControlContextTtlSet {
+            hours: parse_limit(parts.next(), 24, 24 * 30),
+        }),
         "nset" => Some(TelegramParsedCommand::NotificationSettings),
         "nbind" => Some(TelegramParsedCommand::NotificationBindChat),
         "ntog" => Some(TelegramParsedCommand::NotificationToggle {
@@ -528,6 +556,8 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
         }),
         "mset" => Some(TelegramParsedCommand::StrategyMarketSettings),
         "dset" => Some(TelegramParsedCommand::DisplaySettings),
+        "aiset" | "ai_settings" => Some(TelegramParsedCommand::AiPreferences),
+        "vset" | "voice" => Some(TelegramParsedCommand::VoiceSettings),
         "nset" | "notifications" => Some(TelegramParsedCommand::NotificationSettings),
         "aihist" => Some(TelegramParsedCommand::AiHistory {
             limit: parse_limit(args.first().copied(), 10, 30),
