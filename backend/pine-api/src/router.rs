@@ -1,5 +1,5 @@
 use axum::{
-    routing::{delete, get, patch, post},
+    routing::{delete, get, patch, post, put},
     Router,
 };
 use tower_http::compression::CompressionLayer;
@@ -8,9 +8,13 @@ use tower_http::limit::RequestBodyLimitLayer;
 
 use crate::handlers;
 use crate::metrics::{metrics_handler, metrics_middleware};
+use crate::permission_gate::permission_gate_middleware;
 use crate::state::AppState;
+use crate::user_action_logging::user_action_middleware;
 
 pub(crate) fn build_router(state: AppState, max_body_bytes: usize) -> Router {
+    let action_log_state = state.clone();
+    let permission_gate_state = state.clone();
     let cors = CorsLayer::new()
         .allow_origin(Any)
         .allow_methods(Any)
@@ -19,6 +23,7 @@ pub(crate) fn build_router(state: AppState, max_body_bytes: usize) -> Router {
     Router::new()
         .merge(system_routes())
         .merge(auth_routes())
+        .merge(admin_routes())
         .merge(profile_routes())
         .merge(notification_routes())
         .merge(delivery_routes())
@@ -37,6 +42,14 @@ pub(crate) fn build_router(state: AppState, max_body_bytes: usize) -> Router {
         .layer(RequestBodyLimitLayer::new(max_body_bytes))
         .layer(CompressionLayer::new())
         .layer(axum::middleware::from_fn(metrics_middleware))
+        .layer(axum::middleware::from_fn_with_state(
+            action_log_state,
+            user_action_middleware,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            permission_gate_state,
+            permission_gate_middleware,
+        ))
         .layer(cors)
         .with_state(state)
 }
@@ -60,6 +73,33 @@ fn auth_routes() -> Router<AppState> {
         .route(
             "/v1/auth/oauth/google/callback",
             get(handlers::oauth_google_callback),
+        )
+}
+
+fn admin_routes() -> Router<AppState> {
+    Router::new()
+        .route("/v1/admin/users", get(handlers::admin_list_users))
+        .route("/v1/admin/users/:id", get(handlers::admin_get_user))
+        .route(
+            "/v1/admin/users/:id/roles",
+            put(handlers::admin_update_user_roles),
+        )
+        .route(
+            "/v1/admin/users/:id/status",
+            patch(handlers::admin_update_user_status),
+        )
+        .route("/v1/admin/roles", get(handlers::admin_list_roles))
+        .route(
+            "/v1/admin/permissions",
+            get(handlers::admin_list_permissions),
+        )
+        .route(
+            "/v1/admin/audit/events",
+            get(handlers::admin_list_user_action_events),
+        )
+        .route(
+            "/v1/admin/audit/summary",
+            get(handlers::admin_user_action_summary),
         )
 }
 

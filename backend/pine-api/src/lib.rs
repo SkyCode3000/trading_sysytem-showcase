@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 pub mod auth;
+pub mod authorization;
 pub mod bot_manager;
 pub mod cache;
 pub mod collector_service;
@@ -26,6 +27,7 @@ pub mod paper_trade;
 pub mod passwords;
 pub mod paths;
 pub mod performance;
+pub mod permission_gate;
 pub mod realtime_support;
 pub mod realtime_worker;
 pub mod repositories;
@@ -37,4 +39,5 @@ pub mod system_monitor;
 pub mod telegram_settings;
 pub mod tradingview_collector;
 pub mod tradingview_runner;
+pub mod user_action_logging;
 pub mod windows_console;

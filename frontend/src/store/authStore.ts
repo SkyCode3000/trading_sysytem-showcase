@@ -6,6 +6,9 @@ interface AuthUser {
   id: string
   email: string
   displayName?: string | null
+  roles: string[]
+  permissions: string[]
+  isAdmin: boolean
 }
 
 interface AuthState {
@@ -19,10 +22,20 @@ interface AuthState {
   logout: () => void
 }
 
-const mapUser = (payload: { id: string; email: string; display_name?: string | null }): AuthUser => ({
+const mapUser = (payload: {
+  id: string
+  email: string
+  display_name?: string | null
+  roles?: string[]
+  permissions?: string[]
+  is_admin?: boolean
+}): AuthUser => ({
   id: payload.id,
   email: payload.email,
   displayName: payload.display_name ?? null,
+  roles: payload.roles ?? [],
+  permissions: payload.permissions ?? [],
+  isAdmin: payload.is_admin ?? false,
 })
 
 export const useAuthStore = create<AuthState>((set) => ({

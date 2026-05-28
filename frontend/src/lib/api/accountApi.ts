@@ -1,5 +1,14 @@
 import { client, type AuthResponse } from '../apiClient'
-import type { MeResponse, ProfileResponse } from '../apiTypes'
+import type {
+  MeResponse,
+  PermissionsResponse,
+  ProfileResponse,
+  RolesResponse,
+  UserAccessResponse,
+  UserActionEventsResponse,
+  UserActionSummaryResponse,
+  UsersListResponse,
+} from '../apiTypes'
 
 export const accountApi = {
   async register(email: string, password: string, displayName?: string): Promise<AuthResponse> {
@@ -39,6 +48,57 @@ export const accountApi = {
     settings?: Record<string, unknown>
   }): Promise<ProfileResponse> {
     const res = await client.patch<ProfileResponse>('/v1/profile', payload)
+    return res.data
+  },
+
+  async listUsers(params?: { limit?: number; offset?: number }): Promise<UsersListResponse> {
+    const res = await client.get<UsersListResponse>('/v1/admin/users', { params })
+    return res.data
+  },
+
+  async getUserAccess(userId: string): Promise<UserAccessResponse> {
+    const res = await client.get<UserAccessResponse>(`/v1/admin/users/${userId}`)
+    return res.data
+  },
+
+  async updateUserRoles(userId: string, roles: string[]): Promise<UserAccessResponse> {
+    const res = await client.put<UserAccessResponse>(`/v1/admin/users/${userId}/roles`, { roles })
+    return res.data
+  },
+
+  async updateUserStatus(userId: string, status: string): Promise<UserAccessResponse> {
+    const res = await client.patch<UserAccessResponse>(`/v1/admin/users/${userId}/status`, {
+      status,
+    })
+    return res.data
+  },
+
+  async listRoles(): Promise<RolesResponse> {
+    const res = await client.get<RolesResponse>('/v1/admin/roles')
+    return res.data
+  },
+
+  async listPermissions(): Promise<PermissionsResponse> {
+    const res = await client.get<PermissionsResponse>('/v1/admin/permissions')
+    return res.data
+  },
+
+  async listUserActionEvents(params?: {
+    limit?: number
+    offset?: number
+    user_id?: string
+    category?: string
+    action?: string
+  }): Promise<UserActionEventsResponse> {
+    const res = await client.get<UserActionEventsResponse>('/v1/admin/audit/events', { params })
+    return res.data
+  },
+
+  async userActionSummary(params?: {
+    days?: number
+    user_id?: string
+  }): Promise<UserActionSummaryResponse> {
+    const res = await client.get<UserActionSummaryResponse>('/v1/admin/audit/summary', { params })
     return res.data
   },
 }

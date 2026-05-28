@@ -11,6 +11,7 @@
 
 mod ai;
 mod ai_contract;
+mod audit;
 mod auth;
 mod backtest;
 mod bots;
@@ -37,6 +38,7 @@ mod speech;
 mod telegram;
 mod tradingview;
 mod tradingview_run;
+mod users;
 mod ws;
 mod ws_gateway;
 
@@ -44,6 +46,7 @@ mod ws_gateway;
 pub use ai::*;
 #[allow(unused_imports)]
 pub use ai_contract::*;
+pub use audit::*;
 pub use auth::*;
 #[allow(ambiguous_glob_reexports)]
 pub use backtest::*;
@@ -72,4 +75,5 @@ pub use speech::*;
 pub use telegram::*;
 pub use tradingview::*;
 pub use tradingview_run::*;
+pub use users::*;
 pub use ws_gateway::*;

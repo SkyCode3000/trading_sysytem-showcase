@@ -1,5 +1,7 @@
 use super::shared::*;
 use super::*;
+use crate::repositories::user_action_log_repo::UserActionLogParams;
+use serde_json::json;
 
 #[derive(Debug, Deserialize)]
 struct GoogleTokenResponse {
@@ -187,12 +189,40 @@ pub async fn oauth_google_callback(
             .create_user(&user_info.email, &password_hash, user_info.name.as_deref())
             .await
             .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
+        state
+            .authorization_repo()
+            .grant_default_workspace_role(user.id, Some(user.id))
+            .await
+            .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
         oauth_repo
             .create_account(user.id, "google", &user_info.sub, Some(&user_info.email))
             .await
             .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
         user.id
     };
+
+    let target_id = user_id.to_string();
+    let _ = state
+        .user_action_log_repo()
+        .record(UserActionLogParams {
+            user_id: Some(user_id),
+            action: "auth.oauth_google",
+            category: "auth",
+            risk_level: "low",
+            method: None,
+            path: None,
+            status_code: None,
+            success: true,
+            source: "api",
+            target_kind: Some("user"),
+            target_id: Some(&target_id),
+            request_id: None,
+            ip_hash: None,
+            user_agent: None,
+            duration_ms: None,
+            metadata: json!({ "provider": "google" }),
+        })
+        .await;
 
     let session_repo = SessionRepository::new(state.db().pool().clone());
     let access_token = state

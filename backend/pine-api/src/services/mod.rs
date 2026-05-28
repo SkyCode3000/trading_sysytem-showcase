@@ -2,6 +2,7 @@
 
 pub mod ai;
 pub(crate) mod ai_context_budget;
+pub mod audit;
 pub mod auth;
 pub mod chart_render;
 pub mod chart_snapshots;
@@ -25,3 +26,4 @@ pub mod telegram_control_commands;
 pub mod telegram_message_templates;
 pub mod telegram_signal_cards;
 pub mod telegram_signal_lifecycle;
+pub mod users;

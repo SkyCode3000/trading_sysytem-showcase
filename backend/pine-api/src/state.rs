@@ -41,6 +41,7 @@ use crate::performance::RuntimePerformanceResponse;
 use crate::realtime_support::TickAggregator;
 use crate::realtime_worker::RealtimeWorkerManager;
 use crate::repositories::ai_gateway_run_repo::AiGatewayRunRepository;
+use crate::repositories::authz_repo::AuthorizationRepository;
 use crate::repositories::compiled_ir_repo::CompiledIrRepository;
 use crate::repositories::optimizer_grid_preset_repo::OptimizerGridPresetRepository;
 use crate::repositories::optimizer_repo::OptimizerRepository;
@@ -52,6 +53,7 @@ use crate::repositories::script_source_metadata_repo::ScriptSourceMetadataReposi
 use crate::repositories::session_repo::SessionRepository;
 use crate::repositories::tradingview_collector_repo::TradingViewCollectorRepository;
 use crate::repositories::tradingview_ignored_attempt_repo::TradingViewIgnoredAttemptRepository;
+use crate::repositories::user_action_log_repo::UserActionLogRepository;
 use crate::repositories::user_repo::UserRepository;
 use crate::services::telegram_control::TelegramControlWebhookQueue;
 use crate::system_monitor::SystemMonitorService;
@@ -197,6 +199,10 @@ struct AppStateInner {
     passwords: PasswordService,
     /// User repository
     user_repo: UserRepository,
+    /// Role, permission, and effective access repository
+    authorization_repo: AuthorizationRepository,
+    /// User action event ledger for security audit and product analytics
+    user_action_log_repo: UserActionLogRepository,
     /// Persistent AI gateway audit ledger
     ai_gateway_run_repo: AiGatewayRunRepository,
     /// Session repository

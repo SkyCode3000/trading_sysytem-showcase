@@ -31,6 +31,9 @@ pub struct MeResponse {
     pub id: String,
     pub email: String,
     pub display_name: Option<String>,
+    pub roles: Vec<String>,
+    pub permissions: Vec<String>,
+    pub is_admin: bool,
 }
 
 #[derive(Debug, Serialize)]

@@ -4,6 +4,7 @@
 use std::ffi::OsString;
 
 mod auth;
+mod authorization;
 mod bot_manager;
 mod cache;
 mod collector_service;
@@ -29,6 +30,7 @@ mod paper_trade;
 mod passwords;
 mod paths;
 mod performance;
+mod permission_gate;
 mod realtime_support;
 mod realtime_worker;
 mod repositories;
@@ -41,6 +43,7 @@ mod system_monitor;
 mod telegram_settings;
 mod tradingview_collector;
 mod tradingview_runner;
+mod user_action_logging;
 mod windows_console;
 
 use config::{AppConfig, Environment};

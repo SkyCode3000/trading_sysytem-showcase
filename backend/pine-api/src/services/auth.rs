@@ -1,8 +1,10 @@
 use chrono::Utc;
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::repositories::session_repo::SessionRepository;
+use crate::repositories::user_action_log_repo::UserActionLogParams;
 use crate::repositories::user_repo::UserRepository;
 use crate::state::AppState;
 
@@ -51,6 +53,12 @@ pub async fn register(state: &AppState, req: RegisterRequest) -> Result<AuthResp
         .create_user(&email, &password_hash, req.display_name.as_deref())
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
+    state
+        .authorization_repo()
+        .grant_default_workspace_role(user.id, Some(user.id))
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    record_auth_action(state, Some(user.id), "auth.register", true, None).await;
 
     let session_repo = SessionRepository::new(state.db().pool().clone());
     issue_session(state, &session_repo, user.id).await
@@ -64,17 +72,38 @@ pub async fn login(state: &AppState, req: LoginRequest) -> Result<AuthResponse, 
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?
         .ok_or_else(|| ApiError::unauthorized("Invalid credentials"))?;
+    if user.status != "active" {
+        record_auth_action(
+            state,
+            Some(user.id),
+            "auth.login",
+            false,
+            Some("inactive_account"),
+        )
+        .await;
+        return Err(ApiError::unauthorized("Invalid credentials"));
+    }
 
     let ok = state
         .passwords()
         .verify_password(&req.password, &user.password_hash)
         .map_err(|error| ApiError::internal(error.to_string()))?;
     if !ok {
+        record_auth_action(
+            state,
+            Some(user.id),
+            "auth.login",
+            false,
+            Some("bad_password"),
+        )
+        .await;
         return Err(ApiError::unauthorized("Invalid credentials"));
     }
 
     let session_repo = SessionRepository::new(state.db().pool().clone());
-    issue_session(state, &session_repo, user.id).await
+    let response = issue_session(state, &session_repo, user.id).await?;
+    record_auth_action(state, Some(user.id), "auth.login", true, None).await;
+    Ok(response)
 }
 
 pub async fn current_user(state: &AppState, user_id: Uuid) -> Result<MeResponse, ApiError> {
@@ -88,11 +117,19 @@ pub async fn current_user(state: &AppState, user_id: Uuid) -> Result<MeResponse,
         .get_profile(user_id)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
+    let access = state
+        .authorization_repo()
+        .snapshot_for_user(user_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
 
     Ok(MeResponse {
         id: user.id.to_string(),
         email: user.email,
         display_name: profile.and_then(|profile| profile.display_name),
+        roles: access.roles,
+        permissions: access.permissions,
+        is_admin: access.is_admin,
     })
 }
 
@@ -134,6 +171,7 @@ pub async fn refresh(state: &AppState, req: RefreshRequest) -> Result<AuthRespon
         .map_err(|error| ApiError::internal(error.to_string()))?;
     state.cache().del(&cache_key).await;
 
+    ensure_active_user(state, session_user_id).await?;
     issue_session(state, &session_repo, session_user_id).await
 }
 
@@ -171,4 +209,60 @@ async fn issue_session(
         refresh_token,
         expires_in: state.auth().access_ttl().num_seconds(),
     })
+}
+
+async fn ensure_active_user(state: &AppState, user_id: Uuid) -> Result<(), ApiError> {
+    let user = state
+        .user_repo()
+        .get_by_id(user_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::unauthorized("Invalid refresh token"))?;
+    if user.status == "active" {
+        Ok(())
+    } else {
+        record_auth_action(
+            state,
+            Some(user_id),
+            "auth.refresh",
+            false,
+            Some("inactive_account"),
+        )
+        .await;
+        Err(ApiError::unauthorized("Invalid refresh token"))
+    }
+}
+
+async fn record_auth_action(
+    state: &AppState,
+    user_id: Option<Uuid>,
+    action: &'static str,
+    success: bool,
+    reason: Option<&'static str>,
+) {
+    let metadata = reason
+        .map(|reason| json!({ "reason": reason }))
+        .unwrap_or_else(|| json!({}));
+    let target_id = user_id.map(|id| id.to_string());
+    let _ = state
+        .user_action_log_repo()
+        .record(UserActionLogParams {
+            user_id,
+            action,
+            category: "auth",
+            risk_level: "low",
+            method: None,
+            path: None,
+            status_code: None,
+            success,
+            source: "api",
+            target_kind: Some("user"),
+            target_id: target_id.as_deref(),
+            request_id: None,
+            ip_hash: None,
+            user_agent: None,
+            duration_ms: None,
+            metadata,
+        })
+        .await;
 }

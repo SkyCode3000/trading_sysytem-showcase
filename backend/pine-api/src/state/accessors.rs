@@ -36,6 +36,16 @@ impl AppState {
         &self.inner.user_repo
     }
 
+    /// Role, permission, and effective access repository
+    pub fn authorization_repo(&self) -> &AuthorizationRepository {
+        &self.inner.authorization_repo
+    }
+
+    /// User action event ledger for security audit and analytics
+    pub fn user_action_log_repo(&self) -> &UserActionLogRepository {
+        &self.inner.user_action_log_repo
+    }
+
     /// Persistent AI gateway audit ledger
     pub fn ai_gateway_run_repo(&self) -> &AiGatewayRunRepository {
         &self.inner.ai_gateway_run_repo

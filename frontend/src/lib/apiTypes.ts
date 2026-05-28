@@ -175,7 +175,15 @@ export type {
 } from './apiTypes/runtimeTypes'
 export type {
   MeResponse,
+  PermissionsResponse,
   ProfileResponse,
+  RolesResponse,
+  UserAccessResponse,
+  UserActionEventsResponse,
+  UserActionEvent,
+  UserActionSummaryItem,
+  UserActionSummaryResponse,
+  UsersListResponse,
 } from './apiTypes/userTypes'
 export type {
   StrategyControlAction,

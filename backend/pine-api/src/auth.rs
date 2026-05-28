@@ -15,7 +15,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use crate::authorization::AuthorizationSnapshot;
 use crate::config::AuthConfig;
+use crate::error::ApiError;
 use crate::state::AppState;
 
 #[derive(Clone)]
@@ -86,6 +88,9 @@ pub struct AccessClaims {
 #[derive(Debug, Clone)]
 pub struct AuthUser {
     pub id: Uuid,
+    pub roles: Vec<String>,
+    pub permissions: Vec<String>,
+    pub is_admin: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -97,6 +102,8 @@ pub struct OptionalAuthUser {
 pub enum AuthError {
     Missing,
     Invalid,
+    Forbidden,
+    Internal,
 }
 
 impl AuthError {
@@ -104,13 +111,19 @@ impl AuthError {
         match self {
             AuthError::Missing => "Missing authorization token",
             AuthError::Invalid => "Invalid authorization token",
+            AuthError::Forbidden => "Forbidden",
+            AuthError::Internal => "Authorization check failed",
         }
     }
 }
 
 impl IntoResponse for AuthError {
     fn into_response(self) -> Response {
-        let status = StatusCode::UNAUTHORIZED;
+        let status = match self {
+            AuthError::Forbidden => StatusCode::FORBIDDEN,
+            AuthError::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+            AuthError::Missing | AuthError::Invalid => StatusCode::UNAUTHORIZED,
+        };
         let body = serde_json::json!({
             "error": self.status_message(),
         });
@@ -128,13 +141,58 @@ fn extract_bearer(headers: &HeaderMap) -> Option<&str> {
         .or_else(|| value.strip_prefix("bearer "))
 }
 
-fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<Uuid, AuthError> {
+fn authenticate_token(state: &AppState, headers: &HeaderMap) -> Result<Uuid, AuthError> {
     let token = extract_bearer(headers).ok_or(AuthError::Missing)?;
     let claims = state
         .auth()
         .verify_access_token(token)
         .map_err(|_| AuthError::Invalid)?;
     Ok(claims.sub)
+}
+
+async fn authenticate_user(state: &AppState, headers: &HeaderMap) -> Result<AuthUser, AuthError> {
+    let user_id = authenticate_token(state, headers)?;
+    let user = state
+        .user_repo()
+        .get_by_id(user_id)
+        .await
+        .map_err(|_| AuthError::Internal)?
+        .ok_or(AuthError::Invalid)?;
+    if user.status != "active" && user.status != "system" {
+        return Err(AuthError::Forbidden);
+    }
+
+    let snapshot = state
+        .authorization_repo()
+        .snapshot_for_user(user_id)
+        .await
+        .map_err(|_| AuthError::Internal)?;
+    Ok(AuthUser::from_snapshot(snapshot))
+}
+
+impl AuthUser {
+    fn from_snapshot(snapshot: AuthorizationSnapshot) -> Self {
+        Self {
+            id: snapshot.user_id,
+            roles: snapshot.roles,
+            permissions: snapshot.permissions,
+            is_admin: snapshot.is_admin,
+        }
+    }
+
+    pub fn has_permission(&self, permission: &str) -> bool {
+        self.permissions.iter().any(|item| item == permission)
+    }
+
+    pub fn require_permission(&self, permission: &str) -> Result<(), ApiError> {
+        if self.has_permission(permission) {
+            return Ok(());
+        }
+        Err(ApiError::forbidden(format!(
+            "Missing permission '{}'",
+            permission
+        )))
+    }
 }
 
 #[async_trait]
@@ -145,8 +203,7 @@ impl FromRequestParts<AppState> for AuthUser {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let user_id = authenticate(state, &parts.headers)?;
-        Ok(Self { id: user_id })
+        authenticate_user(state, &parts.headers).await
     }
 }
 
@@ -158,10 +215,12 @@ impl FromRequestParts<AppState> for OptionalAuthUser {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        match authenticate(state, &parts.headers) {
-            Ok(id) => Ok(Self { id: Some(id) }),
+        match authenticate_user(state, &parts.headers).await {
+            Ok(user) => Ok(Self { id: Some(user.id) }),
             Err(AuthError::Missing) => Ok(Self { id: None }),
             Err(AuthError::Invalid) => Err(AuthError::Invalid),
+            Err(AuthError::Forbidden) => Err(AuthError::Forbidden),
+            Err(AuthError::Internal) => Err(AuthError::Internal),
         }
     }
 }

@@ -1,5 +1,6 @@
 pub mod ai_gateway_run_repo;
 pub mod ai_repo;
+pub mod authz_repo;
 pub mod bot_repo;
 pub mod compiled_ir_repo;
 pub mod delivery_destination_repo;
@@ -32,4 +33,5 @@ pub mod telegram_control_user_settings_repo;
 pub mod telegram_message_template_repo;
 pub mod tradingview_collector_repo;
 pub mod tradingview_ignored_attempt_repo;
+pub mod user_action_log_repo;
 pub mod user_repo;

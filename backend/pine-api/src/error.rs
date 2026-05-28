@@ -48,6 +48,15 @@ impl ApiError {
         )
     }
 
+    pub fn forbidden(message: impl Into<String>) -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorCode::ApiInvalidRequest,
+            message,
+            ErrorMetadata::default(),
+        )
+    }
+
     pub fn conflict(message: impl Into<String>) -> Self {
         Self::new(
             StatusCode::CONFLICT,
