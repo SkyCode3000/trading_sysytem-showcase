@@ -10,6 +10,7 @@ use crate::handlers::{
 use crate::repositories::bot_repo::BotRepository;
 use crate::repositories::ops_execution_repo::OpsExecutionRepository;
 use crate::repositories::strategy_certification_job_repo::StrategyCertificationJobRepository;
+use crate::repositories::telegram_control_inbound_repo::TelegramControlInboundRepository;
 use crate::services::delivery_audit::{self, DeliveryEventsQuery};
 use crate::state::AppState;
 
@@ -153,6 +154,10 @@ pub(super) async fn execute_workspace_stats(
         .usage_summary_for_user(user_id, ai_lookback_hours)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
+    let telegram_control = TelegramControlInboundRepository::new(pool.clone())
+        .usage_summary_for_user(user_id, ai_lookback_hours)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
 
     Ok(json!({
         "strategies": strategies,
@@ -160,6 +165,7 @@ pub(super) async fn execute_workspace_stats(
         "bots_running": bots_running,
         "recent_ops_24h": recent_ops,
         "ai_usage": ai_usage,
+        "telegram_control": telegram_control,
     }))
 }
 

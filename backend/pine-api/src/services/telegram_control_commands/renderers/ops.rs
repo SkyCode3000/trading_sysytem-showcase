@@ -192,6 +192,10 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
         lines.push(String::new());
         lines.extend(render_ai_usage_lines(ai_usage));
     }
+    if let Some(telegram_control) = value.get("telegram_control") {
+        lines.push(String::new());
+        lines.extend(render_telegram_control_lines(telegram_control));
+    }
     lines.join("\n")
 }
 
@@ -257,6 +261,91 @@ fn render_ai_usage_lines(value: &Value) -> Vec<String> {
             html_code(&format!("avg {avg_latency} • total {total_latency} ms"))
         ),
     ]
+}
+
+fn render_telegram_control_lines(value: &Value) -> Vec<String> {
+    let hours = value
+        .get("lookback_hours")
+        .and_then(Value::as_i64)
+        .unwrap_or(24);
+    let total_events = value
+        .get("total_events")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let processed_events = value
+        .get("processed_events")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let failed_events = value
+        .get("failed_events")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let voice_events = value
+        .get("voice_events")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let voice_processed_events = value
+        .get("voice_processed_events")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let voice_failed_events = value
+        .get("voice_failed_events")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let latest = latest_processed_label(value.get("latest_processed_at"));
+
+    vec![
+        html_bold(&format!("Telegram control ({hours}h)")),
+        format!(
+            "Events: {}",
+            html_code(&format!(
+                "{total_events} total • {processed_events} ok • {failed_events} failed"
+            ))
+        ),
+        format!(
+            "Voice: {}",
+            html_code(&format!(
+                "{voice_events} total • {voice_processed_events} ok • {voice_failed_events} failed"
+            ))
+        ),
+        format!(
+            "Voice timing: {}",
+            html_code(&format!(
+                "transcribe {} • total {}",
+                ms_label(value.get("avg_voice_transcription_ms")),
+                ms_label(value.get("avg_voice_total_ms"))
+            ))
+        ),
+        format!(
+            "Voice routing: {}",
+            html_code(&format!(
+                "AI {} • command {}",
+                ms_label(value.get("avg_voice_ai_ms")),
+                ms_label(value.get("avg_voice_command_ms"))
+            ))
+        ),
+        format!("Last control: {}", html_code(&latest)),
+    ]
+}
+
+fn ms_label(value: Option<&Value>) -> String {
+    value
+        .and_then(Value::as_f64)
+        .map(|value| format!("{value:.0} ms"))
+        .unwrap_or_else(|| "-".to_string())
+}
+
+fn latest_processed_label(value: Option<&Value>) -> String {
+    let Some(value) = value.and_then(Value::as_str) else {
+        return "-".to_string();
+    };
+    DateTime::parse_from_rfc3339(value)
+        .map(|date| {
+            date.with_timezone(&Utc)
+                .format("%m-%d %H:%M UTC")
+                .to_string()
+        })
+        .unwrap_or_else(|_| truncate_text(value, 32))
 }
 
 fn html_escape(value: &str) -> String {

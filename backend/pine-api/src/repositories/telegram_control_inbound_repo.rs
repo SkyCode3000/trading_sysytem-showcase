@@ -1,4 +1,5 @@
 use chrono::{DateTime, Utc};
+use serde::Serialize;
 use serde_json::Value;
 use sqlx::{postgres::PgPool, Row};
 use uuid::Uuid;
@@ -21,6 +22,22 @@ pub struct TelegramControlInboundEventRecord {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub finished_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TelegramControlUsageSummary {
+    pub lookback_hours: i64,
+    pub total_events: i64,
+    pub processed_events: i64,
+    pub failed_events: i64,
+    pub voice_events: i64,
+    pub voice_processed_events: i64,
+    pub voice_failed_events: i64,
+    pub avg_voice_transcription_ms: Option<f64>,
+    pub avg_voice_total_ms: Option<f64>,
+    pub avg_voice_ai_ms: Option<f64>,
+    pub avg_voice_command_ms: Option<f64>,
+    pub latest_processed_at: Option<DateTime<Utc>>,
 }
 
 pub struct CreateTelegramControlInboundEventParams<'a> {
@@ -232,6 +249,97 @@ impl TelegramControlInboundRepository {
         .await?;
 
         row.map(row_to_inbound_event).transpose()
+    }
+
+    pub async fn usage_summary_for_user(
+        &self,
+        user_id: Uuid,
+        lookback_hours: i64,
+    ) -> Result<TelegramControlUsageSummary, sqlx::Error> {
+        let lookback_hours = lookback_hours.clamp(1, 24 * 90);
+        let row = sqlx::query(
+            r#"
+            WITH events AS (
+                SELECT
+                    event_kind,
+                    status,
+                    error_message,
+                    voice_preview,
+                    created_at,
+                    CASE
+                        WHEN voice_preview #>> '{timings_ms,transcription_ms}' ~ '^[0-9]+$'
+                        THEN (voice_preview #>> '{timings_ms,transcription_ms}')::float8
+                    END AS voice_transcription_ms,
+                    CASE
+                        WHEN voice_preview #>> '{timings_ms,total_ms}' ~ '^[0-9]+$'
+                        THEN (voice_preview #>> '{timings_ms,total_ms}')::float8
+                    END AS voice_total_ms,
+                    CASE
+                        WHEN voice_preview #>> '{timings_ms,ai_ms}' ~ '^[0-9]+$'
+                        THEN (voice_preview #>> '{timings_ms,ai_ms}')::float8
+                    END AS voice_ai_ms,
+                    CASE
+                        WHEN voice_preview #>> '{timings_ms,command_ms}' ~ '^[0-9]+$'
+                        THEN (voice_preview #>> '{timings_ms,command_ms}')::float8
+                    END AS voice_command_ms
+                FROM telegram_control_inbound_events
+                WHERE user_id = $1
+                  AND created_at >= now() - make_interval(hours => $2::int)
+            )
+            SELECT
+                COUNT(*)::bigint AS total_events,
+                COUNT(*) FILTER (WHERE status = 'processed')::bigint AS processed_events,
+                COUNT(*) FILTER (
+                    WHERE status IN ('failed', 'queue_full')
+                       OR error_message IS NOT NULL
+                       OR voice_preview->>'error' IS NOT NULL
+                )::bigint AS failed_events,
+                COUNT(*) FILTER (WHERE event_kind = 'voice')::bigint AS voice_events,
+                COUNT(*) FILTER (
+                    WHERE event_kind = 'voice'
+                      AND status = 'processed'
+                      AND error_message IS NULL
+                      AND voice_preview->>'error' IS NULL
+                )::bigint AS voice_processed_events,
+                COUNT(*) FILTER (
+                    WHERE event_kind = 'voice'
+                      AND (
+                          status IN ('failed', 'queue_full')
+                          OR error_message IS NOT NULL
+                          OR voice_preview->>'error' IS NOT NULL
+                      )
+                )::bigint AS voice_failed_events,
+                AVG(voice_transcription_ms) FILTER (WHERE event_kind = 'voice')::float8
+                    AS avg_voice_transcription_ms,
+                AVG(voice_total_ms) FILTER (WHERE event_kind = 'voice')::float8
+                    AS avg_voice_total_ms,
+                AVG(voice_ai_ms) FILTER (WHERE event_kind = 'voice')::float8
+                    AS avg_voice_ai_ms,
+                AVG(voice_command_ms) FILTER (WHERE event_kind = 'voice')::float8
+                    AS avg_voice_command_ms,
+                MAX(created_at) FILTER (WHERE status = 'processed') AS latest_processed_at
+            FROM events
+            "#,
+        )
+        .bind(user_id)
+        .bind(lookback_hours as i32)
+        .fetch_one(&self.pool)
+        .await?;
+
+        Ok(TelegramControlUsageSummary {
+            lookback_hours,
+            total_events: row.get("total_events"),
+            processed_events: row.get("processed_events"),
+            failed_events: row.get("failed_events"),
+            voice_events: row.get("voice_events"),
+            voice_processed_events: row.get("voice_processed_events"),
+            voice_failed_events: row.get("voice_failed_events"),
+            avg_voice_transcription_ms: row.get("avg_voice_transcription_ms"),
+            avg_voice_total_ms: row.get("avg_voice_total_ms"),
+            avg_voice_ai_ms: row.get("avg_voice_ai_ms"),
+            avg_voice_command_ms: row.get("avg_voice_command_ms"),
+            latest_processed_at: row.get("latest_processed_at"),
+        })
     }
 }
 

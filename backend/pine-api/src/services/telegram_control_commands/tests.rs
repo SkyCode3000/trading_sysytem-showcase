@@ -1924,6 +1924,20 @@ fn renders_stats_and_ai_usage_for_telegram() {
                 "reasoning_tokens": 10,
                 "avg_latency_ms": 250.0,
                 "total_latency_ms": 750
+            },
+            "telegram_control": {
+                "lookback_hours": 24,
+                "total_events": 8,
+                "processed_events": 6,
+                "failed_events": 2,
+                "voice_events": 3,
+                "voice_processed_events": 2,
+                "voice_failed_events": 1,
+                "avg_voice_transcription_ms": 420.0,
+                "avg_voice_total_ms": 900.0,
+                "avg_voice_ai_ms": 250.0,
+                "avg_voice_command_ms": 80.0,
+                "latest_processed_at": "2026-05-28T12:34:00Z"
             }
         }),
     };
@@ -1931,6 +1945,9 @@ fn renders_stats_and_ai_usage_for_telegram() {
     assert!(rendered.contains("Trading bots: <code>1/2 running</code>"));
     assert!(rendered.contains("AI usage (24h)"));
     assert!(rendered.contains("Tokens: <code>1200</code>"));
+    assert!(rendered.contains("Telegram control (24h)"));
+    assert!(rendered.contains("Voice timing: <code>transcribe 420 ms"));
+    assert!(rendered.contains("Last control: <code>05-28 12:34 UTC</code>"));
 }
 
 #[test]
