@@ -453,6 +453,7 @@ async fn process_webhook_update(
         )
         .await?;
         record_pending_prompt_message_id(state, user_id, &chat_id, &preview, delivery).await?;
+        record_active_delivery_message_id(state, user_id, &chat_id, &preview, delivery).await?;
         cleanup_consumed_pending_messages(state, &chat_id, &profile.settings, &preview).await;
         record_explicit_reply_context(state, user_id, &chat_id, &preview).await?;
         Ok::<_, ApiError>(preview)
@@ -894,6 +895,8 @@ async fn record_pending_prompt_message_id(
     if let Some(target_message_id) = context.last_message_id {
         pending.insert("target_message_id".to_string(), json!(target_message_id));
     }
+    let pending_input = Value::Object(pending.clone());
+    let pending_input_expires_at = pending_input_expires_at(&pending_input);
 
     repo.upsert(
         crate::repositories::telegram_control_context_repo::UpsertTelegramControlContextParams {
@@ -904,10 +907,72 @@ async fn record_pending_prompt_message_id(
             last_strategy_id: context.last_strategy_id,
             last_bot_id: context.last_bot_id,
             last_ops_job_id: context.last_ops_job_id,
+            active_message_id: context.active_message_id,
+            active_route: None,
+            last_control_message_at: context.last_control_message_at,
+            reply_keyboard_version: context.reply_keyboard_version,
+            pending_input: Some(pending_input),
+            pending_input_expires_at,
             locale: context.locale,
             last_result_summary: summary,
         },
     )
+    .await
+    .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(())
+}
+
+async fn record_active_delivery_message_id(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    preview: &TelegramControlInboundPreviewResponse,
+    delivery: TelegramControlDeliveryOutcome,
+) -> Result<(), ApiError> {
+    let Some(provider_message_id) = delivery.provider_message_id else {
+        return Ok(());
+    };
+    let Some(command) = preview.command.as_ref() else {
+        return Ok(());
+    };
+    if command.params.get("pending_input").is_some() {
+        return Ok(());
+    }
+
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    let Some(context) = repo
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Ok(());
+    };
+    if context.active_screen.is_none() {
+        return Ok(());
+    }
+    if context.active_message_id == Some(provider_message_id)
+        && context.last_message_id == Some(provider_message_id)
+    {
+        return Ok(());
+    }
+
+    repo.upsert(UpsertTelegramControlContextParams {
+        user_id,
+        chat_id: chat_id.to_string(),
+        last_command: context.last_command,
+        last_message_id: Some(provider_message_id),
+        last_strategy_id: context.last_strategy_id,
+        last_bot_id: context.last_bot_id,
+        last_ops_job_id: context.last_ops_job_id,
+        active_message_id: Some(provider_message_id),
+        active_route: None,
+        last_control_message_at: context.last_control_message_at,
+        reply_keyboard_version: context.reply_keyboard_version,
+        pending_input: context.pending_input,
+        pending_input_expires_at: context.pending_input_expires_at,
+        locale: context.locale,
+        last_result_summary: context.last_result_summary,
+    })
     .await
     .map_err(|error| ApiError::internal(error.to_string()))?;
     Ok(())
@@ -998,6 +1063,14 @@ async fn record_explicit_reply_context(
         last_strategy_id: context.last_strategy_id,
         last_bot_id: context.last_bot_id,
         last_ops_job_id: context.last_ops_job_id,
+        active_message_id: Some(message_id),
+        active_route: None,
+        last_control_message_at: context.last_control_message_at,
+        reply_keyboard_version: context.reply_keyboard_version,
+        pending_input: params.get("pending_input").cloned(),
+        pending_input_expires_at: pending_input_expires_at(
+            params.get("pending_input").unwrap_or(&Value::Null),
+        ),
         locale: context.locale,
         last_result_summary: summary,
     })
@@ -1421,6 +1494,19 @@ pub(super) fn telegram_ai_safe_context(
             "last_strategy_id": context.last_strategy_id.map(|id| id.to_string()),
             "last_bot_id": context.last_bot_id.map(|id| id.to_string()),
             "last_ops_job_id": context.last_ops_job_id.map(|id| id.to_string()),
+            "active_message_id": context.active_message_id,
+            "active_screen": context.active_screen.as_deref(),
+            "active_entity_type": context.active_entity_type.as_deref(),
+            "active_script_id": context.active_script_id.map(|id| id.to_string()),
+            "active_bot_id": context.active_bot_id.map(|id| id.to_string()),
+            "active_symbol": context.active_symbol.as_deref(),
+            "active_timeframe": context.active_timeframe.as_deref(),
+            "active_page": context.active_page,
+            "active_view": context.active_view.as_deref(),
+            "active_route_version": context.active_route_version,
+            "reply_keyboard_version": context.reply_keyboard_version.as_deref(),
+            "pending_input": context.pending_input.clone(),
+            "pending_input_expires_at": context.pending_input_expires_at.map(|value| value.to_rfc3339()),
             "locale": context.locale.as_deref(),
             "last_result_summary": context.last_result_summary.clone(),
         })),
@@ -1434,6 +1520,14 @@ pub(super) fn pending_input_expired(pending: &serde_json::Map<String, Value>) ->
     DateTime::parse_from_rfc3339(expires_at)
         .map(|expires_at| expires_at.with_timezone(&Utc) <= Utc::now())
         .unwrap_or(true)
+}
+
+fn pending_input_expires_at(pending_input: &Value) -> Option<DateTime<Utc>> {
+    pending_input
+        .get("expires_at")
+        .and_then(Value::as_str)
+        .and_then(|expires_at| DateTime::parse_from_rfc3339(expires_at).ok())
+        .map(|expires_at| expires_at.with_timezone(&Utc))
 }
 
 fn telegram_text_control_request(

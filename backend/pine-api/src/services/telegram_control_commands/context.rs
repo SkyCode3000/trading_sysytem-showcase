@@ -1,9 +1,10 @@
+use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::repositories::telegram_control_context_repo::{
-    TelegramControlContextRecord, TelegramControlContextRepository,
+    TelegramActivePanelRoute, TelegramControlContextRecord, TelegramControlContextRepository,
     UpsertTelegramControlContextParams,
 };
 use crate::state::AppState;
@@ -54,6 +55,9 @@ pub(super) async fn persist_command_context(
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
     let params = merge_persistent_context_params(&preview.params, previous.as_ref());
+    let active_route = active_route_from_preview(preview, &ids, &params);
+    let active_message_id = active_route.as_ref().map(|_| message_id);
+    let (pending_input, pending_input_expires_at) = pending_input_from_params(&params);
     let summary = json!({
         "command": preview.command,
         "status": preview.status,
@@ -71,6 +75,12 @@ pub(super) async fn persist_command_context(
         last_strategy_id: ids.last_strategy_id,
         last_bot_id: ids.last_bot_id,
         last_ops_job_id: ids.last_ops_job_id,
+        active_message_id,
+        active_route,
+        last_control_message_at: None,
+        reply_keyboard_version: None,
+        pending_input,
+        pending_input_expires_at,
         locale: None,
         last_result_summary: summary,
     })
@@ -439,6 +449,106 @@ fn merge_persistent_context_params(
         }
     }
     merged
+}
+
+fn active_route_from_preview(
+    preview: &TelegramControlCommandPreview,
+    ids: &ContextIds,
+    params: &Value,
+) -> Option<TelegramActivePanelRoute> {
+    let screen = active_screen_for_command(&preview.command)?;
+    Some(TelegramActivePanelRoute {
+        screen: Some(screen.to_string()),
+        entity_type: active_entity_type_for_command(&preview.command).map(ToOwned::to_owned),
+        script_id: ids.last_strategy_id,
+        bot_id: ids.last_bot_id,
+        symbol: string_param(params, "symbol"),
+        timeframe: string_param(params, "timeframe"),
+        page: int_param(params, "page").or_else(|| int_param(params, "offset")),
+        view: string_param(params, "trade_view").or_else(|| string_param(params, "view")),
+    })
+}
+
+fn active_screen_for_command(command: &str) -> Option<&'static str> {
+    match command {
+        "menu" | "start" => Some("control_menu"),
+        "help" => Some("help"),
+        "whoami" => Some("session"),
+        "strategies" => Some("strategy_list"),
+        "status" => Some("strategy_details"),
+        "chart" => Some("strategy_chart"),
+        "chart_market" => Some("strategy_chart_market"),
+        "chart_market_settings" => Some("settings"),
+        "chart_market_pairs" | "chart_market_edit" => Some("settings_pairs"),
+        "chart_market_timeframes" => Some("settings_timeframes"),
+        "params" | "params_edit" | "params_options" => Some("strategy_params"),
+        "trades" => Some("strategy_trades"),
+        "optimizer" => Some("strategy_optimizer"),
+        "explain" => Some("strategy_explain"),
+        "scan_status" | "scan_run" => Some("strategy_scan"),
+        "bots" => Some("bot_list"),
+        "bot_status" | "bot_details" | "bot_chart" | "bot_start" | "bot_stop" => Some("bot_main"),
+        "bot_params" => Some("bot_params"),
+        "bot_trades" => Some("bot_fills"),
+        "bot_create_strategies" => Some("bot_create_strategy"),
+        "bot_create_params" => Some("bot_create_params"),
+        "bot_create" => Some("bot_create"),
+        "stats" => Some("stats"),
+        "price" | "quote" | "ticker" | "symbol_search" => Some("market"),
+        _ => None,
+    }
+}
+
+fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
+    match command {
+        "menu" | "start" | "help" | "whoami" => Some("control"),
+        "strategies" | "status" | "chart" | "chart_market" | "params" | "params_edit"
+        | "params_options" | "trades" | "optimizer" | "explain" | "scan_status" | "scan_run" => {
+            Some("strategy")
+        }
+        "bots"
+        | "bot_status"
+        | "bot_details"
+        | "bot_chart"
+        | "bot_start"
+        | "bot_stop"
+        | "bot_params"
+        | "bot_trades"
+        | "bot_create_strategies"
+        | "bot_create_params"
+        | "bot_create" => Some("bot"),
+        "chart_market_settings"
+        | "chart_market_pairs"
+        | "chart_market_edit"
+        | "chart_market_timeframes" => Some("settings"),
+        "stats" => Some("stats"),
+        "price" | "quote" | "ticker" | "symbol_search" => Some("market"),
+        _ => None,
+    }
+}
+
+fn string_param(params: &Value, key: &str) -> Option<String> {
+    params
+        .get(key)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+}
+
+fn int_param(params: &Value, key: &str) -> Option<i64> {
+    params.get(key).and_then(Value::as_i64)
+}
+
+fn pending_input_from_params(params: &Value) -> (Option<Value>, Option<DateTime<Utc>>) {
+    let pending_input = params.get("pending_input").cloned();
+    let pending_input_expires_at = pending_input
+        .as_ref()
+        .and_then(|pending| pending.get("expires_at"))
+        .and_then(Value::as_str)
+        .and_then(|expires_at| DateTime::parse_from_rfc3339(expires_at).ok())
+        .map(|expires_at| expires_at.with_timezone(&Utc));
+    (pending_input, pending_input_expires_at)
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
