@@ -21,6 +21,12 @@ fn parses_deterministic_read_only_commands() {
         })
     );
     assert_eq!(
+        parse_telegram_command("/start bot_12345678-1234-1234-1234-123456789abc"),
+        Some(TelegramParsedCommand::BotDetails {
+            bot_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
+        })
+    );
+    assert_eq!(
         parse_telegram_command("/bot status 12345678-1234-1234-1234-123456789abc"),
         Some(TelegramParsedCommand::BotStatus {
             bot_id: Some("12345678-1234-1234-1234-123456789abc".to_string())
@@ -649,17 +655,11 @@ fn renders_write_confirmation_with_confirm_command() {
         confirmation_buttons(&response)
             .first()
             .and_then(|button| button.callback_data.as_deref()),
-        Some("tgctl:menu")
-    );
-    assert_eq!(
-        confirmation_buttons(&response)
-            .get(1)
-            .and_then(|button| button.callback_data.as_deref()),
         Some("ops_confirm:token-1")
     );
     assert_eq!(
         confirmation_buttons(&response)
-            .get(2)
+            .get(1)
             .and_then(|button| button.callback_data.as_deref()),
         Some("ops_cancel:token-1")
     );
@@ -1018,8 +1018,9 @@ fn renders_bots_result_for_telegram() {
     assert!(rendered.contains("Bots <code>1/1 running</code>"));
     assert!(rendered.contains("Open positions <code>1</code>"));
     assert!(rendered.contains(
-        "Open <a href=\"tg://msg?to=@stratix_bot&amp;text=%2Fbot_details%2012345678-aaaa-bbbb-cccc-123456789abc\">bot</a>"
+        "Open <a href=\"https://t.me/stratix_bot?start=bot_12345678-aaaa-bbbb-cccc-123456789abc\">bot</a>"
     ));
+    assert!(!rendered.contains("tg://msg"));
     assert!(!rendered.contains("id:"));
     assert!(!rendered.contains("- paper"));
     assert!(!rendered.contains("- strategy"));
@@ -1030,10 +1031,9 @@ fn renders_bots_result_for_telegram() {
             .and_then(|button| button.callback_data.as_deref()),
         Some("tgctl:bdet:12345678-aaaa-bbbb-cccc-123456789abc")
     );
-    assert_eq!(buttons[buttons.len() - 2].label, "Create new bot");
     assert_eq!(
         buttons.last().map(|button| button.label.as_str()),
-        Some("Menu")
+        Some("Create new bot")
     );
 }
 
@@ -1098,11 +1098,10 @@ fn read_only_responses_include_safe_navigation_buttons() {
             .and_then(|button| button.callback_data.as_deref()),
         Some("tgctl:bnew:10:0")
     );
+    assert_eq!(buttons.len(), 1);
     assert_eq!(
-        buttons
-            .last()
-            .and_then(|button| button.callback_data.as_deref()),
-        Some("tgctl:menu")
+        buttons.last().map(|button| button.label.as_str()),
+        Some("Create new bot")
     );
     assert!(buttons
         .iter()
@@ -1139,13 +1138,26 @@ fn menu_and_help_have_separate_surfaces() {
     };
     let help_buttons = response_buttons("help", &json!({}), &response);
 
-    assert_eq!(help_buttons.len(), 1);
-    assert_eq!(
-        help_buttons
-            .first()
-            .and_then(|button| button.callback_data.as_deref()),
-        Some("tgctl:menu")
+    assert!(help_buttons.is_empty());
+    let mut help = render_static_command(
+        "help",
+        "succeeded",
+        Some("telegram.help"),
+        json!({}),
+        render_telegram_help_result(&response),
     );
+    apply_brand_photo_for_entry_or_empty_state(&mut help);
+    assert!(help.photo.is_some());
+
+    let mut empty = render_static_command(
+        "bots",
+        "succeeded",
+        Some("bot.list"),
+        json!({}),
+        "No bots found.".to_string(),
+    );
+    apply_brand_photo_for_entry_or_empty_state(&mut empty);
+    assert!(empty.photo.is_some());
 }
 
 #[test]
@@ -1305,7 +1317,7 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(settings_root_labels.contains(&"AI preferences"));
     assert!(settings_root_labels.contains(&"Voice"));
     assert!(settings_root_labels.contains(&"AI history"));
-    assert_eq!(settings_root_labels.last().copied(), Some("Menu"));
+    assert!(!settings_root_labels.contains(&"Menu"));
     assert!(settings_root_callbacks.contains(&"tgctl:mnav:msym"));
     assert!(settings_root_callbacks.contains(&"tgctl:mnav:mtf"));
 
@@ -1908,7 +1920,6 @@ fn renders_bot_status_result_for_telegram() {
             "\u{2713} Main",
             "Params",
             "Fill",
-            "Menu",
             "Bots"
         ]
     );

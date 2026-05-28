@@ -25,7 +25,6 @@ pub(super) fn confirmation_buttons(response: &OpsExecuteResponse) -> Vec<Deliver
     str_value(response.result.get("confirmation_token"))
         .map(|token| {
             vec![
-                callback_button("Menu", "tgctl:menu"),
                 callback_button("Confirm", format!("ops_confirm:{token}")),
                 callback_button("Cancel", format!("ops_cancel:{token}")),
             ]
@@ -43,13 +42,10 @@ pub(super) fn response_buttons(
     }
     match command {
         "menu" => menu_buttons(),
-        "help" => vec![callback_button("Menu", "tgctl:menu")],
+        "help" => Vec::new(),
         "bots" => vec![
             bot_list_buttons(response),
-            vec![
-                callback_button("Create new bot", "tgctl:bnew:10:0"),
-                callback_button("Menu", "tgctl:menu"),
-            ],
+            vec![callback_button("Create new bot", "tgctl:bnew:10:0")],
         ]
         .concat(),
         "bot_create_strategies" => bot_create_strategy_list_buttons(params, response),
@@ -71,7 +67,6 @@ pub(super) fn response_buttons(
         "voice_settings" => voice_settings_buttons(params),
         "notification_settings" => notification_settings_buttons(params),
         "ai_history" => vec![
-            callback_button("Menu", "tgctl:menu"),
             callback_button("Refresh", "tgctl:aihist:10"),
             callback_button("Stats", "tgctl:stats"),
             callback_button("Settings", "tgctl:mset"),
@@ -83,7 +78,6 @@ pub(super) fn response_buttons(
         "scan_status" => id_param(params, "script_id")
             .map(|script_id| {
                 vec![
-                    callback_button("Menu", "tgctl:menu"),
                     callback_button("Refresh", format!("tgctl:scan:{script_id}")),
                     callback_button("Run", format!("tgctl:scanrun:{script_id}")),
                     callback_button("Details", format!("tgctl:status:{script_id}")),
@@ -92,21 +86,19 @@ pub(super) fn response_buttons(
             .unwrap_or_else(menu_buttons),
         "scan_run" => id_param(params, "script_id")
             .map(|script_id| {
-                vec![
-                    callback_button("Menu", "tgctl:menu"),
-                    callback_button("Scan status", format!("tgctl:scan:{script_id}")),
-                ]
+                vec![callback_button(
+                    "Scan status",
+                    format!("tgctl:scan:{script_id}"),
+                )]
             })
             .unwrap_or_else(menu_buttons),
         "bot_chart" | "bot_details" | "bot_params" | "bot_trades" | "bot_status" | "bot_start"
         | "bot_stop" => bot_cockpit_buttons(command, params),
         "stats" => vec![
-            callback_button("Menu", "tgctl:menu"),
             callback_button("Refresh", "tgctl:stats"),
             callback_button("AI history", "tgctl:aihist:10"),
         ],
         "risk" => vec![
-            callback_button("Menu", "tgctl:menu"),
             callback_button("Refresh", "tgctl:risk"),
             callback_button("Bots", "tgctl:bots:10"),
             callback_button("Stats", "tgctl:stats"),
@@ -114,7 +106,6 @@ pub(super) fn response_buttons(
         "price" => str_value(params.get("symbol"))
             .map(|symbol| {
                 vec![
-                    callback_button("Menu", "tgctl:menu"),
                     callback_button("Refresh", format!("tgctl:price:{symbol}")),
                     callback_button("Quote", format!("tgctl:quote:{symbol}")),
                     callback_button("24h", format!("tgctl:ticker:{symbol}")),
@@ -124,7 +115,6 @@ pub(super) fn response_buttons(
         "quote" => str_value(params.get("symbol"))
             .map(|symbol| {
                 vec![
-                    callback_button("Menu", "tgctl:menu"),
                     callback_button("Refresh", format!("tgctl:quote:{symbol}")),
                     callback_button("Price", format!("tgctl:price:{symbol}")),
                     callback_button("24h", format!("tgctl:ticker:{symbol}")),
@@ -134,7 +124,6 @@ pub(super) fn response_buttons(
         "ticker" => str_value(params.get("symbol"))
             .map(|symbol| {
                 vec![
-                    callback_button("Menu", "tgctl:menu"),
                     callback_button("Refresh", format!("tgctl:ticker:{symbol}")),
                     callback_button("Price", format!("tgctl:price:{symbol}")),
                     callback_button("Quote", format!("tgctl:quote:{symbol}")),
@@ -198,7 +187,6 @@ fn bot_nav_buttons(bot_id: &str, current: &str) -> Vec<DeliveryButton> {
             current_page_label("Fill", current == "Fill"),
             format!("tgctl:btr:{bot_id}:0"),
         ),
-        callback_button("Menu", "tgctl:menu"),
         callback_button("Bots", "tgctl:bots:10"),
     ]
 }
@@ -300,7 +288,6 @@ fn strategy_list_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<D
             format!("tgctl:strategies:{page_size}:{next}"),
         ));
     }
-    buttons.insert(0, callback_button("Menu", "tgctl:menu"));
     buttons
 }
 
@@ -350,7 +337,6 @@ fn bot_create_strategy_list_buttons(
             format!("tgctl:bnew:{page_size}:{next}"),
         ));
     }
-    buttons.push(callback_button("Menu", "tgctl:menu"));
     buttons.push(callback_button("Bots", "tgctl:bots:10"));
     buttons
 }
@@ -395,7 +381,6 @@ fn strategy_nav_buttons(
     current: &str,
 ) -> Vec<DeliveryButton> {
     vec![
-        callback_button("Menu", "tgctl:menu"),
         callback_button(
             current_page_label("Chart", current == "Chart"),
             chart_callback(script_id, symbol, timeframe),
@@ -502,7 +487,6 @@ fn strategy_chart_market_settings_root_buttons(_params: &Value) -> Vec<DeliveryB
         callback_button("AI preferences", "tgctl:mnav:aiset"),
         callback_button("Voice", "tgctl:mnav:vset"),
         callback_button("AI history", "tgctl:mnav:aihist:10"),
-        callback_button("Menu", "tgctl:menu"),
     ]
 }
 
@@ -514,10 +498,7 @@ fn display_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         let mode = display_mode_param(params, screen).unwrap_or(TelegramDisplayMode::Smart);
         buttons.extend(display_mode_setting_buttons(screen, label, mode));
     }
-    buttons.extend([
-        callback_button("Back", "tgctl:mset"),
-        callback_button("Menu", "tgctl:menu"),
-    ]);
+    buttons.push(callback_button("Back", "tgctl:mset"));
     buttons
 }
 
@@ -586,7 +567,6 @@ fn ai_preferences_buttons(params: &Value) -> Vec<DeliveryButton> {
         callback_button("AI history", "tgctl:aihist:10"),
         callback_button("Voice", "tgctl:vset"),
         callback_button("Back", "tgctl:mset"),
-        callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
 }
@@ -609,7 +589,6 @@ fn voice_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     buttons.extend([
         callback_button("AI preferences", "tgctl:aiset"),
         callback_button("Back", "tgctl:mset"),
-        callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
 }
@@ -697,10 +676,7 @@ fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         }),
     );
     buttons.extend(notification_setting_buttons("Test", "Send", "tgctl:ntest"));
-    buttons.extend([
-        callback_button("Back", "tgctl:mset"),
-        callback_button("Menu", "tgctl:menu"),
-    ]);
+    buttons.push(callback_button("Back", "tgctl:mset"));
     buttons
 }
 
@@ -758,10 +734,7 @@ fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
         ));
     }
     buttons.push(callback_button("Add pair", "tgctl:msadd"));
-    buttons.extend([
-        callback_button("Back", "tgctl:mset"),
-        callback_button("Menu", "tgctl:menu"),
-    ]);
+    buttons.push(callback_button("Back", "tgctl:mset"));
     buttons
 }
 
@@ -781,7 +754,6 @@ fn strategy_chart_market_timeframe_buttons(params: &Value) -> Vec<DeliveryButton
     buttons.extend([
         callback_button("Reset", "tgctl:mclr:timeframes"),
         callback_button("Back", "tgctl:mset"),
-        callback_button("Menu", "tgctl:menu"),
     ]);
     buttons
 }
@@ -1064,7 +1036,6 @@ pub(super) fn strategy_param_options_buttons(
             )
         })
         .collect::<Vec<_>>();
-    buttons.push(callback_button("Menu", "tgctl:menu"));
     buttons.push(callback_button(
         "Back",
         params_callback(script_id, symbol, timeframe),

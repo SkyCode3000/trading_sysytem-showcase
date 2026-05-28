@@ -540,10 +540,10 @@ fn bot_status_dot(status: &str) -> &'static str {
 }
 
 fn bot_open_line(result: &Value, bot_id: &str) -> String {
-    let command = format!("/bot_details {bot_id}");
-    let href = telegram_bot_username(result)
-        .map(|username| format!("tg://msg?to=@{username}&text={}", url_encode(&command)))
-        .unwrap_or_else(|| format!("tg://msg?text={}", url_encode(&command)));
+    let Some(username) = telegram_bot_username(result) else {
+        return "Open from the matching button below.".to_string();
+    };
+    let href = format!("https://t.me/{username}?start=bot_{bot_id}");
     format!("Open {}", html_link("bot", &href))
 }
 
@@ -571,18 +571,6 @@ fn html_link(label: &str, href: &str) -> String {
         html_escape(href),
         html_escape(label)
     )
-}
-
-fn url_encode(value: &str) -> String {
-    let mut encoded = String::new();
-    for byte in value.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
-            encoded.push(byte as char);
-        } else {
-            encoded.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    encoded
 }
 
 fn append_bots_risk_snapshot(lines: &mut Vec<String>, bots: &[Value]) {

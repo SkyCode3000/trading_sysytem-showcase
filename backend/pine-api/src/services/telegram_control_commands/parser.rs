@@ -177,7 +177,9 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
 
     match command.as_str() {
         "help" | "commands" => Some(TelegramParsedCommand::Help),
-        "start" => Some(TelegramParsedCommand::Start),
+        "start" => {
+            parse_start_payload(args.first().copied()).or(Some(TelegramParsedCommand::Start))
+        }
         "whoami" | "me" => Some(TelegramParsedCommand::WhoAmI),
         "clear" | "new" => Some(TelegramParsedCommand::ClearContext),
         "menu" => Some(TelegramParsedCommand::Menu),
@@ -585,6 +587,16 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
         "ai_usage" => Some(TelegramParsedCommand::Stats),
         _ => None,
     }
+}
+
+fn parse_start_payload(value: Option<&str>) -> Option<TelegramParsedCommand> {
+    let bot_id = value?.trim().strip_prefix("bot_")?.trim();
+    if !is_uuid(bot_id) {
+        return None;
+    }
+    Some(TelegramParsedCommand::BotDetails {
+        bot_id: Some(bot_id.to_string()),
+    })
 }
 
 fn parse_param_adjust(

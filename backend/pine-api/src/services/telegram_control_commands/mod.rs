@@ -135,7 +135,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
         return Ok(blocked);
     }
 
-    let preview = match command {
+    let mut preview = match command {
         TelegramParsedCommand::Help => {
             execute_read_only_command(
                 state,
@@ -685,6 +685,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
             Ok(render_missing_context_command(&command))
         }
     }?;
+    apply_brand_photo_for_entry_or_empty_state(&mut preview);
     persist_command_context(state, user_id, chat_id, message.message_id, &preview).await?;
     Ok(preview)
 }
@@ -1656,6 +1657,23 @@ fn telegram_menu_photo() -> DeliveryPhoto {
         bytes_base64: TELEGRAM_MENU_IMAGE_BASE64.clone(),
         filename: "stratix-menu.png".to_string(),
     }
+}
+
+fn apply_brand_photo_for_entry_or_empty_state(preview: &mut TelegramControlCommandPreview) {
+    if preview.photo.is_some() {
+        return;
+    }
+    if preview.command == "help" || is_empty_state_reply(&preview.reply_text) {
+        preview.photo = Some(telegram_menu_photo());
+    }
+}
+
+fn is_empty_state_reply(reply_text: &str) -> bool {
+    let text = reply_text.trim_start();
+    text.starts_with("No ")
+        || text.contains("\nNo ")
+        || text.contains(": not found.")
+        || text.contains(": no data.")
 }
 
 fn render_confirmation_origin_blocked(
