@@ -56,7 +56,9 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
             metric_dot(pos),
             html_code(&stat_metric(stats, "position_qty", false))
         ));
-        lines.push(bot_open_line(&response.result, bot_id));
+        if let Some(open_line) = bot_open_line(&response.result, bot_id) {
+            lines.push(open_line);
+        }
         lines.push(String::new());
     }
     append_bots_risk_snapshot(&mut lines, bots);
@@ -539,12 +541,10 @@ fn bot_status_dot(status: &str) -> &'static str {
     }
 }
 
-fn bot_open_line(result: &Value, bot_id: &str) -> String {
-    let Some(username) = telegram_bot_username(result) else {
-        return "Open from the matching button below.".to_string();
-    };
+fn bot_open_line(result: &Value, bot_id: &str) -> Option<String> {
+    let username = telegram_bot_username(result)?;
     let href = format!("https://t.me/{username}?start=bot_{bot_id}");
-    format!("Open {}", html_link("bot", &href))
+    Some(format!("Open {}", html_link("bot", &href)))
 }
 
 fn telegram_bot_username(result: &Value) -> Option<String> {

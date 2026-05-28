@@ -1088,7 +1088,7 @@ mod tests {
             json!({
                 "keyboard": [
                     ["Strategies", "Bots", "Market"],
-                    ["Stats", "Settings", "New card"]
+                    ["Stats", "Settings", "New Card"]
                 ],
                 "resize_keyboard": true,
                 "is_persistent": true,

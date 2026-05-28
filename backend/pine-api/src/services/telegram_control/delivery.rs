@@ -15,7 +15,7 @@ pub(super) struct TelegramControlDeliveryOutcome {
     pub(super) provider_message_id: Option<i64>,
 }
 
-pub(super) const CONTROL_REPLY_KEYBOARD_VERSION: &str = "control-v1";
+pub(super) const CONTROL_REPLY_KEYBOARD_VERSION: &str = "control-v2";
 pub(super) const CANCEL_REPLY_KEYBOARD_VERSION: &str = "cancel-v1";
 
 pub(super) async fn deliver_webhook_reply(
@@ -444,7 +444,7 @@ mod tests {
                 vec![
                     "Stats".to_string(),
                     "Settings".to_string(),
-                    "New card".to_string()
+                    "New Card".to_string()
                 ]
             ]
         );

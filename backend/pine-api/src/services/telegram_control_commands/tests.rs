@@ -1021,6 +1021,7 @@ fn renders_bots_result_for_telegram() {
         "Open <a href=\"https://t.me/stratix_bot?start=bot_12345678-aaaa-bbbb-cccc-123456789abc\">bot</a>"
     ));
     assert!(!rendered.contains("tg://msg"));
+    assert!(!rendered.contains("Open from the matching button below."));
     assert!(!rendered.contains("id:"));
     assert!(!rendered.contains("- paper"));
     assert!(!rendered.contains("- strategy"));
@@ -1035,6 +1036,17 @@ fn renders_bots_result_for_telegram() {
         buttons.last().map(|button| button.label.as_str()),
         Some("Create new bot")
     );
+
+    let bots = response.result["bots"].clone();
+    let without_username = OpsExecuteResponse {
+        result: json!({
+            "bots": bots
+        }),
+        ..response
+    };
+    let rendered = render_bots_result(&without_username);
+    assert!(!rendered.contains("Open from the matching button below."));
+    assert!(!rendered.contains("https://t.me/"));
 }
 
 #[test]

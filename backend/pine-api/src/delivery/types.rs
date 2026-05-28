@@ -132,7 +132,7 @@ impl DeliveryReplyKeyboard {
                 vec![
                     "Stats".to_string(),
                     "Settings".to_string(),
-                    "New card".to_string(),
+                    "New Card".to_string(),
                 ],
             ],
             resize_keyboard: true,
@@ -827,7 +827,7 @@ mod tests {
                 vec![
                     "Stats".to_string(),
                     "Settings".to_string(),
-                    "New card".to_string()
+                    "New Card".to_string()
                 ]
             ]
         );
