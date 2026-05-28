@@ -84,6 +84,12 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     }
     if matches!(
         normalized.as_str(),
+        "chat cleanup" | "cleanup" | "clean chat" | "message cleanup"
+    ) {
+        return Some(TelegramParsedCommand::CleanupSettings);
+    }
+    if matches!(
+        normalized.as_str(),
         "ai settings" | "ai preferences" | "ai prefs" | "ии настройки" | "настройки ии"
     ) {
         return Some(TelegramParsedCommand::AiPreferences);
@@ -116,6 +122,12 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             offset: 0,
             query: None,
         });
+    }
+    if matches!(
+        normalized.as_str(),
+        "import strategy" | "strategy import" | "import text"
+    ) {
+        return Some(TelegramParsedCommand::StrategyImportTextPrompt);
     }
     if asks_for_trade_analysis(&normalized) {
         return Some(TelegramParsedCommand::StrategyTrades {
@@ -274,6 +286,7 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             Some(TelegramParsedCommand::PaginationSettings)
         }
         "chart_theme" | "theme" => Some(TelegramParsedCommand::ChartThemeSettings),
+        "cleanup" | "chat_cleanup" => Some(TelegramParsedCommand::CleanupSettings),
         "ai_settings" | "ai_preferences" | "ai_prefs" => Some(TelegramParsedCommand::AiPreferences),
         "voice" | "voice_settings" => Some(TelegramParsedCommand::VoiceSettings),
         "notifications" | "notification_settings" | "alerts" | "alert_settings" => {
@@ -287,6 +300,12 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
                 offset: 0,
                 query,
             })
+        }
+        "import_strategy" | "strategy_import" | "import_text" => {
+            Some(TelegramParsedCommand::StrategyImportTextPrompt)
+        }
+        "import_file" | "strategy_import_file" => {
+            Some(TelegramParsedCommand::StrategyImportFilePrompt)
         }
         "strategy" if is_strategy_list_args(&args) => {
             let (limit, query) = parse_list_limit_and_query(&args[1..], 10, 25);
@@ -394,6 +413,7 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
     match action {
         "mnav" => parse_menu_navigation(parts.next(), parts.collect::<Vec<_>>()),
         "menu" => Some(TelegramParsedCommand::Menu),
+        "cancel" => Some(TelegramParsedCommand::CancelPendingInput),
         "bots" => Some(TelegramParsedCommand::Bots {
             limit: parse_limit(parts.next(), 10, 50),
         }),
@@ -441,6 +461,9 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             offset: parse_offset(parts.next()),
             query: None,
         }),
+        "imptxt" => Some(TelegramParsedCommand::StrategyImportTextPrompt),
+        "impfile" => Some(TelegramParsedCommand::StrategyImportFilePrompt),
+        "impgo" => Some(TelegramParsedCommand::StrategyImportTextSubmit),
         "status" => Some(TelegramParsedCommand::StrategyStatus {
             script_id: parts.next().map(ToOwned::to_owned),
             symbol: parts.next().map(ToOwned::to_owned),
@@ -482,6 +505,10 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         "ctheme" => Some(TelegramParsedCommand::ChartThemeSettings),
         "ctset" => Some(TelegramParsedCommand::ChartThemeSet {
             theme: parts.next().unwrap_or("dark").to_string(),
+        }),
+        "clset" => Some(TelegramParsedCommand::CleanupSettings),
+        "cltog" => Some(TelegramParsedCommand::CleanupToggle {
+            key: parts.next().unwrap_or("enabled").to_string(),
         }),
         "aiset" => Some(TelegramParsedCommand::AiPreferences),
         "aitog" => Some(TelegramParsedCommand::AiPreferenceToggle {
@@ -600,6 +627,7 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
         "dset" => Some(TelegramParsedCommand::DisplaySettings),
         "pgset" | "pagination" => Some(TelegramParsedCommand::PaginationSettings),
         "ctheme" | "chart_theme" => Some(TelegramParsedCommand::ChartThemeSettings),
+        "clset" | "cleanup" | "chat_cleanup" => Some(TelegramParsedCommand::CleanupSettings),
         "aiset" | "ai_settings" => Some(TelegramParsedCommand::AiPreferences),
         "vset" | "voice" => Some(TelegramParsedCommand::VoiceSettings),
         "nset" | "notifications" => Some(TelegramParsedCommand::NotificationSettings),

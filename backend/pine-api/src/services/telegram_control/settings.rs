@@ -141,7 +141,7 @@ pub async fn update_control_settings(
 pub fn command_group_for_capability(capability_id: &str) -> &'static str {
     match capability_id {
         "bot.list" | "bot.status" | "bot.start" | "bot.stop" | "portfolio.risk_summary" => "bots",
-        "strategy.list" | "strategy.status" => "strategies",
+        "strategy.list" | "strategy.status" | "strategy.import" => "strategies",
         "scan.status" | "optimizer.run" | "optimizer.latest_run" => "scan",
         "market.price" | "market.quote" | "market.ticker_24h" | "market.symbol_search" => "market",
         "stats.summary" | "workspace.stats" | "telegram.help" | "telegram.session"

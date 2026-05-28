@@ -476,10 +476,7 @@ fn voice_latency_percentile_line(value: &Value) -> Option<String> {
     if parts.is_empty() {
         return None;
     }
-    Some(format!(
-        "Voice p50/p95: {}",
-        html_code(&parts.join(" вЂў "))
-    ))
+    Some(format!("Voice p50/p95: {}", html_code(&parts.join(" • "))))
 }
 
 fn voice_latency_stage_p50_p95_label(stages: &[Value], stage: &str) -> Option<String> {

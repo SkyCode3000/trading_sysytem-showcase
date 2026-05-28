@@ -7,8 +7,8 @@ use crate::data::BarData;
 use crate::delivery::DeliveryPhoto;
 use crate::error::ApiError;
 use crate::handlers::{
-    build_run_hash, execute_backtest_response, BacktestOutputOptions, BacktestRequest,
-    BacktestResponse, TradeResponse,
+    backtest_cache_key, build_run_hash, cache_backtest_response, execute_backtest_response,
+    BacktestOutputOptions, BacktestRequest, BacktestResponse, TradeResponse,
 };
 use crate::services::chart_snapshots;
 use crate::services::compile::{compile_script, CompileRequest};
@@ -26,7 +26,7 @@ pub(super) const CHART_BAR_LIMIT: u32 = 500;
 const DEFAULT_CHART_SYMBOLS: &[&str] = &["BTCUSDT", "ETHUSDT", "SOLUSDT"];
 const DEFAULT_CHART_TIMEFRAMES: &[&str] = &["1m", "5m", "15m"];
 
-pub(super) async fn execute_strategy_chart_command(
+pub(in crate::services::telegram_control_commands) async fn execute_strategy_chart_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
@@ -253,19 +253,25 @@ pub(super) async fn render_strategy_visual_chart(
         }),
     };
     let run_hash = build_run_hash(&req, &program, "cpu");
-    let backtest = execute_backtest_response(
-        state,
-        &req,
-        program,
-        false,
-        false,
-        true,
-        None,
-        Uuid::new_v4().to_string(),
-        run_hash,
-        None,
-    )
-    .await?;
+    let backtest = if let Some(backtest) = load_cached_backtest(state, &run_hash).await {
+        backtest
+    } else {
+        let backtest = execute_backtest_response(
+            state,
+            &req,
+            program,
+            false,
+            false,
+            true,
+            None,
+            Uuid::new_v4().to_string(),
+            run_hash,
+            None,
+        )
+        .await?;
+        cache_backtest_response(state.clone(), backtest.run_hash.clone(), backtest.clone());
+        backtest
+    };
     let backtest_summary = chart_backtest_summary(&backtest);
     let mut result =
         serde_json::to_value(backtest).map_err(|error| ApiError::internal(error.to_string()))?;
@@ -307,6 +313,17 @@ pub(super) async fn render_strategy_visual_chart(
         result,
         script_metadata,
     })
+}
+
+async fn load_cached_backtest(state: &AppState, run_hash: &str) -> Option<BacktestResponse> {
+    let ttl = state.cache_config().backtest_ttl_secs;
+    if ttl == 0 {
+        return None;
+    }
+    state
+        .cache()
+        .get_json::<BacktestResponse>(&backtest_cache_key(run_hash), ttl)
+        .await
 }
 
 fn filter_backtest_trades_before_boundary(result: &mut Value, boundary_time: i64) {

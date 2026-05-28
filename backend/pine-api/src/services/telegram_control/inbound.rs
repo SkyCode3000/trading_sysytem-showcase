@@ -47,6 +47,10 @@ use super::types::{
     TelegramControlInboundPreviewResponse, TelegramControlMessage, TelegramControlUpdate,
     TelegramControlVoicePreview, TelegramControlWebhookResponse,
 };
+use super::ui_preferences::{
+    load_ui_preferences, CLEANUP_AI_PROMPTS, CLEANUP_COMMANDS, CLEANUP_FILES, CLEANUP_INPUT_VALUES,
+    CLEANUP_VOICE,
+};
 use super::voice::{
     map_telegram_download_error, speech_error_reply_text, telegram_file_name,
     telegram_voice_mime_type,
@@ -476,7 +480,9 @@ async fn process_webhook_update(
             &profile.settings,
         )
         .await?;
-        cleanup_consumed_pending_messages(state, &chat_id, &profile.settings, &preview).await;
+        cleanup_consumed_pending_messages(state, user_id, &chat_id, &profile.settings, &preview)
+            .await;
+        cleanup_processed_user_message(state, user_id, &chat_id, &profile.settings, &preview).await;
         record_explicit_reply_context(state, user_id, &chat_id, &preview).await?;
         Ok::<_, ApiError>(preview)
     }
@@ -576,6 +582,7 @@ async fn preview_inbound_message(
                     )
                 {
                     command.params["cleanup_message_ids"] = json!(cleanup_message_ids);
+                    command.params["cleanup_category"] = json!(pending.cleanup_category);
                 }
                 let reply_text = command.reply_text.clone();
                 return Ok(TelegramControlInboundPreviewResponse {
@@ -605,6 +612,49 @@ async fn preview_inbound_message(
             decision,
         )
         .await;
+    }
+
+    if message.document.is_some() {
+        if let Some(pending) = pending_document_command(state, user_id, &chat_id).await? {
+            let cleanup_message_ids = pending.cleanup_message_ids(message.message_id);
+            let mut command = execute_telegram_command_from_origin(
+                state,
+                user_id,
+                update_id,
+                &chat_id,
+                &message,
+                TelegramCommandOrigin::Text,
+                pending.command,
+            )
+            .await?;
+            if let Some(target_message_id) = pending.target_message_id {
+                command.params["reply_edit_message_id"] = json!(target_message_id);
+            }
+            if !cleanup_message_ids.is_empty()
+                && !matches!(
+                    command.status.as_str(),
+                    "invalid_params" | "missing_params" | "missing_context"
+                )
+            {
+                command.params["cleanup_message_ids"] = json!(cleanup_message_ids);
+                command.params["cleanup_category"] = json!(pending.cleanup_category);
+            }
+            let reply_text = command.reply_text.clone();
+            return Ok(TelegramControlInboundPreviewResponse {
+                update_id,
+                chat_id: Some(chat_id),
+                message_id: pending.target_message_id.or(Some(message.message_id)),
+                kind: TelegramControlInboundKind::File,
+                text: message
+                    .document
+                    .as_ref()
+                    .and_then(|document| document.file_name.clone()),
+                reply_text: Some(reply_text),
+                command: Some(command),
+                ai: None,
+                voice: None,
+            });
+        }
     }
 
     if let Some(voice) = message.voice.as_ref() {
@@ -1072,6 +1122,7 @@ async fn record_active_delivery_message_id(
 
 async fn cleanup_consumed_pending_messages(
     state: &AppState,
+    user_id: Uuid,
     chat_id: &str,
     settings: &Value,
     preview: &TelegramControlInboundPreviewResponse,
@@ -1086,6 +1137,14 @@ async fn cleanup_consumed_pending_messages(
     else {
         return;
     };
+    let category = command
+        .params
+        .get("cleanup_category")
+        .and_then(Value::as_str)
+        .unwrap_or(CLEANUP_INPUT_VALUES);
+    if !cleanup_enabled(state, user_id, chat_id, category).await {
+        return;
+    }
     for message_id in ids.iter().filter_map(Value::as_i64) {
         if let Err(error) = state
             .notification_service()
@@ -1100,6 +1159,83 @@ async fn cleanup_consumed_pending_messages(
             );
         }
     }
+}
+
+async fn cleanup_processed_user_message(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    settings: &Value,
+    preview: &TelegramControlInboundPreviewResponse,
+) {
+    let Some(message_id) = preview.message_id else {
+        return;
+    };
+    if preview
+        .command
+        .as_ref()
+        .and_then(|command| command.params.get("cleanup_message_ids"))
+        .and_then(Value::as_array)
+        .is_some_and(|ids| {
+            ids.iter()
+                .filter_map(Value::as_i64)
+                .any(|id| id == message_id)
+        })
+    {
+        return;
+    }
+    let Some(category) = cleanup_category_for_preview(preview) else {
+        return;
+    };
+    if !cleanup_enabled(state, user_id, chat_id, category).await {
+        return;
+    }
+    if let Err(error) = state
+        .notification_service()
+        .delete_telegram_message(settings, chat_id, message_id)
+        .await
+    {
+        tracing::warn!(
+            chat_id,
+            message_id,
+            error = %error.message,
+            "Failed to delete processed Telegram Control user message"
+        );
+    }
+}
+
+fn cleanup_category_for_preview(
+    preview: &TelegramControlInboundPreviewResponse,
+) -> Option<&'static str> {
+    if let Some(category) = preview
+        .command
+        .as_ref()
+        .and_then(|command| command.params.get("cleanup_category"))
+        .and_then(Value::as_str)
+    {
+        return match category {
+            CLEANUP_INPUT_VALUES => Some(CLEANUP_INPUT_VALUES),
+            CLEANUP_FILES => Some(CLEANUP_FILES),
+            CLEANUP_AI_PROMPTS => Some(CLEANUP_AI_PROMPTS),
+            CLEANUP_COMMANDS => Some(CLEANUP_COMMANDS),
+            CLEANUP_VOICE => Some(CLEANUP_VOICE),
+            _ => None,
+        };
+    }
+    match preview.kind {
+        TelegramControlInboundKind::File => Some(CLEANUP_FILES),
+        TelegramControlInboundKind::Voice => Some(CLEANUP_VOICE),
+        TelegramControlInboundKind::Text if preview.ai.is_some() => Some(CLEANUP_AI_PROMPTS),
+        TelegramControlInboundKind::Text if preview.command.is_some() => Some(CLEANUP_COMMANDS),
+        _ => None,
+    }
+}
+
+async fn cleanup_enabled(state: &AppState, user_id: Uuid, chat_id: &str, category: &str) -> bool {
+    load_ui_preferences(state, user_id, chat_id)
+        .await
+        .map(|preferences| preferences.cleanup.enabled_for(category))
+        .unwrap_or(false)
 }
 
 async fn record_explicit_reply_context(
@@ -1219,6 +1355,14 @@ pub(super) fn inbound_event_kind(update: &TelegramControlUpdate) -> &'static str
     if update
         .message
         .as_ref()
+        .and_then(|message| message.document.as_ref())
+        .is_some()
+    {
+        return "file";
+    }
+    if update
+        .message
+        .as_ref()
         .and_then(|message| message.text.as_ref())
         .is_some()
     {
@@ -1230,6 +1374,7 @@ pub(super) fn inbound_event_kind(update: &TelegramControlUpdate) -> &'static str
 pub(super) fn inbound_rate_limit(event_kind: &str) -> i32 {
     match event_kind {
         "voice" => 8,
+        "file" => 10,
         "callback" => 60,
         "text" => 30,
         _ => 20,
@@ -1289,13 +1434,17 @@ struct PendingTextCommand {
     command: TelegramParsedCommand,
     prompt_message_id: Option<i64>,
     target_message_id: Option<i64>,
+    cleanup_prompt_message: bool,
+    cleanup_category: &'static str,
 }
 
 impl PendingTextCommand {
     fn cleanup_message_ids(&self, user_message_id: i64) -> Vec<i64> {
         let mut ids = Vec::new();
-        if let Some(prompt_message_id) = self.prompt_message_id {
-            ids.push(prompt_message_id);
+        if self.cleanup_prompt_message {
+            if let Some(prompt_message_id) = self.prompt_message_id {
+                ids.push(prompt_message_id);
+            }
         }
         ids.push(user_message_id);
         ids
@@ -1332,9 +1481,13 @@ async fn pending_exact_param_command(
             command: TelegramParsedCommand::CancelPendingInput,
             prompt_message_id,
             target_message_id: None,
+            cleanup_prompt_message: true,
+            cleanup_category:
+                crate::services::telegram_control::ui_preferences::CLEANUP_INPUT_VALUES,
         }));
     }
-    let command = match pending.get("kind").and_then(Value::as_str) {
+    let pending_kind = pending.get("kind").and_then(Value::as_str);
+    let command = match pending_kind {
         Some("strategy_param_exact") => {
             let Some(param_index) = pending
                 .get("param_index")
@@ -1359,12 +1512,62 @@ async fn pending_exact_param_command(
             list: "timeframes".to_string(),
             value: value.to_string(),
         },
+        Some("strategy_import_text") => TelegramParsedCommand::StrategyImportTextAppend {
+            value: value.to_string(),
+        },
         _ => return Ok(None),
     };
     Ok(Some(PendingTextCommand {
         command,
         prompt_message_id,
         target_message_id,
+        cleanup_prompt_message: !matches!(pending_kind, Some("strategy_import_text")),
+        cleanup_category: crate::services::telegram_control::ui_preferences::CLEANUP_INPUT_VALUES,
+    }))
+}
+
+async fn pending_document_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<Option<PendingTextCommand>, ApiError> {
+    let context = TelegramControlContextRepository::new(state.db().pool().clone())
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    let Some(context) = context else {
+        return Ok(None);
+    };
+    let pending = context
+        .last_result_summary
+        .pointer("/params/pending_input")
+        .and_then(Value::as_object);
+    let Some(pending) = pending else {
+        return Ok(None);
+    };
+    if pending.get("kind").and_then(Value::as_str) != Some("strategy_import_file") {
+        return Ok(None);
+    }
+    let prompt_message_id = pending.get("prompt_message_id").and_then(Value::as_i64);
+    let target_message_id = pending
+        .get("target_message_id")
+        .and_then(Value::as_i64)
+        .or(context.last_message_id);
+    if pending_input_expired(pending) {
+        return Ok(Some(PendingTextCommand {
+            command: TelegramParsedCommand::CancelPendingInput,
+            prompt_message_id,
+            target_message_id: None,
+            cleanup_prompt_message: true,
+            cleanup_category: crate::services::telegram_control::ui_preferences::CLEANUP_FILES,
+        }));
+    }
+    Ok(Some(PendingTextCommand {
+        command: TelegramParsedCommand::StrategyImportFileSubmit,
+        prompt_message_id,
+        target_message_id,
+        cleanup_prompt_message: true,
+        cleanup_category: crate::services::telegram_control::ui_preferences::CLEANUP_FILES,
     }))
 }
 

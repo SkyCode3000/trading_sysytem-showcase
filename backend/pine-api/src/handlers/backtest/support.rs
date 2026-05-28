@@ -17,7 +17,8 @@ mod syminfo;
 #[cfg(test)]
 mod tests;
 
-pub(super) use cache::{backtest_cache_key, cache_backtest_response, elapsed_stage};
+pub(super) use cache::elapsed_stage;
+pub(crate) use cache::{backtest_cache_key, cache_backtest_response};
 pub(crate) use hashing::build_run_hash;
 pub use inputs::json_to_ir_value;
 pub use syminfo::build_syminfo;

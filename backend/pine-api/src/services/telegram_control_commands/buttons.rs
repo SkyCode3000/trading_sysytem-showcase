@@ -6,7 +6,7 @@ use crate::services::telegram_control::display_preferences::{
     TelegramDisplayMode, DISPLAY_SCREEN_OPTIONS,
 };
 use crate::services::telegram_control::ui_preferences::{
-    TelegramChartTheme, PAGINATION_LIST_OPTIONS,
+    TelegramChartTheme, CLEANUP_OPTIONS, PAGINATION_LIST_OPTIONS,
 };
 
 use super::helpers::{
@@ -53,6 +53,8 @@ pub(super) fn response_buttons(
         .concat(),
         "bot_create_strategies" => bot_create_strategy_list_buttons(params, response),
         "strategies" => strategy_list_buttons(params, response),
+        "strategy_import_text" => strategy_import_text_buttons(params),
+        "strategy_import_file" => strategy_import_file_buttons(),
         "status" => id_param(params, "script_id")
             .map(|script_id| {
                 let symbol = str_value(params.get("symbol")).unwrap_or("");
@@ -68,6 +70,7 @@ pub(super) fn response_buttons(
         "display_settings" => display_settings_buttons(params),
         "pagination_settings" => pagination_settings_buttons(params),
         "chart_theme_settings" => chart_theme_settings_buttons(params),
+        "cleanup_settings" => cleanup_settings_buttons(params),
         "ai_preferences" => ai_preferences_buttons(params),
         "voice_settings" => voice_settings_buttons(params),
         "notification_settings" => notification_settings_buttons(params),
@@ -154,7 +157,6 @@ fn bot_cockpit_buttons(command: &str, params: &Value) -> Vec<DeliveryButton> {
     let Some(bot_id) = id_param(params, "bot_id") else {
         return menu_buttons();
     };
-    let script_id = id_param(params, "script_id").unwrap_or("");
     let page = int_param(params, "page", 0).max(0);
     let total_pages = int_param(params, "total_pages", 1).max(1);
     let mut buttons = Vec::new();
@@ -172,9 +174,7 @@ fn bot_cockpit_buttons(command: &str, params: &Value) -> Vec<DeliveryButton> {
             ));
         }
     }
-    if !script_id.is_empty() {
-        buttons.push(bot_toggle_button(bot_id, params));
-    }
+    buttons.push(bot_toggle_button(bot_id, params));
     buttons.extend(bot_nav_buttons(bot_id, bot_nav_current(command)));
     buttons
 }
@@ -183,7 +183,7 @@ fn bot_nav_current(command: &str) -> &'static str {
     match command {
         "bot_params" => "Params",
         "bot_trades" => "Fill",
-        "bot_details" | "bot_status" | "bot_chart" | "bot_start" | "bot_stop" => "Overview",
+        "bot_details" | "bot_status" | "bot_chart" | "bot_start" | "bot_stop" => "Status",
         _ => "",
     }
 }
@@ -191,7 +191,7 @@ fn bot_nav_current(command: &str) -> &'static str {
 fn bot_nav_buttons(bot_id: &str, current: &str) -> Vec<DeliveryButton> {
     vec![
         callback_button(
-            current_page_label("Overview", current == "Overview"),
+            current_page_label("Status", current == "Status"),
             format!("tgctl:bdet:{bot_id}"),
         ),
         callback_button(
@@ -298,7 +298,11 @@ fn strategy_list_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<D
         .get("strategies")
         .and_then(Value::as_array)
         .is_some_and(|items| items.len() > page_size);
-    let mut buttons = strategy_open_buttons(response);
+    let mut buttons = vec![
+        callback_button("Import text", "tgctl:imptxt"),
+        callback_button("Import file", "tgctl:impfile"),
+    ];
+    buttons.extend(strategy_open_buttons(response));
     if has_prev {
         let prev = offset.saturating_sub(page_size as i64);
         buttons.push(callback_button(
@@ -314,6 +318,24 @@ fn strategy_list_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<D
         ));
     }
     buttons
+}
+
+fn strategy_import_text_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let chunks = params
+        .pointer("/pending_input/chunks")
+        .and_then(Value::as_array)
+        .map(Vec::len)
+        .unwrap_or_default();
+    let mut buttons = Vec::new();
+    if chunks > 0 {
+        buttons.push(callback_button("Compile", "tgctl:impgo"));
+    }
+    buttons.push(callback_button("Cancel", "tgctl:cancel"));
+    buttons
+}
+
+fn strategy_import_file_buttons() -> Vec<DeliveryButton> {
+    vec![callback_button("Cancel", "tgctl:cancel")]
 }
 
 fn bot_create_strategy_list_buttons(
@@ -407,7 +429,7 @@ fn strategy_nav_buttons(
 ) -> Vec<DeliveryButton> {
     vec![
         callback_button(
-            current_page_label("Overview", current == "Overview"),
+            current_page_label("Chart", current == "Chart"),
             chart_callback(script_id, symbol, timeframe),
         ),
         callback_button(
@@ -454,7 +476,7 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
         script_id,
         current_symbol,
         current_timeframe,
-        "Overview",
+        "Chart",
     ));
     buttons
 }
@@ -498,7 +520,7 @@ fn strategy_chart_market_buttons(
         script_id,
         current_symbol,
         current_timeframe,
-        "Overview",
+        "Chart",
     ));
     buttons
 }
@@ -510,6 +532,7 @@ fn strategy_chart_market_settings_root_buttons(_params: &Value) -> Vec<DeliveryB
         callback_button("Display mode", "tgctl:mnav:dset"),
         callback_button("Pagination", "tgctl:mnav:pgset"),
         callback_button("Chart theme", "tgctl:mnav:ctheme"),
+        callback_button("Chat cleanup", "tgctl:mnav:clset"),
         callback_button("Notifications", "tgctl:mnav:nset"),
         callback_button("AI", "tgctl:mnav:aiset"),
         callback_button("Voice", "tgctl:mnav:vset"),
@@ -577,6 +600,34 @@ fn chart_theme_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         callback_button(current.label(), format!("tgctl:ctset:{}", next.as_str())),
         callback_button("Back", "tgctl:mset"),
     ]
+}
+
+fn cleanup_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let enabled = params
+        .pointer("/cleanup/enabled")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let mut buttons = Vec::new();
+    buttons.extend(setting_pair_buttons(
+        "Cleanup",
+        on_off(enabled),
+        "tgctl:clset",
+        "tgctl:cltog:enabled",
+    ));
+    for option in CLEANUP_OPTIONS {
+        let value = params
+            .pointer(&format!("/cleanup/categories/{}", option.key))
+            .and_then(Value::as_bool)
+            .unwrap_or(option.default);
+        buttons.extend(setting_pair_buttons(
+            option.label,
+            on_off(value),
+            "tgctl:clset",
+            format!("tgctl:cltog:{}", option.callback_key),
+        ));
+    }
+    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons
 }
 
 fn ai_preferences_buttons(params: &Value) -> Vec<DeliveryButton> {

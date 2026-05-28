@@ -117,6 +117,13 @@ pub(crate) enum TelegramParsedCommand {
         offset: i64,
         query: Option<String>,
     },
+    StrategyImportTextPrompt,
+    StrategyImportTextAppend {
+        value: String,
+    },
+    StrategyImportTextSubmit,
+    StrategyImportFilePrompt,
+    StrategyImportFileSubmit,
     StrategyStatus {
         script_id: Option<String>,
         symbol: Option<String>,
@@ -153,6 +160,10 @@ pub(crate) enum TelegramParsedCommand {
     ChartThemeSettings,
     ChartThemeSet {
         theme: String,
+    },
+    CleanupSettings,
+    CleanupToggle {
+        key: String,
     },
     AiPreferences,
     AiPreferenceToggle {

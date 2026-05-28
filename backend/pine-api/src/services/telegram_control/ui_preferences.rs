@@ -12,6 +12,7 @@ use crate::state::AppState;
 
 const PAGINATION_KEY: &str = "pagination";
 const CHART_THEME_KEY: &str = "chart_theme";
+const CLEANUP_KEY: &str = "cleanup";
 
 pub(crate) const PAGE_STRATEGIES: &str = "strategies";
 pub(crate) const PAGE_BOTS: &str = "bots";
@@ -19,6 +20,12 @@ pub(crate) const PAGE_BOT_CREATE_STRATEGIES: &str = "bot_create_strategies";
 pub(crate) const PAGE_BOT_TRADES: &str = "bot_trades";
 pub(crate) const PAGE_STRATEGY_TRADES: &str = "strategy_trades";
 pub(crate) const PAGE_AI_HISTORY: &str = "ai_history";
+
+pub(crate) const CLEANUP_INPUT_VALUES: &str = "input_values";
+pub(crate) const CLEANUP_FILES: &str = "files";
+pub(crate) const CLEANUP_AI_PROMPTS: &str = "ai_prompts";
+pub(crate) const CLEANUP_COMMANDS: &str = "commands";
+pub(crate) const CLEANUP_VOICE: &str = "voice";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub(crate) enum TelegramChartTheme {
@@ -118,10 +125,82 @@ pub(crate) const PAGINATION_LIST_OPTIONS: &[TelegramPaginationList] = &[
     },
 ];
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct TelegramCleanupOption {
+    pub(crate) key: &'static str,
+    pub(crate) callback_key: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) default: bool,
+}
+
+pub(crate) const CLEANUP_OPTIONS: &[TelegramCleanupOption] = &[
+    TelegramCleanupOption {
+        key: CLEANUP_INPUT_VALUES,
+        callback_key: "values",
+        label: "Input values",
+        default: true,
+    },
+    TelegramCleanupOption {
+        key: CLEANUP_FILES,
+        callback_key: "files",
+        label: "Files",
+        default: true,
+    },
+    TelegramCleanupOption {
+        key: CLEANUP_AI_PROMPTS,
+        callback_key: "ai",
+        label: "AI prompts",
+        default: false,
+    },
+    TelegramCleanupOption {
+        key: CLEANUP_COMMANDS,
+        callback_key: "cmd",
+        label: "Commands",
+        default: false,
+    },
+    TelegramCleanupOption {
+        key: CLEANUP_VOICE,
+        callback_key: "voice",
+        label: "Voice",
+        default: false,
+    },
+];
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct TelegramCleanupPreferences {
+    pub(crate) enabled: bool,
+    pub(crate) categories: BTreeMap<String, bool>,
+}
+
+impl Default for TelegramCleanupPreferences {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            categories: CLEANUP_OPTIONS
+                .iter()
+                .map(|option| (option.key.to_string(), option.default))
+                .collect(),
+        }
+    }
+}
+
+impl TelegramCleanupPreferences {
+    pub(crate) fn enabled_for(&self, key: &str) -> bool {
+        self.enabled
+            && self
+                .categories
+                .get(key)
+                .copied()
+                .or_else(|| cleanup_option_by_key(key).map(|option| option.default))
+                .unwrap_or(false)
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct TelegramUiPreferences {
     pub(crate) page_sizes: BTreeMap<String, i64>,
     pub(crate) chart_theme: TelegramChartTheme,
+    pub(crate) cleanup: TelegramCleanupPreferences,
 }
 
 impl Default for TelegramUiPreferences {
@@ -133,6 +212,7 @@ impl Default for TelegramUiPreferences {
         Self {
             page_sizes,
             chart_theme: TelegramChartTheme::Dark,
+            cleanup: TelegramCleanupPreferences::default(),
         }
     }
 }
@@ -218,6 +298,46 @@ pub(crate) async fn save_chart_theme(
     Ok(parse_ui_preferences(&settings))
 }
 
+pub(crate) async fn toggle_cleanup_preference(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    callback_key: &str,
+) -> Result<TelegramUiPreferences, ApiError> {
+    let repo = TelegramControlUserSettingsRepository::new(state.db().pool().clone());
+    let mut settings = load_settings_with_repo(&repo, user_id, chat_id).await?;
+    let preferences = parse_ui_preferences(&settings);
+    ensure_object(&mut settings)?;
+    let Some(object) = settings.as_object_mut() else {
+        return Err(ApiError::internal("Telegram UI settings are not writable."));
+    };
+    let cleanup = object.entry(CLEANUP_KEY).or_insert_with(|| json!({}));
+    if !cleanup.is_object() {
+        *cleanup = json!({});
+    }
+    let Some(cleanup) = cleanup.as_object_mut() else {
+        return Err(ApiError::internal("Telegram UI settings are not writable."));
+    };
+
+    if matches!(callback_key, "enabled" | "all") {
+        cleanup.insert("enabled".to_string(), json!(!preferences.cleanup.enabled));
+    } else if let Some(option) = cleanup_option_by_callback(callback_key) {
+        cleanup.insert(
+            option.key.to_string(),
+            json!(!preferences.cleanup.enabled_for(option.key)),
+        );
+    } else {
+        return Err(ApiError::invalid_request(
+            "Unknown Telegram cleanup setting.",
+        ));
+    }
+
+    repo.upsert(user_id, chat_id, settings.clone())
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(parse_ui_preferences(&settings))
+}
+
 pub(crate) fn pagination_option_by_callback(
     callback_key: &str,
 ) -> Option<&'static TelegramPaginationList> {
@@ -230,6 +350,18 @@ pub(crate) fn pagination_option_by_key(key: &str) -> Option<&'static TelegramPag
     PAGINATION_LIST_OPTIONS
         .iter()
         .find(|option| option.key == key)
+}
+
+pub(crate) fn cleanup_option_by_callback(
+    callback_key: &str,
+) -> Option<&'static TelegramCleanupOption> {
+    CLEANUP_OPTIONS
+        .iter()
+        .find(|option| option.callback_key == callback_key)
+}
+
+pub(crate) fn cleanup_option_by_key(key: &str) -> Option<&'static TelegramCleanupOption> {
+    CLEANUP_OPTIONS.iter().find(|option| option.key == key)
 }
 
 fn parse_ui_preferences(settings: &Value) -> TelegramUiPreferences {
@@ -249,6 +381,21 @@ fn parse_ui_preferences(settings: &Value) -> TelegramUiPreferences {
         .and_then(TelegramChartTheme::parse)
     {
         preferences.chart_theme = theme;
+    }
+    let cleanup = settings.get(CLEANUP_KEY).and_then(Value::as_object);
+    preferences.cleanup.enabled = cleanup
+        .and_then(|cleanup| cleanup.get("enabled"))
+        .and_then(Value::as_bool)
+        .unwrap_or(preferences.cleanup.enabled);
+    for option in CLEANUP_OPTIONS {
+        let enabled = cleanup
+            .and_then(|cleanup| cleanup.get(option.key))
+            .and_then(Value::as_bool)
+            .unwrap_or(option.default);
+        preferences
+            .cleanup
+            .categories
+            .insert(option.key.to_string(), enabled);
     }
     preferences
 }
@@ -313,12 +460,20 @@ mod tests {
                 "strategies": 40,
                 "bot_trades": 0
             },
-            "chart_theme": "light"
+            "chart_theme": "light",
+            "cleanup": {
+                "enabled": true,
+                "ai_prompts": true,
+                "commands": false
+            }
         }));
 
         assert_eq!(preferences.page_size(PAGE_STRATEGIES), 25);
         assert_eq!(preferences.page_size(PAGE_BOT_TRADES), 1);
         assert_eq!(preferences.page_size(PAGE_AI_HISTORY), 10);
         assert_eq!(preferences.chart_theme, TelegramChartTheme::Light);
+        assert!(preferences.cleanup.enabled_for(CLEANUP_INPUT_VALUES));
+        assert!(preferences.cleanup.enabled_for(CLEANUP_AI_PROMPTS));
+        assert!(!preferences.cleanup.enabled_for(CLEANUP_COMMANDS));
     }
 }

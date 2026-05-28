@@ -1,6 +1,6 @@
 use super::*;
 
-pub(in crate::handlers::backtest) fn backtest_cache_key(run_hash: &str) -> String {
+pub(crate) fn backtest_cache_key(run_hash: &str) -> String {
     format!("backtest:{}", run_hash)
 }
 
@@ -14,7 +14,7 @@ pub(in crate::handlers::backtest) fn elapsed_stage(
     }
 }
 
-pub(in crate::handlers::backtest) fn cache_backtest_response(
+pub(crate) fn cache_backtest_response(
     state: AppState,
     run_hash: String,
     response: BacktestResponse,

@@ -372,7 +372,10 @@ fn active_route_command_from_context(
         "ai_preferences" => Some(TelegramParsedCommand::AiPreferences),
         "voice_settings" => Some(TelegramParsedCommand::VoiceSettings),
         "notification_settings" => Some(TelegramParsedCommand::NotificationSettings),
+        "cleanup_settings" => Some(TelegramParsedCommand::CleanupSettings),
         "ai_history" => Some(TelegramParsedCommand::AiHistory { limit: 10 }),
+        "strategy_import_text" => Some(TelegramParsedCommand::StrategyImportTextPrompt),
+        "strategy_import_file" => Some(TelegramParsedCommand::StrategyImportFilePrompt),
         "bot_list" => Some(TelegramParsedCommand::Bots { limit: 10 }),
         "bot_main" => Some(TelegramParsedCommand::BotDetails {
             bot_id: context_bot_id(context),
@@ -457,6 +460,9 @@ fn last_command_from_context(context: &TelegramControlContextRecord) -> Telegram
         Some("ai_preferences") => TelegramParsedCommand::AiPreferences,
         Some("voice_settings") => TelegramParsedCommand::VoiceSettings,
         Some("notification_settings") => TelegramParsedCommand::NotificationSettings,
+        Some("cleanup_settings") => TelegramParsedCommand::CleanupSettings,
+        Some("strategy_import_text") => TelegramParsedCommand::StrategyImportTextPrompt,
+        Some("strategy_import_file") => TelegramParsedCommand::StrategyImportFilePrompt,
         Some("strategies") => TelegramParsedCommand::Strategies {
             limit: 10,
             offset: 0,
@@ -599,7 +605,10 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "ai_preferences" => Some("ai_preferences"),
         "voice_settings" => Some("voice_settings"),
         "notification_settings" => Some("notification_settings"),
+        "cleanup_settings" => Some("cleanup_settings"),
         "ai_history" => Some("ai_history"),
+        "strategy_import_text" => Some("strategy_import_text"),
+        "strategy_import_file" => Some("strategy_import_file"),
         "params" | "params_edit" | "params_options" => Some("strategy_params"),
         "trades" => Some("strategy_trades"),
         "optimizer" => Some("strategy_optimizer"),
@@ -647,7 +656,9 @@ fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
         | "chart_theme_settings"
         | "ai_preferences"
         | "voice_settings"
-        | "notification_settings" => Some("settings"),
+        | "notification_settings"
+        | "cleanup_settings" => Some("settings"),
+        "strategy_import_text" | "strategy_import_file" => Some("strategy"),
         "ai_history" => Some("ai"),
         "stats" | "stats_root" => Some("stats"),
         "price" | "quote" | "ticker" | "symbol_search" => Some("market"),

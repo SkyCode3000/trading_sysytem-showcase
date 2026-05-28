@@ -71,9 +71,12 @@ use renderers::{
 use strategy_chart::execute_strategy_chart_command;
 use strategy_views::{
     execute_strategy_chart_market_command, execute_strategy_explain_command,
-    execute_strategy_market_list_edit_command, execute_strategy_market_list_reset_command,
-    execute_strategy_market_list_set_command, execute_strategy_market_settings_command,
-    execute_strategy_market_symbol_add_command, execute_strategy_market_symbol_add_prompt_command,
+    execute_strategy_import_file_prompt_command, execute_strategy_import_file_submit_command,
+    execute_strategy_import_text_append_command, execute_strategy_import_text_prompt_command,
+    execute_strategy_import_text_submit_command, execute_strategy_market_list_edit_command,
+    execute_strategy_market_list_reset_command, execute_strategy_market_list_set_command,
+    execute_strategy_market_settings_command, execute_strategy_market_symbol_add_command,
+    execute_strategy_market_symbol_add_prompt_command,
     execute_strategy_market_symbol_remove_command,
     execute_strategy_market_timeframe_toggle_command, execute_strategy_optimizer_command,
     execute_strategy_param_adjust_command, execute_strategy_param_edit_command,
@@ -87,7 +90,8 @@ pub use types::TelegramControlCommandPreview;
 pub(crate) use types::{TelegramCommandOrigin, TelegramParsedCommand};
 use user_settings::{
     execute_ai_history_command, execute_chart_theme_set_command,
-    execute_chart_theme_settings_command, execute_display_mode_set_command,
+    execute_chart_theme_settings_command, execute_cleanup_settings_command,
+    execute_cleanup_toggle_command, execute_display_mode_set_command,
     execute_display_settings_command, execute_notification_bind_chat_command,
     execute_notification_frequency_set_command, execute_notification_settings_command,
     execute_notification_test_command, execute_notification_toggle_command,
@@ -368,6 +372,29 @@ pub(crate) async fn execute_telegram_command_from_origin(
             )
             .await
         }
+        TelegramParsedCommand::StrategyImportTextPrompt => {
+            execute_strategy_import_text_prompt_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::StrategyImportTextAppend { value } => {
+            execute_strategy_import_text_append_command(state, user_id, chat_id, &value).await
+        }
+        TelegramParsedCommand::StrategyImportTextSubmit => {
+            execute_strategy_import_text_submit_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyImportFilePrompt => {
+            execute_strategy_import_file_prompt_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::StrategyImportFileSubmit => {
+            execute_strategy_import_file_submit_command(state, user_id, update_id, chat_id, message)
+                .await
+        }
         TelegramParsedCommand::StrategyStatus {
             script_id,
             symbol,
@@ -442,6 +469,12 @@ pub(crate) async fn execute_telegram_command_from_origin(
         }
         TelegramParsedCommand::ChartThemeSet { theme } => {
             execute_chart_theme_set_command(state, user_id, chat_id, &theme).await
+        }
+        TelegramParsedCommand::CleanupSettings => {
+            execute_cleanup_settings_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::CleanupToggle { key } => {
+            execute_cleanup_toggle_command(state, user_id, chat_id, &key).await
         }
         TelegramParsedCommand::AiPreferences => {
             execute_ai_preferences_command(state, user_id).await
@@ -1487,6 +1520,11 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::JobStatus { .. } => None,
         TelegramParsedCommand::DeliveryEvents { .. } => None,
         TelegramParsedCommand::Strategies { .. } => Some("strategy.list"),
+        TelegramParsedCommand::StrategyImportTextPrompt
+        | TelegramParsedCommand::StrategyImportTextAppend { .. }
+        | TelegramParsedCommand::StrategyImportTextSubmit
+        | TelegramParsedCommand::StrategyImportFilePrompt
+        | TelegramParsedCommand::StrategyImportFileSubmit => Some("strategy.import"),
         TelegramParsedCommand::StrategyStatus { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyChart { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyChartMarket { .. } => Some("strategy.status"),
@@ -1497,7 +1535,9 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         | TelegramParsedCommand::PaginationSettings
         | TelegramParsedCommand::PaginationPageSizeAdjust { .. }
         | TelegramParsedCommand::ChartThemeSettings
-        | TelegramParsedCommand::ChartThemeSet { .. } => None,
+        | TelegramParsedCommand::ChartThemeSet { .. }
+        | TelegramParsedCommand::CleanupSettings
+        | TelegramParsedCommand::CleanupToggle { .. } => None,
         TelegramParsedCommand::AiPreferences
         | TelegramParsedCommand::AiPreferenceToggle { .. }
         | TelegramParsedCommand::AiModeToggle { .. }

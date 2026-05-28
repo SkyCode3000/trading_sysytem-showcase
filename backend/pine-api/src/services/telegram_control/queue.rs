@@ -188,6 +188,7 @@ mod tests {
             },
             from: None,
             text: text.map(ToOwned::to_owned),
+            document: None,
             voice: None,
         }
     }

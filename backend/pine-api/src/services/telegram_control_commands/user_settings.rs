@@ -14,14 +14,14 @@ use crate::services::telegram_control::display_preferences::{
     TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS,
 };
 use crate::services::telegram_control::ui_preferences::{
-    adjust_page_size, load_ui_preferences, save_chart_theme, TelegramChartTheme,
-    TelegramUiPreferences,
+    adjust_page_size, load_ui_preferences, save_chart_theme, toggle_cleanup_preference,
+    TelegramChartTheme, TelegramUiPreferences,
 };
 use crate::state::AppState;
 
 use super::buttons::response_buttons;
 use super::renderers::{
-    render_ai_history_result, render_chart_theme_settings_result,
+    render_ai_history_result, render_chart_theme_settings_result, render_cleanup_settings_result,
     render_display_mode_updated_result, render_display_settings_result,
     render_notification_settings_result, render_pagination_settings_result,
 };
@@ -136,6 +136,35 @@ pub(super) async fn execute_chart_theme_set_command(
         "telegram.chart_theme",
         ui_settings_params(&preferences),
         render_chart_theme_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_cleanup_settings_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(ui_settings_preview(
+        "cleanup_settings",
+        "telegram.cleanup_settings",
+        ui_settings_params(&preferences),
+        render_cleanup_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_cleanup_toggle_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = toggle_cleanup_preference(state, user_id, chat_id, key).await?;
+    Ok(ui_settings_preview(
+        "cleanup_settings",
+        "telegram.cleanup_settings",
+        ui_settings_params(&preferences),
+        render_cleanup_settings_result(&preferences),
     ))
 }
 
@@ -327,6 +356,7 @@ fn ui_settings_params(preferences: &TelegramUiPreferences) -> Value {
     json!({
         "pagination": preferences.page_sizes.clone(),
         "chart_theme": preferences.chart_theme.as_str(),
+        "cleanup": preferences.cleanup,
     })
 }
 

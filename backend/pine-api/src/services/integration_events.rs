@@ -32,6 +32,7 @@ impl IntegrationSurface {
 pub enum InboundIntegrationKind {
     Text,
     Voice,
+    File,
     Callback,
     Ignored,
 }
@@ -41,6 +42,7 @@ impl InboundIntegrationKind {
         match self {
             Self::Text => "text",
             Self::Voice => "voice",
+            Self::File => "file",
             Self::Callback => "callback",
             Self::Ignored => "ignored",
         }
@@ -59,6 +61,7 @@ pub struct InboundIntegrationEvent {
     pub actor_provider_id: Option<String>,
     pub chat_kind: Option<String>,
     pub has_voice: bool,
+    pub has_file: bool,
     pub has_callback: bool,
 }
 
@@ -102,6 +105,7 @@ impl InboundIntegrationEvent {
             "actor_provider_id": self.actor_provider_id,
             "chat_kind": self.chat_kind,
             "has_voice": self.has_voice,
+            "has_file": self.has_file,
             "has_callback": self.has_callback,
         })
     }
@@ -128,6 +132,11 @@ pub fn telegram_update_to_inbound_event(
         InboundIntegrationKind::Callback
     } else if message.and_then(|message| message.voice.as_ref()).is_some() {
         InboundIntegrationKind::Voice
+    } else if message
+        .and_then(|message| message.document.as_ref())
+        .is_some()
+    {
+        InboundIntegrationKind::File
     } else if message.and_then(|message| message.text.as_ref()).is_some() {
         InboundIntegrationKind::Text
     } else {
@@ -145,6 +154,9 @@ pub fn telegram_update_to_inbound_event(
         actor_provider_id: telegram_actor_id(message, callback),
         chat_kind: message.map(|message| message.chat.kind.clone()),
         has_voice: message.and_then(|message| message.voice.as_ref()).is_some(),
+        has_file: message
+            .and_then(|message| message.document.as_ref())
+            .is_some(),
         has_callback: callback.is_some(),
     }
 }
@@ -176,6 +188,7 @@ pub fn discord_input_to_inbound_event(input: DiscordInboundEventInput) -> Inboun
         actor_provider_id: input.author_id,
         chat_kind: input.guild_id.map(|guild_id| format!("guild:{guild_id}")),
         has_voice: input.has_voice_attachment,
+        has_file: false,
         has_callback: input.interaction_custom_id.is_some(),
     }
 }

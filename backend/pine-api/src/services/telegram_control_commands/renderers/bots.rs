@@ -262,49 +262,66 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
     if let Some(range_label) = range_label {
         lines.push(format!("Period {}", html_escape(range_label)));
     }
-    lines.extend([
-        String::new(),
-        html_bold("Runtime"),
-        format!(
-            "{} Net {}",
-            metric_dot(
-                stats
-                    .and_then(|stats| stats.get("net_pnl"))
-                    .and_then(Value::as_f64)
-            ),
-            html_escape(&stat_metric(stats, "net_pnl", true)),
+    lines.push(String::new());
+    lines.push(html_bold("Runtime"));
+    lines.push(format!(
+        "{} {} {}",
+        metric_dot(
+            stats
+                .and_then(|stats| stats.get("net_pnl"))
+                .and_then(Value::as_f64)
         ),
-        format!(
-            "{} Position {}",
-            metric_dot(
-                stats
-                    .and_then(|stats| stats.get("position_qty"))
-                    .and_then(Value::as_f64)
-            ),
-            html_escape(&stat_metric(stats, "position_qty", false))
+        html_bold("Net"),
+        html_escape(&stat_metric(stats, "net_pnl", true)),
+    ));
+    lines.push(format!(
+        "{} {} {}",
+        metric_dot(
+            stats
+                .and_then(|stats| stats.get("position_qty"))
+                .and_then(Value::as_f64)
         ),
-        format!(
-            "Realized {} • Unrealized {}",
-            html_escape(&stat_metric(stats, "realized_pnl", true)),
-            html_escape(&stat_metric(stats, "unrealized_pnl", true))
-        ),
-        format!(
-            "Avg {} • Last {}",
-            html_escape(&stat_metric(stats, "position_avg_price", false)),
-            html_escape(&stat_metric(stats, "last_price", false))
-        ),
-        String::new(),
-        html_bold("Execution"),
-        format!("Orders {orders_count} • Fills {fills_count}"),
-        format!(
-            "Fees {} • Recorded trades {}",
-            html_escape(&stat_metric(stats, "fees_paid", false)),
-            html_escape(&stat_metric(stats, "trades", false))
-        ),
-    ]);
+        html_bold("Position"),
+        html_escape(&stat_metric(stats, "position_qty", false))
+    ));
+    lines.push(format!(
+        "{} {}",
+        html_bold("Realized"),
+        html_escape(&stat_metric(stats, "realized_pnl", true))
+    ));
+    lines.push(format!(
+        "{} {}",
+        html_bold("Unrealized"),
+        html_escape(&stat_metric(stats, "unrealized_pnl", true))
+    ));
+    lines.push(format!(
+        "{} {} • {} {}",
+        html_bold("Avg"),
+        html_escape(&stat_metric(stats, "position_avg_price", false)),
+        html_bold("Last"),
+        html_escape(&stat_metric(stats, "last_price", false))
+    ));
+    lines.push(String::new());
+    lines.push(html_bold("Execution"));
+    lines.push(format!(
+        "{} {orders_count} • {} {fills_count}",
+        html_bold("Orders"),
+        html_bold("Fills")
+    ));
+    lines.push(format!(
+        "{} {} • {} {}",
+        html_bold("Fees"),
+        html_escape(&stat_metric(stats, "fees_paid", false)),
+        html_bold("Trades"),
+        html_escape(&stat_metric(stats, "trades", false))
+    ));
     if let Some(run) = bot.get("latest_run") {
         let run_status = str_value(run.get("status")).unwrap_or("unknown");
-        lines.push(format!("Latest run {}", html_escape(run_status)));
+        lines.push(format!(
+            "{} {}",
+            html_bold("Run status"),
+            html_escape(&human_status(run_status))
+        ));
         if let Some(reason) = str_value(run.get("reason")).filter(|value| !value.is_empty()) {
             lines.push(format!(
                 "Reason {}",
@@ -452,7 +469,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_trades_result(
         ));
         lines.push(format!("Time  {}", html_escape(&time)));
         lines.push(format!(
-            "Qty   {} • Fee {}",
+            "Qty {} • Fee {}",
             html_escape(&qty),
             html_escape(&fee)
         ));
@@ -551,6 +568,18 @@ fn bot_status_dot(status: &str) -> &'static str {
         "starting" | "stopping" => "\u{1F7E1}",
         "error" | "failed" => "\u{1F534}",
         _ => "\u{26AA}",
+    }
+}
+
+fn human_status(status: &str) -> String {
+    let status = status.trim().replace(['_', '-'], " ");
+    if status.is_empty() {
+        return "Unknown".to_string();
+    }
+    let mut chars = status.chars();
+    match chars.next() {
+        Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+        None => "Unknown".to_string(),
     }
 }
 

@@ -2,7 +2,7 @@ use crate::notification_types::NotificationSettingsResponse;
 use crate::repositories::ai_gateway_run_repo::AiGatewayRunRecord;
 use crate::services::telegram_control::{
     display_preferences::{TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS},
-    ui_preferences::{TelegramUiPreferences, PAGINATION_LIST_OPTIONS},
+    ui_preferences::{TelegramUiPreferences, CLEANUP_OPTIONS, PAGINATION_LIST_OPTIONS},
     TelegramControlSettingsResponse,
 };
 
@@ -135,6 +135,44 @@ pub(in crate::services::telegram_control_commands) fn render_chart_theme_setting
         ),
         String::new(),
         format!("Current: {}", html_code(preferences.chart_theme.label())),
+    ]
+    .join("\n")
+}
+
+pub(in crate::services::telegram_control_commands) fn render_cleanup_settings_result(
+    _preferences: &TelegramUiPreferences,
+) -> String {
+    [
+        html_bold("Chat cleanup"),
+        String::new(),
+        display_mode_description(
+            "Cleanup",
+            "removes selected user messages after the bot has processed them.",
+        ),
+        String::new(),
+        display_mode_description(
+            "Input values",
+            "cleans one-off values such as parameter edits and manual list entries.",
+        ),
+        String::new(),
+        display_mode_description(
+            "Files",
+            "cleans uploaded text files after strategy import finishes.",
+        ),
+        String::new(),
+        display_mode_description(
+            "AI prompts",
+            "cleans natural-language questions and routing prompts after a reply.",
+        ),
+        String::new(),
+        format!(
+            "Use the rows below to choose what should disappear from the chat. Categories: {}.",
+            CLEANUP_OPTIONS
+                .iter()
+                .map(|option| option.label)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
     ]
     .join("\n")
 }

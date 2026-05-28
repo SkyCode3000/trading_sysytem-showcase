@@ -4,6 +4,7 @@ mod inputs;
 mod market_settings;
 mod overview;
 mod params;
+mod strategy_import;
 
 pub(in crate::services::telegram_control_commands) use common::load_param_context;
 pub(in crate::services::telegram_control_commands) use input_schema::load_strategy_input_schema;
@@ -21,4 +22,9 @@ pub(super) use params::{
     execute_strategy_param_options_command, execute_strategy_param_select_command,
     execute_strategy_param_set_exact_command, execute_strategy_param_toggle_command,
     execute_strategy_params_command,
+};
+pub(super) use strategy_import::{
+    execute_strategy_import_file_prompt_command, execute_strategy_import_file_submit_command,
+    execute_strategy_import_text_append_command, execute_strategy_import_text_prompt_command,
+    execute_strategy_import_text_submit_command,
 };

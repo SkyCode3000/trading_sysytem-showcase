@@ -1137,6 +1137,11 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
         ),
         String::new(),
         format!(
+            "{} - remove selected user inputs after they are processed.",
+            html_bold("Chat cleanup")
+        ),
+        String::new(),
+        format!(
             "{} - choose where operational alerts go and which events are noisy enough.",
             html_bold("Notifications")
         ),

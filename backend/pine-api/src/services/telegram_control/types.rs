@@ -52,6 +52,8 @@ pub struct TelegramControlMessage {
     pub text: Option<String>,
     #[serde(default)]
     pub voice: Option<TelegramControlVoice>,
+    #[serde(default)]
+    pub document: Option<TelegramControlDocument>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -106,6 +108,19 @@ pub struct TelegramControlAiPreviewResponse {
     pub audit: TelegramControlAiAuditMetadata,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TelegramControlDocument {
+    pub file_id: String,
+    #[serde(default)]
+    pub file_unique_id: Option<String>,
+    #[serde(default)]
+    pub file_name: Option<String>,
+    #[serde(default)]
+    pub mime_type: Option<String>,
+    #[serde(default)]
+    pub file_size: Option<u64>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct TelegramControlAiAuditMetadata {
     pub surface: &'static str,
@@ -145,6 +160,7 @@ pub struct TelegramControlWebhookResponse {
 pub enum TelegramControlInboundKind {
     Text,
     Voice,
+    File,
     Callback,
     Ignored,
 }

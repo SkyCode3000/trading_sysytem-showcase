@@ -122,6 +122,18 @@ fn parses_deterministic_read_only_commands() {
         Some(TelegramParsedCommand::NotificationSettings)
     );
     assert_eq!(
+        parse_telegram_command("/cleanup"),
+        Some(TelegramParsedCommand::CleanupSettings)
+    );
+    assert_eq!(
+        parse_telegram_command("/import_strategy"),
+        Some(TelegramParsedCommand::StrategyImportTextPrompt)
+    );
+    assert_eq!(
+        parse_telegram_command("/import_file"),
+        Some(TelegramParsedCommand::StrategyImportFilePrompt)
+    );
+    assert_eq!(
         parse_telegram_command("switch to BTC 1h"),
         Some(TelegramParsedCommand::StrategyChart {
             script_id: None,
@@ -489,6 +501,24 @@ fn parses_confirm_commands_and_callbacks() {
     assert_eq!(
         parse_telegram_callback("tgctl:ntest"),
         Some(TelegramParsedCommand::NotificationTest)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:clset"),
+        Some(TelegramParsedCommand::CleanupSettings)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:cltog:files"),
+        Some(TelegramParsedCommand::CleanupToggle {
+            key: "files".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:imptxt"),
+        Some(TelegramParsedCommand::StrategyImportTextPrompt)
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:impfile"),
+        Some(TelegramParsedCommand::StrategyImportFilePrompt)
     );
     assert_eq!(
         parse_telegram_callback("tgctl:msadd"),
@@ -1932,12 +1962,13 @@ fn renders_bot_status_result_for_telegram() {
     assert!(rendered.contains("BTCUSDT 1m bot"));
     assert!(rendered.contains("BTCUSDT / 1m • running"));
     assert!(!rendered.contains("• paper"));
-    assert!(rendered.contains("Net +12.345"));
-    assert!(rendered.contains("Position 0.25"));
-    assert!(rendered.contains("Realized +10 • Unrealized +2.345"));
-    assert!(rendered.contains("Avg 65000 • Last 65100"));
-    assert!(rendered.contains("Fees 0.25 • Recorded trades 1"));
-    assert!(rendered.contains("Latest run running"));
+    assert!(rendered.contains("<b>Net</b> +12.345"));
+    assert!(rendered.contains("<b>Position</b> 0.25"));
+    assert!(rendered.contains("<b>Realized</b> +10"));
+    assert!(rendered.contains("<b>Unrealized</b> +2.345"));
+    assert!(rendered.contains("<b>Avg</b> 65000 • <b>Last</b> 65100"));
+    assert!(rendered.contains("<b>Fees</b> 0.25 • <b>Trades</b> 1"));
+    assert!(rendered.contains("<b>Run status</b> Running"));
     let buttons = response_buttons(
         "bot_chart",
         &json!({
@@ -1959,7 +1990,7 @@ fn renders_bot_status_result_for_telegram() {
         labels,
         vec![
             "\u{1F534} Stop Bot",
-            "\u{2713} Overview",
+            "\u{2713} Status",
             "Params",
             "Fill",
             "Refresh"

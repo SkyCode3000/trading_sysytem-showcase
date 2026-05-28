@@ -29,12 +29,9 @@ mod support;
 mod types;
 
 pub(crate) use execution::{execute_backtest_response, FrozenExternalBarsProvider};
-pub(crate) use support::build_run_hash;
-use support::{
-    backtest_cache_key, cache_backtest_response, elapsed_stage, round_to_mintick,
-    trade_percent_of_notional,
-};
+pub(crate) use support::{backtest_cache_key, build_run_hash, cache_backtest_response};
 pub use support::{build_syminfo, json_to_ir_value};
+use support::{elapsed_stage, round_to_mintick, trade_percent_of_notional};
 pub use types::{
     BacktestExternalBars, BacktestOutputOptions, BacktestRequest, BacktestResponse,
     EngineCompatRequest, EngineCompatResponse, ExecutionModel, MetricsResponse,
