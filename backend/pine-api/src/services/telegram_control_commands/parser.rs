@@ -13,11 +13,25 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     ) {
         return Some(TelegramParsedCommand::Help);
     }
-    if matches!(normalized.as_str(), "menu" | "start") {
+    if matches!(normalized.as_str(), "menu" | "start" | "control") {
         return Some(TelegramParsedCommand::Menu);
+    }
+    if normalized == "cancel" {
+        return Some(TelegramParsedCommand::ClearContext);
     }
     if matches!(normalized.as_str(), "боты" | "bots") {
         return Some(TelegramParsedCommand::Bots { limit: 10 });
+    }
+    if matches!(normalized.as_str(), "market" | "рынок") {
+        return Some(TelegramParsedCommand::Price {
+            symbol: Some("BTCUSDT".to_string()),
+        });
+    }
+    if matches!(normalized.as_str(), "stats" | "статистика") {
+        return Some(TelegramParsedCommand::Stats);
+    }
+    if matches!(normalized.as_str(), "settings" | "настройки") {
+        return Some(TelegramParsedCommand::StrategyMarketSettings);
     }
     if asks_for_strategy_list(&normalized) {
         return Some(TelegramParsedCommand::Strategies {

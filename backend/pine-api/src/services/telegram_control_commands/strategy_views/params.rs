@@ -1,3 +1,4 @@
+use chrono::{Duration, Utc};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -21,6 +22,8 @@ use super::inputs::{
     adjust_input_overrides, select_input_override, set_exact_input_override,
     toggle_bool_input_override,
 };
+
+const PENDING_INPUT_TTL_MINUTES: i64 = 5;
 
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_params_command(
     state: &AppState,
@@ -187,6 +190,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_par
     preview.params["pending_input"] = json!({
         "kind": "strategy_param_exact",
         "param_index": param_index,
+        "expires_at": (Utc::now() + Duration::minutes(PENDING_INPUT_TTL_MINUTES)).to_rfc3339(),
     });
     preview.reply_text = render_strategy_param_edit_result(
         &ops,

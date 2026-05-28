@@ -1,3 +1,4 @@
+use chrono::{Duration, Utc};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -22,6 +23,7 @@ use super::common::{
 };
 
 const DEFAULT_MARKET_TIMEFRAMES: &[&str] = &["1m", "5m", "15m", "1h", "4h", "1d"];
+const PENDING_INPUT_TTL_MINUTES: i64 = 5;
 
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_chart_market_command(
     state: &AppState,
@@ -107,7 +109,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
         execute_strategy_market_settings_command(state, user_id, update_id, chat_id, message_id)
             .await?;
     preview.command = "chart_market_edit".to_string();
-    preview.params["pending_input"] = json!({ "kind": "strategy_market_symbol_add" });
+    preview.params["pending_input"] = pending_input("strategy_market_symbol_add");
     preview.reply_text = "Send one pair to add, for example: BTCUSDT".to_string();
     preview.buttons.clear();
     preview.photo = None;
@@ -129,7 +131,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
     if symbol.is_empty() {
         preview.command = "chart_market_edit".to_string();
         preview.status = "invalid_params".to_string();
-        preview.params["pending_input"] = json!({ "kind": "strategy_market_symbol_add" });
+        preview.params["pending_input"] = pending_input("strategy_market_symbol_add");
         preview.reply_text = "Send a non-empty pair, for example: BTCUSDT".to_string();
         return Ok(preview);
     }
@@ -141,7 +143,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
     if !available.iter().any(|candidate| candidate == &symbol) {
         preview.command = "chart_market_edit".to_string();
         preview.status = "invalid_params".to_string();
-        preview.params["pending_input"] = json!({ "kind": "strategy_market_symbol_add" });
+        preview.params["pending_input"] = pending_input("strategy_market_symbol_add");
         let candidates = symbol_candidates(&available, &symbol, 5);
         preview.reply_text = if candidates.is_empty() {
             format!("Pair {symbol} was not found. Send another pair.")
@@ -166,6 +168,13 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
         preview.buttons = response_buttons("chart_market_pairs", &preview.params, ops);
     }
     Ok(preview)
+}
+
+fn pending_input(kind: &str) -> Value {
+    json!({
+        "kind": kind,
+        "expires_at": (Utc::now() + Duration::minutes(PENDING_INPUT_TTL_MINUTES)).to_rfc3339(),
+    })
 }
 
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_market_symbol_remove_command(

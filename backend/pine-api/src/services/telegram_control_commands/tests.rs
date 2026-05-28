@@ -160,6 +160,28 @@ fn parses_deterministic_read_only_commands() {
         Some(TelegramParsedCommand::Menu)
     );
     assert_eq!(
+        parse_telegram_command("Control"),
+        Some(TelegramParsedCommand::Menu)
+    );
+    assert_eq!(
+        parse_telegram_command("Market"),
+        Some(TelegramParsedCommand::Price {
+            symbol: Some("BTCUSDT".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_command("Stats"),
+        Some(TelegramParsedCommand::Stats)
+    );
+    assert_eq!(
+        parse_telegram_command("Settings"),
+        Some(TelegramParsedCommand::StrategyMarketSettings)
+    );
+    assert_eq!(
+        parse_telegram_command("Cancel"),
+        Some(TelegramParsedCommand::ClearContext)
+    );
+    assert_eq!(
         parse_telegram_command("/new"),
         Some(TelegramParsedCommand::ClearContext)
     );

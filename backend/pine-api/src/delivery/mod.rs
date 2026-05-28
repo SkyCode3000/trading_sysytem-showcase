@@ -24,8 +24,8 @@ pub(crate) use providers::telegram::{
 #[allow(unused_imports)]
 pub use types::{
     DeliveryAudit, DeliveryButton, DeliveryChannel, DeliveryDestination, DeliveryDestinationKind,
-    DeliveryEditTarget, DeliveryPayload, DeliveryPhoto, DeliveryRequest, DeliveryResult,
-    DeliveryStatus, DeliveryTelegramEditMode,
+    DeliveryEditTarget, DeliveryPayload, DeliveryPhoto, DeliveryReplyKeyboard, DeliveryRequest,
+    DeliveryResult, DeliveryStatus, DeliveryTelegramEditMode,
 };
 
 #[derive(Clone)]
@@ -132,6 +132,17 @@ impl DeliveryService {
         let bot_token = self.resolve_telegram_bot_token(settings);
         self.telegram
             .delete_message(bot_token.as_deref(), chat_id, message_id)
+            .await
+    }
+
+    pub(crate) async fn answer_telegram_callback_query(
+        &self,
+        settings: &Value,
+        callback_query_id: &str,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let bot_token = self.resolve_telegram_bot_token(settings);
+        self.telegram
+            .answer_callback_query(bot_token.as_deref(), callback_query_id, None)
             .await
     }
 
@@ -402,7 +413,11 @@ impl DeliveryService {
             });
         };
         let bot_token = self.resolve_telegram_bot_token(settings);
-        let reply_markup = telegram_reply_markup(request.payload.buttons());
+        let reply_markup = request
+            .payload
+            .reply_keyboard()
+            .map(telegram_reply_keyboard_markup)
+            .or_else(|| telegram_reply_markup(request.payload.buttons()));
         let parse_mode = request.payload.parse_mode();
         if let Some(edit) = request.payload.telegram_edit() {
             return match edit.mode {
@@ -632,6 +647,15 @@ fn telegram_reply_markup(buttons: &[DeliveryButton]) -> Option<Value> {
     } else {
         Some(serde_json::json!({ "inline_keyboard": rows }))
     }
+}
+
+fn telegram_reply_keyboard_markup(keyboard: &DeliveryReplyKeyboard) -> Value {
+    serde_json::json!({
+        "keyboard": &keyboard.rows,
+        "resize_keyboard": keyboard.resize_keyboard,
+        "is_persistent": keyboard.is_persistent,
+        "one_time_keyboard": keyboard.one_time_keyboard,
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -998,6 +1022,21 @@ mod tests {
                     "text": "Cancel",
                     "callback_data": "ops_cancel:token-123"
                 }]]
+            })
+        );
+    }
+
+    #[test]
+    fn telegram_reply_keyboard_markup_sets_cancel_keyboard() {
+        let markup = telegram_reply_keyboard_markup(&DeliveryReplyKeyboard::cancel());
+
+        assert_eq!(
+            markup,
+            json!({
+                "keyboard": [["Cancel"]],
+                "resize_keyboard": true,
+                "is_persistent": true,
+                "one_time_keyboard": false
             })
         );
     }

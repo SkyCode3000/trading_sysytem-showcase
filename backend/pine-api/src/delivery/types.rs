@@ -75,6 +75,7 @@ impl DeliveryDestination {
 pub enum DeliveryPayload {
     Text {
         text: String,
+        reply_keyboard: Option<DeliveryReplyKeyboard>,
     },
     TelegramCard {
         text: String,
@@ -107,6 +108,25 @@ impl DeliveryButton {
             label: label.into(),
             url: String::new(),
             callback_data: Some(callback_data.into()),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DeliveryReplyKeyboard {
+    pub rows: Vec<Vec<String>>,
+    pub resize_keyboard: bool,
+    pub is_persistent: bool,
+    pub one_time_keyboard: bool,
+}
+
+impl DeliveryReplyKeyboard {
+    pub fn cancel() -> Self {
+        Self {
+            rows: vec![vec!["Cancel".to_string()]],
+            resize_keyboard: true,
+            is_persistent: true,
+            one_time_keyboard: false,
         }
     }
 }
@@ -151,7 +171,20 @@ impl DeliveryTelegramEditMode {
 
 impl DeliveryPayload {
     pub fn text(text: impl Into<String>) -> Self {
-        Self::Text { text: text.into() }
+        Self::Text {
+            text: text.into(),
+            reply_keyboard: None,
+        }
+    }
+
+    pub fn text_with_reply_keyboard(
+        text: impl Into<String>,
+        reply_keyboard: DeliveryReplyKeyboard,
+    ) -> Self {
+        Self::Text {
+            text: text.into(),
+            reply_keyboard: Some(reply_keyboard),
+        }
     }
 
     pub fn telegram_card(
@@ -253,10 +286,19 @@ impl DeliveryPayload {
 
     pub fn preview(&self) -> Value {
         match self {
-            Self::Text { text } => json!({
-                "kind": "text",
-                "text": truncate_preview(text, 512),
-            }),
+            Self::Text {
+                text,
+                reply_keyboard,
+            } => {
+                let mut value = json!({
+                    "kind": "text",
+                    "text": truncate_preview(text, 512),
+                });
+                if let Some(reply_keyboard) = reply_keyboard {
+                    value["reply_keyboard"] = reply_keyboard_preview(reply_keyboard);
+                }
+                value
+            }
             Self::TelegramCard {
                 text,
                 parse_mode,
@@ -286,10 +328,19 @@ impl DeliveryPayload {
 
     pub fn to_json(&self) -> Value {
         match self {
-            Self::Text { text } => json!({
-                "kind": "text",
-                "text": text,
-            }),
+            Self::Text {
+                text,
+                reply_keyboard,
+            } => {
+                let mut value = json!({
+                    "kind": "text",
+                    "text": text,
+                });
+                if let Some(reply_keyboard) = reply_keyboard {
+                    value["reply_keyboard"] = reply_keyboard_to_json(reply_keyboard);
+                }
+                value
+            }
             Self::TelegramCard {
                 text,
                 parse_mode,
@@ -322,7 +373,15 @@ impl DeliveryPayload {
 
     pub fn from_json(value: &Value) -> Option<Self> {
         match value.get("kind").and_then(Value::as_str) {
-            Some("text") => value.get("text").and_then(Value::as_str).map(Self::text),
+            Some("text") => {
+                let text = value.get("text").and_then(Value::as_str)?.to_string();
+                Some(Self::Text {
+                    text,
+                    reply_keyboard: value
+                        .get("reply_keyboard")
+                        .and_then(reply_keyboard_from_json),
+                })
+            }
             Some("telegram_card") => {
                 let text = value.get("text").and_then(Value::as_str)?.to_string();
                 let buttons = value
@@ -378,9 +437,20 @@ impl DeliveryPayload {
     pub fn hash(&self) -> String {
         let mut hasher = Sha256::new();
         match self {
-            Self::Text { text } => {
+            Self::Text {
+                text,
+                reply_keyboard,
+            } => {
                 hasher.update(b"text:");
                 hasher.update(text.as_bytes());
+                if let Some(reply_keyboard) = reply_keyboard {
+                    for row in &reply_keyboard.rows {
+                        for label in row {
+                            hasher.update(b":key:");
+                            hasher.update(label.as_bytes());
+                        }
+                    }
+                }
             }
             Self::TelegramCard {
                 text,
@@ -418,7 +488,7 @@ impl DeliveryPayload {
 
     pub fn as_text(&self) -> Option<&str> {
         match self {
-            Self::Text { text } => Some(text),
+            Self::Text { text, .. } => Some(text),
             Self::TelegramCard { text, .. } => Some(text),
         }
     }
@@ -450,6 +520,64 @@ impl DeliveryPayload {
             Self::TelegramCard { edit, .. } => edit.as_ref(),
         }
     }
+
+    pub fn reply_keyboard(&self) -> Option<&DeliveryReplyKeyboard> {
+        match self {
+            Self::Text { reply_keyboard, .. } => reply_keyboard.as_ref(),
+            Self::TelegramCard { .. } => None,
+        }
+    }
+}
+
+fn reply_keyboard_preview(reply_keyboard: &DeliveryReplyKeyboard) -> Value {
+    json!({
+        "rows": &reply_keyboard.rows,
+        "resize_keyboard": reply_keyboard.resize_keyboard,
+        "is_persistent": reply_keyboard.is_persistent,
+        "one_time_keyboard": reply_keyboard.one_time_keyboard,
+    })
+}
+
+fn reply_keyboard_to_json(reply_keyboard: &DeliveryReplyKeyboard) -> Value {
+    reply_keyboard_preview(reply_keyboard)
+}
+
+fn reply_keyboard_from_json(value: &Value) -> Option<DeliveryReplyKeyboard> {
+    let rows = value
+        .get("rows")
+        .and_then(Value::as_array)?
+        .iter()
+        .map(|row| {
+            row.as_array()
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(ToOwned::to_owned)
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default()
+        })
+        .filter(|row| !row.is_empty())
+        .collect::<Vec<_>>();
+    if rows.is_empty() {
+        return None;
+    }
+    Some(DeliveryReplyKeyboard {
+        rows,
+        resize_keyboard: value
+            .get("resize_keyboard")
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
+        is_persistent: value
+            .get("is_persistent")
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
+        one_time_keyboard: value
+            .get("one_time_keyboard")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -625,6 +753,34 @@ mod tests {
         assert_eq!(request.payload.as_text(), Some("hello"));
         assert_eq!(request.correlation_id.as_deref(), Some("corr-1"));
         assert_eq!(request.idempotency_key.as_deref(), Some("idem-1"));
+    }
+
+    #[test]
+    fn text_payload_round_trips_reply_keyboard() {
+        let payload = DeliveryPayload::text_with_reply_keyboard(
+            "Send a value",
+            DeliveryReplyKeyboard::cancel(),
+        );
+        let encoded = payload.to_json();
+        let restored = DeliveryPayload::from_json(&encoded).expect("payload");
+
+        assert_eq!(
+            restored
+                .reply_keyboard()
+                .expect("reply keyboard")
+                .rows
+                .as_slice(),
+            &[vec!["Cancel".to_string()]]
+        );
+        assert_eq!(
+            encoded["reply_keyboard"],
+            json!({
+                "rows": [["Cancel"]],
+                "resize_keyboard": true,
+                "is_persistent": true,
+                "one_time_keyboard": false
+            })
+        );
     }
 
     #[test]

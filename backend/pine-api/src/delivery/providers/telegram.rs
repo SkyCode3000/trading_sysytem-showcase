@@ -152,6 +152,22 @@ impl TelegramDeliveryClient {
             .await
     }
 
+    pub async fn answer_callback_query(
+        &self,
+        bot_token: Option<&str>,
+        callback_query_id: &str,
+        text: Option<&str>,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let mut payload = json!({
+            "callback_query_id": callback_query_id,
+        });
+        if let Some(text) = text.map(str::trim).filter(|value| !value.is_empty()) {
+            payload["text"] = Value::String(text.to_string());
+        }
+        self.call_json_outcome(bot_token, "answerCallbackQuery", payload)
+            .await
+    }
+
     pub async fn send_message_with_markup(
         &self,
         bot_token: Option<&str>,

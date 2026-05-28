@@ -306,6 +306,16 @@ impl NotificationService {
             .await
     }
 
+    pub(crate) async fn answer_telegram_callback_query(
+        &self,
+        settings: &Value,
+        callback_query_id: &str,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        self.delivery
+            .answer_telegram_callback_query(settings, callback_query_id)
+            .await
+    }
+
     pub(crate) async fn send_telegram_payload_destination(
         &self,
         pool: &PgPool,

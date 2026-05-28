@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -35,8 +36,8 @@ use super::auth::{
     load_user_settings, telegram_control_allowed_for_profile, validate_webhook_secret,
 };
 use super::delivery::{
-    deliver_webhook_reply, send_voice_model_download_notice, send_voice_processing_action,
-    TelegramControlDeliveryOutcome,
+    answer_callback_query, deliver_webhook_reply, send_voice_model_download_notice,
+    send_voice_processing_action, TelegramControlDeliveryOutcome,
 };
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
 use super::settings::{ai_mode_allowed, parse_telegram_control_settings, TelegramControlSettings};
@@ -387,6 +388,10 @@ async fn process_webhook_update(
             preview: None,
             message: Some("Telegram control is disabled for this linked chat.".to_string()),
         });
+    }
+
+    if let Some(callback_query_id) = callback_query_id_for_update(&update) {
+        answer_callback_query(state, &profile.settings, callback_query_id).await;
     }
 
     let user_id = profile.user_id;
@@ -1078,6 +1083,14 @@ pub(super) fn inbound_text_preview(update: &TelegramControlUpdate) -> Option<Str
     Some(redacted_preview(text, 240))
 }
 
+fn callback_query_id_for_update(update: &TelegramControlUpdate) -> Option<&str> {
+    update
+        .callback_query
+        .as_ref()
+        .map(|callback| callback.id.as_str())
+        .filter(|value| !value.trim().is_empty())
+}
+
 pub(super) fn redacted_preview(value: &str, max_chars: usize) -> String {
     let sanitized = value
         .split_whitespace()
@@ -1124,6 +1137,9 @@ async fn pending_exact_param_command(
     let Some(pending) = pending else {
         return Ok(None);
     };
+    if pending_input_expired(pending) {
+        return Ok(None);
+    }
     let prompt_message_id = pending.get("prompt_message_id").and_then(Value::as_i64);
     let target_message_id = pending
         .get("target_message_id")
@@ -1409,6 +1425,15 @@ pub(super) fn telegram_ai_safe_context(
             "last_result_summary": context.last_result_summary.clone(),
         })),
     })
+}
+
+pub(super) fn pending_input_expired(pending: &serde_json::Map<String, Value>) -> bool {
+    let Some(expires_at) = pending.get("expires_at").and_then(Value::as_str) else {
+        return false;
+    };
+    DateTime::parse_from_rfc3339(expires_at)
+        .map(|expires_at| expires_at.with_timezone(&Utc) <= Utc::now())
+        .unwrap_or(true)
 }
 
 fn telegram_text_control_request(

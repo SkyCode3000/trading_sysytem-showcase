@@ -1,7 +1,9 @@
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::delivery::{DeliveryAuditContext, DeliveryPayload, DeliveryTelegramEditMode};
+use crate::delivery::{
+    DeliveryAuditContext, DeliveryPayload, DeliveryReplyKeyboard, DeliveryTelegramEditMode,
+};
 use crate::error::ApiError;
 use crate::state::AppState;
 
@@ -125,6 +127,12 @@ fn webhook_reply_payload(
     };
     let has_buttons = !command.buttons.is_empty();
     let photo = command.photo.clone();
+    if command.params.get("pending_input").is_some() {
+        return DeliveryPayload::text_with_reply_keyboard(
+            reply_text,
+            DeliveryReplyKeyboard::cancel(),
+        );
+    }
     if !has_buttons && photo.is_none() {
         return DeliveryPayload::text(reply_text);
     }
@@ -220,6 +228,24 @@ pub(super) async fn send_voice_processing_action(
         tracing::warn!(
             "Failed to send Telegram voice processing chat action for chat {chat_id}: {}",
             error.message
+        );
+    }
+}
+
+pub(super) async fn answer_callback_query(
+    state: &AppState,
+    settings: &Value,
+    callback_query_id: &str,
+) {
+    if let Err(error) = state
+        .notification_service()
+        .answer_telegram_callback_query(settings, callback_query_id)
+        .await
+    {
+        tracing::warn!(
+            callback_query_id,
+            error = %error.message,
+            "Failed to answer Telegram callback query"
         );
     }
 }
@@ -323,6 +349,14 @@ mod tests {
         let payload = webhook_reply_payload(&preview, "Send the exact value.", false);
 
         assert!(payload.telegram_edit().is_none());
+        assert_eq!(
+            payload
+                .reply_keyboard()
+                .expect("reply keyboard")
+                .rows
+                .as_slice(),
+            &[vec!["Cancel".to_string()]]
+        );
     }
 
     #[test]
