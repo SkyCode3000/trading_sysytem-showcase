@@ -13,6 +13,11 @@ use super::executors::{
     execute_strategy_status, execute_system_ai_usage, execute_telegram_help,
     execute_telegram_session, execute_workspace_stats,
 };
+use super::market_ai::{
+    execute_chart_render_symbol, execute_market_candles, execute_market_news_digest,
+    execute_market_research_digest,
+};
+use super::strategy_ai::{execute_strategy_audit, execute_strategy_backtest_summary};
 
 pub(super) type OpsExecutorFuture<'a> =
     Pin<Box<dyn Future<Output = Result<Value, ApiError>> + Send + 'a>>;
@@ -32,6 +37,14 @@ pub(super) const EXECUTORS: &[OpsExecutor] = &[
     OpsExecutor {
         capability_id: "strategy.status",
         execute: strategy_status_executor,
+    },
+    OpsExecutor {
+        capability_id: "strategy.audit",
+        execute: strategy_audit_executor,
+    },
+    OpsExecutor {
+        capability_id: "strategy.backtest_summary",
+        execute: strategy_backtest_summary_executor,
     },
     OpsExecutor {
         capability_id: "strategy.list",
@@ -106,6 +119,22 @@ pub(super) const EXECUTORS: &[OpsExecutor] = &[
         execute: market_symbol_search_executor,
     },
     OpsExecutor {
+        capability_id: "market.candles",
+        execute: market_candles_executor,
+    },
+    OpsExecutor {
+        capability_id: "chart.render_symbol",
+        execute: chart_render_symbol_executor,
+    },
+    OpsExecutor {
+        capability_id: "news.latest",
+        execute: market_news_digest_executor,
+    },
+    OpsExecutor {
+        capability_id: "research.market_digest",
+        execute: market_research_digest_executor,
+    },
+    OpsExecutor {
         capability_id: "system.ai_usage",
         execute: system_ai_usage_executor,
     },
@@ -134,6 +163,22 @@ fn strategy_status_executor<'a>(
     params: &'a Value,
 ) -> OpsExecutorFuture<'a> {
     Box::pin(execute_strategy_status(state, user_id, params))
+}
+
+fn strategy_audit_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_audit(state, user_id, params))
+}
+
+fn strategy_backtest_summary_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_strategy_backtest_summary(state, user_id, params))
 }
 
 fn strategy_list_executor<'a>(
@@ -285,6 +330,38 @@ fn market_symbol_search_executor<'a>(
     params: &'a Value,
 ) -> OpsExecutorFuture<'a> {
     Box::pin(execute_market_symbol_search(state, user_id, params))
+}
+
+fn market_candles_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_market_candles(state, user_id, params))
+}
+
+fn chart_render_symbol_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_chart_render_symbol(state, user_id, params))
+}
+
+fn market_news_digest_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_market_news_digest(state, user_id, params))
+}
+
+fn market_research_digest_executor<'a>(
+    state: &'a AppState,
+    user_id: Uuid,
+    params: &'a Value,
+) -> OpsExecutorFuture<'a> {
+    Box::pin(execute_market_research_digest(state, user_id, params))
 }
 
 fn system_ai_usage_executor<'a>(

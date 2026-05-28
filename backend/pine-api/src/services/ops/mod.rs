@@ -10,7 +10,9 @@ use crate::state::AppState;
 mod confirmation;
 mod executors;
 mod helpers;
+mod market_ai;
 mod registry;
+mod strategy_ai;
 mod types;
 
 use confirmation::{ensure_confirmed, response_from_existing_execution};

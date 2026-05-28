@@ -759,7 +759,10 @@ pub(super) async fn execute_system_ai_usage(
         .map_err(|error| ApiError::internal(format!("Failed to serialize AI usage: {error}")))
 }
 
-async fn load_market_stat(state: &AppState, params: &Value) -> Result<SymbolMarketStat, ApiError> {
+pub(super) async fn load_market_stat(
+    state: &AppState,
+    params: &Value,
+) -> Result<SymbolMarketStat, ApiError> {
     let symbol = required_market_symbol(params)?;
     let stats = state
         .data_provider()
@@ -781,7 +784,7 @@ async fn load_market_stat(state: &AppState, params: &Value) -> Result<SymbolMark
     )))
 }
 
-fn required_market_symbol(params: &Value) -> Result<String, ApiError> {
+pub(super) fn required_market_symbol(params: &Value) -> Result<String, ApiError> {
     let symbol = optional_param(params, "symbol")
         .or_else(|| optional_param(params, "ticker"))
         .ok_or_else(|| ApiError::invalid_request("symbol is required."))?;

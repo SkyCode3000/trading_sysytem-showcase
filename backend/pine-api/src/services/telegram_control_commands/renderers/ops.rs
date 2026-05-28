@@ -520,6 +520,8 @@ pub(in crate::services::telegram_control_commands) fn command_for_capability(
 ) -> &'static str {
     match capability_id {
         "strategy.status" => "status",
+        "strategy.audit" => "strategy_audit",
+        "strategy.backtest_summary" => "strategy_metrics",
         "strategy.list" => "strategies",
         "scan.status" => "scan_status",
         "workspace.stats" => "stats",
@@ -527,6 +529,10 @@ pub(in crate::services::telegram_control_commands) fn command_for_capability(
         "market.quote" => "quote",
         "market.ticker_24h" => "ticker",
         "market.symbol_search" => "symbol_search",
+        "market.candles" => "candles",
+        "chart.render_symbol" => "chart",
+        "news.latest" => "news",
+        "research.market_digest" => "research",
         "system.ai_usage" => "stats",
         "bot.status" => "bot_status",
         "optimizer.run" => "scan_run",

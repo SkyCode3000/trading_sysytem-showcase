@@ -121,6 +121,98 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_status_res
     lines.join("\n")
 }
 
+pub(in crate::services::telegram_control_commands) fn render_strategy_audit_result(
+    response: &OpsExecuteResponse,
+) -> String {
+    let result = &response.result;
+    let name = result
+        .pointer("/script/name")
+        .and_then(Value::as_str)
+        .unwrap_or("Strategy");
+    let summary = str_value(result.get("summary")).unwrap_or("Strategy audit is available.");
+    let checks = result
+        .get("checks")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let mut lines = vec![
+        html_bold("Strategy audit"),
+        html_bold(name),
+        summary.to_string(),
+    ];
+    if !checks.is_empty() {
+        lines.push(String::new());
+        lines.push(html_bold("Checks"));
+        for check in checks.iter().take(6) {
+            let id = str_value(check.get("id")).unwrap_or("-");
+            let status = str_value(check.get("status")).unwrap_or("info");
+            let detail = str_value(check.get("detail")).unwrap_or("-");
+            lines.push(format!("{id}: {status} - {}", html_escape(detail)));
+        }
+    }
+    if let Some(reason) = result.pointer("/decision/reason").and_then(Value::as_str) {
+        lines.push(format!(
+            "\n{}: {}",
+            html_bold("Decision"),
+            html_escape(reason)
+        ));
+    }
+    lines.join("\n")
+}
+
+pub(in crate::services::telegram_control_commands) fn render_strategy_backtest_summary_result(
+    response: &OpsExecuteResponse,
+) -> String {
+    let result = &response.result;
+    let name = result
+        .pointer("/script/name")
+        .and_then(Value::as_str)
+        .unwrap_or("Strategy");
+    let status = str_value(result.get("status")).unwrap_or("unknown");
+    let message = str_value(result.get("message")).unwrap_or("");
+    let metrics = result.get("metrics").filter(|value| !value.is_null());
+    let mut lines = vec![
+        html_bold("Strategy metrics"),
+        html_bold(name),
+        html_line("Status", status),
+    ];
+    if !message.is_empty() {
+        lines.push(html_escape(message));
+    }
+    if let Some(metrics) = metrics {
+        let symbol = str_value(metrics.get("symbol")).unwrap_or("-");
+        let timeframe = str_value(metrics.get("timeframe")).unwrap_or("-");
+        lines.push(String::new());
+        lines.push(html_line("Market", &format!("{symbol} / {timeframe}")));
+        lines.push(html_line(
+            "Net",
+            &format!(
+                "{} ({})",
+                summary_metric_signed(metrics, "net_profit"),
+                summary_metric_percent(metrics, "net_profit_percent")
+            ),
+        ));
+        lines.push(html_line(
+            "Trades",
+            &format!(
+                "{} / win {}",
+                summary_metric_int(metrics, "total_trades"),
+                summary_metric_percent(metrics, "win_rate")
+            ),
+        ));
+        lines.push(html_line(
+            "Risk",
+            &format!(
+                "DD {} / Sharpe {} / PF {}",
+                summary_metric_percent(metrics, "max_drawdown_percent"),
+                summary_metric_number(metrics, "sharpe_ratio"),
+                summary_metric_number(metrics, "profit_factor")
+            ),
+        ));
+    }
+    lines.join("\n")
+}
+
 pub(in crate::services::telegram_control_commands) fn render_strategy_details_result(
     response: &OpsExecuteResponse,
     symbol: Option<&str>,

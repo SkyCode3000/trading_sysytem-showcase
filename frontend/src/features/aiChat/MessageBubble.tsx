@@ -1,7 +1,7 @@
-import { Bot } from 'lucide-react'
+import { Bot, LineChart } from 'lucide-react'
 import { memo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { SandboxTableData } from '../../lib/apiTypes'
+import type { AiResponseEnvelope, SandboxTableData } from '../../lib/apiTypes'
 import { buildStrategyXRayHighlightChartRange } from '../../lib/chartFocus'
 import type { StrategyXRayHighlight, StrategyXRaySnapshot } from '../../lib/strategyXRay'
 import { useAppStore } from '../../store/appStore'
@@ -231,6 +231,83 @@ export function PlanView({ plan }: { plan: Plan }) {
   )
 }
 
+type MarketChartEnvelopeCard = {
+  symbol: string
+  timeframe: string
+  barsCount?: number
+  rangeLabel?: string
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+const readString = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
+
+const readMarketChartCard = (value: unknown): MarketChartEnvelopeCard | null => {
+  if (!isRecord(value)) return null
+  const type = readString(value.type) ?? readString(value.kind) ?? readString(value.card_type)
+  if (type !== 'market_chart' && type !== 'chart.render_symbol') return null
+  const payload = isRecord(value.payload) ? value.payload : null
+  const symbol = readString(value.symbol) ?? readString(payload?.symbol)
+  const timeframe = readString(value.timeframe) ?? readString(payload?.timeframe)
+  if (!symbol || !timeframe) return null
+  const range = isRecord(value.range) ? value.range : isRecord(payload?.range) ? payload.range : null
+  const barsCountRaw = value.bars_count ?? value.barsCount ?? (Array.isArray(payload?.bars) ? payload.bars.length : undefined)
+  return {
+    symbol: symbol.toUpperCase(),
+    timeframe,
+    barsCount: typeof barsCountRaw === 'number' && Number.isFinite(barsCountRaw) ? barsCountRaw : undefined,
+    rangeLabel: readString(range?.label) ?? undefined,
+  }
+}
+
+function AiEnvelopeCards({ envelope }: { envelope: AiResponseEnvelope }) {
+  const marketCards = (envelope.cards ?? []).map(readMarketChartCard).filter(Boolean) as MarketChartEnvelopeCard[]
+  if (marketCards.length === 0) return null
+
+  const openChart = (card: MarketChartEnvelopeCard) => {
+    const state = useAppStore.getState()
+    state.setSymbol(card.symbol)
+    state.setTimeframe(card.timeframe)
+  }
+
+  return (
+    <div className="mb-3 space-y-2">
+      {marketCards.map((card) => (
+        <div
+          key={`${card.symbol}-${card.timeframe}-${card.rangeLabel ?? ''}`}
+          className="rounded-lg border border-border/45 bg-[hsl(var(--surface-strong)/0.28)] px-3 py-2"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase text-muted-foreground">
+                Market chart
+              </div>
+              <div className="mt-0.5 truncate font-mono text-[13px] text-foreground">
+                {card.symbol} / {card.timeframe}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => openChart(card)}
+              title={`Open ${card.symbol} ${card.timeframe} on chart`}
+              className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md border border-primary/25 bg-primary/10 text-primary transition hover:border-primary/40 hover:bg-primary/20"
+            >
+              <LineChart size={15} />
+            </button>
+          </div>
+          {(card.barsCount || card.rangeLabel) && (
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+              {card.barsCount && <span>Bars: {card.barsCount}</span>}
+              {card.rangeLabel && <span className="truncate">Range: {card.rangeLabel}</span>}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 interface MessageBubbleProps {
   msg: LocalMessage
   attachedImages?: string[]
@@ -255,6 +332,8 @@ export const MessageBubble = memo(function MessageBubble({
   const isStreaming = isAssistant && msg.isStreaming
   const demoCockpit = msg.demoCockpit ?? attachedDemoCockpit
   const strategyXRay = msg.strategyXRay
+  const envelope = msg.envelope
+  const hasEnvelopeCards = Boolean(envelope?.cards?.length)
   const hasAttachedArtifacts = attachedImages.length > 0 || attachedTables.length > 0
   const visibleContent =
     isAssistant && attachedTables.length > 0
@@ -281,6 +360,7 @@ export const MessageBubble = memo(function MessageBubble({
     !hasAttachedArtifacts &&
     !demoCockpit &&
     !strategyXRay &&
+    !hasEnvelopeCards &&
     !msg.isStreaming &&
     (msg.tool_calls?.length ?? 0) > 0
   ) {
@@ -318,6 +398,7 @@ export const MessageBubble = memo(function MessageBubble({
                 />
               </div>
             )}
+            {envelope && <AiEnvelopeCards envelope={envelope} />}
             {baseParts?.map((part, index) => {
               return part.kind === 'code' ? (
                 <MonacoCodeBlock key={`base-${index}`} code={part.code} lang={part.lang} />

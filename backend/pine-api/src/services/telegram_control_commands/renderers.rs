@@ -16,6 +16,7 @@ pub(super) use bots::{
     render_bot_trades_result, render_bots_result,
 };
 pub(super) use market::{
+    render_market_candles_result, render_market_chart_result, render_market_digest_result,
     render_market_price_result, render_market_quote_result, render_market_symbol_search_result,
     render_market_ticker_24h_result,
 };
@@ -29,6 +30,7 @@ pub(super) use settings::{
     render_voice_settings_result,
 };
 pub(super) use strategy::{
+    render_strategy_audit_result, render_strategy_backtest_summary_result,
     render_strategy_chart_market_pairs_settings_result, render_strategy_chart_market_result,
     render_strategy_chart_market_settings_result,
     render_strategy_chart_market_timeframes_settings_result, render_strategy_chart_result,
@@ -71,6 +73,8 @@ pub(super) fn render_capability_result(
     }
     match response.capability_id.as_str() {
         "strategy.status" => render_strategy_status_result(response),
+        "strategy.audit" => render_strategy_audit_result(response),
+        "strategy.backtest_summary" => render_strategy_backtest_summary_result(response),
         "strategy.list" => render_strategy_list_result(response),
         "scan.status" => render_scan_status_result(response),
         "workspace.stats" => render_workspace_stats_result(response),
@@ -78,6 +82,9 @@ pub(super) fn render_capability_result(
         "market.quote" => render_market_quote_result(response),
         "market.ticker_24h" => render_market_ticker_24h_result(response),
         "market.symbol_search" => render_market_symbol_search_result(response),
+        "market.candles" => render_market_candles_result(response),
+        "chart.render_symbol" => render_market_chart_result(response),
+        "news.latest" | "research.market_digest" => render_market_digest_result(response),
         "telegram.help" => render_telegram_help_result(response),
         "telegram.session" => render_telegram_session_result(response),
         "bot.status" => render_bot_status_result(response),

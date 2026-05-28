@@ -82,7 +82,7 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
     }
 
     if matches!(request.surface, AiSurface::Telegram) && asks_for_strategy_status(&text) {
-        if let Some(script_id) = extract_uuid(&text) {
+        if let Some(script_id) = extract_strategy_id(request, &text) {
             return Some(AiIntentResult::route(
                 "strategy.status",
                 json!({ "script_id": script_id }),
@@ -93,8 +93,46 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
         }
     }
 
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_strategy_audit(&text) {
+        if let Some(script_id) = extract_strategy_id(request, &text) {
+            return Some(AiIntentResult::route(
+                "strategy.audit",
+                json!({ "script_id": script_id }),
+                0.84,
+                false,
+                "Review strategy status",
+            ));
+        }
+        return Some(AiIntentResult::route(
+            "strategy.list",
+            json!({ "limit": 10 }),
+            0.68,
+            false,
+            "Show strategies before review",
+        ));
+    }
+
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_strategy_backtest(&text) {
+        if let Some(script_id) = extract_strategy_id(request, &text) {
+            return Some(AiIntentResult::route(
+                "strategy.backtest_summary",
+                json!({ "script_id": script_id }),
+                0.84,
+                false,
+                "Show latest strategy metrics",
+            ));
+        }
+        return Some(AiIntentResult::route(
+            "strategy.list",
+            json!({ "limit": 10 }),
+            0.68,
+            false,
+            "Show strategies before metrics",
+        ));
+    }
+
     if matches!(request.surface, AiSurface::Telegram) && asks_for_scan_run(&text) {
-        if let Some(script_id) = extract_uuid(&text) {
+        if let Some(script_id) = extract_strategy_id(request, &text) {
             return Some(AiIntentResult::route(
                 "optimizer.run",
                 json!({ "script_id": script_id }),
@@ -106,7 +144,7 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
     }
 
     if matches!(request.surface, AiSurface::Telegram) && asks_for_scan_status(&text) {
-        if let Some(script_id) = extract_uuid(&text) {
+        if let Some(script_id) = extract_strategy_id(request, &text) {
             return Some(AiIntentResult::route(
                 "scan.status",
                 json!({ "script_id": script_id }),
@@ -115,6 +153,25 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
                 "Show latest scan status",
             ));
         }
+    }
+
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_optimizer_question(&text) {
+        if let Some(script_id) = extract_strategy_id(request, &text) {
+            return Some(AiIntentResult::route(
+                "scan.status",
+                json!({ "script_id": script_id }),
+                0.82,
+                false,
+                "Show optimizer status",
+            ));
+        }
+        return Some(AiIntentResult::route(
+            "ops.jobs",
+            json!({ "limit": 10, "surface": "telegram" }),
+            0.72,
+            false,
+            "Show recent optimizer jobs",
+        ));
     }
 
     if matches!(request.surface, AiSurface::Telegram) && asks_for_workspace_stats(&text) {
@@ -134,6 +191,15 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
             0.84,
             false,
             "Show recent Ops jobs",
+        ));
+    }
+
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_market_chart(&text) {
+        return Some(route_market_symbol_chart_request(
+            request,
+            "chart.render_symbol",
+            "Prepare market chart",
+            0.87,
         ));
     }
 
@@ -161,6 +227,15 @@ pub(crate) fn local_intent_fallback(request: &AiGatewayRequest) -> Option<AiInte
             "market.price",
             "Show current market price",
             0.88,
+        ));
+    }
+
+    if matches!(request.surface, AiSurface::Telegram) && asks_for_market_research(&text) {
+        return Some(route_market_symbol_chart_request(
+            request,
+            "research.market_digest",
+            "Prepare market research digest",
+            0.84,
         ));
     }
 
@@ -256,11 +331,18 @@ fn canonical_capability_alias(capability_id: &str) -> Option<&'static str> {
             Some("market.price")
         }
         "market_get_quote" | "get_market_quote" | "quote_now" => Some("market.quote"),
-        "market_get_ticker" | "get_market_ticker" | "ticker_24h" => Some("market.ticker_24h"),
+        "market_get_ticker" | "get_market_ticker" | "getTicker" | "ticker_24h" => {
+            Some("market.ticker_24h")
+        }
         "get_candles" => Some("market.candles"),
+        "render_chart" | "market_get_chart" | "get_market_chart" | "chart_market" => {
+            Some("chart.render_symbol")
+        }
         "latest_news" => Some("news.latest"),
-        "strategy_review" => Some("strategy.audit"),
-        "bot_positions" => Some("bot.open_positions"),
+        "market_research" | "research_digest" | "market_digest" => Some("research.market_digest"),
+        "strategy_review" | "strategy_audit" => Some("strategy.audit"),
+        "backtest_summary" | "strategy_metrics" => Some("strategy.backtest_summary"),
+        "bot_positions" => Some("bot.status"),
         "ai_costs" => Some("system.ai_usage"),
         _ => None,
     }
@@ -406,10 +488,37 @@ fn asks_for_strategy_status(text: &str) -> bool {
         || (text.contains("статус") && text.contains("стратег"))
 }
 
+fn asks_for_strategy_audit(text: &str) -> bool {
+    text.contains("strategy audit")
+        || text.contains("strategy review")
+        || text.contains("check strategy")
+        || text.contains("review strategy")
+        || (text.contains("audit") && text.contains("strategy"))
+        || (text.contains("проверь") && text.contains("стратег"))
+        || (text.contains("аудит") && text.contains("стратег"))
+        || (text.contains("разбор") && text.contains("стратег"))
+}
+
+fn asks_for_strategy_backtest(text: &str) -> bool {
+    (text.contains("backtest") && text.contains("strategy"))
+        || text.contains("backtest summary")
+        || text.contains("strategy metrics")
+        || (text.contains("бэктест") && text.contains("стратег"))
+        || (text.contains("бек-тест") && text.contains("стратег"))
+        || (text.contains("метрик") && text.contains("стратег"))
+}
+
 fn asks_for_scan_status(text: &str) -> bool {
     matches!(text, "/scan_status" | "scan status")
         || (text.contains("scan") && text.contains("status"))
         || (text.contains("скан") && text.contains("статус"))
+}
+
+fn asks_for_optimizer_question(text: &str) -> bool {
+    text.contains("optimizer")
+        || text.contains("optimization")
+        || text.contains("оптимизац")
+        || text.contains("оптимизатор")
 }
 
 fn asks_for_scan_run(text: &str) -> bool {
@@ -464,6 +573,48 @@ fn route_market_symbol_request(
     )
 }
 
+fn route_market_symbol_chart_request(
+    request: &AiGatewayRequest,
+    capability_id: &'static str,
+    preview: &'static str,
+    confidence: f32,
+) -> AiIntentResult {
+    if let Some(symbol) = extract_market_symbol(&request.text) {
+        let mut payload = json!({ "symbol": symbol });
+        if let Some(timeframe) = extract_timeframe(&request.text) {
+            payload["timeframe"] = json!(timeframe);
+        }
+        return AiIntentResult::route(capability_id, payload, confidence, false, preview);
+    }
+    AiIntentResult::route(
+        "market.symbol_search",
+        json!({ "query": request.text, "limit": 5 }),
+        0.7,
+        false,
+        "Search market symbol",
+    )
+}
+
+fn asks_for_market_chart(text: &str) -> bool {
+    text.contains("chart")
+        || text.contains("candles")
+        || text.contains("ohlcv")
+        || text.contains("график")
+        || text.contains("свеч")
+}
+
+fn asks_for_market_research(text: &str) -> bool {
+    text.contains("market research")
+        || text.contains("research digest")
+        || text.contains("latest news")
+        || text.contains("what affects")
+        || text.contains("what drives")
+        || text.contains("news")
+        || text.contains("влия")
+        || text.contains("новост")
+        || text.contains("сегодня")
+}
+
 fn asks_for_market_quote(text: &str) -> bool {
     text.contains("quote")
         || text.contains("bid/ask")
@@ -493,6 +644,19 @@ fn asks_for_market_price(text: &str) -> bool {
         || text.contains("стоит")
 }
 
+fn extract_timeframe(text: &str) -> Option<String> {
+    text.split(|ch: char| !ch.is_ascii_alphanumeric())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| value.to_ascii_lowercase())
+        .find_map(|token| match token.as_str() {
+            "1m" | "3m" | "5m" | "15m" | "30m" | "1h" | "2h" | "4h" | "6h" | "8h" | "12h"
+            | "1d" | "3d" | "1w" => Some(token),
+            "1mo" | "1mon" | "1month" => Some("1M".to_string()),
+            _ => None,
+        })
+}
+
 fn extract_market_symbol(text: &str) -> Option<String> {
     let tokens = text
         .split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == ':' || ch == '@'))
@@ -511,7 +675,7 @@ fn extract_market_symbol(text: &str) -> Option<String> {
     for pair in tokens.windows(2) {
         let base = pair[0].as_str();
         let quote = pair[1].as_str();
-        if is_common_quote(quote) && (2..=12).contains(&base.len()) {
+        if is_common_quote(quote) && (2..=12).contains(&base.len()) && !is_symbol_stop_word(base) {
             return Some(format!("{base}{quote}"));
         }
     }
@@ -522,6 +686,7 @@ fn extract_market_symbol(text: &str) -> Option<String> {
             (2..=8).contains(&token.len())
                 && token.chars().all(|ch| ch.is_ascii_alphabetic())
                 && !is_common_quote(token)
+                && !is_symbol_stop_word(token)
         })
         .map(|base| format!("{base}USDT"))
 }
@@ -553,6 +718,46 @@ fn is_common_quote(token: &str) -> bool {
         token,
         "USDT" | "USDC" | "BUSD" | "BTC" | "ETH" | "BNB" | "USD"
     )
+}
+
+fn is_symbol_stop_word(token: &str) -> bool {
+    matches!(
+        token,
+        "WHAT"
+            | "WHEN"
+            | "WHERE"
+            | "WHICH"
+            | "SHOW"
+            | "GIVE"
+            | "TELL"
+            | "ABOUT"
+            | "AFFECTS"
+            | "DRIVES"
+            | "TODAY"
+            | "NOW"
+            | "PRICE"
+            | "CHART"
+            | "NEWS"
+            | "LATEST"
+            | "MARKET"
+            | "RESEARCH"
+            | "DIGEST"
+            | "CURRENT"
+            | "STATUS"
+            | "STRATEGY"
+    )
+}
+
+fn extract_strategy_id(request: &AiGatewayRequest, text: &str) -> Option<String> {
+    extract_uuid(text).or_else(|| {
+        request
+            .safe_context
+            .as_ref()?
+            .pointer("/telegram_control_context/last_strategy_id")
+            .and_then(Value::as_str)
+            .filter(|value| uuid::Uuid::parse_str(value).is_ok())
+            .map(ToOwned::to_owned)
+    })
 }
 
 fn extract_uuid(text: &str) -> Option<String> {
@@ -699,6 +904,42 @@ mod tests {
     }
 
     #[test]
+    fn local_fallback_routes_strategy_audit_and_metrics_from_context() {
+        let script_id = "12345678-1234-1234-1234-123456789abc";
+        let mut request = telegram_request("check strategy");
+        request.safe_context = Some(json!({
+            "telegram_control_context": {
+                "last_strategy_id": script_id
+            }
+        }));
+
+        let audit = local_intent_fallback(&request).unwrap();
+
+        assert_eq!(
+            audit.proposed_capability_id.as_deref(),
+            Some("strategy.audit")
+        );
+        assert_eq!(
+            audit
+                .proposed_payload
+                .as_ref()
+                .and_then(|payload| payload.get("script_id"))
+                .and_then(Value::as_str),
+            Some(script_id)
+        );
+        validate_intent_result(AiSurface::Telegram, &audit).unwrap();
+
+        let metrics =
+            local_intent_fallback(&telegram_request(&format!("strategy metrics {script_id}")))
+                .unwrap();
+        assert_eq!(
+            metrics.proposed_capability_id.as_deref(),
+            Some("strategy.backtest_summary")
+        );
+        validate_intent_result(AiSurface::Telegram, &metrics).unwrap();
+    }
+
+    #[test]
     fn local_fallback_routes_scan_status_for_telegram() {
         let script_id = "12345678-1234-1234-1234-123456789abc";
         let result =
@@ -793,6 +1034,36 @@ mod tests {
             Some("market.ticker_24h")
         );
         validate_intent_result(AiSurface::Telegram, &ticker).unwrap();
+
+        let chart = local_intent_fallback(&telegram_request("show SOLUSDT chart 15m")).unwrap();
+        assert_eq!(
+            chart.proposed_capability_id.as_deref(),
+            Some("chart.render_symbol")
+        );
+        assert_eq!(
+            chart
+                .proposed_payload
+                .as_ref()
+                .and_then(|payload| payload.get("timeframe"))
+                .and_then(Value::as_str),
+            Some("15m")
+        );
+        validate_intent_result(AiSurface::Telegram, &chart).unwrap();
+
+        let research = local_intent_fallback(&telegram_request("what affects SOL today")).unwrap();
+        assert_eq!(
+            research.proposed_capability_id.as_deref(),
+            Some("research.market_digest")
+        );
+        assert_eq!(
+            research
+                .proposed_payload
+                .as_ref()
+                .and_then(|payload| payload.get("symbol"))
+                .and_then(Value::as_str),
+            Some("SOLUSDT")
+        );
+        validate_intent_result(AiSurface::Telegram, &research).unwrap();
     }
 
     #[test]
@@ -860,6 +1131,28 @@ mod tests {
         assert_eq!(
             result.proposed_capability_id.as_deref(),
             Some("market.quote")
+        );
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+
+        let result = parse_intent_result(
+            r#"{"mode":"route","confidence":0.8,"answer":null,"proposed_capability_id":"render_chart","proposed_payload":{"symbol":"SOLUSDT","timeframe":"15m"},"requires_confirmation":false,"safety_flags":[],"source_refs":[],"redacted_preview":"chart"}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            result.proposed_capability_id.as_deref(),
+            Some("chart.render_symbol")
+        );
+        validate_intent_result(AiSurface::Telegram, &result).unwrap();
+
+        let result = parse_intent_result(
+            r#"{"mode":"route","confidence":0.8,"answer":null,"proposed_capability_id":"strategy_review","proposed_payload":{"script_id":"12345678-1234-1234-1234-123456789abc"},"requires_confirmation":false,"safety_flags":[],"source_refs":[],"redacted_preview":"audit"}"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            result.proposed_capability_id.as_deref(),
+            Some("strategy.audit")
         );
         validate_intent_result(AiSurface::Telegram, &result).unwrap();
     }

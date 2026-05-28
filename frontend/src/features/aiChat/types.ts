@@ -1,4 +1,4 @@
-import type { SandboxTableData } from '../../lib/apiTypes'
+import type { AiResponseEnvelope, SandboxTableData } from '../../lib/apiTypes'
 import type { StrategyXRaySnapshot } from '../../lib/strategyXRay'
 import type { AiDemoCockpitSnapshot } from './aiDemoCockpitModel'
 
@@ -48,4 +48,5 @@ export interface LocalMessage {
   codePreview?: string
   demoCockpit?: AiDemoCockpitSnapshot
   strategyXRay?: StrategyXRaySnapshot
+  envelope?: AiResponseEnvelope
 }

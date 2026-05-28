@@ -2058,6 +2058,51 @@ fn renders_market_quote_and_ticker_for_telegram() {
 }
 
 #[test]
+fn renders_market_chart_and_digest_for_telegram() {
+    let chart = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "chart.render_symbol".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "symbol": "SOLUSDT",
+            "timeframe": "15m",
+            "bars_count": 500,
+            "range": {
+                "label": "2026-05-01 00:00 - 2026-05-08 00:00 UTC"
+            },
+            "fetched_at": "2026-05-28T12:34:00Z"
+        }),
+    };
+    let rendered_chart = renderers::render_market_chart_result(&chart);
+    assert!(rendered_chart.contains("Market chart"));
+    assert!(rendered_chart.contains("SOLUSDT / 15m"));
+    assert!(rendered_chart.contains("Bars: 500"));
+
+    let digest = OpsExecuteResponse {
+        execution_id: "exec-2".to_string(),
+        capability_id: "research.market_digest".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "symbol": "SOLUSDT",
+            "telegram_digest": "SOLUSDT is up over 24h.",
+            "fetched_at": "2026-05-28T12:34:00Z",
+            "sources": [{
+                "title": "Binance spot 24h ticker",
+                "source_id": "binance_spot_ticker_24h",
+                "current": true
+            }],
+            "staleness_policy": {
+                "max_source_age_hours": 24
+            }
+        }),
+    };
+    let rendered_digest = renderers::render_market_digest_result(&digest);
+    assert!(rendered_digest.contains("Market digest"));
+    assert!(rendered_digest.contains("SOLUSDT is up"));
+    assert!(rendered_digest.contains("old news rejected"));
+}
+
+#[test]
 fn renders_strategy_list_result_for_telegram() {
     let response = OpsExecuteResponse {
         execution_id: "exec-1".to_string(),
@@ -2299,6 +2344,63 @@ fn renders_strategy_status_result_for_telegram() {
     assert!(rendered.contains("healthy • score 0.87"));
     assert!(rendered.contains("Reason"));
     assert!(rendered.contains("Good forward score."));
+}
+
+#[test]
+fn renders_strategy_audit_and_metrics_for_telegram() {
+    let audit = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "strategy.audit".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "script": {
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "name": "Mean Reversion"
+            },
+            "summary": "Mean Reversion: decision Run paper, passport ready, optimizer completed.",
+            "checks": [{
+                "id": "compile",
+                "status": "ok",
+                "detail": "Compile state is recorded."
+            }],
+            "decision": {
+                "reason": "Good forward score."
+            }
+        }),
+    };
+    let rendered_audit = renderers::render_strategy_audit_result(&audit);
+    assert!(rendered_audit.contains("Strategy audit"));
+    assert!(rendered_audit.contains("Mean Reversion"));
+    assert!(rendered_audit.contains("compile: ok"));
+
+    let metrics = OpsExecuteResponse {
+        execution_id: "exec-2".to_string(),
+        capability_id: "strategy.backtest_summary".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "script": {
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "name": "Mean Reversion"
+            },
+            "status": "available",
+            "message": "Latest stored optimizer opportunity metrics are available.",
+            "metrics": {
+                "symbol": "SOLUSDT",
+                "timeframe": "15m",
+                "net_profit": 128.5,
+                "net_profit_percent": 3.25,
+                "total_trades": 12,
+                "win_rate": 58.33,
+                "profit_factor": 1.84,
+                "max_drawdown_percent": 4.2,
+                "sharpe_ratio": 0.91
+            }
+        }),
+    };
+    let rendered_metrics = renderers::render_strategy_backtest_summary_result(&metrics);
+    assert!(rendered_metrics.contains("Strategy metrics"));
+    assert!(rendered_metrics.contains("SOLUSDT / 15m"));
+    assert!(rendered_metrics.contains("+128.5 (3.25%)"));
 }
 
 #[test]

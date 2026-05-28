@@ -60,6 +60,7 @@ export type {
   AiChatResponse,
   AiConversation,
   AiMessage,
+  AiResponseEnvelope,
   AiSettingsResponse,
   RunPythonResponse,
   SandboxTableData,

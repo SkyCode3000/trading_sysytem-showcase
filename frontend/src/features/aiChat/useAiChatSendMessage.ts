@@ -1,6 +1,6 @@
 import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
 import { refreshAccessToken } from '../../lib/api'
-import type { AiChatRequestMessage, AiConversation } from '../../lib/apiTypes'
+import type { AiChatRequestMessage, AiConversation, AiResponseEnvelope } from '../../lib/apiTypes'
 import { authTokens } from '../../lib/authTokens'
 import { gatewaySocket } from '../../lib/wsGatewaySocket'
 import type { BacktestResult } from '../../store/appStore'
@@ -16,6 +16,15 @@ import {
 } from './aiChatMessageModel'
 import { buildSystemPrompt, getAiModeConfig, selectAiResponseMode, selectAiToolsForPrompt } from './prompt'
 import type { LocalMessage, ToolCall } from './types'
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+const isAiResponseEnvelope = (value: unknown): value is AiResponseEnvelope => {
+  if (!isRecord(value)) return false
+  const usage = value.usage
+  return typeof value.summary === 'string' && isRecord(usage) && typeof usage.policy === 'string'
+}
 
 interface UseAiChatSendMessageArgs {
   activeConvId: string | null
@@ -295,25 +304,37 @@ export function useAiChatSendMessage({
           return [...prev, toolMessage, createStreamingAssistantMessage(placeholderId)]
         })
       },
-      onDone: () => {
+      onDone: (envelope) => {
         if (!currentReqId || wsRequestIdRef.current !== currentReqId) return
+        const safeEnvelope = isAiResponseEnvelope(envelope) ? envelope : undefined
+        const hasEnvelopePayload = Boolean(
+          safeEnvelope &&
+            (safeEnvelope.summary.trim() ||
+              (safeEnvelope.cards?.length ?? 0) > 0 ||
+              (safeEnvelope.actions?.length ?? 0) > 0 ||
+              (safeEnvelope.citations?.length ?? 0) > 0),
+        )
         wsRequestIdRef.current = null
         setMessages((prev) =>
           prev
-            .filter((message) => !(message.id === placeholderId && message.content === '' && message.isStreaming))
+            .filter((message) => !(message.id === placeholderId && message.content === '' && message.isStreaming && !hasEnvelopePayload))
             .filter((message) => !(
               message.role === 'assistant' &&
               message.content === '' &&
               !message.isStreaming &&
-              !message.demoCockpit
+              !message.demoCockpit &&
+              !message.envelope &&
+              !(message.id === placeholderId && hasEnvelopePayload)
             ))
             .map((message) =>
               message.id === placeholderId
                 ? {
                     ...message,
+                    content: message.content || safeEnvelope?.summary || '',
                     isStreaming: false,
                     streamingChunk: undefined,
                     streamingChunkIndex: undefined,
+                    envelope: safeEnvelope,
                   }
                 : message,
             ),

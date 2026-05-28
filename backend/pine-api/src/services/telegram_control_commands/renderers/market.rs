@@ -160,3 +160,88 @@ pub(in crate::services::telegram_control_commands) fn render_market_symbol_searc
         .join(", ");
     format!("Symbol search\n\nQuery: {query}\nMatches: {symbols}")
 }
+
+pub(in crate::services::telegram_control_commands) fn render_market_candles_result(
+    response: &OpsExecuteResponse,
+) -> String {
+    let value = &response.result;
+    let symbol = str_value(value.get("symbol")).unwrap_or("-");
+    let timeframe = str_value(value.get("timeframe")).unwrap_or("-");
+    let fetched_at = str_value(value.get("fetched_at")).unwrap_or("-");
+    let bars_count = value
+        .get("bars_count")
+        .and_then(Value::as_u64)
+        .unwrap_or_default();
+    let range = value
+        .pointer("/range/label")
+        .and_then(Value::as_str)
+        .unwrap_or("-");
+    format!(
+        "Market candles\n\n{symbol} / {timeframe}\nBars: {bars_count}\nRange: {range}\nFetched: {fetched_at}"
+    )
+}
+
+pub(in crate::services::telegram_control_commands) fn render_market_chart_result(
+    response: &OpsExecuteResponse,
+) -> String {
+    let value = &response.result;
+    let symbol = str_value(value.get("symbol")).unwrap_or("-");
+    let timeframe = str_value(value.get("timeframe")).unwrap_or("-");
+    let fetched_at = str_value(value.get("fetched_at")).unwrap_or("-");
+    let bars_count = value
+        .get("bars_count")
+        .and_then(Value::as_u64)
+        .unwrap_or_default();
+    let range = value
+        .pointer("/range/label")
+        .and_then(Value::as_str)
+        .unwrap_or("-");
+    format!(
+        "Market chart\n\n{symbol} / {timeframe}\nBars: {bars_count}\nRange: {range}\nSource: Binance spot klines\nFetched: {fetched_at}"
+    )
+}
+
+pub(in crate::services::telegram_control_commands) fn render_market_digest_result(
+    response: &OpsExecuteResponse,
+) -> String {
+    let value = &response.result;
+    let symbol = str_value(value.get("symbol")).unwrap_or("-");
+    let digest = str_value(value.get("telegram_digest"))
+        .or_else(|| str_value(value.get("summary")))
+        .unwrap_or("No digest is available.");
+    let fetched_at = str_value(value.get("fetched_at")).unwrap_or("-");
+    let sources = value
+        .get("sources")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let mut lines = vec![
+        format!("Market digest\n\n{symbol}"),
+        digest.to_string(),
+        format!("Fetched: {fetched_at}"),
+    ];
+    if !sources.is_empty() {
+        lines.push("\nSources:".to_string());
+        for source in sources.iter().take(3) {
+            let title = str_value(source.get("title")).unwrap_or("source");
+            let source_id = str_value(source.get("source_id")).unwrap_or("-");
+            let current = source
+                .get("current")
+                .and_then(Value::as_bool)
+                .map(|value| if value { "current" } else { "degraded" })
+                .unwrap_or("unknown");
+            lines.push(format!("- {title} ({source_id}, {current})"));
+        }
+    }
+    if let Some(policy) = value.get("staleness_policy") {
+        let max_age = policy
+            .get("max_source_age_hours")
+            .and_then(Value::as_i64)
+            .map(|value| value.to_string())
+            .unwrap_or_else(|| "-".to_string());
+        lines.push(format!(
+            "Freshness: max source age {max_age}h; old news rejected."
+        ));
+    }
+    lines.join("\n")
+}

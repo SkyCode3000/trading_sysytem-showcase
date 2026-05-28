@@ -54,6 +54,16 @@ impl AiResponseEnvelope {
         self.risk_flags = risk_flags;
         self
     }
+
+    pub(crate) fn with_cards(mut self, cards: Vec<Value>) -> Self {
+        self.cards = cards;
+        self
+    }
+
+    pub(crate) fn with_citations(mut self, citations: Vec<Value>) -> Self {
+        self.citations = citations;
+        self
+    }
 }
 
 impl AiResponseEnvelopeUsage {
@@ -123,5 +133,15 @@ mod tests {
         assert_eq!(envelope.usage.policy, "adaptive");
         assert_eq!(envelope.usage.estimated_tokens, 15);
         assert_eq!(envelope.usage.estimated_cost_usd, Some(0.00042));
+    }
+
+    #[test]
+    fn attaches_cards_and_citations() {
+        let envelope = AiResponseEnvelope::text("Chart ready", None)
+            .with_cards(vec![json!({"type": "market_chart", "symbol": "SOLUSDT"})])
+            .with_citations(vec![json!({"title": "Binance spot ticker"})]);
+
+        assert_eq!(envelope.cards.len(), 1);
+        assert_eq!(envelope.citations.len(), 1);
     }
 }
