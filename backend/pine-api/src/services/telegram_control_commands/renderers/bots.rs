@@ -1,14 +1,16 @@
-use chrono::{DateTime, Utc};
 use serde_json::{Map, Value};
 
 use crate::services::ops::OpsExecuteResponse;
+use crate::services::telegram_control::ui_preferences::PERCENT_WINRATE;
 
+use super::super::formatting::TelegramFormatContext;
 use super::super::helpers::{short_value, str_value, truncate_text};
 use super::{html_bold, html_code, html_escape};
 
 pub(in crate::services::telegram_control_commands) fn render_bots_result(
     response: &OpsExecuteResponse,
 ) -> String {
+    let fmt = TelegramFormatContext::from_value(&response.result);
     let bots = response
         .result
         .get("bots")
@@ -56,16 +58,26 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
         lines.push(format!(
             "{} Net {} - {} Pos {}",
             metric_dot(net),
-            html_code(&stat_metric(stats, "net_pnl", true)),
+            html_code(&stat_metric(
+                &fmt,
+                stats,
+                "net_pnl",
+                BotMetricKind::SignedMoney
+            )),
             metric_dot(pos),
-            html_code(&stat_metric(stats, "position_qty", false))
+            html_code(&stat_metric(
+                &fmt,
+                stats,
+                "position_qty",
+                BotMetricKind::Position
+            ))
         ));
         if let Some(open_line) = bot_open_line(&response.result, bot_id) {
             lines.push(open_line);
         }
         lines.push(String::new());
     }
-    append_bots_risk_snapshot(&mut lines, bots);
+    append_bots_risk_snapshot(&fmt, &mut lines, bots);
     lines.push(String::new());
     lines.push("Open a bot from the buttons below.".to_string());
     lines.join("\n")
@@ -90,6 +102,7 @@ pub(in crate::services::telegram_control_commands) fn render_portfolio_risk_summ
     response: &OpsExecuteResponse,
 ) -> String {
     let value = &response.result;
+    let fmt = TelegramFormatContext::from_value(value);
     let Some(summary) = value.get("summary") else {
         return "Portfolio risk: no data.".to_string();
     };
@@ -97,7 +110,7 @@ pub(in crate::services::telegram_control_commands) fn render_portfolio_risk_summ
     let score = summary
         .get("risk_score")
         .and_then(Value::as_f64)
-        .map(|value| format!("{:.0}%", value * 100.0))
+        .map(|value| fmt.percent(PERCENT_WINRATE, value * 100.0))
         .unwrap_or_else(|| "-".to_string());
     let bots_total = summary
         .get("bots_total")
@@ -114,17 +127,17 @@ pub(in crate::services::telegram_control_commands) fn render_portfolio_risk_summ
     let net = summary
         .get("total_net_pnl")
         .and_then(Value::as_f64)
-        .map(format_signed_metric)
+        .map(|value| fmt.signed_money(value))
         .unwrap_or_else(|| "-".to_string());
     let unrealized = summary
         .get("total_unrealized_pnl")
         .and_then(Value::as_f64)
-        .map(format_signed_metric)
+        .map(|value| fmt.signed_money(value))
         .unwrap_or_else(|| "-".to_string());
     let exposure = summary
         .get("total_exposure_notional")
         .and_then(Value::as_f64)
-        .map(format_metric)
+        .map(|value| fmt.money(value))
         .unwrap_or_else(|| "-".to_string());
 
     let mut lines = vec![
@@ -158,12 +171,12 @@ pub(in crate::services::telegram_control_commands) fn render_portfolio_risk_summ
             let qty = position
                 .get("position_qty")
                 .and_then(Value::as_f64)
-                .map(|value| format_metric(value.abs()))
+                .map(|value| fmt.position(value.abs()))
                 .unwrap_or_else(|| "-".to_string());
             let pnl = position
                 .get("net_pnl")
                 .and_then(Value::as_f64)
-                .map(format_signed_metric)
+                .map(|value| fmt.signed_money(value))
                 .unwrap_or_else(|| "-".to_string());
             let risk = str_value(position.get("risk_level")).unwrap_or("unknown");
             lines.push(format!(
@@ -235,6 +248,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
     let Some(bot) = response.result.get("bot") else {
         return "Bot details: not found.".to_string();
     };
+    let fmt = TelegramFormatContext::from_values(&response.result, Some(params));
     let title = strategy_name(params, bot).unwrap_or_else(|| bot_title(bot));
     let status = str_value(bot.get("status")).unwrap_or("unknown");
     let symbol = str_value(bot.get("symbol")).unwrap_or("-");
@@ -272,7 +286,12 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
                 .and_then(Value::as_f64)
         ),
         html_bold("Net"),
-        html_escape(&stat_metric(stats, "net_pnl", true)),
+        html_escape(&stat_metric(
+            &fmt,
+            stats,
+            "net_pnl",
+            BotMetricKind::SignedMoney
+        )),
     ));
     lines.push(format!(
         "{} {} {}",
@@ -282,24 +301,49 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
                 .and_then(Value::as_f64)
         ),
         html_bold("Position"),
-        html_escape(&stat_metric(stats, "position_qty", false))
+        html_escape(&stat_metric(
+            &fmt,
+            stats,
+            "position_qty",
+            BotMetricKind::Position
+        ))
     ));
     lines.push(format!(
         "{} {}",
         html_bold("Realized"),
-        html_escape(&stat_metric(stats, "realized_pnl", true))
+        html_escape(&stat_metric(
+            &fmt,
+            stats,
+            "realized_pnl",
+            BotMetricKind::SignedMoney
+        ))
     ));
     lines.push(format!(
         "{} {}",
         html_bold("Unrealized"),
-        html_escape(&stat_metric(stats, "unrealized_pnl", true))
+        html_escape(&stat_metric(
+            &fmt,
+            stats,
+            "unrealized_pnl",
+            BotMetricKind::SignedMoney
+        ))
     ));
     lines.push(format!(
         "{} {} • {} {}",
         html_bold("Avg"),
-        html_escape(&stat_metric(stats, "position_avg_price", false)),
+        html_escape(&stat_metric(
+            &fmt,
+            stats,
+            "position_avg_price",
+            BotMetricKind::Price
+        )),
         html_bold("Last"),
-        html_escape(&stat_metric(stats, "last_price", false))
+        html_escape(&stat_metric(
+            &fmt,
+            stats,
+            "last_price",
+            BotMetricKind::Price
+        ))
     ));
     lines.push(String::new());
     lines.push(html_bold("Execution"));
@@ -311,9 +355,9 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
     lines.push(format!(
         "{} {} • {} {}",
         html_bold("Fees"),
-        html_escape(&stat_metric(stats, "fees_paid", false)),
+        html_escape(&stat_metric(&fmt, stats, "fees_paid", BotMetricKind::Money)),
         html_bold("Trades"),
-        html_escape(&stat_metric(stats, "trades", false))
+        html_escape(&stat_metric(&fmt, stats, "trades", BotMetricKind::Number))
     ));
     if let Some(run) = bot.get("latest_run") {
         let run_status = str_value(run.get("status")).unwrap_or("unknown");
@@ -346,6 +390,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_params_result(
     let Some(bot) = response.result.get("bot") else {
         return "Bot parameters: not found.".to_string();
     };
+    let fmt = TelegramFormatContext::from_values(&response.result, Some(params));
     let title = strategy_name(params, bot).unwrap_or_else(|| bot_title(bot));
     let symbol = str_value(bot.get("symbol")).unwrap_or("-");
     let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
@@ -377,7 +422,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_params_result(
         let value = override_value(overrides, &id, index)
             .or_else(|| input.get("value"))
             .or_else(|| input.get("default"))
-            .map(render_param_value)
+            .map(|value| render_param_value(&fmt, value))
             .unwrap_or_else(|| "-".to_string());
         lines.push(format!(
             "{}  {}",
@@ -396,7 +441,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_params_result(
                 lines.push(format!(
                     "{}  {}",
                     html_bold(&truncate_text(&fallback_param_label(key, offset), 28)),
-                    html_code(&render_param_value(value))
+                    html_code(&render_param_value(&fmt, value))
                 ));
             }
         }
@@ -414,6 +459,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_trades_result(
     let Some(bot) = response.result.get("bot") else {
         return "Bot trades: not found.".to_string();
     };
+    let fmt = TelegramFormatContext::from_value(&response.result);
     let total_count = total_count.max(0) as usize;
     let total_pages = total_count.div_ceil(page_size).max(1);
     let page = page.max(0).min(total_pages.saturating_sub(1) as i64) as usize;
@@ -434,23 +480,23 @@ pub(in crate::services::telegram_control_commands) fn render_bot_trades_result(
         let price = fill
             .get("price")
             .and_then(Value::as_f64)
-            .map(format_metric)
+            .map(|value| fmt.price(value))
             .unwrap_or_else(|| "-".to_string());
         let qty = fill
             .get("qty")
             .and_then(Value::as_f64)
-            .map(format_metric)
+            .map(|value| fmt.position(value))
             .unwrap_or_else(|| "-".to_string());
         let fee = fill
             .get("fee")
             .and_then(Value::as_f64)
-            .map(format_metric)
+            .map(|value| fmt.money(value))
             .unwrap_or_else(|| "-".to_string());
         let side = str_value(fill.get("side")).unwrap_or("unknown");
         let time = fill
             .get("timestamp")
             .and_then(Value::as_i64)
-            .map(time_label)
+            .map(|value| fmt.timestamp_ms(value))
             .unwrap_or_else(|| "-".to_string());
         let dot = match side {
             "buy" => "\u{1F535}",
@@ -533,7 +579,7 @@ fn input_key_index(key: &str) -> Option<usize> {
     key.strip_prefix("input_")?.parse::<usize>().ok()
 }
 
-fn render_param_value(value: &Value) -> String {
+fn render_param_value(fmt: &TelegramFormatContext, value: &Value) -> String {
     match value {
         Value::Null => "-".to_string(),
         Value::Bool(value) => {
@@ -545,12 +591,12 @@ fn render_param_value(value: &Value) -> String {
         }
         Value::Number(value) => value
             .as_f64()
-            .map(format_metric)
+            .map(|value| fmt.number(value))
             .unwrap_or_else(|| value.to_string()),
         Value::String(value) => value.clone(),
         Value::Array(values) => values
             .iter()
-            .map(render_param_value)
+            .map(|value| render_param_value(fmt, value))
             .collect::<Vec<_>>()
             .join(", "),
         Value::Object(_) => "{...}".to_string(),
@@ -610,7 +656,7 @@ fn html_link(label: &str, href: &str) -> String {
     )
 }
 
-fn append_bots_risk_snapshot(lines: &mut Vec<String>, bots: &[Value]) {
+fn append_bots_risk_snapshot(fmt: &TelegramFormatContext, lines: &mut Vec<String>, bots: &[Value]) {
     let total = bots.len();
     let running = bots
         .iter()
@@ -638,7 +684,7 @@ fn append_bots_risk_snapshot(lines: &mut Vec<String>, bots: &[Value]) {
         net_count += 1;
     }
     let net = if net_count > 0 {
-        format_signed_metric(net_total)
+        fmt.signed_money(net_total)
     } else {
         "-".to_string()
     };
@@ -655,55 +701,30 @@ fn append_bots_risk_snapshot(lines: &mut Vec<String>, bots: &[Value]) {
     lines.push(format!("Net {}", html_code(&net)));
 }
 
-fn stat_metric(stats: Option<&Value>, key: &str, signed: bool) -> String {
+#[derive(Debug, Clone, Copy)]
+enum BotMetricKind {
+    Number,
+    Money,
+    SignedMoney,
+    Position,
+    Price,
+}
+
+fn stat_metric(
+    fmt: &TelegramFormatContext,
+    stats: Option<&Value>,
+    key: &str,
+    kind: BotMetricKind,
+) -> String {
     stats
         .and_then(|value| value.get(key))
         .and_then(Value::as_f64)
-        .map(|value| {
-            if signed {
-                format_signed_metric(value)
-            } else {
-                format_metric(value)
-            }
+        .map(|value| match kind {
+            BotMetricKind::Number => fmt.number(value),
+            BotMetricKind::Money => fmt.money(value),
+            BotMetricKind::SignedMoney => fmt.signed_money(value),
+            BotMetricKind::Position => fmt.position(value),
+            BotMetricKind::Price => fmt.price(value),
         })
-        .unwrap_or_else(|| "-".to_string())
-}
-
-fn format_signed_metric(value: f64) -> String {
-    if !value.is_finite() {
-        return "-".to_string();
-    }
-    if value > 0.0 {
-        format!("+{}", format_metric(value))
-    } else {
-        format_metric(value)
-    }
-}
-
-fn format_metric(value: f64) -> String {
-    if !value.is_finite() {
-        return "-".to_string();
-    }
-    let abs = value.abs();
-    let precision = if abs >= 100.0 {
-        2
-    } else if abs >= 1.0 {
-        4
-    } else {
-        6
-    };
-    let mut rendered = format!("{value:.precision$}");
-    while rendered.contains('.') && rendered.ends_with('0') {
-        rendered.pop();
-    }
-    if rendered.ends_with('.') {
-        rendered.pop();
-    }
-    rendered
-}
-
-fn time_label(timestamp_ms: i64) -> String {
-    DateTime::<Utc>::from_timestamp_millis(timestamp_ms)
-        .map(|value| value.format("%m-%d %H:%M").to_string())
         .unwrap_or_else(|| "-".to_string())
 }

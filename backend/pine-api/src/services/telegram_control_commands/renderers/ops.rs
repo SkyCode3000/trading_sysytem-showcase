@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::services::ops::OpsExecuteResponse;
 
+use super::super::formatting::TelegramFormatContext;
 use super::super::helpers::{
     format_score, render_stats_summary, short_text, short_value, str_value, truncate_text,
 };
@@ -182,6 +183,7 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
     response: &OpsExecuteResponse,
 ) -> String {
     let value = &response.result;
+    let fmt = TelegramFormatContext::from_value(value);
     let strategies = value.get("strategies").and_then(Value::as_i64).unwrap_or(0);
     let bots_total = value.get("bots_total").and_then(Value::as_i64).unwrap_or(0);
     let bots_running = value
@@ -196,17 +198,21 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
         html_bold("Stats"),
         String::new(),
         html_bold("Workspace"),
-        format!("Your strategies: {}", html_code(&strategies.to_string())),
+        format!("Your strategies: {}", html_code(&fmt.integer(strategies))),
         format!(
             "Trading bots: {}",
-            html_code(&format!("{bots_running}/{bots_total} running"))
+            html_code(&format!(
+                "{}/{} running",
+                fmt.integer(bots_running),
+                fmt.integer(bots_total)
+            ))
         ),
-        format!("Ops 24h: {}", html_code(&recent_ops.to_string())),
+        format!("Ops 24h: {}", html_code(&fmt.integer(recent_ops))),
     ];
     if let Some(recent_strategies) = value.get("recent_strategies").and_then(Value::as_array) {
         if !recent_strategies.is_empty() {
             lines.push(String::new());
-            lines.extend(render_recent_strategies_lines(recent_strategies));
+            lines.extend(render_recent_strategies_lines(&fmt, recent_strategies));
         }
     }
     if let Some(recent_bots) = value.get("recent_bots").and_then(Value::as_array) {
@@ -222,7 +228,7 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
             .map(|_| value)
     }) {
         lines.push(String::new());
-        lines.extend(render_ai_usage_lines(ai_usage));
+        lines.extend(render_ai_usage_lines(&fmt, ai_usage));
     }
     if let Some(telegram_control) = value.get("telegram_control") {
         lines.push(String::new());
@@ -253,14 +259,17 @@ pub(in crate::services::telegram_control_commands) fn render_stats_root_result()
     .join("\n")
 }
 
-fn render_recent_strategies_lines(strategies: &[Value]) -> Vec<String> {
+fn render_recent_strategies_lines(
+    fmt: &TelegramFormatContext,
+    strategies: &[Value],
+) -> Vec<String> {
     let mut lines = vec![html_bold("Recent strategies")];
     for (index, strategy) in strategies.iter().take(3).enumerate() {
         let name = str_value(strategy.get("name")).unwrap_or("Untitled strategy");
         let updated = strategy
             .get("updated_at")
             .and_then(Value::as_i64)
-            .map(ms_timestamp_label)
+            .map(|value| fmt.timestamp_ms(value))
             .unwrap_or_else(|| "-".to_string());
         lines.push(format!(
             "{}. {} {}",
@@ -303,13 +312,7 @@ fn status_dot(status: &str) -> &'static str {
     }
 }
 
-fn ms_timestamp_label(timestamp_ms: i64) -> String {
-    DateTime::<Utc>::from_timestamp_millis(timestamp_ms)
-        .map(|date| date.format("%m-%d %H:%M UTC").to_string())
-        .unwrap_or_else(|| "-".to_string())
-}
-
-fn render_ai_usage_lines(value: &Value) -> Vec<String> {
+fn render_ai_usage_lines(fmt: &TelegramFormatContext, value: &Value) -> Vec<String> {
     let hours = value
         .get("lookback_hours")
         .and_then(Value::as_i64)
@@ -345,7 +348,7 @@ fn render_ai_usage_lines(value: &Value) -> Vec<String> {
     let avg_latency = value
         .get("avg_latency_ms")
         .and_then(Value::as_f64)
-        .map(|value| format!("{value:.0} ms"))
+        .map(|value| format!("{} ms", fmt.number(value)))
         .unwrap_or_else(|| "-".to_string());
     let total_latency = value
         .get("total_latency_ms")
@@ -364,12 +367,16 @@ fn render_ai_usage_lines(value: &Value) -> Vec<String> {
                 "{total_runs} total • {succeeded} ok • {failed} failed"
             ))
         ),
-        format!("Tokens: {}", html_code(&total_tokens.to_string())),
+        format!("Tokens: {}", html_code(&fmt.integer(total_tokens))),
         format!(
             "Input / output: {}",
-            html_code(&format!("{input_tokens} / {output_tokens}"))
+            html_code(&format!(
+                "{} / {}",
+                fmt.integer(input_tokens),
+                fmt.integer(output_tokens)
+            ))
         ),
-        format!("Reasoning: {}", html_code(&reasoning_tokens.to_string())),
+        format!("Reasoning: {}", html_code(&fmt.integer(reasoning_tokens))),
     ];
     if let Some(estimated_cost) = estimated_cost {
         lines.push(format!(
@@ -379,7 +386,10 @@ fn render_ai_usage_lines(value: &Value) -> Vec<String> {
     }
     lines.push(format!(
         "Latency: {}",
-        html_code(&format!("avg {avg_latency} • total {total_latency} ms"))
+        html_code(&format!(
+            "avg {avg_latency} • total {} ms",
+            fmt.integer(total_latency)
+        ))
     ));
     lines
 }

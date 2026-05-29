@@ -6,6 +6,7 @@ use crate::services::telegram_control::{
     TelegramControlSettingsResponse,
 };
 
+use super::super::formatting::TelegramFormatContext;
 use super::super::helpers::truncate_text;
 use super::{html_bold, html_code, html_escape};
 
@@ -46,7 +47,9 @@ pub(in crate::services::telegram_control_commands) fn render_display_settings_re
 
 pub(in crate::services::telegram_control_commands) fn render_ai_history_result(
     runs: &[AiGatewayRunRecord],
+    preferences: &TelegramUiPreferences,
 ) -> String {
+    let fmt = TelegramFormatContext::from_preferences(preferences);
     if runs.is_empty() {
         return [
             html_bold("AI history"),
@@ -60,7 +63,7 @@ pub(in crate::services::telegram_control_commands) fn render_ai_history_result(
     let mut lines = vec![html_bold("AI history"), String::new()];
     for (index, run) in runs.iter().enumerate() {
         let number = index + 1;
-        let time = run.created_at.format("%m-%d %H:%M UTC");
+        let time = fmt.datetime(run.created_at);
         let target = run
             .proposed_capability_id
             .as_deref()
@@ -79,7 +82,7 @@ pub(in crate::services::telegram_control_commands) fn render_ai_history_result(
         lines.push(format!(
             "{}. {} {}",
             number,
-            html_code(&time.to_string()),
+            html_code(&time),
             html_bold(&run.status)
         ));
         lines.push(format!(

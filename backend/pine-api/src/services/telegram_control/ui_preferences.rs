@@ -349,6 +349,9 @@ impl TelegramDurationUnit {
     }
 
     pub(crate) fn label(self) -> &'static str {
+        if matches!(self, Self::Russian) {
+            return "\u{043C}/\u{0447}/\u{0434}";
+        }
         match self {
             Self::English => "min/h/d",
             Self::Russian => "м/ч/д",
@@ -386,6 +389,9 @@ impl TelegramLargeNumberUnit {
     }
 
     pub(crate) fn label(self) -> &'static str {
+        if matches!(self, Self::Russian) {
+            return "\u{0442}\u{044B}\u{0441}/\u{043C}\u{043B}\u{043D}/\u{043C}\u{043B}\u{0440}\u{0434}";
+        }
         match self {
             Self::English => "K/M/B",
             Self::Russian => "тыс/млн/млрд",
@@ -805,6 +811,65 @@ impl TelegramUiPreferences {
     pub(crate) fn reply_keyboard_rows(&self) -> Vec<Vec<String>> {
         self.reply_keyboard.rows()
     }
+}
+
+pub(crate) fn ui_preferences_payload(preferences: &TelegramUiPreferences) -> Value {
+    let percent_formats = preferences
+        .percent_formats
+        .iter()
+        .filter_map(|(key, value)| {
+            let option = percent_entity_option_by_key(key)?;
+            Some((
+                key.clone(),
+                json!({
+                    "label": option.label,
+                    "style": value.style.as_str(),
+                    "style_label": value.style.label(),
+                    "style_next": value.style.next().as_str(),
+                    "precision": value.precision.as_str(),
+                    "precision_label": value.precision.label(),
+                    "precision_next": value.precision.next().as_str(),
+                }),
+            ))
+        })
+        .collect::<serde_json::Map<_, _>>();
+    json!({
+        "pagination": preferences.page_sizes.clone(),
+        "chart_theme": preferences.chart_theme.as_str(),
+        "cleanup": preferences.cleanup,
+        "reply_keyboard": preferences.reply_keyboard,
+        "time_zone": preferences.time_zone.as_str(),
+        "time_zone_label": preferences.time_zone.label(),
+        "time_zone_next": preferences.time_zone.next().as_str(),
+        "language": preferences.language.as_str(),
+        "language_label": preferences.language.label(),
+        "number_format": preferences.number_format.as_str(),
+        "number_format_label": preferences.number_format.label(),
+        "number_format_next": preferences.number_format.next().as_str(),
+        "percent_formats": Value::Object(percent_formats),
+        "units": {
+            UNIT_CURRENCY: {
+                "value": preferences.units.currency.as_str(),
+                "label": preferences.units.currency.label(),
+                "next": preferences.units.currency.next().as_str(),
+            },
+            UNIT_DURATION: {
+                "value": preferences.units.duration.as_str(),
+                "label": preferences.units.duration.label(),
+                "next": preferences.units.duration.next().as_str(),
+            },
+            UNIT_LARGE_NUMBER: {
+                "value": preferences.units.large_number.as_str(),
+                "label": preferences.units.large_number.label(),
+                "next": preferences.units.large_number.next().as_str(),
+            },
+            UNIT_POSITION: {
+                "value": preferences.units.position.as_str(),
+                "label": preferences.units.position.label(),
+                "next": preferences.units.position.next().as_str(),
+            },
+        },
+    })
 }
 
 pub(crate) async fn load_ui_preferences(

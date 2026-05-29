@@ -27,6 +27,7 @@ mod bot_views;
 mod buttons;
 mod context;
 mod control_preferences;
+mod formatting;
 mod helpers;
 mod market_preferences;
 mod metric_cards;
@@ -54,6 +55,7 @@ use control_preferences::{
     execute_ai_preferences_command, execute_control_context_ttl_set_command,
     execute_voice_preference_toggle_command, execute_voice_settings_command,
 };
+use formatting::{attach_telegram_ui, telegram_ui_payload};
 use helpers::{command_request_id, is_uuid, request_key_part, str_value};
 pub(crate) use parser::{parse_telegram_callback, parse_telegram_command};
 #[cfg(test)]
@@ -158,6 +160,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
             execute_read_only_command(
                 state,
                 user_id,
+                chat_id,
                 "help",
                 "telegram.help",
                 json!({ "commands": telegram_help_commands() }),
@@ -172,6 +175,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
             execute_read_only_command(
                 state,
                 user_id,
+                chat_id,
                 "whoami",
                 "telegram.session",
                 telegram_session_params(user_id, chat_id, message),
@@ -203,6 +207,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
             execute_read_only_command(
                 state,
                 user_id,
+                chat_id,
                 "bots",
                 "bot.list",
                 json!({ "limit": limit }),
@@ -212,7 +217,15 @@ pub(crate) async fn execute_telegram_command_from_origin(
             .await
         }
         TelegramParsedCommand::BotStatus { bot_id } => {
-            execute_bot_status_command(state, user_id, update_id, message.message_id, bot_id).await
+            execute_bot_status_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                bot_id,
+            )
+            .await
         }
         TelegramParsedCommand::BotChart { bot_id } => {
             execute_bot_chart_command(
@@ -237,7 +250,15 @@ pub(crate) async fn execute_telegram_command_from_origin(
             .await
         }
         TelegramParsedCommand::BotParams { bot_id } => {
-            execute_bot_params_command(state, user_id, update_id, message.message_id, bot_id).await
+            execute_bot_params_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                bot_id,
+            )
+            .await
         }
         TelegramParsedCommand::BotTrades { bot_id, page } => {
             let page_size = resolve_page_size(state, user_id, chat_id, PAGE_BOT_TRADES, 4).await?;
@@ -245,6 +266,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 state,
                 user_id,
                 update_id,
+                chat_id,
                 message.message_id,
                 bot_id,
                 page,
@@ -292,14 +314,22 @@ pub(crate) async fn execute_telegram_command_from_origin(
             .await
         }
         TelegramParsedCommand::ScanStatus { script_id } => {
-            execute_scan_status_command(state, user_id, update_id, message.message_id, script_id)
-                .await
+            execute_scan_status_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                script_id,
+            )
+            .await
         }
         TelegramParsedCommand::Stats => Ok(render_stats_root_command()),
         TelegramParsedCommand::StatsOverview => {
             execute_read_only_command(
                 state,
                 user_id,
+                chat_id,
                 "stats",
                 "workspace.stats",
                 json!({ "ai_lookback_hours": 24 }),
@@ -312,6 +342,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
             execute_read_only_command(
                 state,
                 user_id,
+                chat_id,
                 "risk",
                 "portfolio.risk_summary",
                 json!({ "limit": 100 }),
@@ -321,22 +352,44 @@ pub(crate) async fn execute_telegram_command_from_origin(
             .await
         }
         TelegramParsedCommand::Price { symbol } => {
-            execute_market_price_command(state, user_id, update_id, message.message_id, symbol)
-                .await
+            execute_market_price_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                symbol,
+            )
+            .await
         }
         TelegramParsedCommand::Quote { symbol } => {
-            execute_market_quote_command(state, user_id, update_id, message.message_id, symbol)
-                .await
+            execute_market_quote_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                symbol,
+            )
+            .await
         }
         TelegramParsedCommand::Ticker24h { symbol } => {
-            execute_market_ticker_24h_command(state, user_id, update_id, message.message_id, symbol)
-                .await
+            execute_market_ticker_24h_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                symbol,
+            )
+            .await
         }
         TelegramParsedCommand::SymbolSearch { query } => {
             execute_market_symbol_search_command(
                 state,
                 user_id,
                 update_id,
+                chat_id,
                 message.message_id,
                 query,
             )
@@ -347,6 +400,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
             execute_read_only_command(
                 state,
                 user_id,
+                chat_id,
                 "stats",
                 "workspace.stats",
                 json!({ "ai_lookback_hours": lookback_hours }),
@@ -357,7 +411,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
         }
         TelegramParsedCommand::AiHistory { limit } => {
             let limit = resolve_page_size(state, user_id, chat_id, PAGE_AI_HISTORY, limit).await?;
-            execute_ai_history_command(state, user_id, limit).await
+            execute_ai_history_command(state, user_id, chat_id, limit).await
         }
         TelegramParsedCommand::JobStatus { .. } => Ok(render_removed_telegram_page("job")),
         TelegramParsedCommand::DeliveryEvents { .. } => Ok(render_removed_telegram_page("events")),
@@ -370,6 +424,7 @@ pub(crate) async fn execute_telegram_command_from_origin(
             execute_read_only_command(
                 state,
                 user_id,
+                chat_id,
                 "strategies",
                 "strategy.list",
                 strategy_list_params(limit, offset, query),
@@ -1188,6 +1243,7 @@ async fn execute_bot_status_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     bot_id: Option<String>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
@@ -1203,6 +1259,7 @@ async fn execute_bot_status_command(
     execute_read_only_command(
         state,
         user_id,
+        chat_id,
         "bot_status",
         "bot.status",
         json!({ "bot_id": bot_id }),
@@ -1216,6 +1273,7 @@ async fn execute_scan_status_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     script_id: Option<String>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
@@ -1232,6 +1290,7 @@ async fn execute_scan_status_command(
     execute_read_only_command(
         state,
         user_id,
+        chat_id,
         "scan_status",
         "scan.status",
         json!({ "script_id": script_id }),
@@ -1245,6 +1304,7 @@ async fn execute_market_price_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     symbol: Option<String>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
@@ -1252,6 +1312,7 @@ async fn execute_market_price_command(
         state,
         user_id,
         update_id,
+        chat_id,
         message_id,
         "price",
         "market.price",
@@ -1266,6 +1327,7 @@ async fn execute_market_quote_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     symbol: Option<String>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
@@ -1273,6 +1335,7 @@ async fn execute_market_quote_command(
         state,
         user_id,
         update_id,
+        chat_id,
         message_id,
         "quote",
         "market.quote",
@@ -1287,6 +1350,7 @@ async fn execute_market_ticker_24h_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     symbol: Option<String>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
@@ -1294,6 +1358,7 @@ async fn execute_market_ticker_24h_command(
         state,
         user_id,
         update_id,
+        chat_id,
         message_id,
         "ticker",
         "market.ticker_24h",
@@ -1308,6 +1373,7 @@ async fn execute_market_symbol_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     command: &'static str,
     capability_id: &'static str,
@@ -1330,6 +1396,7 @@ async fn execute_market_symbol_command(
     execute_read_only_command(
         state,
         user_id,
+        chat_id,
         command,
         capability_id,
         json!({ "symbol": symbol }),
@@ -1343,6 +1410,7 @@ async fn execute_market_symbol_search_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     query: Option<String>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
@@ -1361,6 +1429,7 @@ async fn execute_market_symbol_search_command(
     execute_read_only_command(
         state,
         user_id,
+        chat_id,
         "symbol_search",
         "market.symbol_search",
         json!({ "query": query, "limit": 10 }),
@@ -1753,13 +1822,14 @@ async fn cancel_pending_input_command(
 async fn execute_read_only_command(
     state: &AppState,
     user_id: Uuid,
+    chat_id: &str,
     command: &str,
     capability_id: &str,
-    params: Value,
+    mut params: Value,
     request_id: String,
     render: fn(&OpsExecuteResponse) -> String,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
-    let ops = ops_service::execute(
+    let mut ops = ops_service::execute(
         state,
         user_id,
         OpsExecuteRequest {
@@ -1772,6 +1842,9 @@ async fn execute_read_only_command(
         },
     )
     .await?;
+    let telegram_ui = telegram_ui_payload(state, user_id, chat_id).await?;
+    attach_telegram_ui(&mut ops.result, telegram_ui.clone());
+    params[formatting::TELEGRAM_UI_KEY] = telegram_ui;
     let reply_text = render(&ops);
     let buttons = response_buttons(command, &params, &ops);
     Ok(TelegramControlCommandPreview {

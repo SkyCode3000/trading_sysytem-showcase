@@ -2385,6 +2385,45 @@ fn renders_market_price_for_telegram() {
 }
 
 #[test]
+fn telegram_ui_preferences_affect_rendered_cards() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "market.price".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "telegram_ui": {
+                "number_format": "compact_ru",
+                "percent_formats": {
+                    "pnl": { "style": "signed_comma", "precision": "2" },
+                    "tiny": { "style": "spaced", "precision": "auto" }
+                },
+                "units": {
+                    "currency": { "value": "usdt" },
+                    "duration": { "value": "ru" },
+                    "large_number": { "value": "ru" },
+                    "position": { "value": "coins" }
+                }
+            },
+            "symbol": "SOLUSDT",
+            "exchange": "binance",
+            "fetched_at": "2026-05-26T12:00:00Z",
+            "price": 181.234567,
+            "bid": 181.2,
+            "ask": 181.25,
+            "spread_percent": 0.0275,
+            "change_percent_24h": 3.456,
+            "quote_volume_24h": 123456789.0
+        }),
+    };
+
+    let rendered = render_market_price_result(&response);
+
+    assert!(rendered.contains("+3,46%"));
+    assert!(rendered.contains("0.028 %"));
+    assert!(rendered.contains("123,46 \u{043C}\u{043B}\u{043D}"));
+}
+
+#[test]
 fn renders_market_quote_and_ticker_for_telegram() {
     let quote = OpsExecuteResponse {
         execution_id: "exec-1".to_string(),

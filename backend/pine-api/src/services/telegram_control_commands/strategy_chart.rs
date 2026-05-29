@@ -13,10 +13,13 @@ use crate::handlers::{
 use crate::services::chart_snapshots;
 use crate::services::compile::{compile_script, CompileRequest};
 use crate::services::ops::{self as ops_service, OpsExecuteRequest};
-use crate::services::telegram_control::ui_preferences::{load_ui_preferences, TelegramChartTheme};
+use crate::services::telegram_control::ui_preferences::{
+    load_ui_preferences, ui_preferences_payload, TelegramChartTheme,
+};
 use crate::state::AppState;
 
 use super::buttons::response_buttons;
+use super::formatting::{attach_telegram_ui, TELEGRAM_UI_KEY};
 use super::helpers::{command_request_id, is_uuid, str_value};
 use super::market_preferences::apply_chart_preferences_from_storage;
 use super::renderers::render_strategy_chart_result;
@@ -48,7 +51,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_cha
         ));
     };
 
-    let ops = ops_service::execute(
+    let mut ops = ops_service::execute(
         state,
         user_id,
         OpsExecuteRequest {
@@ -67,9 +70,11 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_cha
         params["input_overrides"] = input_overrides;
     }
     apply_chart_preferences_from_storage(state, user_id, chat_id, &mut params).await?;
-    let chart_theme = load_ui_preferences(state, user_id, chat_id)
-        .await?
-        .chart_theme;
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let chart_theme = preferences.chart_theme;
+    let telegram_ui = ui_preferences_payload(&preferences);
+    attach_telegram_ui(&mut ops.result, telegram_ui.clone());
+    params[TELEGRAM_UI_KEY] = telegram_ui.clone();
     params["chart_theme"] = json!(chart_theme.as_str());
 
     let selected = resolve_strategy_chart_market(
@@ -117,6 +122,9 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_cha
                 {
                     Ok(rendered) => {
                         backtest_summary = rendered.backtest_summary;
+                        if let Some(summary) = backtest_summary.as_mut() {
+                            summary[TELEGRAM_UI_KEY] = telegram_ui.clone();
+                        }
                         let bytes_base64 = rendered.bytes_base64;
                         cache_chart_theme_preview(
                             state,

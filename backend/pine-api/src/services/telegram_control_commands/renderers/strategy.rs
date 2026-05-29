@@ -1,13 +1,16 @@
 use serde_json::Value;
 
 use crate::services::ops::OpsExecuteResponse;
+use crate::services::telegram_control::ui_preferences::PERCENT_PNL;
 
+use super::super::formatting::{percent_entity_for_key, TelegramFormatContext};
 use super::super::helpers::{
     color_value_hex_and_alpha, color_value_to_rgba, format_score, merged_strategy_params,
     short_text, str_value, truncate_text,
 };
 use super::super::metric_cards::{
-    render_chart_backtest_summary, render_chart_period_lines, render_two_line_backtest_summary,
+    render_chart_backtest_summary_with_format, render_chart_period_lines,
+    render_two_line_backtest_summary_with_format,
 };
 use super::{html_bold, html_code, html_escape, html_line, strategy_name, string_array_label};
 
@@ -168,6 +171,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_backtest_s
     response: &OpsExecuteResponse,
 ) -> String {
     let result = &response.result;
+    let fmt = TelegramFormatContext::from_value(result);
     let name = result
         .pointer("/script/name")
         .and_then(Value::as_str)
@@ -192,8 +196,8 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_backtest_s
             "Net",
             &format!(
                 "{} ({})",
-                summary_metric_signed(metrics, "net_profit"),
-                summary_metric_percent(metrics, "net_profit_percent")
+                summary_metric_signed(&fmt, metrics, "net_profit"),
+                summary_metric_percent(&fmt, metrics, "net_profit_percent")
             ),
         ));
         lines.push(html_line(
@@ -201,16 +205,16 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_backtest_s
             &format!(
                 "{} / win {}",
                 summary_metric_int(metrics, "total_trades"),
-                summary_metric_percent(metrics, "win_rate")
+                summary_metric_percent(&fmt, metrics, "win_rate")
             ),
         ));
         lines.push(html_line(
             "Risk",
             &format!(
                 "DD {} / Sharpe {} / PF {}",
-                summary_metric_percent(metrics, "max_drawdown_percent"),
-                summary_metric_number(metrics, "sharpe_ratio"),
-                summary_metric_number(metrics, "profit_factor")
+                summary_metric_percent(&fmt, metrics, "max_drawdown_percent"),
+                summary_metric_number(&fmt, metrics, "sharpe_ratio"),
+                summary_metric_number(&fmt, metrics, "profit_factor")
             ),
         ));
     }
@@ -225,6 +229,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_details_re
     backtest_summary: Option<&Value>,
 ) -> String {
     let name = strategy_name(&response.result);
+    let fmt = TelegramFormatContext::from_values(&response.result, backtest_summary);
     let symbol = symbol.unwrap_or("-");
     let timeframe = timeframe.unwrap_or("-");
     let mut lines = vec![
@@ -236,7 +241,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_details_re
         lines.extend(render_chart_period_lines(range_label));
     }
     lines.push(String::new());
-    lines.extend(render_report_details_lines(backtest_summary));
+    lines.extend(render_report_details_lines(backtest_summary, &fmt));
     lines.join("\n")
 }
 
@@ -250,6 +255,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
     page_size: usize,
 ) -> String {
     let name = strategy_name(&response.result);
+    let fmt = TelegramFormatContext::from_values(&response.result, backtest_summary);
     let symbol = symbol.unwrap_or("-");
     let timeframe = timeframe.unwrap_or("-");
     let page_size = page_size.max(1);
@@ -264,7 +270,13 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
         .unwrap_or(&[]);
     let trades = trade_view_items(source_trades, view);
     if view == "analyze" {
-        return render_strategy_trades_analysis_result(&name, symbol, timeframe, source_trades);
+        return render_strategy_trades_analysis_result(
+            &fmt,
+            &name,
+            symbol,
+            timeframe,
+            source_trades,
+        );
     }
     if trades.is_empty() {
         lines.push(String::new());
@@ -291,7 +303,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
         let pnl = trade
             .get("pnl")
             .and_then(Value::as_f64)
-            .map(format_signed_metric)
+            .map(|value| fmt.signed_money(value))
             .unwrap_or_else(|| "-".to_string());
         let pnl_circle = trade
             .get("pnl")
@@ -301,22 +313,22 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
         let entry = trade
             .get("entry_price")
             .and_then(Value::as_f64)
-            .map(format_metric)
+            .map(|value| fmt.price(value))
             .unwrap_or_else(|| "-".to_string());
         let exit = trade
             .get("exit_price")
             .and_then(Value::as_f64)
-            .map(format_metric)
+            .map(|value| fmt.price(value))
             .unwrap_or_else(|| "-".to_string());
         let runup = trade
             .get("max_runup_percent")
             .and_then(Value::as_f64)
-            .map(format_metric)
+            .map(|value| fmt.metric_percent(PERCENT_PNL, value))
             .unwrap_or_else(|| "-".to_string());
         let drawdown = trade
             .get("max_drawdown_percent")
             .and_then(Value::as_f64)
-            .map(format_metric)
+            .map(|value| fmt.metric_percent("drawdown", value))
             .unwrap_or_else(|| "-".to_string());
         let bars = trade
             .get("bars")
@@ -345,7 +357,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
             html_escape(&exit)
         ));
         lines.push(format!(
-            "RU {}% • DD {}% • {} bars",
+            "RU {} • DD {} • {} bars",
             html_escape(&runup),
             html_escape(&drawdown),
             html_escape(&bars)
@@ -417,6 +429,7 @@ pub(in crate::services::telegram_control_commands) fn strategy_trade_page_count(
 }
 
 fn render_strategy_trades_analysis_result(
+    fmt: &TelegramFormatContext,
     name: &str,
     symbol: &str,
     timeframe: &str,
@@ -464,7 +477,7 @@ fn render_strategy_trades_analysis_result(
 
     lines.push(format!(
         "Net: {} • Trades: {}",
-        html_code(&format_signed_metric(net_pnl)),
+        html_code(&fmt.signed_money(net_pnl)),
         html_code(&total.to_string())
     ));
     lines.push(format!(
@@ -473,27 +486,27 @@ fn render_strategy_trades_analysis_result(
         html_code(&losses.to_string())
     ));
     if let Some(avg_win) = avg_win {
-        lines.push(format!("Avg win: {}", html_code(&format_metric(avg_win))));
+        lines.push(format!("Avg win: {}", html_code(&fmt.money(avg_win))));
     }
     if let Some(avg_loss) = avg_loss {
-        lines.push(format!("Avg loss: {}", html_code(&format_metric(avg_loss))));
+        lines.push(format!("Avg loss: {}", html_code(&fmt.money(avg_loss))));
     }
     if let Some(best) = best {
         lines.push(format!(
             "Best: {}",
-            html_code(&format_signed_metric(trade_pnl_value(best)))
+            html_code(&fmt.signed_money(trade_pnl_value(best)))
         ));
     }
     if let Some(worst) = worst {
         lines.push(format!(
             "Worst: {}",
-            html_code(&format_signed_metric(trade_pnl_value(worst)))
+            html_code(&fmt.signed_money(trade_pnl_value(worst)))
         ));
     }
     if let Some(drawdown) = drawdown {
         lines.push(format!(
-            "Max trade DD: {}%",
-            html_code(&format_metric(trade_drawdown_value(drawdown)))
+            "Max trade DD: {}",
+            html_code(&fmt.metric_percent("drawdown", trade_drawdown_value(drawdown)))
         ));
     }
     lines.push(format!(
@@ -585,6 +598,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_resu
     backtest_summary: Option<&Value>,
     render_error: Option<&str>,
 ) -> String {
+    let fmt = TelegramFormatContext::from_values(&response.result, backtest_summary);
     let script = response.result.get("script");
     let name = script
         .and_then(|value| str_value(value.get("name")))
@@ -599,7 +613,8 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_resu
         lines.push(String::new());
         lines.extend(render_chart_period_lines(range_label));
     }
-    if let Some(backtest_lines) = render_chart_backtest_summary(backtest_summary) {
+    if let Some(backtest_lines) = render_chart_backtest_summary_with_format(backtest_summary, &fmt)
+    {
         lines.push(String::new());
         lines.extend(backtest_lines);
     }
@@ -622,6 +637,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_params_res
     backtest_summary: Option<&Value>,
 ) -> String {
     let name = strategy_name(&response.result);
+    let fmt = TelegramFormatContext::from_values(&response.result, backtest_summary);
     let has_params = !merged_strategy_params(&response.result, input_schema).is_empty();
     let _ = input_overrides;
     let mut lines = vec![html_bold(&format!("{name} params"))];
@@ -630,7 +646,8 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_params_res
             "Market",
             &format!("{symbol} / {timeframe}"),
         ));
-        if let Some(summary) = render_two_line_backtest_summary(backtest_summary) {
+        if let Some(summary) = render_two_line_backtest_summary_with_format(backtest_summary, &fmt)
+        {
             lines.push(html_bold("Backtest"));
             lines.extend(summary);
         }
@@ -641,14 +658,10 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_params_res
     lines.join("\n")
 }
 
-fn format_metric(value: f64) -> String {
-    if !value.is_finite() {
-        return "-".to_string();
-    }
-    trim_number(&format!("{value:.4}"))
-}
-
-fn render_report_details_lines(backtest_summary: Option<&Value>) -> Vec<String> {
+fn render_report_details_lines(
+    backtest_summary: Option<&Value>,
+    fmt: &TelegramFormatContext,
+) -> Vec<String> {
     let Some(summary) = backtest_summary else {
         return vec![
             html_bold("Report"),
@@ -662,27 +675,30 @@ fn render_report_details_lines(backtest_summary: Option<&Value>) -> Vec<String> 
             "Net P&L",
             format!(
                 "{} ({})",
-                summary_metric_signed(summary, "net_profit"),
-                summary_metric_percent(summary, "net_profit_percent")
+                summary_metric_signed(fmt, summary, "net_profit"),
+                summary_metric_percent(fmt, summary, "net_profit_percent")
             ),
         ),
         (
             "Gross P/L",
             format!(
                 "{} / {}",
-                summary_metric_signed(summary, "gross_profit"),
-                summary_metric_signed(summary, "gross_loss")
+                summary_metric_signed(fmt, summary, "gross_profit"),
+                summary_metric_signed(fmt, summary, "gross_loss")
             ),
         ),
         (
             "Profit factor",
-            summary_metric_number(summary, "profit_factor"),
+            summary_metric_number(fmt, summary, "profit_factor"),
         ),
         (
             "Commission",
-            summary_metric_signed(summary, "commission_paid"),
+            summary_metric_signed(fmt, summary, "commission_paid"),
         ),
-        ("Avg trade", summary_metric_signed(summary, "avg_trade")),
+        (
+            "Avg trade",
+            summary_metric_signed(fmt, summary, "avg_trade"),
+        ),
     ]));
     lines.push(String::new());
     lines.push(html_bold("Trades analysis"));
@@ -697,22 +713,22 @@ fn render_report_details_lines(backtest_summary: Option<&Value>) -> Vec<String> 
                 summary_metric_int(summary, "losing_trades")
             ),
         ),
-        ("Win rate", summary_metric_percent(summary, "win_rate")),
+        ("Win rate", summary_metric_percent(fmt, summary, "win_rate")),
         (
             "Avg winner",
-            summary_metric_signed(summary, "avg_winning_trade"),
+            summary_metric_signed(fmt, summary, "avg_winning_trade"),
         ),
         (
             "Avg loser",
-            summary_metric_signed(summary, "avg_losing_trade"),
+            summary_metric_signed(fmt, summary, "avg_losing_trade"),
         ),
         (
             "Win/Loss",
-            summary_metric_number(summary, "avg_win_loss_ratio"),
+            summary_metric_number(fmt, summary, "avg_win_loss_ratio"),
         ),
         (
             "Avg bars",
-            summary_metric_number(summary, "avg_bars_in_trade"),
+            summary_metric_number(fmt, summary, "avg_bars_in_trade"),
         ),
     ]));
     lines.push(String::new());
@@ -722,30 +738,33 @@ fn render_report_details_lines(backtest_summary: Option<&Value>) -> Vec<String> 
             "Max drawdown",
             format!(
                 "{} ({})",
-                summary_metric_signed(summary, "max_drawdown"),
-                summary_metric_percent(summary, "max_drawdown_percent")
+                summary_metric_signed(fmt, summary, "max_drawdown"),
+                summary_metric_percent(fmt, summary, "max_drawdown_percent")
             ),
         ),
-        ("Sharpe", summary_metric_number(summary, "sharpe_ratio")),
+        (
+            "Sharpe",
+            summary_metric_number(fmt, summary, "sharpe_ratio"),
+        ),
         (
             "Best / worst trade",
             format!(
                 "{} / {}",
-                summary_metric_signed(summary, "largest_winning_trade"),
-                summary_metric_signed(summary, "largest_losing_trade")
+                summary_metric_signed(fmt, summary, "largest_winning_trade"),
+                summary_metric_signed(fmt, summary, "largest_losing_trade")
             ),
         ),
         (
             "Run-up / DD",
             format!(
                 "{} / {}",
-                summary_metric_percent(summary, "largest_trade_runup_percent"),
-                summary_metric_percent(summary, "largest_trade_drawdown_percent")
+                summary_metric_percent(fmt, summary, "largest_trade_runup_percent"),
+                summary_metric_percent(fmt, summary, "largest_trade_drawdown_percent")
             ),
         ),
         (
             "Recovery",
-            summary_metric_number(summary, "recovery_factor"),
+            summary_metric_number(fmt, summary, "recovery_factor"),
         ),
     ]));
     lines
@@ -757,27 +776,27 @@ fn report_rows(rows: &[(&str, String)]) -> Vec<String> {
         .collect()
 }
 
-fn summary_metric_number(summary: &Value, key: &str) -> String {
+fn summary_metric_number(fmt: &TelegramFormatContext, summary: &Value, key: &str) -> String {
     summary
         .get(key)
         .and_then(Value::as_f64)
-        .map(format_metric)
+        .map(|value| fmt.number(value))
         .unwrap_or_else(|| "-".to_string())
 }
 
-fn summary_metric_signed(summary: &Value, key: &str) -> String {
+fn summary_metric_signed(fmt: &TelegramFormatContext, summary: &Value, key: &str) -> String {
     summary
         .get(key)
         .and_then(Value::as_f64)
-        .map(format_signed_metric)
+        .map(|value| fmt.signed_money(value))
         .unwrap_or_else(|| "-".to_string())
 }
 
-fn summary_metric_percent(summary: &Value, key: &str) -> String {
+fn summary_metric_percent(fmt: &TelegramFormatContext, summary: &Value, key: &str) -> String {
     summary
         .get(key)
         .and_then(Value::as_f64)
-        .map(|value| format!("{}%", format_metric(value)))
+        .map(|value| fmt.metric_percent(percent_entity_for_key(key), value))
         .unwrap_or_else(|| "-".to_string())
 }
 
@@ -787,25 +806,6 @@ fn summary_metric_int(summary: &Value, key: &str) -> String {
         .and_then(Value::as_u64)
         .map(|value| value.to_string())
         .unwrap_or_else(|| "0".to_string())
-}
-
-fn format_signed_metric(value: f64) -> String {
-    if !value.is_finite() {
-        return "-".to_string();
-    }
-    let formatted = trim_number(&format!("{value:.2}"));
-    if value > 0.0 {
-        format!("+{formatted}")
-    } else {
-        formatted
-    }
-}
-
-fn trim_number(value: &str) -> String {
-    value
-        .trim_end_matches('0')
-        .trim_end_matches('.')
-        .to_string()
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_param_edit_result(

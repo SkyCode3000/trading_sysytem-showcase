@@ -10,10 +10,13 @@ use crate::error::ApiError;
 use crate::repositories::bot_repo::{BotFillRecord, BotOrderRecord, BotRepository};
 use crate::services::chart_snapshots;
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
-use crate::services::telegram_control::ui_preferences::load_ui_preferences;
+use crate::services::telegram_control::ui_preferences::{
+    load_ui_preferences, ui_preferences_payload,
+};
 use crate::state::AppState;
 
 use super::buttons::response_buttons;
+use super::formatting::{attach_telegram_ui, TELEGRAM_UI_KEY};
 use super::helpers::{command_request_id, is_uuid, str_value};
 use super::renderers::{
     render_bot_details_result, render_bot_params_result, render_bot_trades_result,
@@ -63,7 +66,7 @@ pub(super) async fn execute_bot_details_command(
             "Command 'bot_details' needs a bot_id.",
         ));
     };
-    let context = load_bot_context(state, user_id, update_id, message_id, &bot_id).await?;
+    let context = load_bot_context(state, user_id, update_id, chat_id, message_id, &bot_id).await?;
     bot_main_preview(state, user_id, chat_id, context, None).await
 }
 
@@ -83,7 +86,7 @@ pub(super) async fn execute_bot_details_command_with_notice(
             "Command 'bot_details' needs a bot_id.",
         ));
     };
-    let context = load_bot_context(state, user_id, update_id, message_id, &bot_id).await?;
+    let context = load_bot_context(state, user_id, update_id, chat_id, message_id, &bot_id).await?;
     bot_main_preview(state, user_id, chat_id, context, notice).await
 }
 
@@ -91,6 +94,7 @@ pub(super) async fn execute_bot_params_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     bot_id: Option<String>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
@@ -101,7 +105,7 @@ pub(super) async fn execute_bot_params_command(
             "Command 'bot_params' needs a bot_id.",
         ));
     };
-    let context = load_bot_context(state, user_id, update_id, message_id, &bot_id).await?;
+    let context = load_bot_context(state, user_id, update_id, chat_id, message_id, &bot_id).await?;
     let params = bot_params(&context, None, None);
     Ok(TelegramControlCommandPreview {
         command: "bot_params".to_string(),
@@ -119,6 +123,7 @@ pub(super) async fn execute_bot_trades_command(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     bot_id: Option<String>,
     page: i64,
@@ -131,7 +136,7 @@ pub(super) async fn execute_bot_trades_command(
             "Command 'bot_trades' needs a bot_id.",
         ));
     };
-    let context = load_bot_context(state, user_id, update_id, message_id, &bot_id).await?;
+    let context = load_bot_context(state, user_id, update_id, chat_id, message_id, &bot_id).await?;
     let page_size = page_size.clamp(1, 20) as usize;
     let total_pages = (context.total_fills as usize).div_ceil(page_size).max(1) as i64;
     let page = page.max(0).min(total_pages - 1);
@@ -328,10 +333,11 @@ async fn load_bot_context(
     state: &AppState,
     user_id: Uuid,
     update_id: i64,
+    chat_id: &str,
     message_id: i64,
     bot_id: &str,
 ) -> Result<BotViewContext, ApiError> {
-    let ops = ops_service::execute(
+    let mut ops = ops_service::execute(
         state,
         user_id,
         OpsExecuteRequest {
@@ -344,6 +350,8 @@ async fn load_bot_context(
         },
     )
     .await?;
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    attach_telegram_ui(&mut ops.result, ui_preferences_payload(&preferences));
     let bot_uuid = Uuid::parse_str(bot_id)
         .map_err(|error| ApiError::invalid_request(format!("Invalid bot_id: {error}")))?;
     let since = bot_live_boundary(&ops.result["bot"]);
@@ -390,6 +398,9 @@ fn bot_params(context: &BotViewContext, page: Option<i64>, total_pages: Option<i
     }
     if let Some(inputs) = bot_input_overrides(bot) {
         params["input_overrides"] = inputs.clone();
+    }
+    if let Some(telegram_ui) = context.ops.result.get(TELEGRAM_UI_KEY) {
+        params[TELEGRAM_UI_KEY] = telegram_ui.clone();
     }
     if let Some(page) = page {
         params["page"] = json!(page);

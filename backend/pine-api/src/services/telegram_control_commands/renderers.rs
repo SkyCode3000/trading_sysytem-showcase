@@ -128,50 +128,6 @@ fn string_array_label(value: Option<&Value>, limit: usize) -> String {
     }
 }
 
-fn format_price(value: f64) -> String {
-    let formatted = if value.abs() >= 1000.0 {
-        format!("{value:.2}")
-    } else if value.abs() >= 1.0 {
-        format!("{value:.4}")
-    } else if value.abs() >= 0.01 {
-        format!("{value:.6}")
-    } else {
-        format!("{value:.8}")
-    };
-    trim_number(&formatted)
-}
-
-fn format_percent(value: f64) -> String {
-    format!("{}%", trim_number(&format!("{value:.2}")))
-}
-
-fn format_volume(value: f64) -> String {
-    if value.abs() >= 1_000_000_000.0 {
-        format!(
-            "{}B",
-            trim_number(&format!("{:.2}", value / 1_000_000_000.0))
-        )
-    } else if value.abs() >= 1_000_000.0 {
-        format!("{}M", trim_number(&format!("{:.2}", value / 1_000_000.0)))
-    } else if value.abs() >= 1_000.0 {
-        format!("{}K", trim_number(&format!("{:.2}", value / 1_000.0)))
-    } else {
-        trim_number(&format!("{value:.2}"))
-    }
-}
-
-fn trim_number(value: &str) -> String {
-    let trimmed = value
-        .trim_end_matches('0')
-        .trim_end_matches('.')
-        .to_string();
-    if trimmed.is_empty() || trimmed == "-" {
-        "0".to_string()
-    } else {
-        trimmed
-    }
-}
-
 pub(super) fn strategy_list_params(limit: i64, offset: i64, query: Option<String>) -> Value {
     let page_size = limit.clamp(1, 25);
     let mut params = json!({

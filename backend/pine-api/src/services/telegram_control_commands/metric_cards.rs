@@ -1,5 +1,7 @@
 use serde_json::Value;
 
+use super::formatting::TelegramFormatContext;
+
 pub(super) fn render_chart_period_lines(range_label: &str) -> Vec<String> {
     let range = range_label.strip_suffix(" UTC").unwrap_or(range_label);
     let mut lines = vec![html_bold("Period (UTC)")];
@@ -26,6 +28,16 @@ pub(super) fn render_chart_period_lines(range_label: &str) -> Vec<String> {
 pub(super) fn render_chart_backtest_summary(
     backtest_summary: Option<&Value>,
 ) -> Option<Vec<String>> {
+    let fmt = backtest_summary
+        .map(TelegramFormatContext::from_value)
+        .unwrap_or_default();
+    render_chart_backtest_summary_with_format(backtest_summary, &fmt)
+}
+
+pub(super) fn render_chart_backtest_summary_with_format(
+    backtest_summary: Option<&Value>,
+    fmt: &TelegramFormatContext,
+) -> Option<Vec<String>> {
     let summary = backtest_summary?;
     let total_trades = summary
         .get("total_trades")
@@ -34,32 +46,32 @@ pub(super) fn render_chart_backtest_summary(
     let net_profit = summary
         .get("net_profit")
         .and_then(Value::as_f64)
-        .map(format_signed_number)
+        .map(|value| fmt.signed_money(value))
         .unwrap_or_else(|| "-".to_string());
     let net_profit_percent = summary
         .get("net_profit_percent")
         .and_then(Value::as_f64)
-        .map(format_metric_percent)
+        .map(|value| fmt.percent("pnl", value))
         .unwrap_or_else(|| "-".to_string());
     let win_rate = summary
         .get("win_rate")
         .and_then(Value::as_f64)
-        .map(format_metric_percent)
+        .map(|value| fmt.percent("winrate", value))
         .unwrap_or_else(|| "-".to_string());
     let profit_factor = summary
         .get("profit_factor")
         .and_then(Value::as_f64)
-        .map(format_metric_number)
+        .map(|value| fmt.number(value))
         .unwrap_or_else(|| "-".to_string());
     let max_drawdown_percent = summary
         .get("max_drawdown_percent")
         .and_then(Value::as_f64)
-        .map(format_metric_percent)
+        .map(|value| fmt.percent("drawdown", value))
         .unwrap_or_else(|| "-".to_string());
     let sharpe = summary
         .get("sharpe_ratio")
         .and_then(Value::as_f64)
-        .map(format_metric_number)
+        .map(|value| fmt.number(value))
         .unwrap_or_else(|| "-".to_string());
 
     Some(vec![
@@ -110,20 +122,30 @@ pub(super) fn render_chart_backtest_summary(
 }
 
 pub(super) fn render_compact_backtest_summary(summary: Option<&Value>) -> Option<String> {
+    let fmt = summary
+        .map(TelegramFormatContext::from_value)
+        .unwrap_or_default();
+    render_compact_backtest_summary_with_format(summary, &fmt)
+}
+
+pub(super) fn render_compact_backtest_summary_with_format(
+    summary: Option<&Value>,
+    fmt: &TelegramFormatContext,
+) -> Option<String> {
     let summary = summary?;
     let net_profit_percent = summary
         .get("net_profit_percent")
         .and_then(Value::as_f64)
-        .map(format_metric_percent)?;
+        .map(|value| fmt.percent("pnl", value))?;
     let profit_factor = summary
         .get("profit_factor")
         .and_then(Value::as_f64)
-        .map(format_metric_number)
+        .map(|value| fmt.number(value))
         .unwrap_or_else(|| "-".to_string());
     let win_rate = summary
         .get("win_rate")
         .and_then(Value::as_f64)
-        .map(format_metric_percent)
+        .map(|value| fmt.percent("winrate", value))
         .unwrap_or_else(|| "-".to_string());
     let total_trades = summary
         .get("total_trades")
@@ -136,21 +158,31 @@ pub(super) fn render_compact_backtest_summary(summary: Option<&Value>) -> Option
 }
 
 pub(super) fn render_two_line_backtest_summary(summary: Option<&Value>) -> Option<Vec<String>> {
+    let fmt = summary
+        .map(TelegramFormatContext::from_value)
+        .unwrap_or_default();
+    render_two_line_backtest_summary_with_format(summary, &fmt)
+}
+
+pub(super) fn render_two_line_backtest_summary_with_format(
+    summary: Option<&Value>,
+    fmt: &TelegramFormatContext,
+) -> Option<Vec<String>> {
     let summary = summary?;
     let net_profit_percent = summary
         .get("net_profit_percent")
         .and_then(Value::as_f64)
-        .map(format_metric_percent)
+        .map(|value| fmt.percent("pnl", value))
         .unwrap_or_else(|| "-".to_string());
     let profit_factor = summary
         .get("profit_factor")
         .and_then(Value::as_f64)
-        .map(format_metric_number)
+        .map(|value| fmt.number(value))
         .unwrap_or_else(|| "-".to_string());
     let win_rate = summary
         .get("win_rate")
         .and_then(Value::as_f64)
-        .map(format_metric_percent)
+        .map(|value| fmt.percent("winrate", value))
         .unwrap_or_else(|| "-".to_string());
     let total_trades = summary
         .get("total_trades")
@@ -257,37 +289,4 @@ fn html_escape(value: &str) -> String {
 
 fn html_bold(value: &str) -> String {
     format!("<b>{}</b>", html_escape(value))
-}
-
-fn format_signed_number(value: f64) -> String {
-    if !value.is_finite() {
-        return "-".to_string();
-    }
-    let formatted = format_metric_number(value);
-    if value > 0.0 {
-        format!("+{formatted}")
-    } else {
-        formatted
-    }
-}
-
-fn format_metric_number(value: f64) -> String {
-    if !value.is_finite() {
-        return "-".to_string();
-    }
-    trim_number(&format!("{value:.2}"))
-}
-
-fn format_metric_percent(value: f64) -> String {
-    if !value.is_finite() {
-        return "-".to_string();
-    }
-    format!("{}%", trim_number(&format!("{value:.2}")))
-}
-
-fn trim_number(value: &str) -> String {
-    value
-        .trim_end_matches('0')
-        .trim_end_matches('.')
-        .to_string()
 }

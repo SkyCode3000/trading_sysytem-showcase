@@ -15,12 +15,11 @@ use crate::services::telegram_control::display_preferences::{
 };
 use crate::services::telegram_control::ui_preferences::{
     adjust_page_size, load_ui_preferences, move_reply_keyboard_button,
-    pagination_option_by_callback, percent_entity_option_by_key, save_chart_theme, save_language,
-    save_number_format, save_percent_precision, save_percent_style, save_time_zone_mode,
-    save_unit_preference, set_page_size, toggle_cleanup_preference, toggle_reply_keyboard_button,
+    pagination_option_by_callback, save_chart_theme, save_language, save_number_format,
+    save_percent_precision, save_percent_style, save_time_zone_mode, save_unit_preference,
+    set_page_size, toggle_cleanup_preference, toggle_reply_keyboard_button, ui_preferences_payload,
     TelegramChartTheme, TelegramLanguage, TelegramNumberFormat, TelegramPercentPrecision,
-    TelegramPercentStyle, TelegramTimeZoneMode, TelegramUiPreferences, UNIT_CURRENCY,
-    UNIT_DURATION, UNIT_LARGE_NUMBER, UNIT_POSITION,
+    TelegramPercentStyle, TelegramTimeZoneMode, TelegramUiPreferences,
 };
 use crate::state::AppState;
 
@@ -501,21 +500,24 @@ pub(super) async fn execute_unit_format_set_command(
 pub(super) async fn execute_ai_history_command(
     state: &AppState,
     user_id: Uuid,
+    chat_id: &str,
     limit: i64,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let limit = limit.clamp(1, 30);
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
     let runs = state
         .ai_gateway_run_repo()
         .list_recent_for_user(user_id, limit, None, None, None, Some("telegram"))
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
-    let params = json!({ "limit": limit });
+    let mut params = ui_settings_params(&preferences);
+    params["limit"] = json!(limit);
     let ops = settings_ops("system.ai_usage", json!({ "runs": runs.len() }));
     Ok(TelegramControlCommandPreview {
         command: "ai_history".to_string(),
         status: "succeeded".to_string(),
         capability_id: Some("system.ai_usage".to_string()),
-        reply_text: render_ai_history_result(&runs),
+        reply_text: render_ai_history_result(&runs, &preferences),
         buttons: response_buttons("ai_history", &params, &ops),
         params,
         photo: None,
@@ -683,62 +685,9 @@ fn ui_settings_preview(
 }
 
 fn ui_settings_params(preferences: &TelegramUiPreferences) -> Value {
-    let percent_formats = preferences
-        .percent_formats
-        .iter()
-        .filter_map(|(key, value)| {
-            let option = percent_entity_option_by_key(key)?;
-            Some((
-                key.clone(),
-                json!({
-                    "label": option.label,
-                    "style": value.style.as_str(),
-                    "style_label": value.style.label(),
-                    "style_next": value.style.next().as_str(),
-                    "precision": value.precision.as_str(),
-                    "precision_label": value.precision.label(),
-                    "precision_next": value.precision.next().as_str(),
-                }),
-            ))
-        })
-        .collect::<serde_json::Map<_, _>>();
-    json!({
-        "pagination": preferences.page_sizes.clone(),
-        "chart_theme": preferences.chart_theme.as_str(),
-        "cleanup": preferences.cleanup,
-        "reply_keyboard": preferences.reply_keyboard,
-        "time_zone": preferences.time_zone.as_str(),
-        "time_zone_label": preferences.time_zone.label(),
-        "time_zone_next": preferences.time_zone.next().as_str(),
-        "language": preferences.language.as_str(),
-        "language_label": preferences.language.label(),
-        "number_format": preferences.number_format.as_str(),
-        "number_format_label": preferences.number_format.label(),
-        "number_format_next": preferences.number_format.next().as_str(),
-        "percent_formats": Value::Object(percent_formats),
-        "units": {
-            UNIT_CURRENCY: {
-                "value": preferences.units.currency.as_str(),
-                "label": preferences.units.currency.label(),
-                "next": preferences.units.currency.next().as_str(),
-            },
-            UNIT_DURATION: {
-                "value": preferences.units.duration.as_str(),
-                "label": preferences.units.duration.label(),
-                "next": preferences.units.duration.next().as_str(),
-            },
-            UNIT_LARGE_NUMBER: {
-                "value": preferences.units.large_number.as_str(),
-                "label": preferences.units.large_number.label(),
-                "next": preferences.units.large_number.next().as_str(),
-            },
-            UNIT_POSITION: {
-                "value": preferences.units.position.as_str(),
-                "label": preferences.units.position.label(),
-                "next": preferences.units.position.next().as_str(),
-            },
-        },
-    })
+    let mut params = ui_preferences_payload(preferences);
+    params[super::formatting::TELEGRAM_UI_KEY] = params.clone();
+    params
 }
 
 fn static_settings_preview(
