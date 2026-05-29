@@ -64,6 +64,13 @@ fn required_permission(method: &str, path: &str) -> Option<&'static str> {
     if path.starts_with("/v1/admin/audit/") {
         return Some(permissions::USERS_AUDIT);
     }
+    if path.starts_with("/v1/admin/database") {
+        return if is_read(method) {
+            Some(permissions::SYSTEM_READ)
+        } else {
+            Some(permissions::SYSTEM_MAINTAIN)
+        };
+    }
     if path.starts_with("/v1/admin/resources") {
         return Some(permissions::SYSTEM_READ);
     }
@@ -471,6 +478,22 @@ mod tests {
         assert_eq!(
             required_permission("GET", "/v1/admin/resources"),
             Some(permissions::SYSTEM_READ)
+        );
+    }
+
+    #[test]
+    fn admin_database_routes_split_read_and_mutation_permissions() {
+        assert_eq!(
+            required_permission("GET", "/v1/admin/database/tables"),
+            Some(permissions::SYSTEM_READ)
+        );
+        assert_eq!(
+            required_permission("PATCH", "/v1/admin/database/tables/public/users/rows"),
+            Some(permissions::SYSTEM_MAINTAIN)
+        );
+        assert_eq!(
+            required_permission("DELETE", "/v1/admin/database/tables/public/users/rows"),
+            Some(permissions::SYSTEM_MAINTAIN)
         );
     }
 

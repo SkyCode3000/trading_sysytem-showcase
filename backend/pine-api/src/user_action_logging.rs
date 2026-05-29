@@ -111,6 +111,7 @@ fn classify_category(path: &str) -> String {
         "paper" => "paper_trade",
         "tradingview" => "tradingview",
         "auth" => "auth",
+        "admin" if path.starts_with("/v1/admin/database") => "database",
         "admin" => "users",
         other => other,
     }
@@ -118,6 +119,9 @@ fn classify_category(path: &str) -> String {
 }
 
 fn classify_risk(method: &str, path: &str) -> String {
+    if path.starts_with("/v1/admin/database") && !method.eq_ignore_ascii_case("GET") {
+        return "high".to_string();
+    }
     if method.eq_ignore_ascii_case("DELETE")
         || path.contains("/start")
         || path.contains("/stop")

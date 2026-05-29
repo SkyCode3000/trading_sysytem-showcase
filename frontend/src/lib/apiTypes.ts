@@ -1,4 +1,16 @@
 export type {
+  AdminDatabaseColumn,
+  AdminDatabaseCreateRowRequest,
+  AdminDatabaseDeleteRowRequest,
+  AdminDatabaseMutationResponse,
+  AdminDatabaseRow,
+  AdminDatabaseRowsQuery,
+  AdminDatabaseRowsResponse,
+  AdminDatabaseTableSummary,
+  AdminDatabaseTablesResponse,
+  AdminDatabaseUpdateCellRequest,
+} from './apiTypes/databaseAdminTypes'
+export type {
   GlobalSetting,
   GlobalSettingsResponse,
   GlobalSettingUpdateRequest,

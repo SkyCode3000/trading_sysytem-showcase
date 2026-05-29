@@ -172,6 +172,17 @@ fn admin_routes() -> Router<AppState> {
             get(handlers::admin_user_action_analytics),
         )
         .route(
+            "/v1/admin/database/tables",
+            get(crate::admin_database::admin_database_tables),
+        )
+        .route(
+            "/v1/admin/database/tables/:schema/:table/rows",
+            get(crate::admin_database::admin_database_rows)
+                .post(crate::admin_database::admin_database_create_row)
+                .patch(crate::admin_database::admin_database_update_cell)
+                .delete(crate::admin_database::admin_database_delete_row),
+        )
+        .route(
             "/v1/admin/settings",
             get(handlers::admin_list_global_settings),
         )

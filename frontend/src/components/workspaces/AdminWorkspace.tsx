@@ -2,6 +2,7 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  Database,
   KeyRound,
   MailPlus,
   Plus,
@@ -21,6 +22,7 @@ import {
   TabButton,
 } from './adminWorkspace/AdminPrimitives'
 import AuditAnalyticsPanel from './adminWorkspace/AuditAnalyticsPanel'
+import DatabaseManagerPanel from './adminWorkspace/DatabaseManagerPanel'
 import GlobalSettingsPanel from './adminWorkspace/GlobalSettingsPanel'
 import InviteEditorModal from './adminWorkspace/InviteEditorModal'
 import InvitesManagementPanel from './adminWorkspace/InvitesManagementPanel'
@@ -108,6 +110,12 @@ export default function AdminWorkspace() {
                   icon={Server}
                   label="Resources"
                   onClick={() => controller.setActiveTab('resources')}
+                />
+                <TabButton
+                  active={controller.activeTab === 'database'}
+                  icon={Database}
+                  label="Database"
+                  onClick={() => controller.setActiveTab('database')}
                 />
               </div>
             </div>
@@ -299,6 +307,22 @@ export default function AdminWorkspace() {
               </div>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 Your account can open the admin workspace, but cannot read project resources.
+              </p>
+            </section>
+          )
+        ) : null}
+
+        {controller.activeTab === 'database' ? (
+          settingsEnabled ? (
+            <DatabaseManagerPanel canManage={settingsManageEnabled} />
+          ) : (
+            <section className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)] p-6">
+              <div className="flex items-center gap-3 text-lg font-semibold text-foreground">
+                <ShieldCheck size={20} className="text-primary" />
+                System permission required
+              </div>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Your account can open the admin workspace, but cannot read database tables.
               </p>
             </section>
           )

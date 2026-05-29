@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+pub mod admin_database;
 pub mod admin_resources;
 pub mod auth;
 pub mod authorization;

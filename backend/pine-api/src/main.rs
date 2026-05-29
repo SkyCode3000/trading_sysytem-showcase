@@ -3,6 +3,7 @@
 
 use std::ffi::OsString;
 
+mod admin_database;
 mod admin_resources;
 mod auth;
 mod authorization;
