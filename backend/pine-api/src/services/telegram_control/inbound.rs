@@ -1005,7 +1005,17 @@ async fn ensure_control_reply_keyboard(
     let Some(command) = preview.command.as_ref() else {
         return Ok(());
     };
-    if should_defer_control_reply_keyboard(command.command.as_str()) {
+    let force_reply_keyboard_refresh = command
+        .params
+        .get("reply_keyboard_refresh")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    if !force_reply_keyboard_refresh && preview_uses_explicit_reply_edit(preview) {
+        return Ok(());
+    }
+    if !force_reply_keyboard_refresh
+        && should_defer_control_reply_keyboard(command.command.as_str())
+    {
         return Ok(());
     }
     let control_keyboard_already_sent =
@@ -1034,7 +1044,9 @@ async fn ensure_control_reply_keyboard(
     };
     let (_, reply_keyboard_version) =
         super::delivery::load_control_reply_keyboard(state, user_id, chat_id).await?;
-    if context.reply_keyboard_version.as_deref() == Some(reply_keyboard_version.as_str()) {
+    if !force_reply_keyboard_refresh
+        && context.reply_keyboard_version.as_deref() == Some(reply_keyboard_version.as_str())
+    {
         return Ok(());
     }
 
@@ -1212,6 +1224,9 @@ async fn cleanup_processed_user_message(
     {
         return;
     }
+    if preview_uses_explicit_reply_edit(preview) {
+        return;
+    }
     let Some(category) = cleanup_category_for_preview(preview) else {
         return;
     };
@@ -1230,6 +1245,18 @@ async fn cleanup_processed_user_message(
             "Failed to delete processed Telegram Control user message"
         );
     }
+}
+
+pub(super) fn preview_uses_explicit_reply_edit(
+    preview: &TelegramControlInboundPreviewResponse,
+) -> bool {
+    preview.command.as_ref().is_some_and(|command| {
+        command
+            .params
+            .get("reply_edit_message_id")
+            .and_then(Value::as_i64)
+            .is_some()
+    })
 }
 
 fn cleanup_category_for_preview(

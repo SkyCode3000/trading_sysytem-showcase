@@ -707,6 +707,9 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
     if is_menu_navigation_button(button) {
         return TelegramButtonLayout::MenuNav;
     }
+    if is_single_column_settings_button(button) {
+        return TelegramButtonLayout::Full;
+    }
     if is_settings_pair_button(button) {
         return TelegramButtonLayout::SettingsPair;
     }
@@ -772,9 +775,24 @@ fn is_settings_pair_button(button: &Value) -> bool {
                 || value.starts_with("tgctl:aitog:")
                 || value.starts_with("tgctl:aimode:")
                 || value.starts_with("tgctl:cttl:")
+                || value == "tgctl:vset"
                 || value.starts_with("tgctl:vtog:")
                 || value.starts_with("tgctl:ntog:")
                 || value.starts_with("tgctl:nfreq:")
+        })
+}
+
+fn is_single_column_settings_button(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| {
+            value.starts_with("tgctl:tzmode:")
+                || value.starts_with("tgctl:lang:")
+                || value.starts_with("tgctl:numfmt:")
+                || value == "tgctl:pctset"
+                || value.starts_with("tgctl:pctstyle:")
+                || value.starts_with("tgctl:pctprec:")
         })
 }
 
@@ -798,6 +816,9 @@ fn is_full_row_control_button(button: &Value) -> bool {
 }
 
 fn is_navigation_button(button: &Value, label: &str) -> bool {
+    if is_navigation_callback(button) {
+        return true;
+    }
     let label = strip_selected_button_marker(label);
     if !matches!(
         label,
@@ -854,6 +875,18 @@ fn is_navigation_button(button: &Value, label: &str) -> bool {
                 || value.starts_with("tgctl:scan:")
                 || value.starts_with("tgctl:scanrun:")
                 || value.starts_with("tgctl:optimizer:")
+        })
+}
+
+fn is_navigation_callback(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| {
+            value == "tgctl:stats"
+                || value == "tgctl:stov"
+                || value.starts_with("tgctl:aihist:")
+                || value == "tgctl:risk"
         })
 }
 
@@ -1401,6 +1434,87 @@ mod tests {
                 }, {
                     "text": "Menu",
                     "callback_data": "tgctl:menu"
+                }]
+            ])
+        );
+    }
+
+    #[test]
+    fn telegram_reply_markup_keeps_stats_navigation_in_one_row_after_translation() {
+        let markup = telegram_reply_markup(&[
+            DeliveryButton::callback("Estadisticas", "tgctl:stats"),
+            DeliveryButton::callback("Resumen", "tgctl:stov"),
+            DeliveryButton::callback("Riesgo", "tgctl:risk"),
+            DeliveryButton::callback("IA", "tgctl:aihist:10"),
+        ])
+        .expect("stats reply markup");
+
+        assert_eq!(
+            markup["inline_keyboard"],
+            json!([[{
+                "text": "Estadisticas",
+                "callback_data": "tgctl:stats"
+            }, {
+                "text": "Resumen",
+                "callback_data": "tgctl:stov"
+            }, {
+                "text": "Riesgo",
+                "callback_data": "tgctl:risk"
+            }, {
+                "text": "IA",
+                "callback_data": "tgctl:aihist:10"
+            }]])
+        );
+    }
+
+    #[test]
+    fn telegram_reply_markup_stacks_picker_settings_but_keeps_voice_pairs() {
+        let picker_markup = telegram_reply_markup(&[
+            DeliveryButton::callback("Local time", "tgctl:tzmode:local"),
+            DeliveryButton::callback("UTC", "tgctl:tzmode:utc"),
+            DeliveryButton::callback("English", "tgctl:lang:en"),
+            DeliveryButton::callback("Full", "tgctl:numfmt:full"),
+            DeliveryButton::callback("PnL style", "tgctl:pctset"),
+            DeliveryButton::callback("+2.45%", "tgctl:pctstyle:pnl:spaced"),
+            DeliveryButton::callback("PnL precision", "tgctl:pctset"),
+            DeliveryButton::callback("2", "tgctl:pctprec:pnl:3"),
+        ])
+        .expect("picker settings reply markup");
+
+        assert_eq!(
+            picker_markup["inline_keyboard"].as_array().unwrap().len(),
+            8
+        );
+        assert!(picker_markup["inline_keyboard"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row.as_array().is_some_and(|row| row.len() == 1)));
+
+        let voice_markup = telegram_reply_markup(&[
+            DeliveryButton::callback("Voice", "tgctl:vset"),
+            DeliveryButton::callback("Off", "tgctl:vtog:voice_enabled"),
+            DeliveryButton::callback("Speech", "tgctl:vset"),
+            DeliveryButton::callback("Ready", "tgctl:vset"),
+        ])
+        .expect("voice settings reply markup");
+
+        assert_eq!(
+            voice_markup["inline_keyboard"],
+            json!([
+                [{
+                    "text": "Voice",
+                    "callback_data": "tgctl:vset"
+                }, {
+                    "text": "Off",
+                    "callback_data": "tgctl:vtog:voice_enabled"
+                }],
+                [{
+                    "text": "Speech",
+                    "callback_data": "tgctl:vset"
+                }, {
+                    "text": "Ready",
+                    "callback_data": "tgctl:vset"
                 }]
             ])
         );

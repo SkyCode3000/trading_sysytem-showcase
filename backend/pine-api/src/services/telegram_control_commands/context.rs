@@ -642,7 +642,8 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "bot_create_params" => Some("bot_create_params"),
         "bot_create" => Some("bot_create"),
         "risk" => Some("portfolio_risk"),
-        "stats" | "stats_root" => Some("stats"),
+        "stats" => Some("stats"),
+        "stats_root" => Some("stats_root"),
         "market_chart" | "price" | "quote" | "ticker" | "symbol_search" => Some("market"),
         _ => None,
     }

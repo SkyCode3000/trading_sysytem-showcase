@@ -9,13 +9,15 @@ use super::auth::validate_webhook_secret;
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
 use super::inbound::{
     callback_message_is_stale, friendly_ai_error_reply, inbound_event_kind, inbound_rate_limit,
-    inbound_text_preview, pending_input_expired, redacted_preview, redacted_voice_audit_preview,
-    should_send_voice_processing_action, voice_answer_reply_text, voice_command_reply_text,
+    inbound_text_preview, pending_input_expired, preview_uses_explicit_reply_edit,
+    redacted_preview, redacted_voice_audit_preview, should_send_voice_processing_action,
+    voice_answer_reply_text, voice_command_reply_text,
 };
 use super::settings::TelegramControlSettings;
 use super::types::{
     TelegramControlAiPreviewRequest, TelegramControlCallbackQuery, TelegramControlChat,
-    TelegramControlInboundPreviewRequest, TelegramControlMessage, TelegramControlUpdate,
+    TelegramControlInboundKind, TelegramControlInboundPreviewRequest,
+    TelegramControlInboundPreviewResponse, TelegramControlMessage, TelegramControlUpdate,
     TelegramControlVoicePreview,
 };
 use super::voice::{
@@ -24,6 +26,7 @@ use super::voice::{
 use crate::services::speech_transcription::{
     SpeechAudioSource, SpeechTranscriptionError, SpeechTranscriptionResult,
 };
+use crate::services::telegram_control_commands::TelegramControlCommandPreview;
 
 #[test]
 fn converts_text_request_to_telegram_gateway_request() {
@@ -57,6 +60,36 @@ fn ai_intent_reply_text_uses_answer_or_clarification_preview() {
 
     let route = AiIntentResult::route("bot.list", json!({}), 0.9, false, "bots");
     assert_eq!(ai_intent_reply_text(&route), None);
+}
+
+#[test]
+fn explicit_reply_edit_preview_marks_existing_card_target() {
+    let preview = TelegramControlInboundPreviewResponse {
+        update_id: 1,
+        chat_id: Some("42".to_string()),
+        message_id: Some(77),
+        kind: TelegramControlInboundKind::Text,
+        text: Some("1.5".to_string()),
+        reply_text: Some("Params updated".to_string()),
+        command: Some(TelegramControlCommandPreview {
+            command: "params".to_string(),
+            status: "succeeded".to_string(),
+            capability_id: Some("strategy.params".to_string()),
+            params: json!({
+                "reply_edit_message_id": 77,
+                "cleanup_message_ids": [88, 89],
+                "cleanup_category": "input_values"
+            }),
+            reply_text: "Params updated".to_string(),
+            buttons: Vec::new(),
+            photo: None,
+            ops: None,
+        }),
+        ai: None,
+        voice: None,
+    };
+
+    assert!(preview_uses_explicit_reply_edit(&preview));
 }
 
 #[test]

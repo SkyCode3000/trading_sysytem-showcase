@@ -1011,6 +1011,42 @@ fn control_refresh_restores_active_route() {
 }
 
 #[test]
+fn control_refresh_keeps_stats_root_tab() {
+    let context = TelegramControlContextRecord {
+        user_id: uuid::Uuid::nil(),
+        chat_id: "42".to_string(),
+        last_command: Some("stats_root".to_string()),
+        last_message_id: Some(7),
+        last_strategy_id: None,
+        last_bot_id: None,
+        last_ops_job_id: None,
+        active_message_id: Some(7),
+        active_screen: Some("stats_root".to_string()),
+        active_entity_type: Some("stats".to_string()),
+        active_script_id: None,
+        active_bot_id: None,
+        active_symbol: None,
+        active_timeframe: None,
+        active_page: None,
+        active_view: None,
+        active_route_version: 4,
+        last_control_message_at: None,
+        reply_keyboard_version: Some("control-v1".to_string()),
+        pending_input: None,
+        pending_input_expires_at: None,
+        locale: None,
+        expires_at: Some(chrono::Utc::now() + chrono::Duration::hours(1)),
+        last_result_summary: json!({}),
+        updated_at: chrono::Utc::now(),
+    };
+
+    assert_eq!(
+        command_with_context(TelegramParsedCommand::RefreshContext, Some(&context)),
+        TelegramParsedCommand::Stats
+    );
+}
+
+#[test]
 fn context_fills_active_market_and_bot_for_natural_commands() {
     let strategy_id = uuid::Uuid::parse_str("12345678-1234-1234-1234-123456789abc").unwrap();
     let bot_id = uuid::Uuid::parse_str("87654321-1234-1234-1234-123456789abc").unwrap();

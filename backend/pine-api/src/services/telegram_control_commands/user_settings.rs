@@ -367,10 +367,12 @@ pub(super) async fn execute_language_set_command(
         ));
     };
     let preferences = save_language(state, user_id, chat_id, language).await?;
+    let mut params = ui_settings_params(&preferences);
+    params["reply_keyboard_refresh"] = json!(true);
     Ok(ui_settings_preview(
         "language_settings",
         "telegram.language_settings",
-        ui_settings_params(&preferences),
+        params,
         render_language_settings_result(&preferences),
     ))
 }

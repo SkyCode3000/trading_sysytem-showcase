@@ -1606,7 +1606,7 @@ mod tests {
                     "Стратегии".to_string(),
                     "Боты".to_string()
                 ],
-                vec!["Рынок".to_string(), "Статистика".to_string()]
+                vec!["График".to_string(), "Статистика".to_string()]
             ]
         );
         assert!(preferences
