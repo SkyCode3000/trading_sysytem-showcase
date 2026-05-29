@@ -1758,6 +1758,87 @@ fn strategy_chart_buttons_offer_default_market_switches() {
 }
 
 #[test]
+fn renders_settings_subpages_with_consistent_localized_descriptions() {
+    let mut preferences =
+        crate::services::telegram_control::ui_preferences::TelegramUiPreferences::default();
+    preferences.language =
+        crate::services::telegram_control::ui_preferences::TelegramLanguage::Russian;
+    let display_preferences =
+        crate::services::telegram_control::display_preferences::TelegramDisplayPreferences::default(
+        );
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "telegram.settings".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({}),
+    };
+    let params = json!({ "telegram_ui": { "language": "ru" } });
+
+    let display =
+        renderers::render_display_settings_result(&display_preferences, preferences.language);
+    assert!(display.contains("<b>Режим отображения</b>"));
+    assert!(display.contains("<b>Режим отображения</b> - выбирает"));
+    assert!(display.contains("Экраны стратегий"));
+
+    let interface = renderers::render_settings_group_result("interface", preferences.language);
+    assert!(interface.contains("<b>Интерфейс</b>"));
+    assert!(interface.contains("<b>Клавиатура</b> - настраивает"));
+
+    let market = renderers::render_settings_group_result("market", preferences.language);
+    assert!(market.contains("<b>Рынок</b>"));
+    assert!(market.contains("<b>Торговые пары</b> - задает"));
+    assert!(market.contains("<b>Таймфреймы</b> - задает"));
+
+    let pagination = renderers::render_pagination_settings_result(&preferences);
+    assert!(pagination.contains("<b>Пагинация</b> - управляет"));
+    assert!(pagination.contains("<b>Список стратегий</b> - задает"));
+
+    let chart_theme = renderers::render_chart_theme_settings_result(&preferences);
+    assert!(chart_theme.contains("<b>Тема графика</b> - выбирает"));
+    assert!(chart_theme.contains("<b>Превью</b> - показывает"));
+
+    let cleanup = renderers::render_cleanup_settings_result(&preferences);
+    assert!(cleanup.contains("<b>Очистка чата</b>"));
+    assert!(cleanup.contains("<b>Команды</b> - чистит"));
+    assert!(cleanup.contains("<b>Голос</b> - чистит"));
+
+    let keyboard = renderers::render_keyboard_settings_result(&preferences);
+    assert!(keyboard.contains("<b>Клавиатура</b> - выбирает"));
+    assert!(keyboard.contains("<b>Включенные кнопки</b> - строки"));
+
+    let time = renderers::render_time_settings_result(&preferences);
+    assert!(time.contains("<b>Время</b> - выбирает"));
+    assert!(time.contains("<b>UTC</b> - показывает"));
+
+    let language = renderers::render_language_settings_result(&preferences);
+    assert!(language.contains("<b>Язык</b> - переключает"));
+    assert!(language.contains("<b>Русский</b> - использует"));
+
+    let number = renderers::render_number_format_settings_result(&preferences);
+    assert!(number.contains("<b>Формат чисел</b> - управляет"));
+    assert!(number.contains("<b>Умный</b> - малые значения"));
+
+    let percent = renderers::render_percent_settings_result(&preferences);
+    assert!(percent.contains("<b>Формат процентов</b> - управляет"));
+    assert!(percent.contains("<b>Тип метрики</b> - хранит"));
+
+    let units = renderers::render_units_settings_result(&preferences);
+    assert!(units.contains("<b>Единицы</b> - управляет"));
+    assert!(units.contains("<b>Единицы времени</b> - min/h/d или м/ч/д."));
+
+    let pairs = renderers::render_strategy_chart_market_pairs_settings_result(&response, &params);
+    assert!(pairs.contains("<b>Торговые пары</b> - задает"));
+    assert!(pairs.contains("<b>Добавить / удалить</b> - меняет"));
+    assert!(!pairs.contains("These global pairs"));
+
+    let timeframes =
+        renderers::render_strategy_chart_market_timeframes_settings_result(&response, &params);
+    assert!(timeframes.contains("<b>Таймфреймы</b> - задает"));
+    assert!(timeframes.contains("<b>Общий список</b> - применяется"));
+    assert!(!timeframes.contains("Toggle the global timeframes"));
+}
+
+#[test]
 fn renders_strategy_cockpit_views_for_telegram() {
     let response = OpsExecuteResponse {
         execution_id: "exec-1".to_string(),

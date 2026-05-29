@@ -1244,35 +1244,93 @@ fn settings_root_line(
         TelegramLanguage::English => en_description,
         TelegramLanguage::Russian => ru_description,
     };
-    format!("{} - {description}", html_bold(t(language, key)))
+    format!(
+        "{} - {}",
+        html_bold(t(language, key)),
+        html_escape(description)
+    )
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_chart_market_pairs_settings_result(
     _response: &OpsExecuteResponse,
-    _params: &Value,
+    params: &Value,
 ) -> String {
+    let language = language_from_params(params);
     [
-        html_bold("Trading pairs"),
+        html_bold(t(language, TextKey::TradingPairs)),
         String::new(),
-        "These global pairs appear as quick buttons on chart screens.".to_string(),
+        settings_root_line(
+            language,
+            TextKey::TradingPairs,
+            "sets global quick pair buttons for Chart and strategy chart screens.",
+            "задает быстрые кнопки торговых пар для Chart и графиков стратегий.",
+        ),
         String::new(),
-        "Use the buttons below to add or remove pairs.".to_string(),
+        settings_plain_line(
+            language,
+            "Selected pairs",
+            "Выбранные пары",
+            "stay visible as buttons and are marked with a checkmark.",
+            "остаются видимыми как кнопки и отмечаются галочкой.",
+        ),
+        String::new(),
+        settings_plain_line(
+            language,
+            "Add / remove",
+            "Добавить / удалить",
+            "changes the global list without tying it to a strategy.",
+            "меняет общий список без привязки к стратегии.",
+        ),
     ]
     .join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_chart_market_timeframes_settings_result(
     _response: &OpsExecuteResponse,
-    _params: &Value,
+    params: &Value,
 ) -> String {
+    let language = language_from_params(params);
     [
-        html_bold("Timeframes"),
+        html_bold(t(language, TextKey::Timeframes)),
         String::new(),
-        "Toggle the global timeframes shown as quick buttons on chart screens.".to_string(),
+        settings_root_line(
+            language,
+            TextKey::Timeframes,
+            "sets global quick interval buttons for Chart and strategy chart screens.",
+            "задает быстрые кнопки интервалов для Chart и графиков стратегий.",
+        ),
         String::new(),
-        "Selected intervals are marked on the buttons below.".to_string(),
+        settings_plain_line(
+            language,
+            "Selected timeframes",
+            "Выбранные таймфреймы",
+            "stay visible as buttons and are marked with a checkmark.",
+            "остаются видимыми как кнопки и отмечаются галочкой.",
+        ),
+        String::new(),
+        settings_plain_line(
+            language,
+            "Global list",
+            "Общий список",
+            "applies to chart screens, not to a specific strategy.",
+            "применяется к экранам графиков, а не к конкретной стратегии.",
+        ),
     ]
     .join("\n")
+}
+
+fn settings_plain_line(
+    language: TelegramLanguage,
+    en_label: &str,
+    ru_label: &str,
+    en_description: &str,
+    ru_description: &str,
+) -> String {
+    let (label, description) = match language {
+        TelegramLanguage::English => (en_label, en_description),
+        TelegramLanguage::Russian => (ru_label, ru_description),
+    };
+    format!("{} - {}", html_bold(label), html_escape(description))
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_explain_result(
