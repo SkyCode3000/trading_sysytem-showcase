@@ -399,6 +399,118 @@ const RU_PHRASES: &[PhraseEntry] = &[
         ru: "Справка по командам доступна в /help.",
     },
     PhraseEntry {
+        en: "Stratix Telegram Control",
+        ru: "Stratix Telegram Control",
+    },
+    PhraseEntry {
+        en: "AI workspace for strategy charts, market context, bots and operational control.",
+        ru: "AI-рабочее пространство для графиков стратегий, рыночного контекста, ботов и операционного контроля.",
+    },
+    PhraseEntry {
+        en: "Use the buttons below for the main flow. Command reference is available in /help.",
+        ru: "Используйте кнопки ниже для основных действий. Справка по командам доступна в /help.",
+    },
+    PhraseEntry {
+        en: "Core",
+        ru: "Основное",
+    },
+    PhraseEntry {
+        en: "Safety",
+        ru: "Безопасность",
+    },
+    PhraseEntry {
+        en: "/strategies [limit] [query] - saved strategies",
+        ru: "/strategies [limit] [query] - сохраненные стратегии",
+    },
+    PhraseEntry {
+        en: "/status <script_id> - strategy health and decision",
+        ru: "/status <script_id> - состояние стратегии и решение",
+    },
+    PhraseEntry {
+        en: "/chart <script_id> [symbol] [tf] - rendered strategy market chart",
+        ru: "/chart <script_id> [symbol] [tf] - график рынка для стратегии",
+    },
+    PhraseEntry {
+        en: "/params <script_id> - strategy parameters",
+        ru: "/params <script_id> - параметры стратегии",
+    },
+    PhraseEntry {
+        en: "/optimizer <script_id> - latest optimizer scope/result",
+        ru: "/optimizer <script_id> - последний охват и результат оптимизатора",
+    },
+    PhraseEntry {
+        en: "/explain <script_id> - concise strategy explanation",
+        ru: "/explain <script_id> - короткое объяснение стратегии",
+    },
+    PhraseEntry {
+        en: "/bots [limit] - trading bots",
+        ru: "/bots [limit] - торговые боты",
+    },
+    PhraseEntry {
+        en: "/stats - workspace summary",
+        ru: "/stats - сводка рабочего пространства",
+    },
+    PhraseEntry {
+        en: "/settings - Telegram display, chart and alert settings",
+        ru: "/settings - настройки отображения, графика и уведомлений Telegram",
+    },
+    PhraseEntry {
+        en: "/notifications - alert delivery settings",
+        ru: "/notifications - настройки доставки уведомлений",
+    },
+    PhraseEntry {
+        en: "/ai_settings - AI routing preferences",
+        ru: "/ai_settings - настройки маршрутизации ИИ",
+    },
+    PhraseEntry {
+        en: "/voice - voice command settings",
+        ru: "/voice - настройки голосовых команд",
+    },
+    PhraseEntry {
+        en: "/ai_history [limit] - recent Telegram AI requests",
+        ru: "/ai_history [limit] - последние запросы Telegram AI",
+    },
+    PhraseEntry {
+        en: "/price <symbol> - price, bid/ask, 24h change",
+        ru: "/price <symbol> - цена, bid/ask и изменение за 24ч",
+    },
+    PhraseEntry {
+        en: "/quote <symbol> - bid/ask and spread",
+        ru: "/quote <symbol> - bid/ask и спред",
+    },
+    PhraseEntry {
+        en: "/ticker <symbol> - 24h range, volume, volatility",
+        ru: "/ticker <symbol> - диапазон, объем и волатильность за 24ч",
+    },
+    PhraseEntry {
+        en: "/symbol_search <query> - find market symbols",
+        ru: "/symbol_search <query> - найти рыночные пары",
+    },
+    PhraseEntry {
+        en: "/scan_status <script_id> - optimizer/certification status",
+        ru: "/scan_status <script_id> - статус оптимизатора и сертификации",
+    },
+    PhraseEntry {
+        en: "/scan_run <script_id> - request optimizer scan",
+        ru: "/scan_run <script_id> - запустить проверку оптимизатора",
+    },
+    PhraseEntry {
+        en: "/bot_start <script_id> [bot_id] - request bot start",
+        ru: "/bot_start <script_id> [bot_id] - запросить запуск бота",
+    },
+    PhraseEntry {
+        en: "/bot_stop <script_id> [bot_id] - request bot stop",
+        ru: "/bot_stop <script_id> [bot_id] - запросить остановку бота",
+    },
+    PhraseEntry {
+        en: "/confirm <token> - execute confirmed action",
+        ru: "/confirm <token> - выполнить подтвержденное действие",
+    },
+    PhraseEntry {
+        en: "/clear or /new - clear chat context",
+        ru: "/clear или /new - очистить контекст чата",
+    },
+    PhraseEntry {
         en: "No bots found.",
         ru: "Боты не найдены.",
     },
@@ -427,6 +539,10 @@ const RU_PHRASES: &[PhraseEntry] = &[
         ru: "Откройте стратегию кнопкой ниже.",
     },
     PhraseEntry {
+        en: "No strategies found. Import or create a strategy first.",
+        ru: "Стратегии не найдены. Сначала импортируйте или создайте стратегию.",
+    },
+    PhraseEntry {
         en: "Send one pair to add, for example: BTCUSDT",
         ru: "Отправьте одну пару, например: BTCUSDT",
     },
@@ -445,6 +561,70 @@ const RU_PHRASES: &[PhraseEntry] = &[
     PhraseEntry {
         en: "Send a text file with Pine Script.",
         ru: "Отправьте текстовый файл с Pine Script.",
+    },
+    PhraseEntry {
+        en: "Send at least one value separated by commas.",
+        ru: "Отправьте хотя бы одно значение, разделяя значения запятыми.",
+    },
+    PhraseEntry {
+        en: "Send another pair.",
+        ru: "Отправьте другую пару.",
+    },
+    PhraseEntry {
+        en: "Pair was not found.",
+        ru: "Пара не найдена.",
+    },
+    PhraseEntry {
+        en: "Pair not found.",
+        ru: "Пара не найдена.",
+    },
+    PhraseEntry {
+        en: "was not found",
+        ru: "не найдена",
+    },
+    PhraseEntry {
+        en: "This message was empty. Send Pine code, or press Compile when all parts are added.",
+        ru: "Сообщение пустое. Отправьте Pine-код или нажмите «Собрать», когда добавите все части.",
+    },
+    PhraseEntry {
+        en: "Added part. Current import has",
+        ru: "Часть добавлена. В текущем импорте",
+    },
+    PhraseEntry {
+        en: "lines",
+        ru: "строк",
+    },
+    PhraseEntry {
+        en: "Send another part or press Compile.",
+        ru: "Отправьте следующую часть или нажмите «Собрать».",
+    },
+    PhraseEntry {
+        en: "Send a text file with Pine strategy code. The extension can be anything; the content must be readable text.",
+        ru: "Отправьте текстовый файл с Pine-кодом стратегии. Расширение может быть любым, главное чтобы содержимое читалось как текст.",
+    },
+    PhraseEntry {
+        en: "Send a text file with Pine strategy code.",
+        ru: "Отправьте текстовый файл с Pine-кодом стратегии.",
+    },
+    PhraseEntry {
+        en: "I could not download this file from Telegram. Try sending it again.",
+        ru: "Не удалось скачать файл из Telegram. Попробуйте отправить его ещё раз.",
+    },
+    PhraseEntry {
+        en: "This file is too large for Telegram import. Send a smaller text file.",
+        ru: "Файл слишком большой для импорта из Telegram. Отправьте текстовый файл поменьше.",
+    },
+    PhraseEntry {
+        en: "This file is not readable as text. Send the Pine code as a plain text file.",
+        ru: "Файл не читается как текст. Отправьте Pine-код обычным текстовым файлом.",
+    },
+    PhraseEntry {
+        en: "The script is empty. Send Pine code first.",
+        ru: "Скрипт пустой. Сначала отправьте Pine-код.",
+    },
+    PhraseEntry {
+        en: "I could not compile this Pine script. Check that the copied code is complete, then try again.",
+        ru: "Не удалось собрать Pine-скрипт. Проверьте, что код скопирован полностью, затем попробуйте ещё раз.",
     },
     PhraseEntry {
         en: "Input canceled.",
@@ -467,6 +647,30 @@ const RU_PHRASES: &[PhraseEntry] = &[
         ru: "Эта группа команд Telegram Control выключена для рабочего пространства.",
     },
     PhraseEntry {
+        en: "Telegram Control is disabled for this workspace.",
+        ru: "Telegram Control выключен для этого рабочего пространства.",
+    },
+    PhraseEntry {
+        en: "Telegram AI is disabled for this workspace. Use deterministic commands from /help.",
+        ru: "Telegram AI выключен для этого рабочего пространства. Используйте обычные команды из /help.",
+    },
+    PhraseEntry {
+        en: "This Telegram AI task is disabled by workspace policy.",
+        ru: "Эта задача Telegram AI выключена политикой рабочего пространства.",
+    },
+    PhraseEntry {
+        en: "AI is not configured. Set OpenRouter token in AI settings, or use deterministic Telegram commands.",
+        ru: "ИИ не настроен. Укажите токен OpenRouter в настройках ИИ или используйте обычные команды Telegram.",
+    },
+    PhraseEntry {
+        en: "AI model is not selected. Choose a model in AI settings before using Telegram AI.",
+        ru: "Модель ИИ не выбрана. Выберите модель в настройках ИИ перед использованием Telegram AI.",
+    },
+    PhraseEntry {
+        en: "Voice control is disabled for this workspace. Send a text command or enable voice in Telegram Control settings.",
+        ru: "Голосовое управление выключено для этого рабочего пространства. Отправьте текстовую команду или включите голос в настройках Telegram Control.",
+    },
+    PhraseEntry {
         en: "Group chats are read-only for Telegram Control.",
         ru: "В групповых чатах Telegram Control работает только на чтение.",
     },
@@ -485,6 +689,62 @@ const RU_PHRASES: &[PhraseEntry] = &[
     PhraseEntry {
         en: "No OHLCV bars were returned for this market.",
         ru: "По этому рынку не пришли свечи OHLCV.",
+    },
+    PhraseEntry {
+        en: "No Telegram Control context is available yet. Run a concrete command first, for example /strategies, /bots, or /status <script_id>.",
+        ru: "Контекста Telegram Control пока нет. Сначала выполните конкретную команду, например /strategies, /bots или /status <script_id>.",
+    },
+    PhraseEntry {
+        en: "Open strategy params first.",
+        ru: "Сначала откройте параметры стратегии.",
+    },
+    PhraseEntry {
+        en: "This parameter is unavailable. Open Params again.",
+        ru: "Этот параметр недоступен. Откройте параметры ещё раз.",
+    },
+    PhraseEntry {
+        en: "This parameter has no stable input id.",
+        ru: "У этого параметра нет стабильного идентификатора ввода.",
+    },
+    PhraseEntry {
+        en: "No editable parameter grid is stored for this strategy yet.",
+        ru: "Для этой стратегии пока не сохранена сетка редактируемых параметров.",
+    },
+    PhraseEntry {
+        en: "Choose one of the available values:",
+        ru: "Выберите одно из доступных значений:",
+    },
+    PhraseEntry {
+        en: "Send true/false, yes/no, on/off, or 1/0.",
+        ru: "Отправьте true/false, yes/no, on/off или 1/0.",
+    },
+    PhraseEntry {
+        en: "Send a color as #RRGGBB, for example #4CAF50.",
+        ru: "Отправьте цвет в формате #RRGGBB, например #4CAF50.",
+    },
+    PhraseEntry {
+        en: "Send a numeric value, for example 12.5.",
+        ru: "Отправьте числовое значение, например 12.5.",
+    },
+    PhraseEntry {
+        en: "Send a finite numeric value.",
+        ru: "Отправьте конечное числовое значение.",
+    },
+    PhraseEntry {
+        en: "Send an integer value for this parameter.",
+        ru: "Отправьте целое число для этого параметра.",
+    },
+    PhraseEntry {
+        en: "Send a valid numeric value.",
+        ru: "Отправьте корректное числовое значение.",
+    },
+    PhraseEntry {
+        en: "Value is below the minimum:",
+        ru: "Значение ниже минимума:",
+    },
+    PhraseEntry {
+        en: "Value is above the maximum:",
+        ru: "Значение выше максимума:",
     },
     PhraseEntry {
         en: "Market quote",
@@ -631,6 +891,14 @@ const RU_PHRASES: &[PhraseEntry] = &[
         ru: "Создать бота",
     },
     PhraseEntry {
+        en: "Create paper bot",
+        ru: "Создать бота",
+    },
+    PhraseEntry {
+        en: "Run paper",
+        ru: "Запустить бота",
+    },
+    PhraseEntry {
         en: "Import text",
         ru: "Импорт текстом",
     },
@@ -675,16 +943,140 @@ const RU_PHRASES: &[PhraseEntry] = &[
         ru: "Риск и эффективность",
     },
     PhraseEntry {
+        en: "Risk notes",
+        ru: "Заметки по риску",
+    },
+    PhraseEntry {
         en: "Trades analysis",
         ru: "Анализ сделок",
+    },
+    PhraseEntry {
+        en: "Check next: Worst trades, Losses filter, then Params sensitivity.",
+        ru: "Дальше проверьте худшие сделки, фильтр убытков и чувствительность параметров.",
+    },
+    PhraseEntry {
+        en: "Worst trades",
+        ru: "Худшие сделки",
+    },
+    PhraseEntry {
+        en: "Losses filter",
+        ru: "Фильтр убытков",
+    },
+    PhraseEntry {
+        en: "Params sensitivity",
+        ru: "Чувствительность параметров",
+    },
+    PhraseEntry {
+        en: "Chart image is unavailable",
+        ru: "Изображение графика недоступно",
+    },
+    PhraseEntry {
+        en: "Chart note",
+        ru: "Заметка по графику",
+    },
+    PhraseEntry {
+        en: "Run-up / DD",
+        ru: "Рост / просадка",
+    },
+    PhraseEntry {
+        en: "Markets",
+        ru: "Рынки",
+    },
+    PhraseEntry {
+        en: "Market slots",
+        ru: "Рыночные слоты",
     },
     PhraseEntry {
         en: "Performance",
         ru: "Результативность",
     },
     PhraseEntry {
+        en: "Backtest",
+        ru: "Бэктест",
+    },
+    PhraseEntry {
+        en: "Winrate",
+        ru: "Винрейт",
+    },
+    PhraseEntry {
+        en: "Drawdown",
+        ru: "Просадка",
+    },
+    PhraseEntry {
+        en: "Commission",
+        ru: "Комиссия",
+    },
+    PhraseEntry {
+        en: "Short Mode",
+        ru: "Шорт-режим",
+    },
+    PhraseEntry {
+        en: "Entry Offset %",
+        ru: "Смещение входа %",
+    },
+    PhraseEntry {
+        en: "Exit Offset %",
+        ru: "Смещение выхода %",
+    },
+    PhraseEntry {
+        en: "Binding Mode",
+        ru: "Режим привязки",
+    },
+    PhraseEntry {
+        en: "One Entry Per Chart Candle",
+        ru: "Один вход на свечу графика",
+    },
+    PhraseEntry {
+        en: "Stop Loss %",
+        ru: "Стоп-лосс %",
+    },
+    PhraseEntry {
+        en: "Time Stop Minutes",
+        ru: "Тайм-стоп, минуты",
+    },
+    PhraseEntry {
+        en: "Close-Based Stop",
+        ru: "Стоп по закрытию",
+    },
+    PhraseEntry {
         en: "Session",
         ru: "Сессия",
+    },
+    PhraseEntry {
+        en: "Add pair",
+        ru: "Добавить пару",
+    },
+    PhraseEntry {
+        en: "Add Pair",
+        ru: "Добавить пару",
+    },
+    PhraseEntry {
+        en: "Add Pait",
+        ru: "Добавить пару",
+    },
+    PhraseEntry {
+        en: "Remove pair",
+        ru: "Удалить пару",
+    },
+    PhraseEntry {
+        en: "Reset pairs",
+        ru: "Сбросить пары",
+    },
+    PhraseEntry {
+        en: "Reset timeframes",
+        ru: "Сбросить таймфреймы",
+    },
+    PhraseEntry {
+        en: "Open positions",
+        ru: "Открытые позиции",
+    },
+    PhraseEntry {
+        en: "Open bot",
+        ru: "Открыть бота",
+    },
+    PhraseEntry {
+        en: "Imported strategy",
+        ru: "Импортированная стратегия",
     },
     PhraseEntry {
         en: "Settings",
@@ -764,6 +1156,38 @@ const RU_PHRASES: &[PhraseEntry] = &[
     },
     PhraseEntry {
         en: "Run",
+        ru: "Запустить",
+    },
+    PhraseEntry {
+        en: "Send",
+        ru: "Отправить",
+    },
+    PhraseEntry {
+        en: "Test",
+        ru: "Тест",
+    },
+    PhraseEntry {
+        en: "Add",
+        ru: "Добавить",
+    },
+    PhraseEntry {
+        en: "Remove",
+        ru: "Удалить",
+    },
+    PhraseEntry {
+        en: "Reset",
+        ru: "Сбросить",
+    },
+    PhraseEntry {
+        en: "Delete",
+        ru: "Удалить",
+    },
+    PhraseEntry {
+        en: "Stop",
+        ru: "Остановить",
+    },
+    PhraseEntry {
+        en: "Start",
         ru: "Запустить",
     },
     PhraseEntry {
@@ -903,6 +1327,310 @@ const RU_PHRASES: &[PhraseEntry] = &[
         ru: "Нет бота",
     },
     PhraseEntry {
+        en: "Quote",
+        ru: "Котировка",
+    },
+    PhraseEntry {
+        en: "24h",
+        ru: "24ч",
+    },
+    PhraseEntry {
+        en: "All",
+        ru: "Все",
+    },
+    PhraseEntry {
+        en: "Best",
+        ru: "Лучшие",
+    },
+    PhraseEntry {
+        en: "Worst",
+        ru: "Худшие",
+    },
+    PhraseEntry {
+        en: "Wins",
+        ru: "Прибыльные",
+    },
+    PhraseEntry {
+        en: "Losses",
+        ru: "Убыточные",
+    },
+    PhraseEntry {
+        en: "Analyze",
+        ru: "Анализ",
+    },
+    PhraseEntry {
+        en: "Route",
+        ru: "Маршрут",
+    },
+    PhraseEntry {
+        en: "Answer",
+        ru: "Ответ",
+    },
+    PhraseEntry {
+        en: "Explain",
+        ru: "Объяснить",
+    },
+    PhraseEntry {
+        en: "Summarize",
+        ru: "Сводка",
+    },
+    PhraseEntry {
+        en: "Draft",
+        ru: "Черновик",
+    },
+    PhraseEntry {
+        en: "Modes",
+        ru: "Режимы",
+    },
+    PhraseEntry {
+        en: "Memory",
+        ru: "Память",
+    },
+    PhraseEntry {
+        en: "Channels",
+        ru: "Каналы",
+    },
+    PhraseEntry {
+        en: "Spam guard",
+        ru: "Защита от спама",
+    },
+    PhraseEntry {
+        en: "Groups",
+        ru: "Группы",
+    },
+    PhraseEntry {
+        en: "In app",
+        ru: "В приложении",
+    },
+    PhraseEntry {
+        en: "Bot status",
+        ru: "Статус бота",
+    },
+    PhraseEntry {
+        en: "Bot status alerts",
+        ru: "Уведомления о статусе бота",
+    },
+    PhraseEntry {
+        en: "Style",
+        ru: "Стиль",
+    },
+    PhraseEntry {
+        en: "style",
+        ru: "стиль",
+    },
+    PhraseEntry {
+        en: "Precision",
+        ru: "Точность",
+    },
+    PhraseEntry {
+        en: "precision",
+        ru: "точность",
+    },
+    PhraseEntry {
+        en: "tiny values",
+        ru: "малые значения",
+    },
+    PhraseEntry {
+        en: "USDT or $.",
+        ru: "USDT или $.",
+    },
+    PhraseEntry {
+        en: "min/h/d or м/ч/д.",
+        ru: "min/h/d или м/ч/д.",
+    },
+    PhraseEntry {
+        en: "K/M/B or тыс/млн/млрд.",
+        ru: "K/M/B или тыс/млн/млрд.",
+    },
+    PhraseEntry {
+        en: "Lots, Contracts, or Coins.",
+        ru: "Лоты, контракты или монеты.",
+    },
+    PhraseEntry {
+        en: "No Telegram AI requests yet.",
+        ru: "Запросов Telegram AI пока нет.",
+    },
+    PhraseEntry {
+        en: "When AI answers or routes a command, it will appear here.",
+        ru: "Когда ИИ ответит или перенаправит команду, запись появится здесь.",
+    },
+    PhraseEntry {
+        en: "Display mode updated",
+        ru: "Режим отображения обновлен",
+    },
+    PhraseEntry {
+        en: "Telegram notifications now use this chat.",
+        ru: "Уведомления Telegram теперь приходят в этот чат.",
+    },
+    PhraseEntry {
+        en: "Notification spam guard updated.",
+        ru: "Защита уведомлений от спама обновлена.",
+    },
+    PhraseEntry {
+        en: "Test notification sent.",
+        ru: "Тестовое уведомление отправлено.",
+    },
+    PhraseEntry {
+        en: "Test failed:",
+        ru: "Тест не прошел:",
+    },
+    PhraseEntry {
+        en: "updated.",
+        ru: "обновлено.",
+    },
+    PhraseEntry {
+        en: "Send rows per page for",
+        ru: "Отправьте количество строк на страницу для",
+    },
+    PhraseEntry {
+        en: "Send a whole number for",
+        ru: "Отправьте целое число для",
+    },
+    PhraseEntry {
+        en: "Unknown display screen.",
+        ru: "Неизвестный экран отображения.",
+    },
+    PhraseEntry {
+        en: "Unknown display mode.",
+        ru: "Неизвестный режим отображения.",
+    },
+    PhraseEntry {
+        en: "Unknown pagination setting.",
+        ru: "Неизвестная настройка пагинации.",
+    },
+    PhraseEntry {
+        en: "Unknown chart theme.",
+        ru: "Неизвестная тема графика.",
+    },
+    PhraseEntry {
+        en: "Unknown time setting.",
+        ru: "Неизвестная настройка времени.",
+    },
+    PhraseEntry {
+        en: "Unknown language setting.",
+        ru: "Неизвестная настройка языка.",
+    },
+    PhraseEntry {
+        en: "Unknown number format.",
+        ru: "Неизвестный формат чисел.",
+    },
+    PhraseEntry {
+        en: "Unknown percent style.",
+        ru: "Неизвестный стиль процентов.",
+    },
+    PhraseEntry {
+        en: "Unknown percent precision.",
+        ru: "Неизвестная точность процентов.",
+    },
+    PhraseEntry {
+        en: "Unknown notification setting.",
+        ru: "Неизвестная настройка уведомлений.",
+    },
+    PhraseEntry {
+        en: "Best trades",
+        ru: "Лучшие сделки",
+    },
+    PhraseEntry {
+        en: "Wins/losses:",
+        ru: "Прибыльные/убыточные:",
+    },
+    PhraseEntry {
+        en: "Best:",
+        ru: "Лучшая:",
+    },
+    PhraseEntry {
+        en: "Worst:",
+        ru: "Худшая:",
+    },
+    PhraseEntry {
+        en: "Max trade DD:",
+        ru: "Макс. просадка сделки:",
+    },
+    PhraseEntry {
+        en: "Max drawdown",
+        ru: "Макс. просадка",
+    },
+    PhraseEntry {
+        en: "Best / worst trade",
+        ru: "Лучшая / худшая сделка",
+    },
+    PhraseEntry {
+        en: "Send an exact value as the next message.",
+        ru: "Отправьте точное значение следующим сообщением.",
+    },
+    PhraseEntry {
+        en: "Exchange:",
+        ru: "Биржа:",
+    },
+    PhraseEntry {
+        en: "Price:",
+        ru: "Цена:",
+    },
+    PhraseEntry {
+        en: "Volume:",
+        ru: "Объем:",
+    },
+    PhraseEntry {
+        en: "Bid/ask:",
+        ru: "Бид/аск:",
+    },
+    PhraseEntry {
+        en: "Spread:",
+        ru: "Спред:",
+    },
+    PhraseEntry {
+        en: "Fetched:",
+        ru: "Обновлено:",
+    },
+    PhraseEntry {
+        en: "Last:",
+        ru: "Последняя:",
+    },
+    PhraseEntry {
+        en: "Change",
+        ru: "Изменение",
+    },
+    PhraseEntry {
+        en: "Range:",
+        ru: "Диапазон:",
+    },
+    PhraseEntry {
+        en: "Open:",
+        ru: "Открытие:",
+    },
+    PhraseEntry {
+        en: "Bars:",
+        ru: "Свечи:",
+    },
+    PhraseEntry {
+        en: "Source:",
+        ru: "Источник:",
+    },
+    PhraseEntry {
+        en: "Move:",
+        ru: "Движение:",
+    },
+    PhraseEntry {
+        en: "Mid:",
+        ru: "Средняя:",
+    },
+    PhraseEntry {
+        en: "No digest is available.",
+        ru: "Обзор пока недоступен.",
+    },
+    PhraseEntry {
+        en: "No market symbols found for",
+        ru: "Рыночные пары не найдены для",
+    },
+    PhraseEntry {
+        en: "Freshness:",
+        ru: "Актуальность:",
+    },
+    PhraseEntry {
+        en: "old news rejected.",
+        ru: "старые новости отклонены.",
+    },
+    PhraseEntry {
         en: "Full",
         ru: "Полный",
     },
@@ -1029,6 +1757,18 @@ const RU_PHRASES: &[PhraseEntry] = &[
     PhraseEntry {
         en: "Query",
         ru: "Запрос",
+    },
+    PhraseEntry {
+        en: "Pair",
+        ru: "Пара",
+    },
+    PhraseEntry {
+        en: "Closest",
+        ru: "Ближайшие",
+    },
+    PhraseEntry {
+        en: "Details",
+        ru: "Детали",
     },
     PhraseEntry {
         en: "Matches",
@@ -1163,27 +1903,107 @@ mod tests {
     fn translates_common_telegram_text_without_mid_word_replacements() {
         let translated = translate_text(
             TelegramLanguage::Russian,
-            "Market chart\n\nBTCUSDT / 1h\nOne Entry Per Chart Candle Off\nPrice: 1.2",
+            "Chartreuse\nMarket chart\n\nBTCUSDT / 1h\nOne Entry Per Chart Candle Off\nPrice: 1.2",
         );
 
+        assert!(translated.contains("Chartreuse"));
         assert!(translated.contains("График"));
-        assert!(translated.contains("One Entry Per"));
+        assert!(!translated.contains("One Entry Per Chart Candle"));
         assert!(translated.contains("Выкл"));
         assert!(translated.contains("Цена"));
     }
 
     #[test]
     fn translates_inline_buttons() {
-        let buttons = vec![DeliveryButton::callback(
-            "Refresh",
-            "tgctl:mchart:BTCUSDT:1h",
-        )];
+        let buttons = vec![
+            DeliveryButton::callback("Refresh", "tgctl:mchart:BTCUSDT:1h"),
+            DeliveryButton::callback("Add pair", "tgctl:msadd"),
+            DeliveryButton::callback("Remove", "tgctl:msrm:SOLUSDT"),
+            DeliveryButton::callback("Create paper bot", "tgctl:bcreate"),
+        ];
         let translated = translate_buttons(TelegramLanguage::Russian, &buttons);
 
         assert_eq!(translated[0].label, "Обновить");
+        assert_eq!(translated[1].label, "Добавить пару");
+        assert_eq!(translated[2].label, "Удалить");
+        assert_eq!(translated[3].label, "Создать бота");
         assert_eq!(
             translated[0].callback_data.as_deref(),
             Some("tgctl:mchart:BTCUSDT:1h")
         );
+    }
+
+    #[test]
+    fn translates_short_control_button_labels() {
+        let labels = [
+            "Quote",
+            "24h",
+            "All",
+            "Best",
+            "Worst",
+            "Wins",
+            "Losses",
+            "Analyze",
+            "Route",
+            "Answer",
+            "Explain",
+            "Summarize",
+            "Draft",
+            "Memory",
+            "In app",
+            "Spam guard",
+            "Bot status",
+            "Send",
+            "Test",
+        ];
+        let buttons = labels
+            .iter()
+            .map(|label| DeliveryButton::callback(*label, format!("tgctl:test:{label}")))
+            .collect::<Vec<_>>();
+        let translated = translate_buttons(TelegramLanguage::Russian, &buttons);
+
+        for (original, translated) in labels.iter().zip(translated.iter()) {
+            assert_ne!(translated.label, *original, "{original} was not translated");
+            assert_eq!(
+                translated.callback_data.as_deref(),
+                Some(format!("tgctl:test:{original}").as_str())
+            );
+        }
+    }
+
+    #[test]
+    fn translates_market_settings_and_import_status_text() {
+        let translated = translate_text(
+            TelegramLanguage::Russian,
+            "Pair SOLUSDT was not found.\nClosest: BTCUSDT\n\nSend another pair.",
+        );
+
+        assert!(!translated.contains("Pair"));
+        assert!(!translated.contains("Closest"));
+        assert!(!translated.contains("Send another pair"));
+        assert!(translated.contains("Пара SOLUSDT не найдена"));
+        assert!(translated.contains("Ближайшие"));
+    }
+
+    #[test]
+    fn translates_help_market_and_settings_text() {
+        let translated = translate_text(
+            TelegramLanguage::Russian,
+            "No Telegram AI requests yet.\nWhen AI answers or routes a command, it will appear here.\nExchange: binance spot\nBid/ask: 1 / 2\nFetched: now\n/quote <symbol> - bid/ask and spread",
+        );
+
+        for hole in [
+            "No Telegram AI requests yet.",
+            "When AI answers",
+            "Exchange:",
+            "Bid/ask:",
+            "Fetched:",
+            "bid/ask and spread",
+        ] {
+            assert!(
+                !translated.contains(hole),
+                "{hole} was still present in {translated}"
+            );
+        }
     }
 }
