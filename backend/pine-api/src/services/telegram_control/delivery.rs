@@ -188,8 +188,9 @@ pub(super) async fn load_control_reply_keyboard(
 
 pub(super) fn control_reply_keyboard_version(preferences: &TelegramUiPreferences) -> String {
     format!(
-        "{}:{}",
+        "{}:{}:{}",
         CONTROL_REPLY_KEYBOARD_VERSION,
+        preferences.language.as_str(),
         preferences.reply_keyboard.version_signature()
     )
 }

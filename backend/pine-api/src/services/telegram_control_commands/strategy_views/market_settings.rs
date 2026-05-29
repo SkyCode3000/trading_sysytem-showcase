@@ -5,6 +5,9 @@ use uuid::Uuid;
 use crate::data::normalize_binance_symbol;
 use crate::error::ApiError;
 use crate::runtime_provider::supported_timeframes_list;
+use crate::services::telegram_control::ui_preferences::{
+    load_ui_preferences, ui_preferences_payload,
+};
 use crate::state::AppState;
 
 use super::super::buttons::{
@@ -82,6 +85,9 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
     _message_id: i64,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let mut params = load_market_settings_params(state, user_id, chat_id).await?;
+    let ui_preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    params["language"] = json!(ui_preferences.language.as_str());
+    params[super::super::formatting::TELEGRAM_UI_KEY] = ui_preferences_payload(&ui_preferences);
     ensure_global_market_settings_lists(&mut params);
     Ok(settings_root_preview(params))
 }

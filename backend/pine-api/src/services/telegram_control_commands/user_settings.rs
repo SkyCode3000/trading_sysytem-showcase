@@ -41,9 +41,11 @@ pub(super) async fn execute_display_settings_command(
     chat_id: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let preferences = load_display_preferences(state, user_id, chat_id).await?;
+    let ui_preferences = load_ui_preferences(state, user_id, chat_id).await?;
     Ok(display_settings_preview(
         preferences,
-        render_display_settings_result,
+        &ui_preferences,
+        |preferences, language| render_display_settings_result(preferences, language),
         "display_settings",
     ))
 }
@@ -70,9 +72,11 @@ pub(super) async fn execute_display_mode_set_command(
         ));
     };
     let preferences = save_display_mode(state, user_id, chat_id, screen, mode).await?;
+    let ui_preferences = load_ui_preferences(state, user_id, chat_id).await?;
     Ok(display_settings_preview(
         preferences,
-        |preferences| render_display_mode_updated_result(preferences, screen),
+        &ui_preferences,
+        |preferences, language| render_display_mode_updated_result(preferences, language, screen),
         "display_settings",
     ))
 }
@@ -531,11 +535,13 @@ pub(super) async fn execute_notification_settings_command(
     chat_id: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let settings = notification_service::get_settings(state, user_id).await?;
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
     Ok(notification_settings_preview(
         &settings,
         chat_id,
         None,
         "succeeded",
+        preferences.language,
     ))
 }
 
@@ -557,11 +563,13 @@ pub(super) async fn execute_notification_bind_chat_command(
         },
     )
     .await?;
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
     Ok(notification_settings_preview(
         &settings,
         chat_id,
         Some("Telegram notifications now use this chat.".to_string()),
         "succeeded",
+        preferences.language,
     ))
 }
 
@@ -580,11 +588,13 @@ pub(super) async fn execute_notification_toggle_command(
         ));
     };
     let settings = notification_service::update_settings(state, user_id, request).await?;
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
     Ok(notification_settings_preview(
         &settings,
         chat_id,
         Some(format!("{label} updated.")),
         "succeeded",
+        preferences.language,
     ))
 }
 
@@ -605,11 +615,13 @@ pub(super) async fn execute_notification_frequency_set_command(
         },
     )
     .await?;
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
     Ok(notification_settings_preview(
         &settings,
         chat_id,
         Some("Notification spam guard updated.".to_string()),
         "notification_frequency",
+        preferences.language,
     ))
 }
 
@@ -623,26 +635,29 @@ pub(super) async fn execute_notification_test_command(
         Err(error) => ("test_failed", format!("Test failed: {}", error.message)),
     };
     let settings = notification_service::get_settings(state, user_id).await?;
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
     Ok(notification_settings_preview(
         &settings,
         chat_id,
         Some(notice),
         status,
+        preferences.language,
     ))
 }
 
 fn display_settings_preview(
     preferences: TelegramDisplayPreferences,
-    render: impl FnOnce(&TelegramDisplayPreferences) -> String,
+    ui_preferences: &TelegramUiPreferences,
+    render: impl FnOnce(&TelegramDisplayPreferences, TelegramLanguage) -> String,
     command: &str,
 ) -> TelegramControlCommandPreview {
-    let params = display_settings_params(&preferences);
+    let params = display_settings_params(&preferences, ui_preferences);
     let ops = settings_ops("telegram.display_settings", json!({}));
     TelegramControlCommandPreview {
         command: command.to_string(),
         status: "succeeded".to_string(),
         capability_id: None,
-        reply_text: render(&preferences),
+        reply_text: render(&preferences, ui_preferences.language),
         buttons: response_buttons("display_settings", &params, &ops),
         params,
         photo: None,
@@ -650,7 +665,10 @@ fn display_settings_preview(
     }
 }
 
-fn display_settings_params(preferences: &TelegramDisplayPreferences) -> Value {
+fn display_settings_params(
+    preferences: &TelegramDisplayPreferences,
+    ui_preferences: &TelegramUiPreferences,
+) -> Value {
     let mut modes = serde_json::Map::new();
     modes.insert(
         "default".to_string(),
@@ -662,7 +680,10 @@ fn display_settings_params(preferences: &TelegramDisplayPreferences) -> Value {
             json!(preferences.mode_for_screen(screen).as_str()),
         );
     }
-    json!({ "display_modes": Value::Object(modes) })
+    let mut params = json!({ "display_modes": Value::Object(modes) });
+    params["language"] = json!(ui_preferences.language.as_str());
+    params[super::formatting::TELEGRAM_UI_KEY] = ui_preferences_payload(ui_preferences);
+    params
 }
 
 fn ui_settings_preview(
@@ -712,8 +733,10 @@ fn notification_settings_preview(
     chat_id: &str,
     notice: Option<String>,
     status: &str,
+    language: TelegramLanguage,
 ) -> TelegramControlCommandPreview {
-    let params = notification_settings_params(settings, chat_id);
+    let mut params = notification_settings_params(settings, chat_id);
+    params["language"] = json!(language.as_str());
     let ops = settings_ops(
         "telegram.notifications",
         json!({ "notice": notice.as_deref() }),
@@ -722,7 +745,12 @@ fn notification_settings_preview(
         command: "notification_settings".to_string(),
         status: status.to_string(),
         capability_id: None,
-        reply_text: render_notification_settings_result(settings, chat_id, notice.as_deref()),
+        reply_text: render_notification_settings_result(
+            settings,
+            chat_id,
+            notice.as_deref(),
+            language,
+        ),
         buttons: response_buttons("notification_settings", &params, &ops),
         params,
         photo: None,

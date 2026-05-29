@@ -8,6 +8,7 @@ use crate::error::ApiError;
 use crate::repositories::telegram_control_user_settings_repo::{
     empty_telegram_control_user_settings, TelegramControlUserSettingsRepository,
 };
+use crate::services::telegram_control::i18n::reply_keyboard_label;
 use crate::state::AppState;
 
 const PAGINATION_KEY: &str = "pagination";
@@ -727,15 +728,15 @@ impl Default for TelegramReplyKeyboardPreferences {
 }
 
 impl TelegramReplyKeyboardPreferences {
-    pub(crate) fn rows(&self) -> Vec<Vec<String>> {
+    pub(crate) fn rows(&self, language: TelegramLanguage) -> Vec<Vec<String>> {
         let labels = self
             .items
             .iter()
             .filter(|item| item.enabled)
-            .map(|item| item.label.clone())
+            .map(|item| reply_keyboard_label(language, &item.key, &item.label))
             .collect::<Vec<_>>();
         if labels.is_empty() {
-            return TelegramReplyKeyboardPreferences::default().rows();
+            return TelegramReplyKeyboardPreferences::default().rows(language);
         }
         labels
             .chunks(3)
@@ -809,7 +810,7 @@ impl TelegramUiPreferences {
     }
 
     pub(crate) fn reply_keyboard_rows(&self) -> Vec<Vec<String>> {
-        self.reply_keyboard.rows()
+        self.reply_keyboard.rows(self.language)
     }
 }
 
@@ -1598,14 +1599,14 @@ mod tests {
         assert!(preferences.cleanup.enabled_for(CLEANUP_AI_PROMPTS));
         assert!(!preferences.cleanup.enabled_for(CLEANUP_COMMANDS));
         assert_eq!(
-            preferences.reply_keyboard.rows(),
+            preferences.reply_keyboard.rows(preferences.language),
             vec![
                 vec![
-                    "New Card".to_string(),
-                    "Strategies".to_string(),
-                    "Bots".to_string()
+                    "Новая карточка".to_string(),
+                    "Стратегии".to_string(),
+                    "Боты".to_string()
                 ],
-                vec!["Market".to_string(), "Stats".to_string()]
+                vec!["Рынок".to_string(), "Статистика".to_string()]
             ]
         );
         assert!(preferences

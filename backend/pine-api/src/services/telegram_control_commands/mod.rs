@@ -588,22 +588,22 @@ pub(crate) async fn execute_telegram_command_from_origin(
             execute_unit_format_set_command(state, user_id, chat_id, &key, &value).await
         }
         TelegramParsedCommand::AiPreferences => {
-            execute_ai_preferences_command(state, user_id).await
+            execute_ai_preferences_command(state, user_id, chat_id).await
         }
         TelegramParsedCommand::AiPreferenceToggle { key } => {
-            execute_ai_preference_toggle_command(state, user_id, &key).await
+            execute_ai_preference_toggle_command(state, user_id, chat_id, &key).await
         }
         TelegramParsedCommand::AiModeToggle { mode } => {
-            execute_ai_mode_toggle_command(state, user_id, &mode).await
+            execute_ai_mode_toggle_command(state, user_id, chat_id, &mode).await
         }
         TelegramParsedCommand::VoiceSettings => {
-            execute_voice_settings_command(state, user_id).await
+            execute_voice_settings_command(state, user_id, chat_id).await
         }
         TelegramParsedCommand::VoicePreferenceToggle { key } => {
-            execute_voice_preference_toggle_command(state, user_id, &key).await
+            execute_voice_preference_toggle_command(state, user_id, chat_id, &key).await
         }
         TelegramParsedCommand::ControlContextTtlSet { hours } => {
-            execute_control_context_ttl_set_command(state, user_id, hours).await
+            execute_control_context_ttl_set_command(state, user_id, chat_id, hours).await
         }
         TelegramParsedCommand::NotificationSettings => {
             execute_notification_settings_command(state, user_id, chat_id).await

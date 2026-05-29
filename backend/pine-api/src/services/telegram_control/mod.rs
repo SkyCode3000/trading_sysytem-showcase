@@ -5,6 +5,7 @@ mod context;
 mod delivery;
 pub(crate) mod display_preferences;
 mod helpers;
+pub(crate) mod i18n;
 mod inbound;
 mod monitor;
 mod polling;

@@ -5,6 +5,10 @@ use crate::services::ops::OpsExecuteResponse;
 use crate::services::telegram_control::display_preferences::{
     TelegramDisplayMode, DISPLAY_SCREEN_OPTIONS,
 };
+use crate::services::telegram_control::i18n::{
+    language_from_params, on_off as localized_on_off, reply_keyboard_label,
+    selected_label as selected_i18n_label, t, TextKey,
+};
 use crate::services::telegram_control::ui_preferences::{
     TelegramChartTheme, TelegramLanguage, TelegramNumberFormat, TelegramPercentPrecision,
     TelegramPercentStyle, TelegramTimeZoneMode, CLEANUP_OPTIONS, PAGINATION_LIST_OPTIONS,
@@ -537,40 +541,53 @@ fn strategy_chart_market_buttons(
     buttons
 }
 
-fn strategy_chart_market_settings_root_buttons(_params: &Value) -> Vec<DeliveryButton> {
+fn strategy_chart_market_settings_root_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     vec![
-        callback_button("Display mode", "tgctl:mnav:dset"),
-        callback_button("Pagination", "tgctl:mnav:pgset"),
-        callback_button("Chart theme", "tgctl:mnav:ctheme"),
-        callback_button("Chat cleanup", "tgctl:mnav:clset"),
-        callback_button("Keyboard", "tgctl:mnav:kset"),
-        callback_button("Time", "tgctl:mnav:tzset"),
-        callback_button("Language", "tgctl:mnav:langset"),
-        callback_button("Numbers", "tgctl:mnav:numset"),
-        callback_button("Percent", "tgctl:mnav:pctset"),
-        callback_button("Units", "tgctl:mnav:unitset"),
-        callback_button("Notifications", "tgctl:mnav:nset"),
-        callback_button("AI", "tgctl:mnav:aiset"),
-        callback_button("Voice", "tgctl:mnav:vset"),
-        callback_button("AI history", "tgctl:mnav:aihist:10"),
-        callback_button("Trading pairs", "tgctl:msym"),
-        callback_button("Timeframes", "tgctl:mtf"),
+        callback_button(t(language, TextKey::DisplayMode), "tgctl:mnav:dset"),
+        callback_button(t(language, TextKey::Pagination), "tgctl:mnav:pgset"),
+        callback_button(t(language, TextKey::ChartTheme), "tgctl:mnav:ctheme"),
+        callback_button(t(language, TextKey::ChatCleanup), "tgctl:mnav:clset"),
+        callback_button(t(language, TextKey::Keyboard), "tgctl:mnav:kset"),
+        callback_button(t(language, TextKey::Time), "tgctl:mnav:tzset"),
+        callback_button(t(language, TextKey::Language), "tgctl:mnav:langset"),
+        callback_button(t(language, TextKey::Numbers), "tgctl:mnav:numset"),
+        callback_button(t(language, TextKey::Percent), "tgctl:mnav:pctset"),
+        callback_button(t(language, TextKey::Units), "tgctl:mnav:unitset"),
+        callback_button(t(language, TextKey::Notifications), "tgctl:mnav:nset"),
+        callback_button(t(language, TextKey::Ai), "tgctl:mnav:aiset"),
+        callback_button(t(language, TextKey::Voice), "tgctl:mnav:vset"),
+        callback_button(t(language, TextKey::AiHistory), "tgctl:mnav:aihist:10"),
+        callback_button(t(language, TextKey::TradingPairs), "tgctl:msym"),
+        callback_button(t(language, TextKey::Timeframes), "tgctl:mtf"),
     ]
 }
 
 fn display_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let mut buttons = Vec::new();
     let default = display_mode_param(params, "default").unwrap_or(TelegramDisplayMode::Smart);
-    buttons.extend(display_mode_setting_buttons("default", "Default", default));
+    buttons.extend(display_mode_setting_buttons(
+        language,
+        "default",
+        t(language, TextKey::Default),
+        default,
+    ));
     for (screen, label) in DISPLAY_SCREEN_OPTIONS {
         let mode = display_mode_param(params, screen).unwrap_or(TelegramDisplayMode::Smart);
-        buttons.extend(display_mode_setting_buttons(screen, label, mode));
+        buttons.extend(display_mode_setting_buttons(
+            language,
+            screen,
+            display_screen_label(language, screen, label),
+            mode,
+        ));
     }
-    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
     buttons
 }
 
 fn display_mode_setting_buttons(
+    language: TelegramLanguage,
     screen: &str,
     label: &str,
     mode: TelegramDisplayMode,
@@ -578,13 +595,82 @@ fn display_mode_setting_buttons(
     [
         callback_button(label, "tgctl:dset"),
         callback_button(
-            mode.label(),
+            display_mode_label(language, mode),
             format!("tgctl:dmode:{screen}:{}", mode.next().as_str()),
         ),
     ]
 }
 
+fn display_screen_label(
+    language: TelegramLanguage,
+    screen: &str,
+    fallback: &'static str,
+) -> &'static str {
+    if language == TelegramLanguage::English {
+        return fallback;
+    }
+    match screen {
+        "strategy" => t(language, TextKey::StrategyScreens),
+        "bot" => t(language, TextKey::Bots),
+        "market" => t(language, TextKey::Market),
+        "stats" => t(language, TextKey::Stats),
+        "ai" => t(language, TextKey::AiHistory),
+        _ => fallback,
+    }
+}
+
+fn display_mode_label(language: TelegramLanguage, mode: TelegramDisplayMode) -> &'static str {
+    match mode {
+        TelegramDisplayMode::Card => t(language, TextKey::Card),
+        TelegramDisplayMode::Messages => t(language, TextKey::Messages),
+        TelegramDisplayMode::Smart => t(language, TextKey::Smart),
+    }
+}
+
+fn pagination_label(language: TelegramLanguage, key: &str, fallback: &'static str) -> &'static str {
+    match key {
+        "strategies" => t(language, TextKey::StrategyList),
+        "bots" => t(language, TextKey::BotList),
+        "bot_trades" => t(language, TextKey::BotTrades),
+        "strategy_trades" => t(language, TextKey::StrategyScreens),
+        "ai_history" => t(language, TextKey::AiHistory),
+        _ => fallback,
+    }
+}
+
+fn cleanup_label(language: TelegramLanguage, key: &str, fallback: &'static str) -> &'static str {
+    match key {
+        "input_values" => t(language, TextKey::InputValues),
+        "files" => t(language, TextKey::Files),
+        "ai_prompts" => t(language, TextKey::AiPrompts),
+        "voice" => t(language, TextKey::Voice),
+        _ => fallback,
+    }
+}
+
+fn percent_entity_label(
+    language: TelegramLanguage,
+    key: &str,
+    fallback: &'static str,
+) -> &'static str {
+    match key {
+        "pnl" => "PnL",
+        "winrate" => "Winrate",
+        "drawdown" => "Drawdown",
+        "commission" => "Commission",
+        "tiny" => {
+            if language == TelegramLanguage::Russian {
+                "Мелкие значения"
+            } else {
+                fallback
+            }
+        }
+        _ => fallback,
+    }
+}
+
 fn pagination_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let mut buttons = Vec::new();
     for option in PAGINATION_LIST_OPTIONS {
         let value = params
@@ -596,7 +682,7 @@ fn pagination_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             .to_string();
         buttons.extend([
             callback_button(
-                option.label,
+                pagination_label(language, option.key, option.label),
                 format!("tgctl:pgedit:{}", option.callback_key),
             ),
             callback_button("-", format!("tgctl:pgdec:{}", option.callback_key)),
@@ -604,36 +690,42 @@ fn pagination_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             callback_button("+", format!("tgctl:pginc:{}", option.callback_key)),
         ]);
     }
-    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
     buttons
 }
 
 fn chart_theme_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let current = str_value(params.get("chart_theme"))
         .and_then(TelegramChartTheme::parse)
         .unwrap_or(TelegramChartTheme::Dark);
     vec![
         callback_button(
-            current_page_label("Dark", current == TelegramChartTheme::Dark),
+            selected_i18n_label(language, TextKey::Dark, current == TelegramChartTheme::Dark),
             "tgctl:ctset:dark",
         ),
         callback_button(
-            current_page_label("Light", current == TelegramChartTheme::Light),
+            selected_i18n_label(
+                language,
+                TextKey::Light,
+                current == TelegramChartTheme::Light,
+            ),
             "tgctl:ctset:light",
         ),
-        callback_button("Back", "tgctl:mset"),
+        callback_button(t(language, TextKey::Back), "tgctl:mset"),
     ]
 }
 
 fn cleanup_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let enabled = params
         .pointer("/cleanup/enabled")
         .and_then(Value::as_bool)
         .unwrap_or(true);
     let mut buttons = Vec::new();
     buttons.extend(setting_pair_buttons(
-        "Cleanup",
-        on_off(enabled),
+        t(language, TextKey::Cleanup),
+        localized_on_off(language, enabled),
         "tgctl:clset",
         "tgctl:cltog:enabled",
     ));
@@ -643,17 +735,18 @@ fn cleanup_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             .and_then(Value::as_bool)
             .unwrap_or(option.default);
         buttons.extend(setting_pair_buttons(
-            option.label,
-            on_off(value),
+            cleanup_label(language, option.key, option.label),
+            localized_on_off(language, value),
             "tgctl:clset",
             format!("tgctl:cltog:{}", option.callback_key),
         ));
     }
-    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
     buttons
 }
 
 fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let mut buttons = Vec::new();
     if let Some(items) = params
         .pointer("/reply_keyboard/items")
@@ -665,10 +758,11 @@ fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
                 continue;
             }
             let label = str_value(item.get("label")).unwrap_or("Button");
+            let key = str_value(item.get("key")).unwrap_or(label);
             let enabled = item.get("enabled").and_then(Value::as_bool).unwrap_or(true);
             buttons.extend([
                 callback_button(
-                    current_page_label(label, enabled),
+                    current_page_label(&reply_keyboard_label(language, key, label), enabled),
                     format!("tgctl:ktog:{callback_key}"),
                 ),
                 callback_button("\u{2191}", format!("tgctl:kup:{callback_key}")),
@@ -679,7 +773,10 @@ fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         for option in REPLY_KEYBOARD_OPTIONS {
             buttons.extend([
                 callback_button(
-                    current_page_label(option.label, option.default_enabled),
+                    current_page_label(
+                        &reply_keyboard_label(language, option.key, option.label),
+                        option.default_enabled,
+                    ),
                     format!("tgctl:ktog:{}", option.callback_key),
                 ),
                 callback_button("\u{2191}", format!("tgctl:kup:{}", option.callback_key)),
@@ -687,17 +784,22 @@ fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             ]);
         }
     }
-    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
     buttons
 }
 
 fn time_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let current = str_value(params.get("time_zone"))
         .and_then(TelegramTimeZoneMode::parse)
         .unwrap_or(TelegramTimeZoneMode::Local);
     vec![
         callback_button(
-            current_page_label("Local time", current == TelegramTimeZoneMode::Local),
+            selected_i18n_label(
+                language,
+                TextKey::LocalTime,
+                current == TelegramTimeZoneMode::Local,
+            ),
             "tgctl:tzmode:local",
         ),
         callback_button(
@@ -705,41 +807,63 @@ fn time_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             "tgctl:tzmode:utc",
         ),
         callback_button(
-            current_page_label("Exchange time", current == TelegramTimeZoneMode::Exchange),
+            selected_i18n_label(
+                language,
+                TextKey::ExchangeTime,
+                current == TelegramTimeZoneMode::Exchange,
+            ),
             "tgctl:tzmode:exchange",
         ),
-        callback_button("Back", "tgctl:mset"),
+        callback_button(t(language, TextKey::Back), "tgctl:mset"),
     ]
 }
 
 fn language_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let current = str_value(params.get("language"))
         .and_then(TelegramLanguage::parse)
         .unwrap_or(TelegramLanguage::English);
     vec![
         callback_button(
-            current_page_label("English", current == TelegramLanguage::English),
+            selected_i18n_label(
+                language,
+                TextKey::English,
+                current == TelegramLanguage::English,
+            ),
             "tgctl:lang:en",
         ),
         callback_button(
-            current_page_label("Russian", current == TelegramLanguage::Russian),
+            selected_i18n_label(
+                language,
+                TextKey::Russian,
+                current == TelegramLanguage::Russian,
+            ),
             "tgctl:lang:ru",
         ),
-        callback_button("Back", "tgctl:mset"),
+        callback_button(t(language, TextKey::Back), "tgctl:mset"),
     ]
 }
 
 fn number_format_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let current = str_value(params.get("number_format"))
         .and_then(TelegramNumberFormat::parse)
         .unwrap_or(TelegramNumberFormat::Smart);
     vec![
         callback_button(
-            current_page_label("Full", current == TelegramNumberFormat::Full),
+            selected_i18n_label(
+                language,
+                TextKey::Full,
+                current == TelegramNumberFormat::Full,
+            ),
             "tgctl:numfmt:full",
         ),
         callback_button(
-            current_page_label("Short", current == TelegramNumberFormat::Short),
+            selected_i18n_label(
+                language,
+                TextKey::Short,
+                current == TelegramNumberFormat::Short,
+            ),
             "tgctl:numfmt:short",
         ),
         callback_button(
@@ -747,14 +871,19 @@ fn number_format_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             "tgctl:numfmt:compact_ru",
         ),
         callback_button(
-            current_page_label("Smart", current == TelegramNumberFormat::Smart),
+            selected_i18n_label(
+                language,
+                TextKey::Smart,
+                current == TelegramNumberFormat::Smart,
+            ),
             "tgctl:numfmt:smart",
         ),
-        callback_button("Back", "tgctl:mset"),
+        callback_button(t(language, TextKey::Back), "tgctl:mset"),
     ]
 }
 
 fn percent_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let mut buttons = Vec::new();
     for option in PERCENT_ENTITY_OPTIONS {
         let style = params
@@ -768,33 +897,52 @@ fn percent_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             .and_then(TelegramPercentPrecision::parse)
             .unwrap_or(option.default_precision);
         buttons.extend(setting_pair_buttons(
-            &format!("{} style", option.label),
+            &format!(
+                "{} style",
+                percent_entity_label(language, option.key, option.label)
+            ),
             style.label(),
             "tgctl:pctset",
             format!("tgctl:pctstyle:{}:{}", option.key, style.next().as_str()),
         ));
         buttons.extend(setting_pair_buttons(
-            &format!("{} precision", option.label),
+            &format!(
+                "{} precision",
+                percent_entity_label(language, option.key, option.label)
+            ),
             &precision.label(),
             "tgctl:pctset",
             format!("tgctl:pctprec:{}:{}", option.key, precision.next().as_str()),
         ));
     }
-    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
     buttons
 }
 
 fn units_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let mut buttons = Vec::new();
-    buttons.extend(unit_setting_pair(params, UNIT_CURRENCY, "Money"));
-    buttons.extend(unit_setting_pair(params, UNIT_DURATION, "Time units"));
+    buttons.extend(unit_setting_pair(
+        params,
+        UNIT_CURRENCY,
+        t(language, TextKey::Money),
+    ));
+    buttons.extend(unit_setting_pair(
+        params,
+        UNIT_DURATION,
+        t(language, TextKey::TimeUnits),
+    ));
     buttons.extend(unit_setting_pair(
         params,
         UNIT_LARGE_NUMBER,
-        "Large numbers",
+        t(language, TextKey::LargeNumbers),
     ));
-    buttons.extend(unit_setting_pair(params, UNIT_POSITION, "Position units"));
-    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons.extend(unit_setting_pair(
+        params,
+        UNIT_POSITION,
+        t(language, TextKey::PositionUnits),
+    ));
+    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
     buttons
 }
 
@@ -816,6 +964,7 @@ fn unit_setting_pair(params: &Value, key: &str, label: &str) -> [DeliveryButton;
 }
 
 fn ai_preferences_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let ai_enabled = bool_path(params, &["settings", "ai_enabled"]);
     let group_read_only = bool_path(params, &["settings", "group_chats_read_only"]);
     let ttl = params
@@ -825,17 +974,17 @@ fn ai_preferences_buttons(params: &Value) -> Vec<DeliveryButton> {
     let modes = string_array_path(params, &["settings", "allowed_ai_modes"]);
     let mut buttons = Vec::new();
     buttons.extend(setting_pair_buttons(
-        "AI",
-        on_off(ai_enabled),
+        t(language, TextKey::Ai),
+        localized_on_off(language, ai_enabled),
         "tgctl:aiset",
         "tgctl:aitog:ai_enabled",
     ));
     buttons.extend(setting_pair_buttons(
-        "Group safety",
+        t(language, TextKey::GroupSafety),
         if group_read_only {
             "Read-only"
         } else {
-            "Confirm"
+            t(language, TextKey::Confirm)
         },
         "tgctl:aiset",
         "tgctl:aitog:group_read_only",
@@ -852,7 +1001,7 @@ fn ai_preferences_buttons(params: &Value) -> Vec<DeliveryButton> {
         .flat_map(|(label, mode)| {
             setting_pair_buttons(
                 label,
-                on_off(modes.iter().any(|value| value == mode)),
+                localized_on_off(language, modes.iter().any(|value| value == mode)),
                 "tgctl:aiset",
                 format!("tgctl:aimode:{mode}"),
             )
@@ -865,37 +1014,38 @@ fn ai_preferences_buttons(params: &Value) -> Vec<DeliveryButton> {
         format!("tgctl:cttl:{}", next_context_ttl_hours(ttl)),
     ));
     buttons.extend([
-        callback_button("AI history", "tgctl:aihist:10"),
-        callback_button("Voice", "tgctl:vset"),
-        callback_button("Back", "tgctl:mset"),
+        callback_button(t(language, TextKey::AiHistory), "tgctl:aihist:10"),
+        callback_button(t(language, TextKey::Voice), "tgctl:vset"),
+        callback_button(t(language, TextKey::Back), "tgctl:mset"),
     ]);
     buttons
 }
 
 fn voice_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let voice_enabled = bool_path(params, &["settings", "voice_enabled"]);
     let ai_enabled = bool_path(params, &["settings", "ai_enabled"]);
     let speech_ready = bool_path(params, &["speech", "ready"]);
     let mut buttons = Vec::new();
     buttons.extend(setting_pair_buttons(
-        "Voice",
-        on_off(voice_enabled),
+        t(language, TextKey::Voice),
+        localized_on_off(language, voice_enabled),
         "tgctl:vset",
         "tgctl:vtog:voice_enabled",
     ));
     buttons.extend(setting_pair_buttons(
-        "AI routing",
-        on_off(ai_enabled),
+        t(language, TextKey::AiRouting),
+        localized_on_off(language, ai_enabled),
         "tgctl:vset",
         "tgctl:vtog:ai_enabled",
     ));
     buttons.extend(setting_pair_buttons(
-        "Speech",
+        t(language, TextKey::Speech),
         if speech_ready { "Ready" } else { "Not ready" },
         "tgctl:vset",
         "tgctl:vset",
     ));
-    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
     buttons
 }
 
@@ -922,6 +1072,7 @@ fn next_context_ttl_hours(current: i64) -> i64 {
 }
 
 fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let telegram_available = bool_path(params, &["channels", "telegram_available"]);
     let telegram_enabled = bool_path(params, &["channels", "telegram_enabled"]);
     let current_chat_id = str_path(params, &["current_chat_id"]).unwrap_or("");
@@ -933,7 +1084,7 @@ fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     let mut buttons = Vec::new();
     buttons.extend(notification_setting_buttons(
         "In app",
-        on_off(bool_path(params, &["channels", "in_app_enabled"])),
+        localized_on_off(language, bool_path(params, &["channels", "in_app_enabled"])),
         "tgctl:ntog:channel_in_app",
     ));
     if telegram_available {
@@ -989,11 +1140,15 @@ fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         ]
         .into_iter()
         .flat_map(|(label, key, enabled)| {
-            notification_setting_buttons(label, on_off(enabled), format!("tgctl:ntog:{key}"))
+            notification_setting_buttons(
+                label,
+                localized_on_off(language, enabled),
+                format!("tgctl:ntog:{key}"),
+            )
         }),
     );
     buttons.extend(notification_setting_buttons("Test", "Send", "tgctl:ntest"));
-    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
     buttons
 }
 

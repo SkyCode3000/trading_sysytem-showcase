@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 use crate::services::ops::OpsExecuteResponse;
+use crate::services::telegram_control::i18n::{language_from_params, t, TextKey};
 use crate::services::telegram_control::ui_preferences::PERCENT_PNL;
 
 use super::super::formatting::{percent_entity_for_key, TelegramFormatContext};
@@ -1106,89 +1107,90 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_chart_market_settings_result(
     _response: &OpsExecuteResponse,
-    _params: &Value,
+    params: &Value,
 ) -> String {
+    let language = language_from_params(params);
     [
-        html_bold("Settings"),
+        html_bold(t(language, TextKey::Settings)),
         String::new(),
         format!(
             "{} - global quick symbol buttons for chart screens.",
-            html_bold("Trading pairs")
+            html_bold(t(language, TextKey::TradingPairs))
         ),
         String::new(),
         format!(
             "{} - global quick interval buttons for chart screens.",
-            html_bold("Timeframes")
+            html_bold(t(language, TextKey::Timeframes))
         ),
         String::new(),
         format!(
             "{} - choose card, messages, or smart mode per screen.",
-            html_bold("Display mode")
+            html_bold(t(language, TextKey::DisplayMode))
         ),
         String::new(),
         format!(
             "{} - tune how many rows each Telegram list shows per page.",
-            html_bold("Pagination")
+            html_bold(t(language, TextKey::Pagination))
         ),
         String::new(),
         format!(
             "{} - choose dark or light chart snapshots.",
-            html_bold("Chart theme")
+            html_bold(t(language, TextKey::ChartTheme))
         ),
         String::new(),
         format!(
             "{} - remove selected user inputs after they are processed.",
-            html_bold("Chat cleanup")
+            html_bold(t(language, TextKey::ChatCleanup))
         ),
         String::new(),
         format!(
             "{} - choose which buttons appear under the message field.",
-            html_bold("Keyboard")
+            html_bold(t(language, TextKey::Keyboard))
         ),
         String::new(),
         format!(
             "{} - choose local, UTC, or exchange time for Telegram screens.",
-            html_bold("Time")
+            html_bold(t(language, TextKey::Time))
         ),
         String::new(),
         format!(
             "{} - choose the interface language for Telegram text.",
-            html_bold("Language")
+            html_bold(t(language, TextKey::Language))
         ),
         String::new(),
         format!(
             "{} - choose full, short, compact RU, or smart number display.",
-            html_bold("Numbers")
+            html_bold(t(language, TextKey::Numbers))
         ),
         String::new(),
         format!(
             "{} - tune percent style and precision by value type.",
-            html_bold("Percent")
+            html_bold(t(language, TextKey::Percent))
         ),
         String::new(),
         format!(
             "{} - choose money, duration, large-number, and position suffixes.",
-            html_bold("Units")
+            html_bold(t(language, TextKey::Units))
         ),
         String::new(),
         format!(
             "{} - choose where operational alerts go and which events are noisy enough.",
-            html_bold("Notifications")
+            html_bold(t(language, TextKey::Notifications))
         ),
         String::new(),
         format!(
             "{} - turn natural routing on/off and tune allowed AI modes.",
-            html_bold("AI")
+            html_bold(t(language, TextKey::Ai))
         ),
         String::new(),
         format!(
             "{} - voice command switch and speech engine status.",
-            html_bold("Voice")
+            html_bold(t(language, TextKey::Voice))
         ),
         String::new(),
         format!(
             "{} - review recent AI answers and routed commands.",
-            html_bold("AI history")
+            html_bold(t(language, TextKey::AiHistory))
         ),
     ]
     .join("\n")

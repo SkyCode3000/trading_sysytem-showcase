@@ -3,6 +3,9 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::services::ops::OpsExecuteResponse;
+use crate::services::telegram_control::ui_preferences::{
+    load_ui_preferences, ui_preferences_payload, TelegramUiPreferences,
+};
 use crate::services::telegram_control::{
     get_control_settings, update_control_settings, TelegramControlSettingsResponse,
     UpdateTelegramControlSettingsRequest,
@@ -18,14 +21,22 @@ const AI_MODES: &[&str] = &["route", "answer", "explain", "summarize", "draft"];
 pub(super) async fn execute_ai_preferences_command(
     state: &AppState,
     user_id: Uuid,
+    chat_id: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let response = get_control_settings(state, user_id).await?;
-    Ok(ai_preferences_preview(&response, None, "succeeded"))
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(ai_preferences_preview(
+        &response,
+        &preferences,
+        None,
+        "succeeded",
+    ))
 }
 
 pub(super) async fn execute_ai_preference_toggle_command(
     state: &AppState,
     user_id: Uuid,
+    chat_id: &str,
     key: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let current = get_control_settings(state, user_id).await?;
@@ -37,12 +48,19 @@ pub(super) async fn execute_ai_preference_toggle_command(
         ));
     };
     let response = update_control_settings(state, user_id, request).await?;
-    Ok(ai_preferences_preview(&response, Some(notice), "succeeded"))
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(ai_preferences_preview(
+        &response,
+        &preferences,
+        Some(notice),
+        "succeeded",
+    ))
 }
 
 pub(super) async fn execute_ai_mode_toggle_command(
     state: &AppState,
     user_id: Uuid,
+    chat_id: &str,
     mode: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let mode = mode.trim().to_ascii_lowercase();
@@ -72,8 +90,10 @@ pub(super) async fn execute_ai_mode_toggle_command(
         },
     )
     .await?;
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
     Ok(ai_preferences_preview(
         &response,
+        &preferences,
         Some(format!("AI mode {mode} updated.")),
         "succeeded",
     ))
@@ -82,14 +102,22 @@ pub(super) async fn execute_ai_mode_toggle_command(
 pub(super) async fn execute_voice_settings_command(
     state: &AppState,
     user_id: Uuid,
+    chat_id: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let response = get_control_settings(state, user_id).await?;
-    Ok(voice_settings_preview(&response, None, "succeeded"))
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(voice_settings_preview(
+        &response,
+        &preferences,
+        None,
+        "succeeded",
+    ))
 }
 
 pub(super) async fn execute_voice_preference_toggle_command(
     state: &AppState,
     user_id: Uuid,
+    chat_id: &str,
     key: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let current = get_control_settings(state, user_id).await?;
@@ -101,12 +129,19 @@ pub(super) async fn execute_voice_preference_toggle_command(
         ));
     };
     let response = update_control_settings(state, user_id, request).await?;
-    Ok(voice_settings_preview(&response, Some(notice), "succeeded"))
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(voice_settings_preview(
+        &response,
+        &preferences,
+        Some(notice),
+        "succeeded",
+    ))
 }
 
 pub(super) async fn execute_control_context_ttl_set_command(
     state: &AppState,
     user_id: Uuid,
+    chat_id: &str,
     hours: i64,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let hours = hours.clamp(1, 24 * 30);
@@ -119,8 +154,10 @@ pub(super) async fn execute_control_context_ttl_set_command(
         },
     )
     .await?;
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
     Ok(ai_preferences_preview(
         &response,
+        &preferences,
         Some(format!("Context memory set to {hours}h.")),
         "succeeded",
     ))
@@ -181,34 +218,42 @@ fn voice_toggle_request(
 
 fn ai_preferences_preview(
     response: &TelegramControlSettingsResponse,
+    preferences: &TelegramUiPreferences,
     notice: Option<String>,
     status: &str,
 ) -> TelegramControlCommandPreview {
     control_preview(
         "ai_preferences",
         "telegram.ai_preferences",
-        control_settings_params(response),
-        render_ai_preferences_result(response, notice.as_deref()),
+        control_settings_params(response, preferences),
+        render_ai_preferences_result(response, notice.as_deref(), preferences.language),
         status,
     )
 }
 
 fn voice_settings_preview(
     response: &TelegramControlSettingsResponse,
+    preferences: &TelegramUiPreferences,
     notice: Option<String>,
     status: &str,
 ) -> TelegramControlCommandPreview {
     control_preview(
         "voice_settings",
         "telegram.voice_settings",
-        control_settings_params(response),
-        render_voice_settings_result(response, notice.as_deref()),
+        control_settings_params(response, preferences),
+        render_voice_settings_result(response, notice.as_deref(), preferences.language),
         status,
     )
 }
 
-fn control_settings_params(response: &TelegramControlSettingsResponse) -> Value {
-    serde_json::to_value(response).unwrap_or_else(|_| json!({}))
+fn control_settings_params(
+    response: &TelegramControlSettingsResponse,
+    preferences: &TelegramUiPreferences,
+) -> Value {
+    let mut params = serde_json::to_value(response).unwrap_or_else(|_| json!({}));
+    params["language"] = json!(preferences.language.as_str());
+    params[super::formatting::TELEGRAM_UI_KEY] = ui_preferences_payload(preferences);
+    params
 }
 
 fn control_preview(
