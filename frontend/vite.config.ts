@@ -57,6 +57,7 @@ export default defineConfig({
             return 'monaco-vendor'
           }
           if (normalizedId.includes('lightweight-charts')) return 'chart-vendor'
+          if (normalizedId.includes('@xterm/')) return 'terminal-vendor'
           if (normalizedId.includes('zustand')) return 'state-vendor'
           if (
             normalizedId.includes('/react/') ||

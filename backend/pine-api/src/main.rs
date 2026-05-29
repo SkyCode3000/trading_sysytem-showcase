@@ -5,6 +5,7 @@ use std::ffi::OsString;
 
 mod admin_database;
 mod admin_resources;
+mod admin_terminal;
 mod auth;
 mod authorization;
 mod bot_manager;

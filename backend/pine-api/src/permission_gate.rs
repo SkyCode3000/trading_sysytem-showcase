@@ -342,6 +342,7 @@ fn public_path(path: &str) -> bool {
         || path.starts_with("/v1/auth/")
         || path.starts_with("/v1/events/stream")
         || path.starts_with("/v1/realtime/stream")
+        || path.starts_with("/v1/admin/terminal/ws")
         || path == "/v1/ws"
 }
 
@@ -495,6 +496,11 @@ mod tests {
             required_permission("DELETE", "/v1/admin/database/tables/public/users/rows"),
             Some(permissions::SYSTEM_MAINTAIN)
         );
+    }
+
+    #[test]
+    fn admin_terminal_socket_auth_is_handled_by_upgrade_handler() {
+        assert_eq!(required_permission("GET", "/v1/admin/terminal/ws"), None);
     }
 
     #[test]

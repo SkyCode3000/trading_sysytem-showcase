@@ -2,6 +2,7 @@
 
 pub mod admin_database;
 pub mod admin_resources;
+pub mod admin_terminal;
 pub mod auth;
 pub mod authorization;
 pub mod bot_manager;

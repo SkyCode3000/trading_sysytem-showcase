@@ -1,7 +1,15 @@
 import type { RoleDefinition } from '../../../lib/apiTypes'
 import { appPermissions, hasPermission } from '../../../lib/permissions'
 
-export type AdminTab = 'users' | 'roles' | 'invites' | 'audit' | 'settings' | 'resources' | 'database'
+export type AdminTab =
+  | 'users'
+  | 'roles'
+  | 'invites'
+  | 'audit'
+  | 'settings'
+  | 'resources'
+  | 'database'
+  | 'terminal'
 export type AuditScope = 'selected' | 'all'
 export type AuditRiskFilter = '' | 'read_only' | 'low' | 'medium' | 'high'
 export type AuditSuccessFilter = '' | 'success' | 'failure'

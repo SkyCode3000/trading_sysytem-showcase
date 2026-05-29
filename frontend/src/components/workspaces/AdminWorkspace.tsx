@@ -10,14 +10,16 @@ import {
   Server,
   Settings,
   ShieldCheck,
+  Terminal as TerminalIcon,
   Users,
 } from 'lucide-react'
-import { useMemo } from 'react'
+import { Suspense, lazy, useMemo } from 'react'
 import { shallow } from 'zustand/shallow'
 import Button from '../ui/Button'
 import AdminAccessDenied from './adminWorkspace/AdminAccessDenied'
 import {
   MetricCard,
+  LoadingBlock,
   StatusBanner,
   TabButton,
 } from './adminWorkspace/AdminPrimitives'
@@ -42,6 +44,8 @@ import {
 } from './adminWorkspace/types'
 import { useAdminWorkspaceController } from './adminWorkspace/useAdminWorkspaceController'
 import { useAuthStore } from '../../store/authStore'
+
+const TerminalPanel = lazy(() => import('./adminWorkspace/TerminalPanel'))
 
 export default function AdminWorkspace() {
   const { user } = useAuthStore((state) => ({ user: state.user }), shallow)
@@ -116,6 +120,12 @@ export default function AdminWorkspace() {
                   icon={Database}
                   label="Database"
                   onClick={() => controller.setActiveTab('database')}
+                />
+                <TabButton
+                  active={controller.activeTab === 'terminal'}
+                  icon={TerminalIcon}
+                  label="Terminal"
+                  onClick={() => controller.setActiveTab('terminal')}
                 />
               </div>
             </div>
@@ -323,6 +333,24 @@ export default function AdminWorkspace() {
               </div>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 Your account can open the admin workspace, but cannot read database tables.
+              </p>
+            </section>
+          )
+        ) : null}
+
+        {controller.activeTab === 'terminal' ? (
+          settingsManageEnabled ? (
+            <Suspense fallback={<LoadingBlock label="Loading terminal" />}>
+              <TerminalPanel />
+            </Suspense>
+          ) : (
+            <section className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)] p-6">
+              <div className="flex items-center gap-3 text-lg font-semibold text-foreground">
+                <ShieldCheck size={20} className="text-primary" />
+                System maintain permission required
+              </div>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Your account can open the admin workspace, but cannot open server terminal sessions.
               </p>
             </section>
           )
