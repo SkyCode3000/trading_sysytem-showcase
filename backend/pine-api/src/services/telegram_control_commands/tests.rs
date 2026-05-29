@@ -130,6 +130,26 @@ fn parses_deterministic_read_only_commands() {
         Some(TelegramParsedCommand::KeyboardSettings)
     );
     assert_eq!(
+        parse_telegram_command("time zone"),
+        Some(TelegramParsedCommand::TimeSettings)
+    );
+    assert_eq!(
+        parse_telegram_command("language"),
+        Some(TelegramParsedCommand::LanguageSettings)
+    );
+    assert_eq!(
+        parse_telegram_command("number format"),
+        Some(TelegramParsedCommand::NumberFormatSettings)
+    );
+    assert_eq!(
+        parse_telegram_command("percent format"),
+        Some(TelegramParsedCommand::PercentSettings)
+    );
+    assert_eq!(
+        parse_telegram_command("units"),
+        Some(TelegramParsedCommand::UnitsSettings)
+    );
+    assert_eq!(
         parse_telegram_command("/import_strategy"),
         Some(TelegramParsedCommand::StrategyImportTextPrompt)
     );
@@ -538,6 +558,45 @@ fn parses_confirm_commands_and_callbacks() {
         Some(TelegramParsedCommand::KeyboardButtonMove {
             key: "market".to_string(),
             direction: ParamAdjustDirection::Increase,
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:tzmode:utc"),
+        Some(TelegramParsedCommand::TimeZoneSet {
+            mode: "utc".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:lang:ru"),
+        Some(TelegramParsedCommand::LanguageSet {
+            language: "ru".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:numfmt:compact_ru"),
+        Some(TelegramParsedCommand::NumberFormatSet {
+            format: "compact_ru".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:pctstyle:pnl:signed_comma"),
+        Some(TelegramParsedCommand::PercentStyleSet {
+            entity: "pnl".to_string(),
+            style: "signed_comma".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:pctprec:commission:3"),
+        Some(TelegramParsedCommand::PercentPrecisionSet {
+            entity: "commission".to_string(),
+            precision: "3".to_string()
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:unit:currency:dollar"),
+        Some(TelegramParsedCommand::UnitFormatSet {
+            key: "currency".to_string(),
+            value: "dollar".to_string()
         })
     );
     assert_eq!(
@@ -1409,6 +1468,11 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(settings_root_labels.contains(&"Timeframes"));
     assert!(settings_root_labels.contains(&"Display mode"));
     assert!(settings_root_labels.contains(&"Keyboard"));
+    assert!(settings_root_labels.contains(&"Time"));
+    assert!(settings_root_labels.contains(&"Language"));
+    assert!(settings_root_labels.contains(&"Numbers"));
+    assert!(settings_root_labels.contains(&"Percent"));
+    assert!(settings_root_labels.contains(&"Units"));
     assert!(settings_root_labels.contains(&"Notifications"));
     assert!(settings_root_labels.contains(&"AI"));
     assert!(settings_root_labels.contains(&"Voice"));
@@ -1430,6 +1494,11 @@ fn strategy_chart_buttons_offer_default_market_switches() {
     assert!(global_settings_root_labels.contains(&"Trading pairs"));
     assert!(global_settings_root_labels.contains(&"Timeframes"));
     assert!(global_settings_root_labels.contains(&"Keyboard"));
+    assert!(global_settings_root_labels.contains(&"Time"));
+    assert!(global_settings_root_labels.contains(&"Language"));
+    assert!(global_settings_root_labels.contains(&"Numbers"));
+    assert!(global_settings_root_labels.contains(&"Percent"));
+    assert!(global_settings_root_labels.contains(&"Units"));
 
     let display_mode_buttons = response_buttons(
         "display_settings",

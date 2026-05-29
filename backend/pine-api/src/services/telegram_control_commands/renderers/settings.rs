@@ -152,6 +152,68 @@ pub(in crate::services::telegram_control_commands) fn render_keyboard_settings_r
     html_bold("Keyboard")
 }
 
+pub(in crate::services::telegram_control_commands) fn render_time_settings_result(
+    _preferences: &TelegramUiPreferences,
+) -> String {
+    html_bold("Time")
+}
+
+pub(in crate::services::telegram_control_commands) fn render_language_settings_result(
+    _preferences: &TelegramUiPreferences,
+) -> String {
+    html_bold("Language")
+}
+
+pub(in crate::services::telegram_control_commands) fn render_number_format_settings_result(
+    _preferences: &TelegramUiPreferences,
+) -> String {
+    [
+        html_bold("Number format"),
+        String::new(),
+        display_mode_description("Full", "1 250 000"),
+        String::new(),
+        display_mode_description("Short", "1.25M"),
+        String::new(),
+        display_mode_description("Compact RU", "1,25 млн"),
+        String::new(),
+        display_mode_description(
+            "Smart",
+            "small values stay full, large values are shortened.",
+        ),
+    ]
+    .join("\n")
+}
+
+pub(in crate::services::telegram_control_commands) fn render_percent_settings_result(
+    _preferences: &TelegramUiPreferences,
+) -> String {
+    [
+        html_bold("Percent format"),
+        String::new(),
+        display_mode_description("Style", "+2.45%, 2.45 %, +2,45%, or 2.45 pct."),
+        String::new(),
+        display_mode_description("Precision", "0, 1, 2, 3, or auto per percent type."),
+    ]
+    .join("\n")
+}
+
+pub(in crate::services::telegram_control_commands) fn render_units_settings_result(
+    _preferences: &TelegramUiPreferences,
+) -> String {
+    [
+        html_bold("Units"),
+        String::new(),
+        display_mode_description("Money", "USDT or $."),
+        String::new(),
+        display_mode_description("Time units", "min/h/d or м/ч/д."),
+        String::new(),
+        display_mode_description("Large numbers", "K/M/B or тыс/млн/млрд."),
+        String::new(),
+        display_mode_description("Position units", "Lots, Contracts, or Coins."),
+    ]
+    .join("\n")
+}
+
 pub(in crate::services::telegram_control_commands) fn render_display_mode_updated_result(
     _preferences: &TelegramDisplayPreferences,
     _screen: &str,

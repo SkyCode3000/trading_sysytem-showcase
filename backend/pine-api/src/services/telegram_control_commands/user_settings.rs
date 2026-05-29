@@ -15,8 +15,12 @@ use crate::services::telegram_control::display_preferences::{
 };
 use crate::services::telegram_control::ui_preferences::{
     adjust_page_size, load_ui_preferences, move_reply_keyboard_button,
-    pagination_option_by_callback, save_chart_theme, set_page_size, toggle_cleanup_preference,
-    toggle_reply_keyboard_button, TelegramChartTheme, TelegramUiPreferences,
+    pagination_option_by_callback, percent_entity_option_by_key, save_chart_theme, save_language,
+    save_number_format, save_percent_precision, save_percent_style, save_time_zone_mode,
+    save_unit_preference, set_page_size, toggle_cleanup_preference, toggle_reply_keyboard_button,
+    TelegramChartTheme, TelegramLanguage, TelegramNumberFormat, TelegramPercentPrecision,
+    TelegramPercentStyle, TelegramTimeZoneMode, TelegramUiPreferences, UNIT_CURRENCY,
+    UNIT_DURATION, UNIT_LARGE_NUMBER, UNIT_POSITION,
 };
 use crate::state::AppState;
 
@@ -24,8 +28,10 @@ use super::buttons::response_buttons;
 use super::renderers::{
     render_ai_history_result, render_chart_theme_settings_result, render_cleanup_settings_result,
     render_display_mode_updated_result, render_display_settings_result,
-    render_keyboard_settings_result, render_notification_settings_result,
-    render_pagination_settings_result,
+    render_keyboard_settings_result, render_language_settings_result,
+    render_notification_settings_result, render_number_format_settings_result,
+    render_pagination_settings_result, render_percent_settings_result, render_time_settings_result,
+    render_units_settings_result,
 };
 use super::strategy_chart::cached_chart_theme_preview_photo;
 use super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
@@ -294,6 +300,204 @@ pub(super) async fn execute_keyboard_button_move_command(
     ))
 }
 
+pub(super) async fn execute_time_settings_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(ui_settings_preview(
+        "time_settings",
+        "telegram.time_settings",
+        ui_settings_params(&preferences),
+        render_time_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_time_zone_set_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    mode: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(mode) = TelegramTimeZoneMode::parse(mode) else {
+        return Ok(static_settings_preview(
+            "time_settings",
+            "invalid_params",
+            "Unknown time setting.",
+        ));
+    };
+    let preferences = save_time_zone_mode(state, user_id, chat_id, mode).await?;
+    Ok(ui_settings_preview(
+        "time_settings",
+        "telegram.time_settings",
+        ui_settings_params(&preferences),
+        render_time_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_language_settings_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(ui_settings_preview(
+        "language_settings",
+        "telegram.language_settings",
+        ui_settings_params(&preferences),
+        render_language_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_language_set_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    language: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(language) = TelegramLanguage::parse(language) else {
+        return Ok(static_settings_preview(
+            "language_settings",
+            "invalid_params",
+            "Unknown language setting.",
+        ));
+    };
+    let preferences = save_language(state, user_id, chat_id, language).await?;
+    Ok(ui_settings_preview(
+        "language_settings",
+        "telegram.language_settings",
+        ui_settings_params(&preferences),
+        render_language_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_number_format_settings_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(ui_settings_preview(
+        "number_format_settings",
+        "telegram.number_format_settings",
+        ui_settings_params(&preferences),
+        render_number_format_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_number_format_set_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    format: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(format) = TelegramNumberFormat::parse(format) else {
+        return Ok(static_settings_preview(
+            "number_format_settings",
+            "invalid_params",
+            "Unknown number format.",
+        ));
+    };
+    let preferences = save_number_format(state, user_id, chat_id, format).await?;
+    Ok(ui_settings_preview(
+        "number_format_settings",
+        "telegram.number_format_settings",
+        ui_settings_params(&preferences),
+        render_number_format_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_percent_settings_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(ui_settings_preview(
+        "percent_settings",
+        "telegram.percent_settings",
+        ui_settings_params(&preferences),
+        render_percent_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_percent_style_set_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    entity: &str,
+    style: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(style) = TelegramPercentStyle::parse(style) else {
+        return Ok(static_settings_preview(
+            "percent_settings",
+            "invalid_params",
+            "Unknown percent style.",
+        ));
+    };
+    let preferences = save_percent_style(state, user_id, chat_id, entity, style).await?;
+    Ok(ui_settings_preview(
+        "percent_settings",
+        "telegram.percent_settings",
+        ui_settings_params(&preferences),
+        render_percent_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_percent_precision_set_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    entity: &str,
+    precision: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(precision) = TelegramPercentPrecision::parse(precision) else {
+        return Ok(static_settings_preview(
+            "percent_settings",
+            "invalid_params",
+            "Unknown percent precision.",
+        ));
+    };
+    let preferences = save_percent_precision(state, user_id, chat_id, entity, precision).await?;
+    Ok(ui_settings_preview(
+        "percent_settings",
+        "telegram.percent_settings",
+        ui_settings_params(&preferences),
+        render_percent_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_units_settings_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(ui_settings_preview(
+        "units_settings",
+        "telegram.units_settings",
+        ui_settings_params(&preferences),
+        render_units_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_unit_format_set_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+    value: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = save_unit_preference(state, user_id, chat_id, key, value).await?;
+    Ok(ui_settings_preview(
+        "units_settings",
+        "telegram.units_settings",
+        ui_settings_params(&preferences),
+        render_units_settings_result(&preferences),
+    ))
+}
+
 pub(super) async fn execute_ai_history_command(
     state: &AppState,
     user_id: Uuid,
@@ -479,11 +683,61 @@ fn ui_settings_preview(
 }
 
 fn ui_settings_params(preferences: &TelegramUiPreferences) -> Value {
+    let percent_formats = preferences
+        .percent_formats
+        .iter()
+        .filter_map(|(key, value)| {
+            let option = percent_entity_option_by_key(key)?;
+            Some((
+                key.clone(),
+                json!({
+                    "label": option.label,
+                    "style": value.style.as_str(),
+                    "style_label": value.style.label(),
+                    "style_next": value.style.next().as_str(),
+                    "precision": value.precision.as_str(),
+                    "precision_label": value.precision.label(),
+                    "precision_next": value.precision.next().as_str(),
+                }),
+            ))
+        })
+        .collect::<serde_json::Map<_, _>>();
     json!({
         "pagination": preferences.page_sizes.clone(),
         "chart_theme": preferences.chart_theme.as_str(),
         "cleanup": preferences.cleanup,
         "reply_keyboard": preferences.reply_keyboard,
+        "time_zone": preferences.time_zone.as_str(),
+        "time_zone_label": preferences.time_zone.label(),
+        "time_zone_next": preferences.time_zone.next().as_str(),
+        "language": preferences.language.as_str(),
+        "language_label": preferences.language.label(),
+        "number_format": preferences.number_format.as_str(),
+        "number_format_label": preferences.number_format.label(),
+        "number_format_next": preferences.number_format.next().as_str(),
+        "percent_formats": Value::Object(percent_formats),
+        "units": {
+            UNIT_CURRENCY: {
+                "value": preferences.units.currency.as_str(),
+                "label": preferences.units.currency.label(),
+                "next": preferences.units.currency.next().as_str(),
+            },
+            UNIT_DURATION: {
+                "value": preferences.units.duration.as_str(),
+                "label": preferences.units.duration.label(),
+                "next": preferences.units.duration.next().as_str(),
+            },
+            UNIT_LARGE_NUMBER: {
+                "value": preferences.units.large_number.as_str(),
+                "label": preferences.units.large_number.label(),
+                "next": preferences.units.large_number.next().as_str(),
+            },
+            UNIT_POSITION: {
+                "value": preferences.units.position.as_str(),
+                "label": preferences.units.position.label(),
+                "next": preferences.units.position.next().as_str(),
+            },
+        },
     })
 }
 

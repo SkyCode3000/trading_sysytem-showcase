@@ -14,6 +14,11 @@ const PAGINATION_KEY: &str = "pagination";
 const CHART_THEME_KEY: &str = "chart_theme";
 const CLEANUP_KEY: &str = "cleanup";
 const REPLY_KEYBOARD_KEY: &str = "reply_keyboard";
+const TIME_ZONE_KEY: &str = "time_zone";
+const LANGUAGE_KEY: &str = "language";
+const NUMBER_FORMAT_KEY: &str = "number_format";
+const PERCENT_FORMATS_KEY: &str = "percent_formats";
+const UNITS_KEY: &str = "units";
 
 pub(crate) const PAGE_STRATEGIES: &str = "strategies";
 pub(crate) const PAGE_BOTS: &str = "bots";
@@ -33,6 +38,17 @@ pub(crate) const KEYBOARD_MARKET: &str = "market";
 pub(crate) const KEYBOARD_STATS: &str = "stats";
 pub(crate) const KEYBOARD_SETTINGS: &str = "settings";
 pub(crate) const KEYBOARD_NEW_CARD: &str = "new_card";
+
+pub(crate) const PERCENT_PNL: &str = "pnl";
+pub(crate) const PERCENT_WINRATE: &str = "winrate";
+pub(crate) const PERCENT_DRAWDOWN: &str = "drawdown";
+pub(crate) const PERCENT_COMMISSION: &str = "commission";
+pub(crate) const PERCENT_TINY: &str = "tiny";
+
+pub(crate) const UNIT_CURRENCY: &str = "currency";
+pub(crate) const UNIT_DURATION: &str = "duration";
+pub(crate) const UNIT_LARGE_NUMBER: &str = "large_number";
+pub(crate) const UNIT_POSITION: &str = "position";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub(crate) enum TelegramChartTheme {
@@ -66,6 +82,369 @@ impl TelegramChartTheme {
         match value.trim().to_ascii_lowercase().as_str() {
             "dark" | "dark-pro" | "night" => Some(Self::Dark),
             "light" | "light-pro" | "day" => Some(Self::Light),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TelegramTimeZoneMode {
+    Local,
+    Utc,
+    Exchange,
+}
+
+impl TelegramTimeZoneMode {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Local => "local",
+            Self::Utc => "utc",
+            Self::Exchange => "exchange",
+        }
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Local => "Local time",
+            Self::Utc => "UTC",
+            Self::Exchange => "Exchange time",
+        }
+    }
+
+    pub(crate) fn next(self) -> Self {
+        match self {
+            Self::Local => Self::Utc,
+            Self::Utc => Self::Exchange,
+            Self::Exchange => Self::Local,
+        }
+    }
+
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "local" | "local_time" => Some(Self::Local),
+            "utc" => Some(Self::Utc),
+            "exchange" | "exchange_time" => Some(Self::Exchange),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TelegramLanguage {
+    English,
+    Russian,
+}
+
+impl TelegramLanguage {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::English => "en",
+            Self::Russian => "ru",
+        }
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::English => "English",
+            Self::Russian => "Russian",
+        }
+    }
+
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "en" | "eng" | "english" => Some(Self::English),
+            "ru" | "rus" | "russian" => Some(Self::Russian),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TelegramNumberFormat {
+    Full,
+    Short,
+    CompactRu,
+    Smart,
+}
+
+impl TelegramNumberFormat {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Short => "short",
+            Self::CompactRu => "compact_ru",
+            Self::Smart => "smart",
+        }
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Full => "Full",
+            Self::Short => "Short",
+            Self::CompactRu => "Compact RU",
+            Self::Smart => "Smart",
+        }
+    }
+
+    pub(crate) fn next(self) -> Self {
+        match self {
+            Self::Full => Self::Short,
+            Self::Short => Self::CompactRu,
+            Self::CompactRu => Self::Smart,
+            Self::Smart => Self::Full,
+        }
+    }
+
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "full" => Some(Self::Full),
+            "short" => Some(Self::Short),
+            "compact_ru" | "ru" => Some(Self::CompactRu),
+            "smart" => Some(Self::Smart),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TelegramPercentStyle {
+    Signed,
+    Spaced,
+    SignedComma,
+    Pct,
+}
+
+impl TelegramPercentStyle {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Signed => "signed",
+            Self::Spaced => "spaced",
+            Self::SignedComma => "signed_comma",
+            Self::Pct => "pct",
+        }
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Signed => "+2.45%",
+            Self::Spaced => "2.45 %",
+            Self::SignedComma => "+2,45%",
+            Self::Pct => "2.45 pct",
+        }
+    }
+
+    pub(crate) fn next(self) -> Self {
+        match self {
+            Self::Signed => Self::Spaced,
+            Self::Spaced => Self::SignedComma,
+            Self::SignedComma => Self::Pct,
+            Self::Pct => Self::Signed,
+        }
+    }
+
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "signed" | "plus" => Some(Self::Signed),
+            "spaced" | "space" => Some(Self::Spaced),
+            "signed_comma" | "comma" => Some(Self::SignedComma),
+            "pct" => Some(Self::Pct),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TelegramPercentPrecision {
+    Auto,
+    Digits(u8),
+}
+
+impl TelegramPercentPrecision {
+    pub(crate) fn as_str(self) -> String {
+        match self {
+            Self::Auto => "auto".to_string(),
+            Self::Digits(value) => value.min(3).to_string(),
+        }
+    }
+
+    pub(crate) fn label(self) -> String {
+        match self {
+            Self::Auto => "auto".to_string(),
+            Self::Digits(value) => value.min(3).to_string(),
+        }
+    }
+
+    pub(crate) fn next(self) -> Self {
+        match self {
+            Self::Auto => Self::Digits(0),
+            Self::Digits(0) => Self::Digits(1),
+            Self::Digits(1) => Self::Digits(2),
+            Self::Digits(2) => Self::Digits(3),
+            _ => Self::Auto,
+        }
+    }
+
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        let value = value.trim().to_ascii_lowercase();
+        if value == "auto" {
+            return Some(Self::Auto);
+        }
+        value
+            .parse::<u8>()
+            .ok()
+            .filter(|digits| *digits <= 3)
+            .map(Self::Digits)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TelegramCurrencyUnit {
+    Usdt,
+    Dollar,
+}
+
+impl TelegramCurrencyUnit {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Usdt => "usdt",
+            Self::Dollar => "dollar",
+        }
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Usdt => "USDT",
+            Self::Dollar => "$",
+        }
+    }
+
+    pub(crate) fn next(self) -> Self {
+        match self {
+            Self::Usdt => Self::Dollar,
+            Self::Dollar => Self::Usdt,
+        }
+    }
+
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "usdt" => Some(Self::Usdt),
+            "dollar" | "$" | "usd" => Some(Self::Dollar),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TelegramDurationUnit {
+    English,
+    Russian,
+}
+
+impl TelegramDurationUnit {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::English => "en",
+            Self::Russian => "ru",
+        }
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::English => "min/h/d",
+            Self::Russian => "м/ч/д",
+        }
+    }
+
+    pub(crate) fn next(self) -> Self {
+        match self {
+            Self::English => Self::Russian,
+            Self::Russian => Self::English,
+        }
+    }
+
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "en" | "english" => Some(Self::English),
+            "ru" | "russian" => Some(Self::Russian),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TelegramLargeNumberUnit {
+    English,
+    Russian,
+}
+
+impl TelegramLargeNumberUnit {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::English => "en",
+            Self::Russian => "ru",
+        }
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::English => "K/M/B",
+            Self::Russian => "тыс/млн/млрд",
+        }
+    }
+
+    pub(crate) fn next(self) -> Self {
+        match self {
+            Self::English => Self::Russian,
+            Self::Russian => Self::English,
+        }
+    }
+
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "en" | "english" | "kmb" => Some(Self::English),
+            "ru" | "russian" | "compact_ru" => Some(Self::Russian),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TelegramPositionUnit {
+    Lots,
+    Contracts,
+    Coins,
+}
+
+impl TelegramPositionUnit {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Lots => "lots",
+            Self::Contracts => "contracts",
+            Self::Coins => "coins",
+        }
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Lots => "Lots",
+            Self::Contracts => "Contracts",
+            Self::Coins => "Coins",
+        }
+    }
+
+    pub(crate) fn next(self) -> Self {
+        match self {
+            Self::Lots => Self::Contracts,
+            Self::Contracts => Self::Coins,
+            Self::Coins => Self::Lots,
+        }
+    }
+
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "lots" => Some(Self::Lots),
+            "contracts" => Some(Self::Contracts),
+            "coins" => Some(Self::Coins),
             _ => None,
         }
     }
@@ -242,6 +621,81 @@ pub(crate) const REPLY_KEYBOARD_OPTIONS: &[TelegramReplyKeyboardOption] = &[
     },
 ];
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct TelegramPercentEntityOption {
+    pub(crate) key: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) default_style: TelegramPercentStyle,
+    pub(crate) default_precision: TelegramPercentPrecision,
+}
+
+pub(crate) const PERCENT_ENTITY_OPTIONS: &[TelegramPercentEntityOption] = &[
+    TelegramPercentEntityOption {
+        key: PERCENT_PNL,
+        label: "PnL",
+        default_style: TelegramPercentStyle::Signed,
+        default_precision: TelegramPercentPrecision::Digits(2),
+    },
+    TelegramPercentEntityOption {
+        key: PERCENT_WINRATE,
+        label: "Winrate",
+        default_style: TelegramPercentStyle::Spaced,
+        default_precision: TelegramPercentPrecision::Digits(0),
+    },
+    TelegramPercentEntityOption {
+        key: PERCENT_DRAWDOWN,
+        label: "Drawdown",
+        default_style: TelegramPercentStyle::Signed,
+        default_precision: TelegramPercentPrecision::Digits(1),
+    },
+    TelegramPercentEntityOption {
+        key: PERCENT_COMMISSION,
+        label: "Commission",
+        default_style: TelegramPercentStyle::Spaced,
+        default_precision: TelegramPercentPrecision::Digits(3),
+    },
+    TelegramPercentEntityOption {
+        key: PERCENT_TINY,
+        label: "Tiny values",
+        default_style: TelegramPercentStyle::Spaced,
+        default_precision: TelegramPercentPrecision::Auto,
+    },
+];
+
+#[derive(Debug, Clone)]
+pub(crate) struct TelegramPercentFormatPreference {
+    pub(crate) style: TelegramPercentStyle,
+    pub(crate) precision: TelegramPercentPrecision,
+}
+
+impl TelegramPercentFormatPreference {
+    fn from_option(option: &TelegramPercentEntityOption) -> Self {
+        Self {
+            style: option.default_style,
+            precision: option.default_precision,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct TelegramUnitPreferences {
+    pub(crate) currency: TelegramCurrencyUnit,
+    pub(crate) duration: TelegramDurationUnit,
+    pub(crate) large_number: TelegramLargeNumberUnit,
+    pub(crate) position: TelegramPositionUnit,
+}
+
+impl Default for TelegramUnitPreferences {
+    fn default() -> Self {
+        Self {
+            currency: TelegramCurrencyUnit::Usdt,
+            duration: TelegramDurationUnit::English,
+            large_number: TelegramLargeNumberUnit::English,
+            position: TelegramPositionUnit::Contracts,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct TelegramReplyKeyboardItemPreference {
     pub(crate) key: String,
@@ -298,12 +752,17 @@ impl TelegramReplyKeyboardPreferences {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone)]
 pub(crate) struct TelegramUiPreferences {
     pub(crate) page_sizes: BTreeMap<String, i64>,
     pub(crate) chart_theme: TelegramChartTheme,
     pub(crate) cleanup: TelegramCleanupPreferences,
     pub(crate) reply_keyboard: TelegramReplyKeyboardPreferences,
+    pub(crate) time_zone: TelegramTimeZoneMode,
+    pub(crate) language: TelegramLanguage,
+    pub(crate) number_format: TelegramNumberFormat,
+    pub(crate) percent_formats: BTreeMap<String, TelegramPercentFormatPreference>,
+    pub(crate) units: TelegramUnitPreferences,
 }
 
 impl Default for TelegramUiPreferences {
@@ -317,6 +776,19 @@ impl Default for TelegramUiPreferences {
             chart_theme: TelegramChartTheme::Dark,
             cleanup: TelegramCleanupPreferences::default(),
             reply_keyboard: TelegramReplyKeyboardPreferences::default(),
+            time_zone: TelegramTimeZoneMode::Local,
+            language: TelegramLanguage::English,
+            number_format: TelegramNumberFormat::Smart,
+            percent_formats: PERCENT_ENTITY_OPTIONS
+                .iter()
+                .map(|option| {
+                    (
+                        option.key.to_string(),
+                        TelegramPercentFormatPreference::from_option(option),
+                    )
+                })
+                .collect(),
+            units: TelegramUnitPreferences::default(),
         }
     }
 }
@@ -425,6 +897,101 @@ pub(crate) async fn save_chart_theme(
         return Err(ApiError::internal("Telegram UI settings are not writable."));
     };
     object.insert(CHART_THEME_KEY.to_string(), json!(theme.as_str()));
+    repo.upsert(user_id, chat_id, settings.clone())
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(parse_ui_preferences(&settings))
+}
+
+pub(crate) async fn save_time_zone_mode(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    mode: TelegramTimeZoneMode,
+) -> Result<TelegramUiPreferences, ApiError> {
+    upsert_string_preference(state, user_id, chat_id, TIME_ZONE_KEY, mode.as_str()).await
+}
+
+pub(crate) async fn save_language(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    language: TelegramLanguage,
+) -> Result<TelegramUiPreferences, ApiError> {
+    upsert_string_preference(state, user_id, chat_id, LANGUAGE_KEY, language.as_str()).await
+}
+
+pub(crate) async fn save_number_format(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    format: TelegramNumberFormat,
+) -> Result<TelegramUiPreferences, ApiError> {
+    upsert_string_preference(state, user_id, chat_id, NUMBER_FORMAT_KEY, format.as_str()).await
+}
+
+pub(crate) async fn save_percent_style(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    entity: &str,
+    style: TelegramPercentStyle,
+) -> Result<TelegramUiPreferences, ApiError> {
+    if percent_entity_option_by_key(entity).is_none() {
+        return Err(ApiError::invalid_request(
+            "Unknown Telegram percent entity.",
+        ));
+    }
+    upsert_percent_preference(state, user_id, chat_id, entity, "style", style.as_str()).await
+}
+
+pub(crate) async fn save_percent_precision(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    entity: &str,
+    precision: TelegramPercentPrecision,
+) -> Result<TelegramUiPreferences, ApiError> {
+    if percent_entity_option_by_key(entity).is_none() {
+        return Err(ApiError::invalid_request(
+            "Unknown Telegram percent entity.",
+        ));
+    }
+    upsert_percent_preference(
+        state,
+        user_id,
+        chat_id,
+        entity,
+        "precision",
+        &precision.as_str(),
+    )
+    .await
+}
+
+pub(crate) async fn save_unit_preference(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+    value: &str,
+) -> Result<TelegramUiPreferences, ApiError> {
+    if !is_valid_unit_preference(key, value) {
+        return Err(ApiError::invalid_request("Unknown Telegram unit setting."));
+    }
+    let repo = TelegramControlUserSettingsRepository::new(state.db().pool().clone());
+    let mut settings = load_settings_with_repo(&repo, user_id, chat_id).await?;
+    ensure_object(&mut settings)?;
+    let Some(object) = settings.as_object_mut() else {
+        return Err(ApiError::internal("Telegram UI settings are not writable."));
+    };
+    let units = object.entry(UNITS_KEY).or_insert_with(|| json!({}));
+    if !units.is_object() {
+        *units = json!({});
+    }
+    let Some(units) = units.as_object_mut() else {
+        return Err(ApiError::internal("Telegram UI settings are not writable."));
+    };
+    units.insert(key.to_string(), json!(value));
     repo.upsert(user_id, chat_id, settings.clone())
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
@@ -572,6 +1139,14 @@ pub(crate) fn reply_keyboard_option_by_callback(
         .find(|option| option.callback_key == callback_key)
 }
 
+pub(crate) fn percent_entity_option_by_key(
+    key: &str,
+) -> Option<&'static TelegramPercentEntityOption> {
+    PERCENT_ENTITY_OPTIONS
+        .iter()
+        .find(|option| option.key == key)
+}
+
 fn parse_ui_preferences(settings: &Value) -> TelegramUiPreferences {
     let mut preferences = TelegramUiPreferences::default();
     let pagination = settings.get(PAGINATION_KEY).and_then(Value::as_object);
@@ -606,6 +1181,29 @@ fn parse_ui_preferences(settings: &Value) -> TelegramUiPreferences {
             .insert(option.key.to_string(), enabled);
     }
     preferences.reply_keyboard = parse_reply_keyboard_preferences(settings);
+    if let Some(mode) = settings
+        .get(TIME_ZONE_KEY)
+        .and_then(Value::as_str)
+        .and_then(TelegramTimeZoneMode::parse)
+    {
+        preferences.time_zone = mode;
+    }
+    if let Some(language) = settings
+        .get(LANGUAGE_KEY)
+        .and_then(Value::as_str)
+        .and_then(TelegramLanguage::parse)
+    {
+        preferences.language = language;
+    }
+    if let Some(format) = settings
+        .get(NUMBER_FORMAT_KEY)
+        .and_then(Value::as_str)
+        .and_then(TelegramNumberFormat::parse)
+    {
+        preferences.number_format = format;
+    }
+    preferences.percent_formats = parse_percent_preferences(settings);
+    preferences.units = parse_unit_preferences(settings);
     preferences
 }
 
@@ -641,6 +1239,65 @@ fn upsert_page_size(settings: &mut Value, key: &str, value: i64) -> Result<(), A
     };
     pagination.insert(key.to_string(), json!(value));
     Ok(())
+}
+
+async fn upsert_string_preference(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+    value: &str,
+) -> Result<TelegramUiPreferences, ApiError> {
+    let repo = TelegramControlUserSettingsRepository::new(state.db().pool().clone());
+    let mut settings = load_settings_with_repo(&repo, user_id, chat_id).await?;
+    ensure_object(&mut settings)?;
+    let Some(object) = settings.as_object_mut() else {
+        return Err(ApiError::internal("Telegram UI settings are not writable."));
+    };
+    object.insert(key.to_string(), json!(value));
+    repo.upsert(user_id, chat_id, settings.clone())
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(parse_ui_preferences(&settings))
+}
+
+async fn upsert_percent_preference(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    entity: &str,
+    field: &str,
+    value: &str,
+) -> Result<TelegramUiPreferences, ApiError> {
+    let repo = TelegramControlUserSettingsRepository::new(state.db().pool().clone());
+    let mut settings = load_settings_with_repo(&repo, user_id, chat_id).await?;
+    ensure_object(&mut settings)?;
+    let Some(object) = settings.as_object_mut() else {
+        return Err(ApiError::internal("Telegram UI settings are not writable."));
+    };
+    let formats = object
+        .entry(PERCENT_FORMATS_KEY)
+        .or_insert_with(|| json!({}));
+    if !formats.is_object() {
+        *formats = json!({});
+    }
+    let Some(formats) = formats.as_object_mut() else {
+        return Err(ApiError::internal("Telegram UI settings are not writable."));
+    };
+    let entity_settings = formats
+        .entry(entity.to_string())
+        .or_insert_with(|| json!({}));
+    if !entity_settings.is_object() {
+        *entity_settings = json!({});
+    }
+    let Some(entity_settings) = entity_settings.as_object_mut() else {
+        return Err(ApiError::internal("Telegram UI settings are not writable."));
+    };
+    entity_settings.insert(field.to_string(), json!(value));
+    repo.upsert(user_id, chat_id, settings.clone())
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(parse_ui_preferences(&settings))
 }
 
 fn upsert_reply_keyboard_enabled(
@@ -730,6 +1387,69 @@ fn parse_reply_keyboard_preferences(settings: &Value) -> TelegramReplyKeyboardPr
     }
 }
 
+fn parse_percent_preferences(
+    settings: &Value,
+) -> BTreeMap<String, TelegramPercentFormatPreference> {
+    let configured = settings.get(PERCENT_FORMATS_KEY).and_then(Value::as_object);
+    PERCENT_ENTITY_OPTIONS
+        .iter()
+        .map(|option| {
+            let entity = configured.and_then(|formats| formats.get(option.key));
+            let style = entity
+                .and_then(|entity| entity.get("style"))
+                .and_then(Value::as_str)
+                .and_then(TelegramPercentStyle::parse)
+                .unwrap_or(option.default_style);
+            let precision = entity
+                .and_then(|entity| entity.get("precision"))
+                .and_then(Value::as_str)
+                .and_then(TelegramPercentPrecision::parse)
+                .unwrap_or(option.default_precision);
+            (
+                option.key.to_string(),
+                TelegramPercentFormatPreference { style, precision },
+            )
+        })
+        .collect()
+}
+
+fn parse_unit_preferences(settings: &Value) -> TelegramUnitPreferences {
+    let configured = settings.get(UNITS_KEY).and_then(Value::as_object);
+    let defaults = TelegramUnitPreferences::default();
+    TelegramUnitPreferences {
+        currency: configured
+            .and_then(|value| value.get(UNIT_CURRENCY))
+            .and_then(Value::as_str)
+            .and_then(TelegramCurrencyUnit::parse)
+            .unwrap_or(defaults.currency),
+        duration: configured
+            .and_then(|value| value.get(UNIT_DURATION))
+            .and_then(Value::as_str)
+            .and_then(TelegramDurationUnit::parse)
+            .unwrap_or(defaults.duration),
+        large_number: configured
+            .and_then(|value| value.get(UNIT_LARGE_NUMBER))
+            .and_then(Value::as_str)
+            .and_then(TelegramLargeNumberUnit::parse)
+            .unwrap_or(defaults.large_number),
+        position: configured
+            .and_then(|value| value.get(UNIT_POSITION))
+            .and_then(Value::as_str)
+            .and_then(TelegramPositionUnit::parse)
+            .unwrap_or(defaults.position),
+    }
+}
+
+fn is_valid_unit_preference(key: &str, value: &str) -> bool {
+    match key {
+        UNIT_CURRENCY => TelegramCurrencyUnit::parse(value).is_some(),
+        UNIT_DURATION => TelegramDurationUnit::parse(value).is_some(),
+        UNIT_LARGE_NUMBER => TelegramLargeNumberUnit::parse(value).is_some(),
+        UNIT_POSITION => TelegramPositionUnit::parse(value).is_some(),
+        _ => false,
+    }
+}
+
 fn reply_keyboard_option_by_key(key: &str) -> Option<&'static TelegramReplyKeyboardOption> {
     REPLY_KEYBOARD_OPTIONS
         .iter()
@@ -784,6 +1504,24 @@ mod tests {
                 "enabled": {
                     "settings": false
                 }
+            },
+            "time_zone": "utc",
+            "language": "ru",
+            "number_format": "compact_ru",
+            "percent_formats": {
+                "pnl": {
+                    "style": "signed_comma",
+                    "precision": "3"
+                },
+                "tiny": {
+                    "precision": "auto"
+                }
+            },
+            "units": {
+                "currency": "dollar",
+                "duration": "ru",
+                "large_number": "ru",
+                "position": "coins"
             }
         }));
 
@@ -809,5 +1547,21 @@ mod tests {
             .reply_keyboard
             .version_signature()
             .starts_with("new1.settings0.strat1"));
+        assert_eq!(preferences.time_zone, TelegramTimeZoneMode::Utc);
+        assert_eq!(preferences.language, TelegramLanguage::Russian);
+        assert_eq!(preferences.number_format, TelegramNumberFormat::CompactRu);
+        let pnl_percent = preferences
+            .percent_formats
+            .get(PERCENT_PNL)
+            .expect("pnl percent format");
+        assert_eq!(pnl_percent.style, TelegramPercentStyle::SignedComma);
+        assert_eq!(pnl_percent.precision, TelegramPercentPrecision::Digits(3));
+        assert_eq!(preferences.units.currency, TelegramCurrencyUnit::Dollar);
+        assert_eq!(preferences.units.duration, TelegramDurationUnit::Russian);
+        assert_eq!(
+            preferences.units.large_number,
+            TelegramLargeNumberUnit::Russian
+        );
+        assert_eq!(preferences.units.position, TelegramPositionUnit::Coins);
     }
 }

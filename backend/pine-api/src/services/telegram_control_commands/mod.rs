@@ -94,11 +94,16 @@ use user_settings::{
     execute_cleanup_toggle_command, execute_display_mode_set_command,
     execute_display_settings_command, execute_keyboard_button_move_command,
     execute_keyboard_button_toggle_command, execute_keyboard_settings_command,
+    execute_language_set_command, execute_language_settings_command,
     execute_notification_bind_chat_command, execute_notification_frequency_set_command,
     execute_notification_settings_command, execute_notification_test_command,
-    execute_notification_toggle_command, execute_pagination_page_size_adjust_command,
+    execute_notification_toggle_command, execute_number_format_set_command,
+    execute_number_format_settings_command, execute_pagination_page_size_adjust_command,
     execute_pagination_page_size_edit_command, execute_pagination_page_size_set_exact_command,
-    execute_pagination_settings_command,
+    execute_pagination_settings_command, execute_percent_precision_set_command,
+    execute_percent_settings_command, execute_percent_style_set_command,
+    execute_time_settings_command, execute_time_zone_set_command, execute_unit_format_set_command,
+    execute_units_settings_command,
 };
 
 const TELEGRAM_MENU_IMAGE_BYTES: &[u8] =
@@ -492,6 +497,40 @@ pub(crate) async fn execute_telegram_command_from_origin(
         }
         TelegramParsedCommand::KeyboardButtonMove { key, direction } => {
             execute_keyboard_button_move_command(state, user_id, chat_id, &key, direction).await
+        }
+        TelegramParsedCommand::TimeSettings => {
+            execute_time_settings_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::TimeZoneSet { mode } => {
+            execute_time_zone_set_command(state, user_id, chat_id, &mode).await
+        }
+        TelegramParsedCommand::LanguageSettings => {
+            execute_language_settings_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::LanguageSet { language } => {
+            execute_language_set_command(state, user_id, chat_id, &language).await
+        }
+        TelegramParsedCommand::NumberFormatSettings => {
+            execute_number_format_settings_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::NumberFormatSet { format } => {
+            execute_number_format_set_command(state, user_id, chat_id, &format).await
+        }
+        TelegramParsedCommand::PercentSettings => {
+            execute_percent_settings_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::PercentStyleSet { entity, style } => {
+            execute_percent_style_set_command(state, user_id, chat_id, &entity, &style).await
+        }
+        TelegramParsedCommand::PercentPrecisionSet { entity, precision } => {
+            execute_percent_precision_set_command(state, user_id, chat_id, &entity, &precision)
+                .await
+        }
+        TelegramParsedCommand::UnitsSettings => {
+            execute_units_settings_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::UnitFormatSet { key, value } => {
+            execute_unit_format_set_command(state, user_id, chat_id, &key, &value).await
         }
         TelegramParsedCommand::AiPreferences => {
             execute_ai_preferences_command(state, user_id).await
@@ -1559,7 +1598,18 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         | TelegramParsedCommand::CleanupToggle { .. }
         | TelegramParsedCommand::KeyboardSettings
         | TelegramParsedCommand::KeyboardButtonToggle { .. }
-        | TelegramParsedCommand::KeyboardButtonMove { .. } => None,
+        | TelegramParsedCommand::KeyboardButtonMove { .. }
+        | TelegramParsedCommand::TimeSettings
+        | TelegramParsedCommand::TimeZoneSet { .. }
+        | TelegramParsedCommand::LanguageSettings
+        | TelegramParsedCommand::LanguageSet { .. }
+        | TelegramParsedCommand::NumberFormatSettings
+        | TelegramParsedCommand::NumberFormatSet { .. }
+        | TelegramParsedCommand::PercentSettings
+        | TelegramParsedCommand::PercentStyleSet { .. }
+        | TelegramParsedCommand::PercentPrecisionSet { .. }
+        | TelegramParsedCommand::UnitsSettings
+        | TelegramParsedCommand::UnitFormatSet { .. } => None,
         TelegramParsedCommand::AiPreferences
         | TelegramParsedCommand::AiPreferenceToggle { .. }
         | TelegramParsedCommand::AiModeToggle { .. }

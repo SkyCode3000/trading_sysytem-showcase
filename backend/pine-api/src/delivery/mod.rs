@@ -763,6 +763,11 @@ fn is_settings_pair_button(button: &Value) -> bool {
                 || value.starts_with("tgctl:ctset:")
                 || value == "tgctl:clset"
                 || value.starts_with("tgctl:cltog:")
+                || value == "tgctl:pctset"
+                || value.starts_with("tgctl:pctstyle:")
+                || value.starts_with("tgctl:pctprec:")
+                || value == "tgctl:unitset"
+                || value.starts_with("tgctl:unit:")
                 || value == "tgctl:aiset"
                 || value.starts_with("tgctl:aitog:")
                 || value.starts_with("tgctl:aimode:")

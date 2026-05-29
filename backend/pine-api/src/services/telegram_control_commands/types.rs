@@ -180,6 +180,32 @@ pub(crate) enum TelegramParsedCommand {
         key: String,
         direction: ParamAdjustDirection,
     },
+    TimeSettings,
+    TimeZoneSet {
+        mode: String,
+    },
+    LanguageSettings,
+    LanguageSet {
+        language: String,
+    },
+    NumberFormatSettings,
+    NumberFormatSet {
+        format: String,
+    },
+    PercentSettings,
+    PercentStyleSet {
+        entity: String,
+        style: String,
+    },
+    PercentPrecisionSet {
+        entity: String,
+        precision: String,
+    },
+    UnitsSettings,
+    UnitFormatSet {
+        key: String,
+        value: String,
+    },
     AiPreferences,
     AiPreferenceToggle {
         key: String,

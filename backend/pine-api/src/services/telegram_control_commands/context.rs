@@ -374,6 +374,11 @@ fn active_route_command_from_context(
         "notification_settings" => Some(TelegramParsedCommand::NotificationSettings),
         "cleanup_settings" => Some(TelegramParsedCommand::CleanupSettings),
         "keyboard_settings" => Some(TelegramParsedCommand::KeyboardSettings),
+        "time_settings" => Some(TelegramParsedCommand::TimeSettings),
+        "language_settings" => Some(TelegramParsedCommand::LanguageSettings),
+        "number_format_settings" => Some(TelegramParsedCommand::NumberFormatSettings),
+        "percent_settings" => Some(TelegramParsedCommand::PercentSettings),
+        "units_settings" => Some(TelegramParsedCommand::UnitsSettings),
         "ai_history" => Some(TelegramParsedCommand::AiHistory { limit: 10 }),
         "strategy_import_text" => Some(TelegramParsedCommand::StrategyImportTextPrompt),
         "strategy_import_file" => Some(TelegramParsedCommand::StrategyImportFilePrompt),
@@ -463,6 +468,11 @@ fn last_command_from_context(context: &TelegramControlContextRecord) -> Telegram
         Some("notification_settings") => TelegramParsedCommand::NotificationSettings,
         Some("cleanup_settings") => TelegramParsedCommand::CleanupSettings,
         Some("keyboard_settings") => TelegramParsedCommand::KeyboardSettings,
+        Some("time_settings") => TelegramParsedCommand::TimeSettings,
+        Some("language_settings") => TelegramParsedCommand::LanguageSettings,
+        Some("number_format_settings") => TelegramParsedCommand::NumberFormatSettings,
+        Some("percent_settings") => TelegramParsedCommand::PercentSettings,
+        Some("units_settings") => TelegramParsedCommand::UnitsSettings,
         Some("strategy_import_text") => TelegramParsedCommand::StrategyImportTextPrompt,
         Some("strategy_import_file") => TelegramParsedCommand::StrategyImportFilePrompt,
         Some("strategies") => TelegramParsedCommand::Strategies {
@@ -609,6 +619,11 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "notification_settings" => Some("notification_settings"),
         "cleanup_settings" => Some("cleanup_settings"),
         "keyboard_settings" => Some("keyboard_settings"),
+        "time_settings" => Some("time_settings"),
+        "language_settings" => Some("language_settings"),
+        "number_format_settings" => Some("number_format_settings"),
+        "percent_settings" => Some("percent_settings"),
+        "units_settings" => Some("units_settings"),
         "ai_history" => Some("ai_history"),
         "strategy_import_text" => Some("strategy_import_text"),
         "strategy_import_file" => Some("strategy_import_file"),
@@ -661,7 +676,12 @@ fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
         | "voice_settings"
         | "notification_settings"
         | "cleanup_settings"
-        | "keyboard_settings" => Some("settings"),
+        | "keyboard_settings"
+        | "time_settings"
+        | "language_settings"
+        | "number_format_settings"
+        | "percent_settings"
+        | "units_settings" => Some("settings"),
         "strategy_import_text" | "strategy_import_file" => Some("strategy"),
         "ai_history" => Some("ai"),
         "stats" | "stats_root" => Some("stats"),

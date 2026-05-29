@@ -96,6 +96,30 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     }
     if matches!(
         normalized.as_str(),
+        "time settings" | "timezone" | "time zone"
+    ) {
+        return Some(TelegramParsedCommand::TimeSettings);
+    }
+    if matches!(normalized.as_str(), "language" | "language settings") {
+        return Some(TelegramParsedCommand::LanguageSettings);
+    }
+    if matches!(
+        normalized.as_str(),
+        "number format" | "numbers" | "number settings"
+    ) {
+        return Some(TelegramParsedCommand::NumberFormatSettings);
+    }
+    if matches!(
+        normalized.as_str(),
+        "percent format" | "percent" | "percentage format"
+    ) {
+        return Some(TelegramParsedCommand::PercentSettings);
+    }
+    if matches!(normalized.as_str(), "units" | "unit settings" | "suffixes") {
+        return Some(TelegramParsedCommand::UnitsSettings);
+    }
+    if matches!(
+        normalized.as_str(),
         "ai settings" | "ai preferences" | "ai prefs" | "ии настройки" | "настройки ии"
     ) {
         return Some(TelegramParsedCommand::AiPreferences);
@@ -296,6 +320,13 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "keyboard" | "reply_keyboard" | "control_keyboard" | "buttons" => {
             Some(TelegramParsedCommand::KeyboardSettings)
         }
+        "time" | "time_settings" | "timezone" | "time_zone" => {
+            Some(TelegramParsedCommand::TimeSettings)
+        }
+        "language" | "lang" => Some(TelegramParsedCommand::LanguageSettings),
+        "number_format" | "numbers" => Some(TelegramParsedCommand::NumberFormatSettings),
+        "percent" | "percent_format" | "percentage" => Some(TelegramParsedCommand::PercentSettings),
+        "units" | "unit_settings" | "suffixes" => Some(TelegramParsedCommand::UnitsSettings),
         "ai_settings" | "ai_preferences" | "ai_prefs" => Some(TelegramParsedCommand::AiPreferences),
         "voice" | "voice_settings" => Some(TelegramParsedCommand::VoiceSettings),
         "notifications" | "notification_settings" | "alerts" | "alert_settings" => {
@@ -530,6 +561,32 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         }),
         "kup" => parse_keyboard_button_move(parts.next(), ParamAdjustDirection::Decrease),
         "kdown" => parse_keyboard_button_move(parts.next(), ParamAdjustDirection::Increase),
+        "tzset" => Some(TelegramParsedCommand::TimeSettings),
+        "tzmode" => Some(TelegramParsedCommand::TimeZoneSet {
+            mode: parts.next().unwrap_or("local").to_string(),
+        }),
+        "langset" => Some(TelegramParsedCommand::LanguageSettings),
+        "lang" => Some(TelegramParsedCommand::LanguageSet {
+            language: parts.next().unwrap_or("en").to_string(),
+        }),
+        "numset" => Some(TelegramParsedCommand::NumberFormatSettings),
+        "numfmt" => Some(TelegramParsedCommand::NumberFormatSet {
+            format: parts.next().unwrap_or("smart").to_string(),
+        }),
+        "pctset" => Some(TelegramParsedCommand::PercentSettings),
+        "pctstyle" => Some(TelegramParsedCommand::PercentStyleSet {
+            entity: parts.next().unwrap_or_default().to_string(),
+            style: parts.next().unwrap_or("signed").to_string(),
+        }),
+        "pctprec" => Some(TelegramParsedCommand::PercentPrecisionSet {
+            entity: parts.next().unwrap_or_default().to_string(),
+            precision: parts.next().unwrap_or("auto").to_string(),
+        }),
+        "unitset" => Some(TelegramParsedCommand::UnitsSettings),
+        "unit" => Some(TelegramParsedCommand::UnitFormatSet {
+            key: parts.next().unwrap_or_default().to_string(),
+            value: parts.next().unwrap_or_default().to_string(),
+        }),
         "aiset" => Some(TelegramParsedCommand::AiPreferences),
         "aitog" => Some(TelegramParsedCommand::AiPreferenceToggle {
             key: parts.next().unwrap_or("ai_enabled").to_string(),
@@ -649,6 +706,11 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
         "ctheme" | "chart_theme" => Some(TelegramParsedCommand::ChartThemeSettings),
         "clset" | "cleanup" | "chat_cleanup" => Some(TelegramParsedCommand::CleanupSettings),
         "kset" | "keyboard" | "reply_keyboard" => Some(TelegramParsedCommand::KeyboardSettings),
+        "tzset" | "time" | "timezone" => Some(TelegramParsedCommand::TimeSettings),
+        "langset" | "language" => Some(TelegramParsedCommand::LanguageSettings),
+        "numset" | "numbers" => Some(TelegramParsedCommand::NumberFormatSettings),
+        "pctset" | "percent" => Some(TelegramParsedCommand::PercentSettings),
+        "unitset" | "units" => Some(TelegramParsedCommand::UnitsSettings),
         "aiset" | "ai_settings" => Some(TelegramParsedCommand::AiPreferences),
         "vset" | "voice" => Some(TelegramParsedCommand::VoiceSettings),
         "nset" | "notifications" => Some(TelegramParsedCommand::NotificationSettings),

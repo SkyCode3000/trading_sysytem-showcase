@@ -6,7 +6,10 @@ use crate::services::telegram_control::display_preferences::{
     TelegramDisplayMode, DISPLAY_SCREEN_OPTIONS,
 };
 use crate::services::telegram_control::ui_preferences::{
-    TelegramChartTheme, CLEANUP_OPTIONS, PAGINATION_LIST_OPTIONS, REPLY_KEYBOARD_OPTIONS,
+    TelegramChartTheme, TelegramLanguage, TelegramNumberFormat, TelegramPercentPrecision,
+    TelegramPercentStyle, TelegramTimeZoneMode, CLEANUP_OPTIONS, PAGINATION_LIST_OPTIONS,
+    PERCENT_ENTITY_OPTIONS, REPLY_KEYBOARD_OPTIONS, UNIT_CURRENCY, UNIT_DURATION,
+    UNIT_LARGE_NUMBER, UNIT_POSITION,
 };
 
 use super::helpers::{
@@ -72,6 +75,11 @@ pub(super) fn response_buttons(
         "chart_theme_settings" => chart_theme_settings_buttons(params),
         "cleanup_settings" => cleanup_settings_buttons(params),
         "keyboard_settings" => keyboard_settings_buttons(params),
+        "time_settings" => time_settings_buttons(params),
+        "language_settings" => language_settings_buttons(params),
+        "number_format_settings" => number_format_settings_buttons(params),
+        "percent_settings" => percent_settings_buttons(params),
+        "units_settings" => units_settings_buttons(params),
         "ai_preferences" => ai_preferences_buttons(params),
         "voice_settings" => voice_settings_buttons(params),
         "notification_settings" => notification_settings_buttons(params),
@@ -536,6 +544,11 @@ fn strategy_chart_market_settings_root_buttons(_params: &Value) -> Vec<DeliveryB
         callback_button("Chart theme", "tgctl:mnav:ctheme"),
         callback_button("Chat cleanup", "tgctl:mnav:clset"),
         callback_button("Keyboard", "tgctl:mnav:kset"),
+        callback_button("Time", "tgctl:mnav:tzset"),
+        callback_button("Language", "tgctl:mnav:langset"),
+        callback_button("Numbers", "tgctl:mnav:numset"),
+        callback_button("Percent", "tgctl:mnav:pctset"),
+        callback_button("Units", "tgctl:mnav:unitset"),
         callback_button("Notifications", "tgctl:mnav:nset"),
         callback_button("AI", "tgctl:mnav:aiset"),
         callback_button("Voice", "tgctl:mnav:vset"),
@@ -676,6 +689,130 @@ fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     }
     buttons.push(callback_button("Back", "tgctl:mset"));
     buttons
+}
+
+fn time_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let current = str_value(params.get("time_zone"))
+        .and_then(TelegramTimeZoneMode::parse)
+        .unwrap_or(TelegramTimeZoneMode::Local);
+    vec![
+        callback_button(
+            current_page_label("Local time", current == TelegramTimeZoneMode::Local),
+            "tgctl:tzmode:local",
+        ),
+        callback_button(
+            current_page_label("UTC", current == TelegramTimeZoneMode::Utc),
+            "tgctl:tzmode:utc",
+        ),
+        callback_button(
+            current_page_label("Exchange time", current == TelegramTimeZoneMode::Exchange),
+            "tgctl:tzmode:exchange",
+        ),
+        callback_button("Back", "tgctl:mset"),
+    ]
+}
+
+fn language_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let current = str_value(params.get("language"))
+        .and_then(TelegramLanguage::parse)
+        .unwrap_or(TelegramLanguage::English);
+    vec![
+        callback_button(
+            current_page_label("English", current == TelegramLanguage::English),
+            "tgctl:lang:en",
+        ),
+        callback_button(
+            current_page_label("Russian", current == TelegramLanguage::Russian),
+            "tgctl:lang:ru",
+        ),
+        callback_button("Back", "tgctl:mset"),
+    ]
+}
+
+fn number_format_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let current = str_value(params.get("number_format"))
+        .and_then(TelegramNumberFormat::parse)
+        .unwrap_or(TelegramNumberFormat::Smart);
+    vec![
+        callback_button(
+            current_page_label("Full", current == TelegramNumberFormat::Full),
+            "tgctl:numfmt:full",
+        ),
+        callback_button(
+            current_page_label("Short", current == TelegramNumberFormat::Short),
+            "tgctl:numfmt:short",
+        ),
+        callback_button(
+            current_page_label("Compact RU", current == TelegramNumberFormat::CompactRu),
+            "tgctl:numfmt:compact_ru",
+        ),
+        callback_button(
+            current_page_label("Smart", current == TelegramNumberFormat::Smart),
+            "tgctl:numfmt:smart",
+        ),
+        callback_button("Back", "tgctl:mset"),
+    ]
+}
+
+fn percent_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let mut buttons = Vec::new();
+    for option in PERCENT_ENTITY_OPTIONS {
+        let style = params
+            .pointer(&format!("/percent_formats/{}/style", option.key))
+            .and_then(Value::as_str)
+            .and_then(TelegramPercentStyle::parse)
+            .unwrap_or(option.default_style);
+        let precision = params
+            .pointer(&format!("/percent_formats/{}/precision", option.key))
+            .and_then(Value::as_str)
+            .and_then(TelegramPercentPrecision::parse)
+            .unwrap_or(option.default_precision);
+        buttons.extend(setting_pair_buttons(
+            &format!("{} style", option.label),
+            style.label(),
+            "tgctl:pctset",
+            format!("tgctl:pctstyle:{}:{}", option.key, style.next().as_str()),
+        ));
+        buttons.extend(setting_pair_buttons(
+            &format!("{} precision", option.label),
+            &precision.label(),
+            "tgctl:pctset",
+            format!("tgctl:pctprec:{}:{}", option.key, precision.next().as_str()),
+        ));
+    }
+    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons
+}
+
+fn units_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let mut buttons = Vec::new();
+    buttons.extend(unit_setting_pair(params, UNIT_CURRENCY, "Money"));
+    buttons.extend(unit_setting_pair(params, UNIT_DURATION, "Time units"));
+    buttons.extend(unit_setting_pair(
+        params,
+        UNIT_LARGE_NUMBER,
+        "Large numbers",
+    ));
+    buttons.extend(unit_setting_pair(params, UNIT_POSITION, "Position units"));
+    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons
+}
+
+fn unit_setting_pair(params: &Value, key: &str, label: &str) -> [DeliveryButton; 2] {
+    let value = params
+        .pointer(&format!("/units/{key}/label"))
+        .and_then(Value::as_str)
+        .unwrap_or("Default");
+    let next = params
+        .pointer(&format!("/units/{key}/next"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    setting_pair_buttons(
+        label,
+        value,
+        "tgctl:unitset",
+        format!("tgctl:unit:{key}:{next}"),
+    )
 }
 
 fn ai_preferences_buttons(params: &Value) -> Vec<DeliveryButton> {

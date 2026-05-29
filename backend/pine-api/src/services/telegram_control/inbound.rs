@@ -1005,6 +1005,9 @@ async fn ensure_control_reply_keyboard(
     let Some(command) = preview.command.as_ref() else {
         return Ok(());
     };
+    if should_defer_control_reply_keyboard(command.command.as_str()) {
+        return Ok(());
+    }
     let control_keyboard_already_sent =
         command.params.get("reply_keyboard").and_then(Value::as_str) == Some("control");
     if command.params.get("pending_input").is_some()
@@ -1062,6 +1065,29 @@ async fn ensure_control_reply_keyboard(
     .await
     .map_err(|error| ApiError::internal(error.to_string()))?;
     Ok(())
+}
+
+fn should_defer_control_reply_keyboard(command: &str) -> bool {
+    matches!(
+        command,
+        "chart_market_settings"
+            | "chart_market_pairs"
+            | "chart_market_edit"
+            | "chart_market_timeframes"
+            | "display_settings"
+            | "pagination_settings"
+            | "chart_theme_settings"
+            | "cleanup_settings"
+            | "keyboard_settings"
+            | "time_settings"
+            | "language_settings"
+            | "number_format_settings"
+            | "percent_settings"
+            | "units_settings"
+            | "ai_preferences"
+            | "voice_settings"
+            | "notification_settings"
+    )
 }
 
 async fn record_active_delivery_message_id(

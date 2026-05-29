@@ -224,6 +224,11 @@ pub(crate) fn display_screen_for_command(command: Option<&str>) -> &'static str 
         | "pagination_settings"
         | "chart_theme_settings"
         | "keyboard_settings"
+        | "time_settings"
+        | "language_settings"
+        | "number_format_settings"
+        | "percent_settings"
+        | "units_settings"
         | "voice_settings"
         | "ai_preferences"
         | "notification_settings" => "settings",

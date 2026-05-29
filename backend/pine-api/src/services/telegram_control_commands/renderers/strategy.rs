@@ -1147,6 +1147,31 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
         ),
         String::new(),
         format!(
+            "{} - choose local, UTC, or exchange time for Telegram screens.",
+            html_bold("Time")
+        ),
+        String::new(),
+        format!(
+            "{} - choose the interface language for Telegram text.",
+            html_bold("Language")
+        ),
+        String::new(),
+        format!(
+            "{} - choose full, short, compact RU, or smart number display.",
+            html_bold("Numbers")
+        ),
+        String::new(),
+        format!(
+            "{} - tune percent style and precision by value type.",
+            html_bold("Percent")
+        ),
+        String::new(),
+        format!(
+            "{} - choose money, duration, large-number, and position suffixes.",
+            html_bold("Units")
+        ),
+        String::new(),
+        format!(
             "{} - choose where operational alerts go and which events are noisy enough.",
             html_bold("Notifications")
         ),
