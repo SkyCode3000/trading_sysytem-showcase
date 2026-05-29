@@ -10,292 +10,291 @@ impl TextKey {
     pub(super) fn entry(self) -> TextEntry {
         match self {
             Self::Ai => TextEntry {
-                en: "AI",
-                ru: "РР",
+                en: "AI", ru: "ИИ"
             },
             Self::AiHistory => TextEntry {
                 en: "AI history",
-                ru: "РСЃС‚РѕСЂРёСЏ РР",
+                ru: "История ИИ",
             },
             Self::AiPrompts => TextEntry {
                 en: "AI prompts",
-                ru: "Р—Р°РїСЂРѕСЃС‹ РР",
+                ru: "Запросы ИИ",
             },
             Self::AiRouting => TextEntry {
                 en: "AI routing",
-                ru: "РњР°СЂС€СЂСѓС‚РёР·Р°С†РёСЏ РР",
+                ru: "Маршрутизация ИИ",
             },
             Self::Back => TextEntry {
                 en: "Back",
-                ru: "РќР°Р·Р°Рґ",
+                ru: "Назад",
             },
             Self::BotList => TextEntry {
                 en: "Bot list",
-                ru: "РЎРїРёСЃРѕРє Р±РѕС‚РѕРІ",
+                ru: "Список ботов",
             },
             Self::BotTrades => TextEntry {
                 en: "Bot trades",
-                ru: "РЎРґРµР»РєРё Р±РѕС‚Р°",
+                ru: "Сделки бота",
             },
             Self::Bots => TextEntry {
                 en: "Bots",
-                ru: "Р‘РѕС‚С‹",
+                ru: "Боты",
             },
             Self::Card => TextEntry {
                 en: "Card",
-                ru: "РљР°СЂС‚РѕС‡РєР°",
+                ru: "Карточка",
             },
             Self::Chart => TextEntry {
                 en: "Chart",
-                ru: "Р“СЂР°С„РёРє",
+                ru: "График",
             },
             Self::ChartTheme => TextEntry {
                 en: "Chart theme",
-                ru: "РўРµРјР° РіСЂР°С„РёРєР°",
+                ru: "Тема графика",
             },
             Self::ChatCleanup => TextEntry {
                 en: "Chat cleanup",
-                ru: "РћС‡РёСЃС‚РєР° С‡Р°С‚Р°",
+                ru: "Очистка чата",
             },
             Self::Cleanup => TextEntry {
                 en: "Cleanup",
-                ru: "РћС‡РёСЃС‚РєР°",
+                ru: "Очистка",
             },
             Self::Compile => TextEntry {
                 en: "Compile",
-                ru: "РЎРѕР±СЂР°С‚СЊ",
+                ru: "Собрать",
             },
             Self::Confirm => TextEntry {
                 en: "Confirm",
-                ru: "РџРѕРґС‚РІРµСЂРґРёС‚СЊ",
+                ru: "Подтвердить",
             },
             Self::Default => TextEntry {
                 en: "Default",
-                ru: "РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ",
+                ru: "По умолчанию",
             },
             Self::Dark => TextEntry {
                 en: "Dark",
-                ru: "РўРµРјРЅР°СЏ",
+                ru: "Темная",
             },
             Self::DisplayMode => TextEntry {
                 en: "Display mode",
-                ru: "Р РµР¶РёРј РѕС‚РѕР±СЂР°Р¶РµРЅРёСЏ",
+                ru: "Режим отображения",
             },
             Self::English => TextEntry {
                 en: "English",
-                ru: "РђРЅРіР»РёР№СЃРєРёР№",
+                ru: "Английский",
             },
             Self::ExchangeTime => TextEntry {
                 en: "Exchange time",
-                ru: "Р’СЂРµРјСЏ Р±РёСЂР¶Рё",
+                ru: "Время биржи",
             },
             Self::Files => TextEntry {
                 en: "Files",
-                ru: "Р¤Р°Р№Р»С‹",
+                ru: "Файлы",
             },
             Self::FlowIcons => TextEntry {
                 en: "Flow icons",
-                ru: "РРєРѕРЅРєРё РґРµР№СЃС‚РІРёР№",
+                ru: "Иконки действий",
             },
             Self::Automation => TextEntry {
                 en: "Automation",
-                ru: "РђРІС‚РѕРјР°С‚РёР·Р°С†РёСЏ",
+                ru: "Автоматизация",
             },
             Self::Formats => TextEntry {
                 en: "Formats",
-                ru: "Р¤РѕСЂРјР°С‚С‹",
+                ru: "Форматы",
             },
             Self::Full => TextEntry {
                 en: "Full",
-                ru: "РџРѕР»РЅС‹Р№",
+                ru: "Полный",
             },
             Self::Good => TextEntry {
                 en: "Good",
-                ru: "РҐРѕСЂРѕС€Рѕ",
+                ru: "Хорошо",
             },
             Self::GroupSafety => TextEntry {
                 en: "Group safety",
-                ru: "Р‘РµР·РѕРїР°СЃРЅРѕСЃС‚СЊ РіСЂСѓРїРї",
+                ru: "Безопасность групп",
             },
             Self::IconNavigationCheck => TextEntry {
                 en: "Navigation check",
-                ru: "Р“Р°Р»РѕС‡РєР° РІРєР»Р°РґРєРё",
+                ru: "Галочка вкладки",
             },
             Self::IconOptionCheck => TextEntry {
                 en: "Option check",
-                ru: "Р“Р°Р»РѕС‡РєР° РїСѓРЅРєС‚Р°",
+                ru: "Галочка пункта",
             },
             Self::IconPairCheck => TextEntry {
                 en: "Pair check",
-                ru: "Р“Р°Р»РѕС‡РєР° РїР°СЂС‹",
+                ru: "Галочка пары",
             },
             Self::IconTimeframeCheck => TextEntry {
                 en: "Timeframe check",
-                ru: "Р“Р°Р»РѕС‡РєР° С‚Р°Р№РјС„СЂРµР№РјР°",
+                ru: "Галочка таймфрейма",
             },
             Self::IconArrowPair => TextEntry {
                 en: "Arrow pair",
-                ru: "РџР°СЂР° СЃС‚СЂРµР»РѕРє",
+                ru: "Пара стрелок",
             },
             Self::Icons => TextEntry {
                 en: "Icons",
-                ru: "РРєРѕРЅРєРё",
+                ru: "Иконки",
             },
             Self::InputValues => TextEntry {
                 en: "Input values",
-                ru: "Р’РІРѕРґ Р·РЅР°С‡РµРЅРёР№",
+                ru: "Ввод значений",
             },
             Self::Interface => TextEntry {
                 en: "Interface",
-                ru: "РРЅС‚РµСЂС„РµР№СЃ",
+                ru: "Интерфейс",
             },
             Self::Keyboard => TextEntry {
                 en: "Keyboard",
-                ru: "РљР»Р°РІРёР°С‚СѓСЂР°",
+                ru: "Клавиатура",
             },
             Self::Language => TextEntry {
                 en: "Language",
-                ru: "РЇР·С‹Рє",
+                ru: "Язык",
             },
             Self::LargeNumbers => TextEntry {
                 en: "Large numbers",
-                ru: "Р‘РѕР»СЊС€РёРµ С‡РёСЃР»Р°",
+                ru: "Большие числа",
             },
             Self::Light => TextEntry {
                 en: "Light",
-                ru: "РЎРІРµС‚Р»Р°СЏ",
+                ru: "Светлая",
             },
             Self::LocalTime => TextEntry {
                 en: "Local time",
-                ru: "РњРµСЃС‚РЅРѕРµ РІСЂРµРјСЏ",
+                ru: "Местное время",
             },
             Self::Market => TextEntry {
                 en: "Market",
-                ru: "Р С‹РЅРѕРє",
+                ru: "Рынок",
             },
             Self::Messages => TextEntry {
                 en: "Messages",
-                ru: "РЎРѕРѕР±С‰РµРЅРёСЏ",
+                ru: "Сообщения",
             },
             Self::Money => TextEntry {
                 en: "Money",
-                ru: "Р”РµРЅСЊРіРё",
+                ru: "Деньги",
             },
             Self::NewCard => TextEntry {
                 en: "New Card",
-                ru: "РќРѕРІР°СЏ РєР°СЂС‚РѕС‡РєР°",
+                ru: "Новая карточка",
             },
             Self::Notifications => TextEntry {
                 en: "Notifications",
-                ru: "РЈРІРµРґРѕРјР»РµРЅРёСЏ",
+                ru: "Уведомления",
             },
             Self::NumberFormat => TextEntry {
                 en: "Number format",
-                ru: "Р¤РѕСЂРјР°С‚ С‡РёСЃРµР»",
+                ru: "Формат чисел",
             },
             Self::Numbers => TextEntry {
                 en: "Numbers",
-                ru: "Р§РёСЃР»Р°",
+                ru: "Числа",
             },
             Self::Off => TextEntry {
                 en: "Off",
-                ru: "Р’С‹РєР»",
+                ru: "Выкл",
             },
             Self::On => TextEntry {
                 en: "On",
-                ru: "Р’РєР»",
+                ru: "Вкл",
             },
             Self::Pagination => TextEntry {
                 en: "Pagination",
-                ru: "РџР°РіРёРЅР°С†РёСЏ",
+                ru: "Пагинация",
             },
             Self::Percent => TextEntry {
                 en: "Percent",
-                ru: "РџСЂРѕС†РµРЅС‚С‹",
+                ru: "Проценты",
             },
             Self::PercentFormat => TextEntry {
                 en: "Percent format",
-                ru: "Р¤РѕСЂРјР°С‚ РїСЂРѕС†РµРЅС‚РѕРІ",
+                ru: "Формат процентов",
             },
             Self::PositionUnits => TextEntry {
                 en: "Position units",
-                ru: "Р•РґРёРЅРёС†С‹ РїРѕР·РёС†РёРё",
+                ru: "Единицы позиции",
             },
             Self::Russian => TextEntry {
                 en: "Russian",
-                ru: "Р СѓСЃСЃРєРёР№",
+                ru: "Русский",
             },
             Self::Settings => TextEntry {
                 en: "Settings",
-                ru: "РќР°СЃС‚СЂРѕР№РєРё",
+                ru: "Настройки",
             },
             Self::Short => TextEntry {
                 en: "Short",
-                ru: "РљРѕСЂРѕС‚РєРёР№",
+                ru: "Короткий",
             },
             Self::Smart => TextEntry {
                 en: "Smart",
-                ru: "РЈРјРЅС‹Р№",
+                ru: "Умный",
             },
             Self::Stopped => TextEntry {
                 en: "Stopped",
-                ru: "РћСЃС‚Р°РЅРѕРІР»РµРЅ",
+                ru: "Остановлен",
             },
             Self::Strong => TextEntry {
                 en: "Strong",
-                ru: "РЎРёР»СЊРЅРѕ",
+                ru: "Сильно",
             },
             Self::Speech => TextEntry {
                 en: "Speech",
-                ru: "Р РµС‡СЊ",
+                ru: "Речь",
             },
             Self::Stats => TextEntry {
                 en: "Stats",
-                ru: "РЎС‚Р°С‚РёСЃС‚РёРєР°",
+                ru: "Статистика",
             },
             Self::Strategies => TextEntry {
                 en: "Strategies",
-                ru: "РЎС‚СЂР°С‚РµРіРёРё",
+                ru: "Стратегии",
             },
             Self::StrategyList => TextEntry {
                 en: "Strategy list",
-                ru: "РЎРїРёСЃРѕРє СЃС‚СЂР°С‚РµРіРёР№",
+                ru: "Список стратегий",
             },
             Self::StrategyScreens => TextEntry {
                 en: "Strategy",
-                ru: "Р­РєСЂР°РЅС‹ СЃС‚СЂР°С‚РµРіРёР№",
+                ru: "Экраны стратегий",
             },
             Self::StatusIcons => TextEntry {
                 en: "Status icons",
-                ru: "РРєРѕРЅРєРё СЃС‚Р°С‚СѓСЃР°",
+                ru: "Иконки статуса",
             },
             Self::Time => TextEntry {
                 en: "Time",
-                ru: "Р’СЂРµРјСЏ",
+                ru: "Время",
             },
             Self::TimeUnits => TextEntry {
                 en: "Time units",
-                ru: "Р•РґРёРЅРёС†С‹ РІСЂРµРјРµРЅРё",
+                ru: "Единицы времени",
             },
             Self::Timeframes => TextEntry {
                 en: "Timeframes",
-                ru: "РўР°Р№РјС„СЂРµР№РјС‹",
+                ru: "Таймфреймы",
             },
             Self::TradingPairs => TextEntry {
                 en: "Trading pairs",
-                ru: "РўРѕСЂРіРѕРІС‹Рµ РїР°СЂС‹",
+                ru: "Торговые пары",
             },
             Self::Units => TextEntry {
                 en: "Units",
-                ru: "Р•РґРёРЅРёС†С‹",
+                ru: "Единицы",
             },
             Self::Voice => TextEntry {
                 en: "Voice",
-                ru: "Р“РѕР»РѕСЃ",
+                ru: "Голос",
             },
             Self::Weak => TextEntry {
                 en: "Weak",
-                ru: "РЎР»Р°Р±Рѕ",
+                ru: "Слабо",
             },
         }
     }

@@ -4,6 +4,108 @@ use super::*;
 use crate::delivery::DeliveryButton;
 
 #[test]
+fn russian_localization_has_no_mojibake_artifacts() {
+    let keys = [
+        TextKey::Ai,
+        TextKey::AiHistory,
+        TextKey::AiPrompts,
+        TextKey::AiRouting,
+        TextKey::Back,
+        TextKey::BotList,
+        TextKey::BotTrades,
+        TextKey::Bots,
+        TextKey::Card,
+        TextKey::Chart,
+        TextKey::ChartTheme,
+        TextKey::ChatCleanup,
+        TextKey::Cleanup,
+        TextKey::Compile,
+        TextKey::Confirm,
+        TextKey::Default,
+        TextKey::DisplayMode,
+        TextKey::Dark,
+        TextKey::English,
+        TextKey::ExchangeTime,
+        TextKey::Files,
+        TextKey::FlowIcons,
+        TextKey::Automation,
+        TextKey::Formats,
+        TextKey::Full,
+        TextKey::Good,
+        TextKey::GroupSafety,
+        TextKey::IconNavigationCheck,
+        TextKey::IconOptionCheck,
+        TextKey::IconPairCheck,
+        TextKey::IconTimeframeCheck,
+        TextKey::IconArrowPair,
+        TextKey::Icons,
+        TextKey::InputValues,
+        TextKey::Interface,
+        TextKey::Keyboard,
+        TextKey::Language,
+        TextKey::LargeNumbers,
+        TextKey::Light,
+        TextKey::LocalTime,
+        TextKey::Market,
+        TextKey::Messages,
+        TextKey::Money,
+        TextKey::NewCard,
+        TextKey::Notifications,
+        TextKey::NumberFormat,
+        TextKey::Numbers,
+        TextKey::Off,
+        TextKey::On,
+        TextKey::Pagination,
+        TextKey::Percent,
+        TextKey::PercentFormat,
+        TextKey::PositionUnits,
+        TextKey::Russian,
+        TextKey::Settings,
+        TextKey::Short,
+        TextKey::Smart,
+        TextKey::Stopped,
+        TextKey::Strong,
+        TextKey::Speech,
+        TextKey::Stats,
+        TextKey::Strategies,
+        TextKey::StrategyList,
+        TextKey::StrategyScreens,
+        TextKey::StatusIcons,
+        TextKey::Time,
+        TextKey::TimeUnits,
+        TextKey::Timeframes,
+        TextKey::TradingPairs,
+        TextKey::Units,
+        TextKey::Voice,
+        TextKey::Weak,
+    ];
+
+    for key in keys {
+        assert_clean_russian(t(TelegramLanguage::Russian, key));
+    }
+    for entry in phrases::RU_PHRASES {
+        assert_clean_russian(entry.en);
+        assert_clean_russian(entry.ru);
+    }
+}
+
+fn assert_clean_russian(value: &str) {
+    assert!(
+        !value.chars().any(|ch| matches!(ch as u32, 0x80..=0x9f)),
+        "C1 mojibake control char in {value:?}"
+    );
+    for marker in [
+        "Рџ", "Рќ", "Р", "Рљ", "Рњ", "Р ", "РЎ", "СЃ", "С‚", "СЏ", "СЊ", "С‹", "С‡", "С€", "С‰",
+        "С†", "СЋ", "вЂ", "в„", "В«", "В»",
+    ] {
+        assert!(
+            !value.contains(marker),
+            "mojibake marker {marker:?} in {value:?}"
+        );
+    }
+}
+
+#[test]
 fn reads_language_from_nested_telegram_ui_payload() {
     let params = json!({ "telegram_ui": { "language": "ru" } });
 
