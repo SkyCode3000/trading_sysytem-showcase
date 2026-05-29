@@ -15,6 +15,7 @@ import type {
 import {
   canManageUsers,
   canReadUsers,
+  defaultAdminTab,
   emptyRoleDraft,
   emptyInviteDraft,
   emptyUserDraft,
@@ -66,7 +67,7 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   const usersReadAllowed = canReadUsers(viewer)
   const usersManageAllowed = canManageUsers(viewer)
   const invitesReadAllowed = usersReadAllowed
-  const [activeTab, setActiveTab] = useState<AdminTab>('users')
+  const [activeTab, setActiveTab] = useState<AdminTab>(() => defaultAdminTab(viewer))
   const [users, setUsers] = useState<UserAccessResponse[]>([])
   const [roles, setRoles] = useState<RoleDefinition[]>([])
   const [permissions, setPermissions] = useState<PermissionDefinition[]>([])
@@ -152,6 +153,14 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
 
   const loadUsersAndRoles = useCallback(async () => {
     setError(null)
+    if (!usersReadAllowed) {
+      setUsers([])
+      setRoles([])
+      setPermissions([])
+      setSelectedUserId(null)
+      setSelectedRoleName(null)
+      return
+    }
     const [usersResponse, rolesResponse, permissionsResponse] = await Promise.all([
       api.listUsers({ limit: 200 }),
       api.listRoles(),
@@ -162,7 +171,7 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     setPermissions(permissionsResponse.permissions)
     setSelectedUserId((current) => current ?? usersResponse.users[0]?.id ?? null)
     setSelectedRoleName((current) => current ?? rolesResponse.roles[0]?.name ?? null)
-  }, [])
+  }, [usersReadAllowed])
 
   const loadAudit = useCallback(async () => {
     if (!auditAllowed) {
@@ -259,6 +268,17 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     if (!viewer) return
     void reloadAll()
   }, [reloadAll, viewer])
+
+  useEffect(() => {
+    if (!viewer) return
+    setActiveTab((current) => {
+      if ((current === 'users' || current === 'roles' || current === 'invites') && !usersReadAllowed) {
+        return defaultAdminTab(viewer)
+      }
+      if (current === 'audit' && !auditAllowed) return defaultAdminTab(viewer)
+      return current
+    })
+  }, [auditAllowed, usersReadAllowed, viewer])
 
   useEffect(() => {
     if (!viewer) return

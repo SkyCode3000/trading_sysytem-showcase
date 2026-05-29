@@ -6,6 +6,7 @@ import {
   MailPlus,
   Plus,
   RefreshCw,
+  Settings,
   ShieldCheck,
   Users,
 } from 'lucide-react'
@@ -19,6 +20,7 @@ import {
   TabButton,
 } from './adminWorkspace/AdminPrimitives'
 import AuditAnalyticsPanel from './adminWorkspace/AuditAnalyticsPanel'
+import GlobalSettingsPanel from './adminWorkspace/GlobalSettingsPanel'
 import InviteEditorModal from './adminWorkspace/InviteEditorModal'
 import InvitesManagementPanel from './adminWorkspace/InvitesManagementPanel'
 import RoleEditorModal from './adminWorkspace/RoleEditorModal'
@@ -26,10 +28,12 @@ import RolesManagementPanel from './adminWorkspace/RolesManagementPanel'
 import UserEditorModal from './adminWorkspace/UserEditorModal'
 import UserManagementPanel from './adminWorkspace/UserManagementPanel'
 import {
+  canManageGlobalSettings,
   canManageRoles,
   canManageUsers,
   canOpenAdminWorkspace,
   canReadAudit,
+  canReadGlobalSettings,
   type AdminViewer,
 } from './adminWorkspace/types'
 import { useAdminWorkspaceController } from './adminWorkspace/useAdminWorkspaceController'
@@ -57,6 +61,8 @@ export default function AdminWorkspace() {
   const userManagementEnabled = canManageUsers(viewer)
   const roleManagementEnabled = canManageRoles(viewer)
   const auditEnabled = canReadAudit(viewer)
+  const settingsEnabled = canReadGlobalSettings(viewer)
+  const settingsManageEnabled = canManageGlobalSettings(viewer)
 
   return (
     <main className="flex-1 overflow-y-auto px-4 pb-6 [scrollbar-gutter:stable] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border/70 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-2">
@@ -87,6 +93,12 @@ export default function AdminWorkspace() {
                 icon={Activity}
                 label="Audit"
                 onClick={() => controller.setActiveTab('audit')}
+              />
+              <TabButton
+                active={controller.activeTab === 'settings'}
+                icon={Settings}
+                label="Settings"
+                onClick={() => controller.setActiveTab('settings')}
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -119,7 +131,7 @@ export default function AdminWorkspace() {
                   <MailPlus size={14} />
                   Invite
                 </Button>
-              ) : (
+              ) : controller.activeTab === 'users' ? (
                 <Button
                   variant="primary"
                   size="sm"
@@ -129,7 +141,7 @@ export default function AdminWorkspace() {
                   <Plus size={14} />
                   User
                 </Button>
-              )}
+              ) : null}
             </div>
           </div>
         </div>
@@ -245,6 +257,22 @@ export default function AdminWorkspace() {
               </div>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 Your account can open the admin workspace, but cannot read security audit events.
+              </p>
+            </section>
+          )
+        ) : null}
+
+        {controller.activeTab === 'settings' ? (
+          settingsEnabled ? (
+            <GlobalSettingsPanel canManage={settingsManageEnabled} />
+          ) : (
+            <section className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)] p-6">
+              <div className="flex items-center gap-3 text-lg font-semibold text-foreground">
+                <ShieldCheck size={20} className="text-primary" />
+                System permission required
+              </div>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Your account can open the admin workspace, but cannot read global settings.
               </p>
             </section>
           )

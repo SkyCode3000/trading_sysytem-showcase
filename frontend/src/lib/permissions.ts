@@ -23,6 +23,10 @@ export const appPermissions = {
     manageUsers: 'users.manage',
     readUsers: 'users.read',
   },
+  system: {
+    maintain: 'system.maintain',
+    read: 'system.read',
+  },
 } as const
 
 export type PermissionViewer = {

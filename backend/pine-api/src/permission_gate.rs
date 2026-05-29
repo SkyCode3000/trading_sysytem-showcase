@@ -64,6 +64,13 @@ fn required_permission(method: &str, path: &str) -> Option<&'static str> {
     if path.starts_with("/v1/admin/audit/") {
         return Some(permissions::USERS_AUDIT);
     }
+    if path.starts_with("/v1/admin/settings") {
+        return if is_read(method) {
+            Some(permissions::SYSTEM_READ)
+        } else {
+            Some(permissions::SYSTEM_MAINTAIN)
+        };
+    }
     if path.starts_with("/v1/admin/invites") {
         return if is_read(method) {
             Some(permissions::USERS_READ)

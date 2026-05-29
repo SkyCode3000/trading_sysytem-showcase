@@ -7,6 +7,7 @@ pub mod compiled_ir_repo;
 pub mod delivery_destination_repo;
 pub mod delivery_route_repo;
 pub mod exchange_calibration_repo;
+pub mod global_settings_repo;
 pub mod notification_repo;
 pub mod oauth_repo;
 pub mod ops_confirmation_repo;

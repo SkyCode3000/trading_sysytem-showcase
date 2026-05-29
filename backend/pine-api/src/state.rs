@@ -43,6 +43,7 @@ use crate::realtime_worker::RealtimeWorkerManager;
 use crate::repositories::ai_gateway_run_repo::AiGatewayRunRepository;
 use crate::repositories::authz_repo::AuthorizationRepository;
 use crate::repositories::compiled_ir_repo::CompiledIrRepository;
+use crate::repositories::global_settings_repo::GlobalSettingsRepository;
 use crate::repositories::optimizer_grid_preset_repo::OptimizerGridPresetRepository;
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::repositories::optimizer_schedule_repo::OptimizerScheduleRepository;
@@ -205,6 +206,8 @@ struct AppStateInner {
     user_action_log_repo: UserActionLogRepository,
     /// Persistent AI gateway audit ledger
     ai_gateway_run_repo: AiGatewayRunRepository,
+    /// Persistent global setting overrides
+    global_settings_repo: GlobalSettingsRepository,
     /// Session repository
     session_repo: SessionRepository,
     /// Database

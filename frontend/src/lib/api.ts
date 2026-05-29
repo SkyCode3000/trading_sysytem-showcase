@@ -3,6 +3,7 @@ import { accountApi } from './api/accountApi'
 import { aiApi } from './api/aiApi'
 import { botApi } from './api/botApi'
 import { controlApi } from './api/controlApi'
+import { globalSettingsApi } from './api/globalSettingsApi'
 import { marketApi } from './api/marketApi'
 import { notificationApi } from './api/notificationApi'
 import { optimizerApi } from './api/optimizerApi'
@@ -43,4 +44,5 @@ export const api = {
   ...botApi,
   ...controlApi,
   ...aiApi,
+  ...globalSettingsApi,
 }

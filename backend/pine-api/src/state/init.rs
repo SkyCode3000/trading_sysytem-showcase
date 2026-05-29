@@ -32,6 +32,7 @@ impl AppState {
         let authorization_repo = AuthorizationRepository::new(pool.clone());
         let user_action_log_repo = UserActionLogRepository::new(pool.clone());
         let ai_gateway_run_repo = AiGatewayRunRepository::new(pool.clone());
+        let global_settings_repo = GlobalSettingsRepository::new(pool.clone());
         let session_repo = SessionRepository::new(pool.clone());
         let auth = AuthService::new(&config.auth);
         let passwords = PasswordService::default();
@@ -106,6 +107,7 @@ impl AppState {
                 authorization_repo,
                 user_action_log_repo,
                 ai_gateway_run_repo,
+                global_settings_repo,
                 session_repo,
                 db,
                 script_repo,

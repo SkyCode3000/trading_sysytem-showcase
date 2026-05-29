@@ -171,6 +171,15 @@ fn admin_routes() -> Router<AppState> {
             "/v1/admin/audit/analytics",
             get(handlers::admin_user_action_analytics),
         )
+        .route(
+            "/v1/admin/settings",
+            get(handlers::admin_list_global_settings),
+        )
+        .route(
+            "/v1/admin/settings/:key",
+            patch(handlers::admin_update_global_setting)
+                .delete(handlers::admin_reset_global_setting),
+        )
 }
 
 fn profile_routes() -> Router<AppState> {

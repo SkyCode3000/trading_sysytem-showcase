@@ -1,7 +1,7 @@
 import type { RoleDefinition } from '../../../lib/apiTypes'
 import { appPermissions, hasPermission } from '../../../lib/permissions'
 
-export type AdminTab = 'users' | 'roles' | 'invites' | 'audit'
+export type AdminTab = 'users' | 'roles' | 'invites' | 'audit' | 'settings'
 export type AuditScope = 'selected' | 'all'
 export type AuditRiskFilter = '' | 'read_only' | 'low' | 'medium' | 'high'
 export type AuditSuccessFilter = '' | 'success' | 'failure'
@@ -43,6 +43,7 @@ export type IssuedSecurityToken = {
 }
 
 export const adminPermissions = appPermissions.users
+export const systemPermissions = appPermissions.system
 
 export const emptyUserDraft = (): UserDraft => ({
   email: '',
@@ -84,7 +85,9 @@ export const canOpenAdminWorkspace = (viewer: AdminViewer | null) =>
       userHasPermission(viewer, adminPermissions.readUsers) ||
       userHasPermission(viewer, adminPermissions.manageUsers) ||
       userHasPermission(viewer, adminPermissions.manageRoles) ||
-      userHasPermission(viewer, adminPermissions.audit),
+      userHasPermission(viewer, adminPermissions.audit) ||
+      userHasPermission(viewer, systemPermissions.read) ||
+      userHasPermission(viewer, systemPermissions.maintain),
   )
 
 export const canManageUsers = (viewer: AdminViewer | null) =>
@@ -98,3 +101,17 @@ export const canManageRoles = (viewer: AdminViewer | null) =>
 
 export const canReadAudit = (viewer: AdminViewer | null) =>
   userHasPermission(viewer, adminPermissions.audit)
+
+export const canReadGlobalSettings = (viewer: AdminViewer | null) =>
+  userHasPermission(viewer, systemPermissions.read) ||
+  userHasPermission(viewer, systemPermissions.maintain)
+
+export const canManageGlobalSettings = (viewer: AdminViewer | null) =>
+  userHasPermission(viewer, systemPermissions.maintain)
+
+export const defaultAdminTab = (viewer: AdminViewer | null): AdminTab => {
+  if (canReadUsers(viewer) || canManageUsers(viewer)) return 'users'
+  if (canReadAudit(viewer)) return 'audit'
+  if (canReadGlobalSettings(viewer)) return 'settings'
+  return 'users'
+}

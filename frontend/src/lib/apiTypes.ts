@@ -1,4 +1,11 @@
 export type {
+  GlobalSetting,
+  GlobalSettingsResponse,
+  GlobalSettingUpdateRequest,
+  GlobalSettingValueType,
+} from './apiTypes/globalSettingsTypes'
+
+export type {
   DeliveryEventsQuery,
   DeliveryEventsResponse,
   DeliveryEventSummary,

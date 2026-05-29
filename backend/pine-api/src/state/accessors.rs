@@ -51,6 +51,11 @@ impl AppState {
         &self.inner.ai_gateway_run_repo
     }
 
+    /// Persistent global setting overrides
+    pub fn global_settings_repo(&self) -> &GlobalSettingsRepository {
+        &self.inner.global_settings_repo
+    }
+
     /// Session repository
     pub fn session_repo(&self) -> &SessionRepository {
         &self.inner.session_repo
