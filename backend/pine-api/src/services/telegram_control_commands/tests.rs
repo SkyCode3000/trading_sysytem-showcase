@@ -1381,6 +1381,7 @@ fn strategy_status_buttons_link_report_actions() {
 
     assert!(callbacks.contains(&"tgctl:chart:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:params:12345678-1234-1234-1234-123456789abc"));
+    assert!(callbacks.contains(&"tgctl:bt:12345678-1234-1234-1234-123456789abc"));
     assert!(callbacks.contains(&"tgctl:t:12345678-1234-1234-1234-123456789abc:::0:r"));
     assert!(callbacks.contains(&"tgctl:status:12345678-1234-1234-1234-123456789abc"));
     assert!(!callbacks.contains(&"tgctl:optimizer:12345678-1234-1234-1234-123456789abc"));
@@ -1889,6 +1890,8 @@ fn renders_strategy_cockpit_views_for_telegram() {
     assert!(param_callbacks.contains(&"tgctl:pinc:0"));
     assert!(param_callbacks.contains(&"tgctl:pedit:0"));
     assert!(param_callbacks.contains(&"tgctl:psel:1"));
+    assert!(param_callbacks.contains(&"tgctl:preset"));
+    assert!(param_callbacks.contains(&"tgctl:bt:12345678-aaaa-bbbb-cccc-123456789abc:SOLUSDT:15m"));
     assert!(
         param_callbacks.contains(&"tgctl:t:12345678-aaaa-bbbb-cccc-123456789abc:SOLUSDT:15m:0:r")
     );
@@ -1902,6 +1905,8 @@ fn renders_strategy_cockpit_views_for_telegram() {
     assert!(param_labels.contains(&"20"));
     assert!(param_labels.contains(&"+"));
     assert!(param_labels.contains(&"›"));
+    assert!(param_labels.contains(&"Reset"));
+    assert!(param_labels.contains(&"Test"));
     let option_buttons = response_buttons(
         "params_options",
         &json!({
@@ -1922,6 +1927,66 @@ fn renders_strategy_cockpit_views_for_telegram() {
     assert!(optimizer.contains("48/48 configs"));
     assert!(explain.contains("Strategy explain"));
     assert!(explain.contains("Best candidate: SOLUSDT / 15m"));
+}
+
+#[test]
+fn strategy_backtest_settings_buttons_configure_backtest_patch() {
+    let response = OpsExecuteResponse {
+        execution_id: "exec-1".to_string(),
+        capability_id: "strategy.status".to_string(),
+        status: "succeeded".to_string(),
+        result: json!({
+            "script": {
+                "id": "12345678-aaaa-bbbb-cccc-123456789abc",
+                "name": "Squeeze Regime Strategy"
+            }
+        }),
+    };
+    let buttons = response_buttons(
+        "backtest_settings",
+        &json!({
+            "script_id": "12345678-aaaa-bbbb-cccc-123456789abc",
+            "symbol": "SOLUSDT",
+            "timeframe": "15m",
+            "strategy_settings": {
+                "initial_capital": 1000000,
+                "currency": "Default",
+                "default_qty_value": 1,
+                "default_qty_type": "contracts",
+                "pyramiding": 0,
+                "commission_value": 0.05,
+                "commission_type": "percent",
+                "backtest_fill_limits_assumption": 0,
+                "slippage": 0,
+                "margin_long": 0,
+                "margin_short": 0,
+                "calc_on_order_fills": false,
+                "calc_on_every_tick": false,
+                "use_bar_magnifier": false,
+                "process_orders_on_close": false,
+                "fill_orders_on_standard_ohlc": false
+            }
+        }),
+        &response,
+    );
+    let callbacks = buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+    let labels = buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+
+    assert!(callbacks.contains(&"tgctl:btdec:initial_capital"));
+    assert!(callbacks.contains(&"tgctl:btinc:initial_capital"));
+    assert!(callbacks.contains(&"tgctl:btcy:default_qty_type:1"));
+    assert!(callbacks.contains(&"tgctl:bttog:calc_on_every_tick"));
+    assert!(callbacks.contains(&"tgctl:btrst"));
+    assert!(callbacks.contains(&"tgctl:params:12345678-aaaa-bbbb-cccc-123456789abc:SOLUSDT:15m"));
+    assert!(labels.contains(&"Initial capital"));
+    assert!(labels.contains(&"Reset backtest"));
+    assert!(labels.contains(&"\u{2713} Test"));
 }
 
 #[test]

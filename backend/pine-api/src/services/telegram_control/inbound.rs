@@ -43,7 +43,7 @@ use super::delivery::{
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
 use super::settings::{ai_mode_allowed, parse_telegram_control_settings, TelegramControlSettings};
 use super::types::{
-    TelegramControlInboundKind, TelegramControlInboundPreviewRequest,
+    TelegramControlChat, TelegramControlInboundKind, TelegramControlInboundPreviewRequest,
     TelegramControlInboundPreviewResponse, TelegramControlMessage, TelegramControlUpdate,
     TelegramControlVoicePreview, TelegramControlWebhookResponse,
 };
@@ -484,6 +484,7 @@ async fn process_webhook_update(
             .await;
         cleanup_processed_user_message(state, user_id, &chat_id, &profile.settings, &preview).await;
         record_explicit_reply_context(state, user_id, &chat_id, &preview).await?;
+        schedule_strategy_import_text_auto_submit(state, user_id, &chat_id, update_id, &preview);
         Ok::<_, ApiError>(preview)
     }
     .await;
@@ -994,6 +995,161 @@ async fn record_pending_prompt_message_id(
     Ok(())
 }
 
+fn schedule_strategy_import_text_auto_submit(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    update_id: i64,
+    preview: &TelegramControlInboundPreviewResponse,
+) {
+    let Some((session_id, revision, delay_ms)) = strategy_import_auto_submit_metadata(preview)
+    else {
+        return;
+    };
+    let state = state.clone();
+    let chat_id = chat_id.to_string();
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+        if let Err(error) = run_strategy_import_text_auto_submit(
+            &state,
+            user_id,
+            &chat_id,
+            update_id,
+            &session_id,
+            revision,
+        )
+        .await
+        {
+            tracing::warn!(
+                chat_id,
+                error = %error.message,
+                "Failed to auto-submit Telegram strategy text import"
+            );
+        }
+    });
+}
+
+pub(super) fn strategy_import_auto_submit_metadata(
+    preview: &TelegramControlInboundPreviewResponse,
+) -> Option<(String, i64, u64)> {
+    let pending = preview
+        .command
+        .as_ref()?
+        .params
+        .get("pending_input")?
+        .as_object()?;
+    if pending.get("kind").and_then(Value::as_str) != Some("strategy_import_text") {
+        return None;
+    }
+    if !pending
+        .get("auto_submit")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        return None;
+    }
+    if pending
+        .get("chunks")
+        .and_then(Value::as_array)
+        .is_none_or(Vec::is_empty)
+    {
+        return None;
+    }
+    let session_id = pending.get("session_id")?.as_str()?.to_string();
+    let revision = pending.get("revision")?.as_i64()?;
+    let delay_ms = pending
+        .get("auto_submit_after_ms")
+        .and_then(Value::as_u64)
+        .unwrap_or(2_500)
+        .clamp(500, 10_000);
+    Some((session_id, revision, delay_ms))
+}
+
+async fn run_strategy_import_text_auto_submit(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    update_id: i64,
+    session_id: &str,
+    revision: i64,
+) -> Result<(), ApiError> {
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    let Some(context) = repo
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Ok(());
+    };
+    let pending = context
+        .last_result_summary
+        .pointer("/params/pending_input")
+        .and_then(Value::as_object);
+    let Some(pending) = pending else {
+        return Ok(());
+    };
+    if pending.get("kind").and_then(Value::as_str) != Some("strategy_import_text") {
+        return Ok(());
+    }
+    if pending.get("session_id").and_then(Value::as_str) != Some(session_id) {
+        return Ok(());
+    }
+    if pending.get("revision").and_then(Value::as_i64) != Some(revision) {
+        return Ok(());
+    }
+    if pending_input_expired(pending) {
+        return Ok(());
+    }
+    let Some(message_id) = context.last_message_id else {
+        return Ok(());
+    };
+
+    let settings = load_user_settings(state, user_id).await?;
+    let message = TelegramControlMessage {
+        message_id,
+        chat: TelegramControlChat {
+            id: Value::String(chat_id.to_string()),
+            kind: "private".to_string(),
+            title: None,
+            username: None,
+        },
+        from: None,
+        text: None,
+        voice: None,
+        document: None,
+    };
+    let mut command = execute_telegram_command_from_origin(
+        state,
+        user_id,
+        update_id,
+        chat_id,
+        &message,
+        TelegramCommandOrigin::Text,
+        TelegramParsedCommand::StrategyImportTextSubmit,
+    )
+    .await?;
+    let prompt_message_id = pending.get("prompt_message_id").and_then(Value::as_i64);
+    if let Some(prompt_message_id) = prompt_message_id {
+        command.params["reply_edit_message_id"] = json!(prompt_message_id);
+    }
+    let reply_text = command.reply_text.clone();
+    let preview = TelegramControlInboundPreviewResponse {
+        update_id,
+        chat_id: Some(chat_id.to_string()),
+        message_id: prompt_message_id.or(Some(message_id)),
+        kind: TelegramControlInboundKind::Text,
+        text: Some("strategy_import_auto_submit".to_string()),
+        reply_text: Some(reply_text),
+        command: Some(command),
+        ai: None,
+        voice: None,
+    };
+    let delivery =
+        deliver_webhook_reply(state, user_id, chat_id, update_id, &preview, &settings).await?;
+    record_active_delivery_message_id(state, user_id, chat_id, &preview, delivery).await?;
+    Ok(())
+}
+
 async fn ensure_control_reply_keyboard(
     state: &AppState,
     user_id: Uuid,
@@ -1211,6 +1367,9 @@ async fn cleanup_processed_user_message(
     let Some(message_id) = preview.message_id else {
         return;
     };
+    if matches!(preview.kind, TelegramControlInboundKind::Callback) {
+        return;
+    }
     if preview
         .command
         .as_ref()
@@ -1527,10 +1686,15 @@ async fn pending_exact_param_command(
         return Ok(None);
     };
     let prompt_message_id = pending.get("prompt_message_id").and_then(Value::as_i64);
-    let target_message_id = pending
-        .get("target_message_id")
-        .and_then(Value::as_i64)
-        .or(context.last_message_id);
+    let pending_kind = pending.get("kind").and_then(Value::as_str);
+    let target_message_id = if matches!(pending_kind, Some("strategy_import_text")) {
+        None
+    } else {
+        pending
+            .get("target_message_id")
+            .and_then(Value::as_i64)
+            .or(context.last_message_id)
+    };
     if pending_input_expired(pending) {
         return Ok(Some(PendingTextCommand {
             command: TelegramParsedCommand::CancelPendingInput,
@@ -1541,7 +1705,6 @@ async fn pending_exact_param_command(
                 crate::services::telegram_control::ui_preferences::CLEANUP_INPUT_VALUES,
         }));
     }
-    let pending_kind = pending.get("kind").and_then(Value::as_str);
     let command = match pending_kind {
         Some("strategy_param_exact") => {
             let Some(param_index) = pending
@@ -1613,10 +1776,7 @@ async fn pending_document_command(
         return Ok(None);
     }
     let prompt_message_id = pending.get("prompt_message_id").and_then(Value::as_i64);
-    let target_message_id = pending
-        .get("target_message_id")
-        .and_then(Value::as_i64)
-        .or(context.last_message_id);
+    let target_message_id = None;
     if pending_input_expired(pending) {
         return Ok(Some(PendingTextCommand {
             command: TelegramParsedCommand::CancelPendingInput,

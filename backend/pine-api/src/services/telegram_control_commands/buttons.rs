@@ -92,6 +92,7 @@ pub(super) fn response_buttons(
         "ai_history" => stats_nav_buttons("AI"),
         "params" | "bot_create_params" => strategy_params_buttons(params, response),
         "params_options" => strategy_param_options_buttons(params, response),
+        "backtest_settings" => strategy_backtest_settings_buttons(params),
         "trades" => strategy_trades_buttons(params),
         "optimizer" | "market" | "explain" => strategy_cockpit_buttons(params),
         "scan_status" => id_param(params, "script_id")
@@ -462,6 +463,10 @@ fn strategy_nav_buttons(
         callback_button(
             current_page_label("Params", current == "Params"),
             params_callback(script_id, symbol, timeframe),
+        ),
+        callback_button(
+            current_page_label("Test", current == "Backtest"),
+            backtest_callback(script_id, symbol, timeframe),
         ),
     ]
 }
@@ -1446,9 +1451,154 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
         ]);
         buttons.extend(strategy_nav_buttons(script_id, symbol, timeframe, "Params"));
     } else {
+        buttons.push(callback_button("Reset", "tgctl:preset"));
         buttons.extend(strategy_nav_buttons(script_id, symbol, timeframe, "Params"));
     }
     buttons
+}
+
+fn strategy_backtest_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let Some(script_id) = id_param(params, "script_id") else {
+        return menu_buttons();
+    };
+    let symbol = str_value(params.get("symbol")).unwrap_or("");
+    let timeframe = str_value(params.get("timeframe")).unwrap_or("");
+    let settings = params.get("strategy_settings").unwrap_or(&Value::Null);
+    let mut buttons = Vec::new();
+    buttons.extend(numeric_backtest_setting_buttons(
+        "Initial capital",
+        "initial_capital",
+        settings,
+        16,
+    ));
+    buttons.extend(select_backtest_setting_buttons(
+        "Currency", "currency", settings, 16,
+    ));
+    buttons.extend(numeric_backtest_setting_buttons(
+        "Order size",
+        "default_qty_value",
+        settings,
+        16,
+    ));
+    buttons.extend(select_backtest_setting_buttons(
+        "Qty type",
+        "default_qty_type",
+        settings,
+        16,
+    ));
+    buttons.extend(numeric_backtest_setting_buttons(
+        "Pyramiding",
+        "pyramiding",
+        settings,
+        12,
+    ));
+    buttons.extend(numeric_backtest_setting_buttons(
+        "Commission",
+        "commission_value",
+        settings,
+        12,
+    ));
+    buttons.extend(select_backtest_setting_buttons(
+        "Commission type",
+        "commission_type",
+        settings,
+        16,
+    ));
+    buttons.extend(numeric_backtest_setting_buttons(
+        "Verify price",
+        "backtest_fill_limits_assumption",
+        settings,
+        12,
+    ));
+    buttons.extend(numeric_backtest_setting_buttons(
+        "Slippage", "slippage", settings, 12,
+    ));
+    buttons.extend(numeric_backtest_setting_buttons(
+        "Margin long",
+        "margin_long",
+        settings,
+        12,
+    ));
+    buttons.extend(numeric_backtest_setting_buttons(
+        "Margin short",
+        "margin_short",
+        settings,
+        12,
+    ));
+    for (label, key) in [
+        ("After fill", "calc_on_order_fills"),
+        ("Every tick", "calc_on_every_tick"),
+        ("Bar magnifier", "use_bar_magnifier"),
+        ("Bar close", "process_orders_on_close"),
+        ("Standard OHLC", "fill_orders_on_standard_ohlc"),
+    ] {
+        let value = if settings.get(key).and_then(Value::as_bool).unwrap_or(false) {
+            "On"
+        } else {
+            "Off"
+        };
+        buttons.push(callback_button(label, format!("tgctl:bttog:{key}")));
+        buttons.push(callback_button(value, format!("tgctl:bttog:{key}")));
+    }
+    buttons.push(callback_button("Reset backtest", "tgctl:btrst"));
+    buttons.extend(strategy_nav_buttons(
+        script_id, symbol, timeframe, "Backtest",
+    ));
+    buttons
+}
+
+fn numeric_backtest_setting_buttons(
+    label: &str,
+    key: &str,
+    settings: &Value,
+    value_limit: usize,
+) -> Vec<DeliveryButton> {
+    vec![
+        callback_button(label, format!("tgctl:btval:{key}")),
+        callback_button("-", format!("tgctl:btdec:{key}")),
+        callback_button(
+            truncate_button_label(&backtest_setting_value_label(settings, key), value_limit),
+            format!("tgctl:btval:{key}"),
+        ),
+        callback_button("+", format!("tgctl:btinc:{key}")),
+    ]
+}
+
+fn select_backtest_setting_buttons(
+    label: &str,
+    key: &str,
+    settings: &Value,
+    value_limit: usize,
+) -> Vec<DeliveryButton> {
+    vec![
+        callback_button(label, format!("tgctl:btcy:{key}:1")),
+        callback_button(
+            truncate_button_label(&backtest_setting_value_label(settings, key), value_limit),
+            format!("tgctl:btcy:{key}:1"),
+        ),
+    ]
+}
+
+fn backtest_setting_value_label(settings: &Value, key: &str) -> String {
+    if let Some(value) = settings.get(key).and_then(Value::as_str) {
+        return match value {
+            "percent_of_equity" => "% equity".to_string(),
+            "cash_per_order" => "cash/order".to_string(),
+            "cash_per_contract" => "cash/contract".to_string(),
+            other => other.to_string(),
+        };
+    }
+    settings
+        .get(key)
+        .and_then(Value::as_f64)
+        .map(|value| {
+            if value.fract().abs() < f64::EPSILON {
+                format!("{}", value as i64)
+            } else {
+                format!("{value:.2}")
+            }
+        })
+        .unwrap_or_else(|| "-".to_string())
 }
 
 fn strategy_details_buttons(params: &Value) -> Vec<DeliveryButton> {
@@ -2054,6 +2204,18 @@ fn params_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
         callback
     } else {
         format!("tgctl:params:{script_id}")
+    }
+}
+
+fn backtest_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
+    if symbol.is_empty() || timeframe.is_empty() {
+        return format!("tgctl:bt:{script_id}");
+    }
+    let callback = format!("tgctl:bt:{script_id}:{symbol}:{timeframe}");
+    if callback.as_bytes().len() <= 64 {
+        callback
+    } else {
+        format!("tgctl:bt:{script_id}")
     }
 }
 

@@ -125,12 +125,21 @@ fn command_needs_context(command: &TelegramParsedCommand) -> bool {
                 script_id: None,
                 ..
             }
+            | TelegramParsedCommand::StrategyBacktestSettings {
+                script_id: None,
+                ..
+            }
+            | TelegramParsedCommand::StrategyBacktestSettingAdjust { .. }
+            | TelegramParsedCommand::StrategyBacktestSettingToggle { .. }
+            | TelegramParsedCommand::StrategyBacktestSettingCycle { .. }
+            | TelegramParsedCommand::StrategyBacktestSettingsReset
             | TelegramParsedCommand::StrategyParamAdjust { .. }
             | TelegramParsedCommand::StrategyParamToggle { .. }
             | TelegramParsedCommand::StrategyParamEdit { .. }
             | TelegramParsedCommand::StrategyParamOptions { .. }
             | TelegramParsedCommand::StrategyParamSelect { .. }
             | TelegramParsedCommand::StrategyParamSetExact { .. }
+            | TelegramParsedCommand::StrategyParamReset
             | TelegramParsedCommand::StrategyOptimizer { script_id: None }
             | TelegramParsedCommand::StrategyExplain { script_id: None }
             | TelegramParsedCommand::ProposedWrite {
@@ -248,6 +257,15 @@ pub(super) fn command_with_context(
             symbol: symbol.or_else(|| context.active_symbol.clone()),
             timeframe: timeframe.or_else(|| context.active_timeframe.clone()),
         },
+        TelegramParsedCommand::StrategyBacktestSettings {
+            script_id: None,
+            symbol,
+            timeframe,
+        } => TelegramParsedCommand::StrategyBacktestSettings {
+            script_id: context_strategy_id(context),
+            symbol: symbol.or_else(|| context.active_symbol.clone()),
+            timeframe: timeframe.or_else(|| context.active_timeframe.clone()),
+        },
         TelegramParsedCommand::StrategyTrades {
             script_id: None,
             symbol,
@@ -336,6 +354,11 @@ fn active_route_command_from_context(
             timeframe: context.active_timeframe.clone(),
         }),
         "strategy_params" => Some(TelegramParsedCommand::StrategyParams {
+            script_id: context_strategy_id(context),
+            symbol: context.active_symbol.clone(),
+            timeframe: context.active_timeframe.clone(),
+        }),
+        "strategy_backtest" => Some(TelegramParsedCommand::StrategyBacktestSettings {
             script_id: context_strategy_id(context),
             symbol: context.active_symbol.clone(),
             timeframe: context.active_timeframe.clone(),
@@ -497,6 +520,11 @@ fn last_command_from_context(context: &TelegramControlContextRecord) -> Telegram
             symbol: None,
             timeframe: None,
         },
+        Some("backtest_settings") => TelegramParsedCommand::StrategyBacktestSettings {
+            script_id: context.last_strategy_id.map(|id| id.to_string()),
+            symbol: context.active_symbol.clone(),
+            timeframe: context.active_timeframe.clone(),
+        },
         Some("optimizer") => TelegramParsedCommand::StrategyOptimizer {
             script_id: context.last_strategy_id.map(|id| id.to_string()),
         },
@@ -630,6 +658,7 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "strategy_import_text" => Some("strategy_import_text"),
         "strategy_import_file" => Some("strategy_import_file"),
         "params" | "params_edit" | "params_options" => Some("strategy_params"),
+        "backtest_settings" => Some("strategy_backtest"),
         "trades" => Some("strategy_trades"),
         "optimizer" => Some("strategy_optimizer"),
         "explain" => Some("strategy_explain"),
@@ -653,9 +682,8 @@ fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
     match command {
         "menu" | "start" | "help" | "whoami" => Some("control"),
         "strategies" | "status" | "chart" | "chart_market" | "params" | "params_edit"
-        | "params_options" | "trades" | "optimizer" | "explain" | "scan_status" | "scan_run" => {
-            Some("strategy")
-        }
+        | "params_options" | "backtest_settings" | "trades" | "optimizer" | "explain"
+        | "scan_status" | "scan_run" => Some("strategy"),
         "bots"
         | "bot_status"
         | "bot_details"

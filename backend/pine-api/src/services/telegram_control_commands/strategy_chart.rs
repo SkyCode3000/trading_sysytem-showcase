@@ -23,6 +23,7 @@ use super::formatting::{attach_telegram_ui, TELEGRAM_UI_KEY};
 use super::helpers::{command_request_id, is_uuid, str_value};
 use super::market_preferences::apply_chart_preferences_from_storage;
 use super::renderers::render_strategy_chart_result;
+use super::strategy_views::load_strategy_backtest_settings_patch;
 use super::types::TelegramControlCommandPreview;
 
 pub(super) const CHART_BAR_LIMIT: u32 = 500;
@@ -99,6 +100,13 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_cha
     if let (Some(symbol), Some(timeframe)) =
         (selected.symbol.as_deref(), selected.timeframe.as_deref())
     {
+        let strategy_settings =
+            load_strategy_backtest_settings_patch(state, user_id, chat_id, &selected.script_id)
+                .await?;
+        if let Some(settings) = strategy_settings.as_ref() {
+            params["strategy_settings"] = serde_json::to_value(settings)
+                .map_err(|error| ApiError::internal(error.to_string()))?;
+        }
         match state
             .data_provider()
             .get_ohlcv(symbol, timeframe, None, None, Some(CHART_BAR_LIMIT))
@@ -115,6 +123,7 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_cha
                     &bars,
                     &ops.result,
                     params.get("input_overrides").cloned(),
+                    strategy_settings,
                     None,
                     chart_theme,
                 )
@@ -302,6 +311,7 @@ pub(super) async fn render_strategy_visual_chart(
     bars: &[pine_runtime::interpreter::Bar],
     status: &Value,
     input_overrides: Option<Value>,
+    strategy_settings: Option<crate::handlers::StrategySettingsPatch>,
     bot_overlays: Option<Value>,
     chart_theme: TelegramChartTheme,
 ) -> Result<StrategyChartRender, ApiError> {
@@ -345,7 +355,7 @@ pub(super) async fn render_strategy_visual_chart(
         bar_index_offset: None,
         engine: Some("cpu".to_string()),
         inputs: input_overrides.or_else(|| strategy_best_inputs(status)),
-        strategy_settings: None,
+        strategy_settings,
         execution_model: None,
         realtime: false,
         external_data: Some(true),

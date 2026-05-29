@@ -199,10 +199,11 @@ pub fn command_group_catalog() -> Vec<TelegramControlCommandGroup> {
 
 pub fn command_group_allowed(settings: &TelegramControlSettings, capability_id: &str) -> bool {
     let group = command_group_for_capability(capability_id);
-    settings
-        .allowed_command_groups
-        .iter()
-        .any(|allowed| allowed == group || allowed == "*")
+    settings.allowed_command_groups.iter().any(|allowed| {
+        allowed == group
+            || allowed == "*"
+            || (capability_id == "chart.render_symbol" && allowed == "status")
+    })
 }
 
 pub fn ai_mode_allowed(settings: &TelegramControlSettings, mode: &str) -> bool {
@@ -397,6 +398,7 @@ mod tests {
         assert!(!settings.ai_enabled);
         assert_eq!(settings.context_ttl_hours, 72);
         assert!(command_group_allowed(&settings, "stats.summary"));
+        assert!(command_group_allowed(&settings, "chart.render_symbol"));
         assert!(!command_group_allowed(&settings, "bot.status"));
         assert!(ai_mode_allowed(&settings, "answer"));
         assert!(!ai_mode_allowed(&settings, "route"));

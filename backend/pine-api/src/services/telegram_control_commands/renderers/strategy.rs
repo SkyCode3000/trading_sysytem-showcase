@@ -659,6 +659,79 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_params_res
     lines.join("\n")
 }
 
+pub(in crate::services::telegram_control_commands) fn render_strategy_backtest_settings_result(
+    response: &OpsExecuteResponse,
+    symbol: Option<&str>,
+    timeframe: Option<&str>,
+    settings: Option<&Value>,
+    custom: bool,
+) -> String {
+    let name = strategy_name(&response.result);
+    let mut lines = vec![html_bold(&format!("{name} backtest"))];
+    if let (Some(symbol), Some(timeframe)) = (symbol, timeframe) {
+        lines.push(chart_caption_row(
+            "Market",
+            &format!("{symbol} / {timeframe}"),
+        ));
+    }
+    if !custom {
+        lines.push("Using strategy defaults until a value is changed.".to_string());
+    }
+    let Some(settings) = settings else {
+        return lines.join("\n");
+    };
+    lines.push(String::new());
+    lines.push(html_bold("Capital and size"));
+    lines.extend(report_rows(&[
+        (
+            "Initial capital",
+            setting_number(settings, "initial_capital"),
+        ),
+        (
+            "Order size",
+            format!(
+                "{} {}",
+                setting_number(settings, "default_qty_value"),
+                setting_label(settings, "default_qty_type")
+            ),
+        ),
+        ("Pyramiding", setting_number(settings, "pyramiding")),
+    ]));
+    lines.push(String::new());
+    lines.push(html_bold("Costs and fills"));
+    lines.extend(report_rows(&[
+        (
+            "Commission",
+            format!(
+                "{} {}",
+                setting_number(settings, "commission_value"),
+                setting_label(settings, "commission_type")
+            ),
+        ),
+        ("Slippage", setting_number(settings, "slippage")),
+        (
+            "Limit verification",
+            setting_number(settings, "backtest_fill_limits_assumption"),
+        ),
+    ]));
+    lines.push(String::new());
+    lines.push(html_bold("Execution"));
+    lines.extend(report_rows(&[
+        ("After fill", setting_bool(settings, "calc_on_order_fills")),
+        ("Every tick", setting_bool(settings, "calc_on_every_tick")),
+        ("Bar magnifier", setting_bool(settings, "use_bar_magnifier")),
+        (
+            "On bar close",
+            setting_bool(settings, "process_orders_on_close"),
+        ),
+        (
+            "Standard OHLC",
+            setting_bool(settings, "fill_orders_on_standard_ohlc"),
+        ),
+    ]));
+    lines.join("\n")
+}
+
 fn render_report_details_lines(
     backtest_summary: Option<&Value>,
     fmt: &TelegramFormatContext,
@@ -769,6 +842,42 @@ fn render_report_details_lines(
         ),
     ]));
     lines
+}
+
+fn setting_number(settings: &Value, key: &str) -> String {
+    settings
+        .get(key)
+        .and_then(Value::as_f64)
+        .map(|value| {
+            if value.fract().abs() < f64::EPSILON {
+                format!("{}", value as i64)
+            } else {
+                format!("{value:.2}")
+            }
+        })
+        .unwrap_or_else(|| "-".to_string())
+}
+
+fn setting_label(settings: &Value, key: &str) -> String {
+    settings
+        .get(key)
+        .and_then(Value::as_str)
+        .map(|value| match value {
+            "percent_of_equity" => "% equity",
+            "cash_per_order" => "cash/order",
+            "cash_per_contract" => "cash/contract",
+            other => other,
+        })
+        .unwrap_or("-")
+        .to_string()
+}
+
+fn setting_bool(settings: &Value, key: &str) -> String {
+    if settings.get(key).and_then(Value::as_bool).unwrap_or(false) {
+        "On".to_string()
+    } else {
+        "Off".to_string()
+    }
 }
 
 fn report_rows(rows: &[(&str, String)]) -> Vec<String> {

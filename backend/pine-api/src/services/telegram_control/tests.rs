@@ -11,7 +11,7 @@ use super::inbound::{
     callback_message_is_stale, friendly_ai_error_reply, inbound_event_kind, inbound_rate_limit,
     inbound_text_preview, pending_input_expired, preview_uses_explicit_reply_edit,
     redacted_preview, redacted_voice_audit_preview, should_send_voice_processing_action,
-    voice_answer_reply_text, voice_command_reply_text,
+    strategy_import_auto_submit_metadata, voice_answer_reply_text, voice_command_reply_text,
 };
 use super::settings::TelegramControlSettings;
 use super::types::{
@@ -90,6 +90,90 @@ fn explicit_reply_edit_preview_marks_existing_card_target() {
     };
 
     assert!(preview_uses_explicit_reply_edit(&preview));
+}
+
+#[test]
+fn strategy_import_auto_submit_waits_for_non_empty_revision() {
+    let preview = TelegramControlInboundPreviewResponse {
+        update_id: 1,
+        chat_id: Some("42".to_string()),
+        message_id: Some(77),
+        kind: TelegramControlInboundKind::Text,
+        text: Some("//@version=5".to_string()),
+        reply_text: None,
+        command: Some(TelegramControlCommandPreview {
+            command: "strategy_import_text".to_string(),
+            status: "succeeded".to_string(),
+            capability_id: None,
+            params: json!({
+                "pending_input": {
+                    "kind": "strategy_import_text",
+                    "chunks": ["//@version=5"],
+                    "session_id": "session-1",
+                    "revision": 3,
+                    "auto_submit": true,
+                    "auto_submit_after_ms": 2500
+                }
+            }),
+            reply_text: String::new(),
+            buttons: Vec::new(),
+            photo: None,
+            ops: None,
+        }),
+        ai: None,
+        voice: None,
+    };
+
+    assert_eq!(
+        strategy_import_auto_submit_metadata(&preview),
+        Some(("session-1".to_string(), 3, 2500))
+    );
+}
+
+#[test]
+fn strategy_import_auto_submit_requires_enabled_non_empty_chunks() {
+    let mut preview = TelegramControlInboundPreviewResponse {
+        update_id: 1,
+        chat_id: Some("42".to_string()),
+        message_id: Some(77),
+        kind: TelegramControlInboundKind::Text,
+        text: Some("//@version=5".to_string()),
+        reply_text: None,
+        command: Some(TelegramControlCommandPreview {
+            command: "strategy_import_text".to_string(),
+            status: "succeeded".to_string(),
+            capability_id: None,
+            params: json!({
+                "pending_input": {
+                    "kind": "strategy_import_text",
+                    "chunks": [],
+                    "session_id": "session-1",
+                    "revision": 3,
+                    "auto_submit": true,
+                    "auto_submit_after_ms": 2500
+                }
+            }),
+            reply_text: String::new(),
+            buttons: Vec::new(),
+            photo: None,
+            ops: None,
+        }),
+        ai: None,
+        voice: None,
+    };
+
+    assert_eq!(strategy_import_auto_submit_metadata(&preview), None);
+
+    preview.command.as_mut().unwrap().params["pending_input"] = json!({
+        "kind": "strategy_import_text",
+        "chunks": ["//@version=5"],
+        "session_id": "session-1",
+        "revision": 3,
+        "auto_submit": false,
+        "auto_submit_after_ms": 2500
+    });
+
+    assert_eq!(strategy_import_auto_submit_metadata(&preview), None);
 }
 
 #[test]

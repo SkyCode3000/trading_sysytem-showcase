@@ -395,6 +395,13 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
             symbol: args.get(1).map(|value| value.to_string()),
             timeframe: args.get(2).map(|value| value.to_string()),
         }),
+        "backtest" | "strategy_backtest" | "test" => {
+            Some(TelegramParsedCommand::StrategyBacktestSettings {
+                script_id: args.first().map(|value| value.to_string()),
+                symbol: args.get(1).map(|value| value.to_string()),
+                timeframe: args.get(2).map(|value| value.to_string()),
+            })
+        }
         "trades" | "strategy_trades" => Some(TelegramParsedCommand::StrategyTrades {
             script_id: args.first().map(|value| value.to_string()),
             symbol: args.get(1).map(|value| value.to_string()),
@@ -650,6 +657,26 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             symbol: parts.next().map(ToOwned::to_owned),
             timeframe: parts.next().map(ToOwned::to_owned),
         }),
+        "bt" => Some(TelegramParsedCommand::StrategyBacktestSettings {
+            script_id: parts.next().map(ToOwned::to_owned),
+            symbol: parts.next().map(ToOwned::to_owned),
+            timeframe: parts.next().map(ToOwned::to_owned),
+        }),
+        "btdec" => parse_backtest_setting_adjust(parts.next(), ParamAdjustDirection::Decrease),
+        "btinc" => parse_backtest_setting_adjust(parts.next(), ParamAdjustDirection::Increase),
+        "btval" => Some(TelegramParsedCommand::StrategyBacktestSettings {
+            script_id: None,
+            symbol: None,
+            timeframe: None,
+        }),
+        "bttog" => parts
+            .next()
+            .map(|key| TelegramParsedCommand::StrategyBacktestSettingToggle {
+                key: key.to_string(),
+            }),
+        "btcy" => parse_backtest_setting_cycle(parts.next(), parts.next()),
+        "btrst" => Some(TelegramParsedCommand::StrategyBacktestSettingsReset),
+        "preset" => Some(TelegramParsedCommand::StrategyParamReset),
         "pdec" => parse_param_adjust(parts.next(), ParamAdjustDirection::Decrease),
         "pinc" => parse_param_adjust(parts.next(), ParamAdjustDirection::Increase),
         "pbool" => parse_param_index(parts.next())
@@ -757,6 +784,38 @@ fn parse_param_adjust(
     let param_index = parse_param_index(index)?;
     Some(TelegramParsedCommand::StrategyParamAdjust {
         param_index,
+        direction,
+    })
+}
+
+fn parse_backtest_setting_adjust(
+    key: Option<&str>,
+    direction: ParamAdjustDirection,
+) -> Option<TelegramParsedCommand> {
+    let key = key?.trim();
+    if key.is_empty() {
+        return None;
+    }
+    Some(TelegramParsedCommand::StrategyBacktestSettingAdjust {
+        key: key.to_string(),
+        direction,
+    })
+}
+
+fn parse_backtest_setting_cycle(
+    key: Option<&str>,
+    direction: Option<&str>,
+) -> Option<TelegramParsedCommand> {
+    let key = key?.trim();
+    if key.is_empty() {
+        return None;
+    }
+    let direction = match direction {
+        Some("-1") | Some("prev") => ParamAdjustDirection::Decrease,
+        _ => ParamAdjustDirection::Increase,
+    };
+    Some(TelegramParsedCommand::StrategyBacktestSettingCycle {
+        key: key.to_string(),
         direction,
     })
 }

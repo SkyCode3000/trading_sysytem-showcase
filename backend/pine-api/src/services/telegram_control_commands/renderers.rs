@@ -35,9 +35,9 @@ pub(super) use settings::{
     render_voice_settings_result,
 };
 pub(super) use strategy::{
-    render_strategy_audit_result, render_strategy_backtest_summary_result,
-    render_strategy_chart_market_pairs_settings_result, render_strategy_chart_market_result,
-    render_strategy_chart_market_settings_result,
+    render_strategy_audit_result, render_strategy_backtest_settings_result,
+    render_strategy_backtest_summary_result, render_strategy_chart_market_pairs_settings_result,
+    render_strategy_chart_market_result, render_strategy_chart_market_settings_result,
     render_strategy_chart_market_timeframes_settings_result, render_strategy_chart_result,
     render_strategy_details_result, render_strategy_explain_result, render_strategy_list_result,
     render_strategy_optimizer_result, render_strategy_param_edit_result,

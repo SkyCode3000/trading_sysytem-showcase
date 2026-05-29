@@ -508,6 +508,7 @@ async fn render_bot_main_photo(
             &bars,
             &context.ops.result,
             bot_input_overrides(bot).cloned(),
+            None,
             Some(overlays.clone()),
             chart_theme,
         )

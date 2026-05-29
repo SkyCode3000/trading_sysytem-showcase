@@ -74,19 +74,22 @@ use renderers::{
 };
 use strategy_chart::execute_strategy_chart_command;
 use strategy_views::{
-    execute_strategy_chart_market_command, execute_strategy_explain_command,
-    execute_strategy_import_file_prompt_command, execute_strategy_import_file_submit_command,
-    execute_strategy_import_text_append_command, execute_strategy_import_text_prompt_command,
-    execute_strategy_import_text_submit_command, execute_strategy_market_list_edit_command,
-    execute_strategy_market_list_reset_command, execute_strategy_market_list_set_command,
-    execute_strategy_market_settings_command, execute_strategy_market_symbol_add_command,
-    execute_strategy_market_symbol_add_prompt_command,
+    execute_strategy_backtest_setting_adjust_command,
+    execute_strategy_backtest_setting_cycle_command,
+    execute_strategy_backtest_setting_toggle_command, execute_strategy_backtest_settings_command,
+    execute_strategy_backtest_settings_reset_command, execute_strategy_chart_market_command,
+    execute_strategy_explain_command, execute_strategy_import_file_prompt_command,
+    execute_strategy_import_file_submit_command, execute_strategy_import_text_append_command,
+    execute_strategy_import_text_prompt_command, execute_strategy_import_text_submit_command,
+    execute_strategy_market_list_edit_command, execute_strategy_market_list_reset_command,
+    execute_strategy_market_list_set_command, execute_strategy_market_settings_command,
+    execute_strategy_market_symbol_add_command, execute_strategy_market_symbol_add_prompt_command,
     execute_strategy_market_symbol_remove_command,
     execute_strategy_market_timeframe_toggle_command, execute_strategy_optimizer_command,
     execute_strategy_param_adjust_command, execute_strategy_param_edit_command,
-    execute_strategy_param_options_command, execute_strategy_param_select_command,
-    execute_strategy_param_set_exact_command, execute_strategy_param_toggle_command,
-    execute_strategy_params_command,
+    execute_strategy_param_options_command, execute_strategy_param_reset_command,
+    execute_strategy_param_select_command, execute_strategy_param_set_exact_command,
+    execute_strategy_param_toggle_command, execute_strategy_params_command,
 };
 #[cfg(test)]
 pub(crate) use types::ParamAdjustDirection;
@@ -760,6 +763,68 @@ pub(crate) async fn execute_telegram_command_from_origin(
             )
             .await
         }
+        TelegramParsedCommand::StrategyBacktestSettings {
+            script_id,
+            symbol,
+            timeframe,
+        } => {
+            execute_strategy_backtest_settings_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                script_id,
+                symbol,
+                timeframe,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyBacktestSettingAdjust { key, direction } => {
+            execute_strategy_backtest_setting_adjust_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                &key,
+                direction,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyBacktestSettingToggle { key } => {
+            execute_strategy_backtest_setting_toggle_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                &key,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyBacktestSettingCycle { key, direction } => {
+            execute_strategy_backtest_setting_cycle_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                &key,
+                direction,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyBacktestSettingsReset => {
+            execute_strategy_backtest_settings_reset_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+            )
+            .await
+        }
         TelegramParsedCommand::StrategyParamAdjust {
             param_index,
             direction,
@@ -832,6 +897,16 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 message.message_id,
                 param_index,
                 &value,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyParamReset => {
+            execute_strategy_param_reset_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
             )
             .await
         }
@@ -1713,12 +1788,18 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::StrategyMarketListSet { .. } => None,
         TelegramParsedCommand::StrategyMarketListReset { .. } => None,
         TelegramParsedCommand::StrategyParams { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyBacktestSettings { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyBacktestSettingAdjust { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyBacktestSettingToggle { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyBacktestSettingCycle { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyBacktestSettingsReset => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamAdjust { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamToggle { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamEdit { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamOptions { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamSelect { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyParamSetExact { .. } => Some("strategy.status"),
+        TelegramParsedCommand::StrategyParamReset => Some("strategy.status"),
         TelegramParsedCommand::StrategyOptimizer { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyExplain { .. } => Some("strategy.status"),
         TelegramParsedCommand::ProposedWrite { capability_id, .. } => Some(*capability_id),

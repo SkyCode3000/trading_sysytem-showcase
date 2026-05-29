@@ -258,10 +258,28 @@ pub(crate) enum TelegramParsedCommand {
         symbol: Option<String>,
         timeframe: Option<String>,
     },
+    StrategyBacktestSettings {
+        script_id: Option<String>,
+        symbol: Option<String>,
+        timeframe: Option<String>,
+    },
+    StrategyBacktestSettingAdjust {
+        key: String,
+        direction: ParamAdjustDirection,
+    },
+    StrategyBacktestSettingToggle {
+        key: String,
+    },
+    StrategyBacktestSettingCycle {
+        key: String,
+        direction: ParamAdjustDirection,
+    },
+    StrategyBacktestSettingsReset,
     StrategyParamAdjust {
         param_index: usize,
         direction: ParamAdjustDirection,
     },
+    StrategyParamReset,
     StrategyParamToggle {
         param_index: usize,
     },

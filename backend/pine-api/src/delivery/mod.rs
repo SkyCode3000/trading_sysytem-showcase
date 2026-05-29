@@ -743,6 +743,15 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
         }
         return TelegramButtonLayout::Param;
     }
+    if is_strategy_backtest_button(button) {
+        if is_strategy_backtest_bool_button(button) {
+            return TelegramButtonLayout::ParamBool;
+        }
+        if is_strategy_backtest_select_button(button) {
+            return TelegramButtonLayout::SettingsPair;
+        }
+        return TelegramButtonLayout::Param;
+    }
     if is_market_pair_manage_button(button) {
         return TelegramButtonLayout::PairManage;
     }
@@ -812,6 +821,8 @@ fn is_full_row_control_button(button: &Value) -> bool {
                 || value == "tgctl:bcreate"
                 || value.starts_with("tgctl:bstart:")
                 || value.starts_with("tgctl:bstop:")
+                || value == "tgctl:preset"
+                || value == "tgctl:btrst"
         })
 }
 
@@ -847,6 +858,7 @@ fn is_navigation_button(button: &Value, label: &str) -> bool {
             | "Fill"
             | "Fills"
             | "Main"
+            | "Test"
     ) {
         return false;
     }
@@ -863,6 +875,7 @@ fn is_navigation_button(button: &Value, label: &str) -> bool {
                 || value.starts_with("tgctl:chart:")
                 || value.starts_with("tgctl:status:")
                 || value.starts_with("tgctl:params:")
+                || value.starts_with("tgctl:bt:")
                 || value.starts_with("tgctl:t:")
                 || value.starts_with("tgctl:bots:")
                 || value.starts_with("tgctl:bnew:")
@@ -1003,6 +1016,33 @@ fn is_strategy_param_button(button: &Value) -> bool {
                 || value.starts_with("tgctl:ptxt:")
                 || value.starts_with("tgctl:psel:")
         })
+}
+
+fn is_strategy_backtest_button(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| {
+            value.starts_with("tgctl:btval:")
+                || value.starts_with("tgctl:btdec:")
+                || value.starts_with("tgctl:btinc:")
+                || value.starts_with("tgctl:bttog:")
+                || value.starts_with("tgctl:btcy:")
+        })
+}
+
+fn is_strategy_backtest_bool_button(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.starts_with("tgctl:bttog:"))
+}
+
+fn is_strategy_backtest_select_button(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.starts_with("tgctl:btcy:"))
 }
 
 fn is_strategy_bool_param_button(button: &Value) -> bool {

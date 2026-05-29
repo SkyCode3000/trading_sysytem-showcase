@@ -19,6 +19,8 @@ const PENDING_IMPORT_TTL_MINUTES: i64 = 20;
 const MAX_IMPORT_BYTES: usize = 768 * 1024;
 const DEFAULT_IMPORT_SYMBOL: &str = "BTCUSDT";
 const DEFAULT_IMPORT_TIMEFRAME: &str = "1h";
+pub(in crate::services::telegram_control_commands) const IMPORT_TEXT_AUTO_SUBMIT_AFTER_MS: u64 =
+    2_500;
 
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_import_text_prompt_command(
     _state: &AppState,
@@ -27,7 +29,9 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_imp
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     Ok(import_text_pending_preview(
         Vec::new(),
-        "Paste the Pine strategy code. You can send it in several messages, then press Compile.",
+        None,
+        0,
+        "Paste the Pine strategy code and send it. If Telegram splits a large strategy into several messages, I will join the parts automatically and compile after the last one arrives.",
         "succeeded",
     ))
 }
@@ -38,25 +42,24 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_imp
     chat_id: &str,
     value: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
-    let mut chunks = pending_import_chunks(state, user_id, chat_id).await?;
+    let mut pending = pending_import_text_state(state, user_id, chat_id).await?;
     let value = value.trim_end();
     if value.trim().is_empty() {
         return Ok(import_text_pending_preview(
-            chunks,
+            pending.chunks,
+            Some(pending.session_id),
+            pending.revision,
             "This message was empty. Send Pine code, or press Compile when all parts are added.",
             "invalid_params",
         ));
     }
-    chunks.push(value.to_string());
-    let lines = chunks
-        .iter()
-        .map(|chunk| chunk.lines().count())
-        .sum::<usize>();
+    pending.chunks.push(value.to_string());
+    pending.revision += 1;
     Ok(import_text_pending_preview(
-        chunks,
-        &format!(
-            "Added part. Current import has {lines} lines. Send another part or press Compile."
-        ),
+        pending.chunks,
+        Some(pending.session_id),
+        pending.revision,
+        "",
         "succeeded",
     ))
 }
@@ -68,10 +71,14 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_imp
     chat_id: &str,
     message_id: i64,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
-    let chunks = pending_import_chunks(state, user_id, chat_id).await?;
+    let chunks = pending_import_text_state(state, user_id, chat_id)
+        .await?
+        .chunks;
     if chunks.is_empty() {
         return Ok(import_text_pending_preview(
             chunks,
+            None,
+            0,
             "No Pine code has been added yet. Paste the script first.",
             "invalid_params",
         ));
@@ -164,11 +171,13 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_imp
 
 fn import_text_pending_preview(
     chunks: Vec<String>,
+    session_id: Option<String>,
+    revision: i64,
     reply_text: &str,
     status: &str,
 ) -> TelegramControlCommandPreview {
     let params = json!({
-        "pending_input": pending_import_text(chunks),
+        "pending_input": pending_import_text(chunks, session_id, revision),
         "cleanup_category": "input_values",
     });
     import_pending_preview("strategy_import_text", params, reply_text, status)
@@ -343,34 +352,66 @@ fn import_error_preview(message: &str) -> TelegramControlCommandPreview {
     )
 }
 
-async fn pending_import_chunks(
+struct PendingImportTextState {
+    chunks: Vec<String>,
+    session_id: String,
+    revision: i64,
+}
+
+async fn pending_import_text_state(
     state: &AppState,
     user_id: Uuid,
     chat_id: &str,
-) -> Result<Vec<String>, ApiError> {
+) -> Result<PendingImportTextState, ApiError> {
     let context = TelegramControlContextRepository::new(state.db().pool().clone())
         .get(user_id, chat_id)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
-    let chunks = context
-        .and_then(|context| {
-            context
-                .last_result_summary
-                .pointer("/params/pending_input/chunks")
-                .and_then(Value::as_array)
-                .cloned()
-        })
-        .unwrap_or_default()
+    let pending = context.and_then(|context| {
+        context
+            .last_result_summary
+            .pointer("/params/pending_input/chunks")
+            .and_then(Value::as_array)
+            .map(|chunks| (context.last_result_summary.clone(), chunks.clone()))
+    });
+    let Some((summary, chunk_values)) = pending else {
+        return Ok(PendingImportTextState {
+            chunks: Vec::new(),
+            session_id: Uuid::new_v4().to_string(),
+            revision: 0,
+        });
+    };
+    let pending_input = summary
+        .pointer("/params/pending_input")
+        .and_then(Value::as_object);
+    let chunks = chunk_values
         .into_iter()
         .filter_map(|value| value.as_str().map(ToOwned::to_owned))
         .collect::<Vec<_>>();
-    Ok(chunks)
+    let session_id = pending_input
+        .and_then(|pending| pending.get("session_id"))
+        .and_then(Value::as_str)
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
+    let revision = pending_input
+        .and_then(|pending| pending.get("revision"))
+        .and_then(Value::as_i64)
+        .unwrap_or(chunks.len() as i64);
+    Ok(PendingImportTextState {
+        chunks,
+        session_id,
+        revision,
+    })
 }
 
-fn pending_import_text(chunks: Vec<String>) -> Value {
+fn pending_import_text(chunks: Vec<String>, session_id: Option<String>, revision: i64) -> Value {
     json!({
         "kind": "strategy_import_text",
         "chunks": chunks,
+        "session_id": session_id.unwrap_or_else(|| Uuid::new_v4().to_string()),
+        "revision": revision.max(0),
+        "auto_submit": true,
+        "auto_submit_after_ms": IMPORT_TEXT_AUTO_SUBMIT_AFTER_MS,
         "expires_at": (Utc::now() + Duration::minutes(PENDING_IMPORT_TTL_MINUTES)).to_rfc3339(),
     })
 }

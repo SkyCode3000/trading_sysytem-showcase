@@ -336,3 +336,29 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_par
     )
     .await
 }
+
+pub(in crate::services::telegram_control_commands) async fn execute_strategy_param_reset_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let ctx = load_param_context(state, user_id, chat_id).await?;
+    let input_overrides = json!({});
+    save_strategy_input_overrides(state, user_id, chat_id, &ctx.script_id, &input_overrides)
+        .await?;
+    execute_strategy_params_command(
+        state,
+        user_id,
+        update_id,
+        chat_id,
+        message_id,
+        Some(ctx.script_id),
+        ctx.symbol,
+        ctx.timeframe,
+        Some(input_overrides),
+        ctx.bot_create,
+    )
+    .await
+}
