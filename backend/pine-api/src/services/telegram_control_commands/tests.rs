@@ -1,8 +1,8 @@
 use super::*;
 use serde_json::json;
+
+mod confirmation_flow;
 mod context_refresh;
-mod misc_04;
-mod misc_05;
 mod parser_commands;
 mod render_bot_scan;
 mod render_market_stats;
