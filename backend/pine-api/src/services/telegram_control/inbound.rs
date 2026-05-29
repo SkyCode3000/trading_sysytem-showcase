@@ -1180,14 +1180,6 @@ async fn ensure_control_reply_keyboard(
         .get("reply_keyboard_refresh")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    if !force_reply_keyboard_refresh && preview_uses_explicit_reply_edit(preview) {
-        return Ok(());
-    }
-    if !force_reply_keyboard_refresh
-        && should_defer_control_reply_keyboard(command.command.as_str())
-    {
-        return Ok(());
-    }
     let control_keyboard_already_sent =
         command.params.get("reply_keyboard").and_then(Value::as_str) == Some("control");
     if command.params.get("pending_input").is_some()
@@ -1219,7 +1211,6 @@ async fn ensure_control_reply_keyboard(
     {
         return Ok(());
     }
-
     if !control_keyboard_already_sent {
         let delivery =
             send_control_reply_keyboard(state, user_id, chat_id, update_id, settings).await?;
@@ -1247,31 +1238,6 @@ async fn ensure_control_reply_keyboard(
     .await
     .map_err(|error| ApiError::internal(error.to_string()))?;
     Ok(())
-}
-
-fn should_defer_control_reply_keyboard(command: &str) -> bool {
-    matches!(
-        command,
-        "chart_market_settings"
-            | "chart_market_pairs"
-            | "chart_market_edit"
-            | "chart_market_timeframes"
-            | "display_settings"
-            | "pagination_settings"
-            | "chart_theme_settings"
-            | "cleanup_settings"
-            | "keyboard_settings"
-            | "icon_settings"
-            | "icon_picker"
-            | "time_settings"
-            | "language_settings"
-            | "number_format_settings"
-            | "percent_settings"
-            | "units_settings"
-            | "ai_preferences"
-            | "voice_settings"
-            | "notification_settings"
-    )
 }
 
 async fn record_active_delivery_message_id(

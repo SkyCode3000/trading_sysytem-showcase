@@ -17,7 +17,7 @@ pub(super) struct TelegramControlDeliveryOutcome {
     pub(super) provider_message_id: Option<i64>,
 }
 
-pub(super) const CONTROL_REPLY_KEYBOARD_VERSION: &str = "control-v3";
+pub(super) const CONTROL_REPLY_KEYBOARD_VERSION: &str = "control-v4";
 pub(super) const CANCEL_REPLY_KEYBOARD_VERSION: &str = "cancel-v1";
 
 pub(super) async fn deliver_webhook_reply(
@@ -408,6 +408,16 @@ mod tests {
     use crate::services::telegram_control_commands::TelegramControlCommandPreview;
 
     use super::*;
+
+    #[test]
+    fn control_reply_keyboard_version_refreshes_cached_russian_keyboards() {
+        let preferences = TelegramUiPreferences {
+            language: TelegramLanguage::Russian,
+            ..TelegramUiPreferences::default()
+        };
+
+        assert!(control_reply_keyboard_version(&preferences).starts_with("control-v4:ru:"));
+    }
 
     #[test]
     fn callback_chart_reply_edits_media_in_same_message() {
