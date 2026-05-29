@@ -8,8 +8,9 @@ use crate::error::ApiError;
 use crate::state::AppState;
 
 use super::display_preferences::{force_new_message_for_preview, load_display_preferences};
+use super::i18n::{translate_buttons, translate_text};
 use super::types::TelegramControlInboundPreviewResponse;
-use super::ui_preferences::{load_ui_preferences, TelegramUiPreferences};
+use super::ui_preferences::{load_ui_preferences, TelegramLanguage, TelegramUiPreferences};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct TelegramControlDeliveryOutcome {
@@ -42,11 +43,19 @@ pub(super) async fn deliver_webhook_reply(
         preview.message_id.unwrap_or_default()
     );
     let display_preferences = load_display_preferences(state, user_id, chat_id).await?;
-    let control_keyboard = load_control_reply_keyboard(state, user_id, chat_id)
-        .await?
-        .0;
+    let ui_preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let control_keyboard =
+        DeliveryReplyKeyboard::control_with_rows(ui_preferences.reply_keyboard_rows());
+    let language = ui_preferences.language;
+    let reply_text = translate_text(language, reply_text);
     let force_new_message = force_new_message_for_preview(&display_preferences, preview);
-    let payload = webhook_reply_payload(preview, reply_text, force_new_message, &control_keyboard);
+    let payload = webhook_reply_payload(
+        preview,
+        &reply_text,
+        force_new_message,
+        &control_keyboard,
+        language,
+    );
     let mut delivery = state
         .notification_service()
         .send_telegram_payload_destination(
@@ -67,7 +76,8 @@ pub(super) async fn deliver_webhook_reply(
         .await
         .map_err(ApiError::internal)?;
     if !delivery.is_sent() && !force_new_message && should_edit_existing_message(preview) {
-        if let Some(caption_payload) = callback_caption_edit_payload(preview, reply_text) {
+        if let Some(caption_payload) = callback_caption_edit_payload(preview, &reply_text, language)
+        {
             let caption_idempotency_key = format!("{idempotency_key}-caption-fallback");
             delivery = state
                 .notification_service()
@@ -91,7 +101,8 @@ pub(super) async fn deliver_webhook_reply(
         }
     }
     if !delivery.is_sent() && !force_new_message && should_edit_existing_message(preview) {
-        let fallback_payload = webhook_reply_payload(preview, reply_text, true, &control_keyboard);
+        let fallback_payload =
+            webhook_reply_payload(preview, &reply_text, true, &control_keyboard, language);
         let fallback_idempotency_key = format!("{idempotency_key}-new-message-fallback");
         delivery = state
             .notification_service()
@@ -134,8 +145,11 @@ pub(super) async fn send_control_reply_keyboard(
     update_id: i64,
     settings: &Value,
 ) -> Result<TelegramControlDeliveryOutcome, ApiError> {
-    let (reply_keyboard, reply_keyboard_version) =
-        load_control_reply_keyboard(state, user_id, chat_id).await?;
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let language = preferences.language;
+    let reply_keyboard_version = control_reply_keyboard_version(&preferences);
+    let reply_keyboard =
+        DeliveryReplyKeyboard::control_with_rows(preferences.reply_keyboard_rows());
     let source_id = update_id.to_string();
     let idempotency_key = format!("telegram-control-keyboard-{update_id}-{reply_keyboard_version}");
     let delivery = state
@@ -146,7 +160,10 @@ pub(super) async fn send_control_reply_keyboard(
             user_id,
             "chat",
             chat_id,
-            DeliveryPayload::text_with_reply_keyboard("Keyboard updated.", reply_keyboard),
+            DeliveryPayload::text_with_reply_keyboard(
+                translate_text(language, "Keyboard updated."),
+                reply_keyboard,
+            ),
             DeliveryAuditContext {
                 event_kind: "telegram_control_reply_keyboard",
                 source_kind: Some("telegram_control"),
@@ -200,16 +217,18 @@ fn webhook_reply_payload(
     reply_text: &str,
     force_new_message: bool,
     control_keyboard: &DeliveryReplyKeyboard,
+    language: TelegramLanguage,
 ) -> DeliveryPayload {
     let Some(command) = preview.command.as_ref() else {
         return DeliveryPayload::text(reply_text);
     };
     let has_buttons = !command.buttons.is_empty();
     let photo = command.photo.clone();
+    let buttons = translate_buttons(language, &command.buttons);
     if command.params.get("pending_input").is_some() {
         return DeliveryPayload::text_with_reply_keyboard(
             reply_text,
-            DeliveryReplyKeyboard::cancel(),
+            DeliveryReplyKeyboard::cancel_with_label(translate_text(language, "Cancel")),
         );
     }
     if command.params.get("reply_keyboard").and_then(Value::as_str) == Some("control") {
@@ -227,7 +246,7 @@ fn webhook_reply_payload(
             if let Some(photo) = photo.clone() {
                 return DeliveryPayload::telegram_card_media_edit_formatted(
                     reply_text,
-                    command.buttons.clone(),
+                    buttons.clone(),
                     photo,
                     message_id,
                     parse_mode,
@@ -235,19 +254,20 @@ fn webhook_reply_payload(
             }
             return DeliveryPayload::telegram_card_edit_formatted(
                 reply_text,
-                command.buttons.clone(),
+                buttons.clone(),
                 message_id,
                 DeliveryTelegramEditMode::Text,
                 parse_mode,
             );
         }
     }
-    DeliveryPayload::telegram_card_formatted(reply_text, command.buttons.clone(), photo, parse_mode)
+    DeliveryPayload::telegram_card_formatted(reply_text, buttons, photo, parse_mode)
 }
 
 fn callback_caption_edit_payload(
     preview: &TelegramControlInboundPreviewResponse,
     reply_text: &str,
+    language: TelegramLanguage,
 ) -> Option<DeliveryPayload> {
     let command = preview.command.as_ref()?;
     if command.photo.is_some()
@@ -261,7 +281,7 @@ fn callback_caption_edit_payload(
         .filter(|_| should_edit_existing_message(preview))?;
     Some(DeliveryPayload::telegram_card_edit_formatted(
         reply_text,
-        command.buttons.clone(),
+        translate_buttons(language, &command.buttons),
         message_id,
         DeliveryTelegramEditMode::Caption,
         telegram_control_parse_mode(reply_text),
@@ -394,6 +414,7 @@ mod tests {
             "Strategy chart",
             false,
             &DeliveryReplyKeyboard::control(),
+            TelegramLanguage::English,
         );
 
         let edit = payload.telegram_edit().expect("edit target");
@@ -411,6 +432,7 @@ mod tests {
             "Strategy status",
             false,
             &DeliveryReplyKeyboard::control(),
+            TelegramLanguage::English,
         );
 
         let edit = payload.telegram_edit().expect("edit target");
@@ -431,6 +453,7 @@ mod tests {
             "Strategy chart",
             true,
             &DeliveryReplyKeyboard::control(),
+            TelegramLanguage::English,
         );
 
         assert!(payload.telegram_edit().is_none());
@@ -448,6 +471,7 @@ mod tests {
             "Send the exact value.",
             false,
             &DeliveryReplyKeyboard::control(),
+            TelegramLanguage::English,
         );
 
         assert!(payload.telegram_edit().is_none());
@@ -473,6 +497,7 @@ mod tests {
             "Input canceled.",
             false,
             &DeliveryReplyKeyboard::control(),
+            TelegramLanguage::English,
         );
 
         assert!(payload.telegram_edit().is_none());
@@ -502,7 +527,8 @@ mod tests {
         let preview = callback_preview(None);
 
         let payload =
-            callback_caption_edit_payload(&preview, "Settings").expect("caption fallback payload");
+            callback_caption_edit_payload(&preview, "Settings", TelegramLanguage::English)
+                .expect("caption fallback payload");
 
         let edit = payload.telegram_edit().expect("edit target");
         assert_eq!(edit.message_id, 42);

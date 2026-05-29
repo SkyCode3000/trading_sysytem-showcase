@@ -53,9 +53,13 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     if asks_for_portfolio_risk(&normalized) {
         return Some(TelegramParsedCommand::PortfolioRisk);
     }
-    if matches!(normalized.as_str(), "market" | "рынок") {
-        return Some(TelegramParsedCommand::Price {
-            symbol: Some("BTCUSDT".to_string()),
+    if matches!(
+        normalized.as_str(),
+        "chart" | "график" | "market" | "рынок" | "market chart" | "chart market" | "график рынка"
+    ) {
+        return Some(TelegramParsedCommand::MarketChart {
+            symbol: None,
+            timeframe: None,
         });
     }
     if matches!(normalized.as_str(), "stats" | "статистика") {
@@ -293,6 +297,10 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "risk" | "positions" | "portfolio" | "pnl" => Some(TelegramParsedCommand::PortfolioRisk),
         "stats" => Some(TelegramParsedCommand::Stats),
         "stov" | "stats_overview" => Some(TelegramParsedCommand::StatsOverview),
+        "market" | "market_chart" | "mchart" => Some(TelegramParsedCommand::MarketChart {
+            symbol: args.first().map(|value| value.to_string()),
+            timeframe: args.get(1).map(|value| value.to_string()),
+        }),
         "price" => Some(TelegramParsedCommand::Price {
             symbol: args.first().map(|value| value.to_string()),
         }),
@@ -528,6 +536,10 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             symbol: parts.next().map(ToOwned::to_owned),
             timeframe: parts.next().map(ToOwned::to_owned),
         }),
+        "mchart" => Some(TelegramParsedCommand::MarketChart {
+            symbol: parts.next().map(ToOwned::to_owned),
+            timeframe: parts.next().map(ToOwned::to_owned),
+        }),
         "chart_market" | "cmkt" => Some(TelegramParsedCommand::StrategyChartMarket {
             script_id: parts.next().map(ToOwned::to_owned),
             symbol: parts.next().map(ToOwned::to_owned),
@@ -690,6 +702,10 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
             limit: parse_limit(args.first().copied(), 10, 25),
             offset: 0,
             query: None,
+        }),
+        "mchart" | "market_chart" => Some(TelegramParsedCommand::MarketChart {
+            symbol: args.first().map(|value| value.to_string()),
+            timeframe: args.get(1).map(|value| value.to_string()),
         }),
         "price" => Some(TelegramParsedCommand::Price {
             symbol: args.first().map(|value| value.to_string()),

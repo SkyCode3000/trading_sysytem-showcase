@@ -85,6 +85,10 @@ pub(crate) enum TelegramParsedCommand {
     Stats,
     StatsOverview,
     PortfolioRisk,
+    MarketChart {
+        symbol: Option<String>,
+        timeframe: Option<String>,
+    },
     Price {
         symbol: Option<String>,
     },

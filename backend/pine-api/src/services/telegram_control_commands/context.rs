@@ -402,11 +402,9 @@ fn active_route_command_from_context(
             symbol: context.active_symbol.clone(),
             timeframe: context.active_timeframe.clone(),
         }),
-        "market" => Some(TelegramParsedCommand::Price {
-            symbol: context
-                .active_symbol
-                .clone()
-                .or_else(|| Some("BTCUSDT".to_string())),
+        "market" => Some(TelegramParsedCommand::MarketChart {
+            symbol: context.active_symbol.clone(),
+            timeframe: context.active_timeframe.clone(),
         }),
         "risk" => Some(TelegramParsedCommand::PortfolioRisk),
         "stats" => Some(TelegramParsedCommand::StatsOverview),
@@ -461,6 +459,10 @@ fn last_command_from_context(context: &TelegramControlContextRecord) -> Telegram
         Some("stats") => TelegramParsedCommand::StatsOverview,
         Some("stats_root") => TelegramParsedCommand::Stats,
         Some("ai_history") => TelegramParsedCommand::AiHistory { limit: 10 },
+        Some("market_chart") => TelegramParsedCommand::MarketChart {
+            symbol: context.active_symbol.clone(),
+            timeframe: context.active_timeframe.clone(),
+        },
         Some("pagination_settings") => TelegramParsedCommand::PaginationSettings,
         Some("chart_theme_settings") => TelegramParsedCommand::ChartThemeSettings,
         Some("ai_preferences") => TelegramParsedCommand::AiPreferences,
@@ -641,7 +643,7 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "bot_create" => Some("bot_create"),
         "risk" => Some("portfolio_risk"),
         "stats" | "stats_root" => Some("stats"),
-        "price" | "quote" | "ticker" | "symbol_search" => Some("market"),
+        "market_chart" | "price" | "quote" | "ticker" | "symbol_search" => Some("market"),
         _ => None,
     }
 }
@@ -685,7 +687,7 @@ fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
         "strategy_import_text" | "strategy_import_file" => Some("strategy"),
         "ai_history" => Some("ai"),
         "stats" | "stats_root" => Some("stats"),
-        "price" | "quote" | "ticker" | "symbol_search" => Some("market"),
+        "market_chart" | "price" | "quote" | "ticker" | "symbol_search" => Some("market"),
         _ => None,
     }
 }

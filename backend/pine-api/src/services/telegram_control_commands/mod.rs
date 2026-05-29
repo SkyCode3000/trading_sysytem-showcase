@@ -29,6 +29,7 @@ mod context;
 mod control_preferences;
 mod formatting;
 mod helpers;
+mod market_chart;
 mod market_preferences;
 mod metric_cards;
 mod parser;
@@ -57,6 +58,7 @@ use control_preferences::{
 };
 use formatting::{attach_telegram_ui, telegram_ui_payload};
 use helpers::{command_request_id, is_uuid, request_key_part, str_value};
+use market_chart::execute_market_chart_command;
 pub(crate) use parser::{parse_telegram_callback, parse_telegram_command};
 #[cfg(test)]
 use renderers::render_strategy_chart_result;
@@ -348,6 +350,18 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 json!({ "limit": 100 }),
                 command_request_id(update_id, message.message_id, "risk"),
                 render_portfolio_risk_summary_result,
+            )
+            .await
+        }
+        TelegramParsedCommand::MarketChart { symbol, timeframe } => {
+            execute_market_chart_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                symbol,
+                timeframe,
             )
             .await
         }
@@ -1635,6 +1649,7 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::Stats => None,
         TelegramParsedCommand::StatsOverview => Some("workspace.stats"),
         TelegramParsedCommand::PortfolioRisk => Some("portfolio.risk_summary"),
+        TelegramParsedCommand::MarketChart { .. } => Some("chart.render_symbol"),
         TelegramParsedCommand::Price { .. } => Some("market.price"),
         TelegramParsedCommand::Quote { .. } => Some("market.quote"),
         TelegramParsedCommand::Ticker24h { .. } => Some("market.ticker_24h"),

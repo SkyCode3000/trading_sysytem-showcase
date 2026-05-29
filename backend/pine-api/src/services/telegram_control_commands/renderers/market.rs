@@ -250,6 +250,7 @@ pub(in crate::services::telegram_control_commands) fn render_market_chart_result
     response: &OpsExecuteResponse,
 ) -> String {
     let value = &response.result;
+    let fmt = TelegramFormatContext::from_value(value);
     let symbol = str_value(value.get("symbol")).unwrap_or("-");
     let timeframe = str_value(value.get("timeframe")).unwrap_or("-");
     let fetched_at = str_value(value.get("fetched_at")).unwrap_or("-");
@@ -261,16 +262,115 @@ pub(in crate::services::telegram_control_commands) fn render_market_chart_result
         .pointer("/range/label")
         .and_then(Value::as_str)
         .unwrap_or("-");
+    let chart = market_chart_snapshot(value);
+    let (price_line, movement_line, session_line, volume_line) = match chart {
+        Some(chart) => {
+            let direction = price_direction_icon(chart.last_close, chart.previous_close);
+            let price = fmt.price(chart.last_close);
+            let movement = chart
+                .previous_close
+                .and_then(|previous| percent_change(previous, chart.last_close))
+                .map(|value| fmt.percent(PERCENT_PNL, value))
+                .unwrap_or_else(|| "-".to_string());
+            let trend = percent_change(chart.first_close, chart.last_close)
+                .map(|value| fmt.percent(PERCENT_PNL, value))
+                .unwrap_or_else(|| "-".to_string());
+            (
+                format!("{direction} Price: {}", html_code(&price)),
+                format!(
+                    "Move: {} - Trend {}",
+                    html_code(&movement),
+                    html_code(&trend)
+                ),
+                format!(
+                    "Range: {}",
+                    html_code(&format!(
+                        "{} - {}",
+                        fmt.price(chart.low),
+                        fmt.price(chart.high)
+                    ))
+                ),
+                format!("Volume: {}", html_code(&fmt.volume(chart.volume))),
+            )
+        }
+        None => (
+            "Price: -".to_string(),
+            "Move: -".to_string(),
+            format!("Range: {}", html_code(range)),
+            "Volume: -".to_string(),
+        ),
+    };
     [
         html_bold("Market chart"),
         String::new(),
-        html_code(&format!("{symbol} / {timeframe}")),
+        html_bold(&format!("{symbol} / {timeframe}")),
+        price_line,
+        movement_line,
+        session_line,
+        volume_line,
+        String::new(),
         format!("Bars: {}", html_code(&bars_count.to_string())),
-        format!("Range: {}", html_code(range)),
         format!("Source: {}", html_code("Binance spot klines")),
         format!("Fetched: {}", html_code(fetched_at)),
     ]
     .join("\n")
+}
+
+#[derive(Debug, Clone, Copy)]
+struct MarketChartSnapshot {
+    first_close: f64,
+    previous_close: Option<f64>,
+    last_close: f64,
+    high: f64,
+    low: f64,
+    volume: f64,
+}
+
+fn market_chart_snapshot(value: &Value) -> Option<MarketChartSnapshot> {
+    let bars = value.pointer("/chart/payload/bars")?.as_array()?;
+    let last = bars.last()?;
+    let first = bars.first()?;
+    let last_close = bar_number(last, "close")?;
+    let first_close = bar_number(first, "close")?;
+    let previous_close = bars
+        .iter()
+        .rev()
+        .nth(1)
+        .and_then(|bar| bar_number(bar, "close"));
+    let mut high = f64::MIN;
+    let mut low = f64::MAX;
+    for bar in bars {
+        if let Some(value) = bar_number(bar, "high") {
+            high = high.max(value);
+        }
+        if let Some(value) = bar_number(bar, "low") {
+            low = low.min(value);
+        }
+    }
+    Some(MarketChartSnapshot {
+        first_close,
+        previous_close,
+        last_close,
+        high,
+        low,
+        volume: bar_number(last, "volume").unwrap_or(0.0),
+    })
+}
+
+fn bar_number<'a>(bar: &'a Value, key: &str) -> Option<f64> {
+    bar.get(key).and_then(Value::as_f64)
+}
+
+fn percent_change(from: f64, to: f64) -> Option<f64> {
+    (from.abs() > f64::EPSILON).then_some(((to - from) / from) * 100.0)
+}
+
+fn price_direction_icon(last: f64, previous: Option<f64>) -> &'static str {
+    match previous {
+        Some(previous) if last >= previous => "\u{1F7E2}",
+        Some(_) => "\u{1F534}",
+        None => "\u{26AA}",
+    }
 }
 
 pub(in crate::services::telegram_control_commands) fn render_market_digest_result(

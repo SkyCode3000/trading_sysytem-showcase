@@ -20,6 +20,7 @@ use super::helpers::{
     color_name_for_hex, color_value_hex_and_alpha, color_value_to_rgba, is_uuid,
     merged_strategy_params, str_value,
 };
+use super::types::ParamAdjustDirection;
 
 const DEFAULT_CHART_SYMBOLS: &[&str] = &[
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT",
@@ -70,6 +71,7 @@ pub(super) fn response_buttons(
             })
             .unwrap_or_else(menu_buttons),
         "chart" => strategy_chart_buttons(params, response),
+        "market_chart" => market_chart_buttons(params, response),
         "chart_market" => strategy_chart_market_buttons(params, response),
         "chart_market_settings" => strategy_chart_market_settings_root_buttons(params),
         "chart_market_pairs" | "chart_market_edit" => strategy_chart_market_pairs_buttons(params),
@@ -117,6 +119,7 @@ pub(super) fn response_buttons(
         "price" => str_value(params.get("symbol"))
             .map(|symbol| {
                 vec![
+                    callback_button("Chart", format!("tgctl:mchart:{symbol}:1h")),
                     callback_button("Refresh", format!("tgctl:price:{symbol}")),
                     callback_button("Quote", format!("tgctl:quote:{symbol}")),
                     callback_button("24h", format!("tgctl:ticker:{symbol}")),
@@ -222,7 +225,7 @@ fn menu_buttons() -> Vec<DeliveryButton> {
     vec![
         callback_button("Strategies", "tgctl:mnav:strategies:10"),
         callback_button("Bots", "tgctl:mnav:bots:10"),
-        callback_button("Market", "tgctl:mnav:price:BTCUSDT"),
+        callback_button("Chart", "tgctl:mnav:mchart"),
         callback_button("Stats", "tgctl:mnav:stats"),
         callback_button("Settings", "tgctl:mnav:mset"),
     ]
@@ -497,6 +500,40 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
     buttons
 }
 
+fn market_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
+    let current_symbol = str_value(params.get("symbol")).unwrap_or("BTCUSDT");
+    let current_timeframe = str_value(params.get("timeframe")).unwrap_or("1h");
+    let mut buttons = Vec::new();
+    buttons.extend(
+        chart_symbols_for_params(params, response)
+            .into_iter()
+            .take(6)
+            .map(|symbol| {
+                let label = selected_symbol_label(&symbol, current_symbol);
+                callback_button(label, market_chart_callback(&symbol, current_timeframe))
+            }),
+    );
+    buttons.extend(
+        chart_timeframes_for_params(params, response)
+            .into_iter()
+            .take(6)
+            .map(|timeframe| {
+                let label = selected_timeframe_label(&timeframe, current_timeframe);
+                callback_button(label, market_chart_callback(current_symbol, &timeframe))
+            }),
+    );
+    buttons.extend([
+        callback_button(
+            "Refresh",
+            market_chart_callback(current_symbol, current_timeframe),
+        ),
+        callback_button("Price", format!("tgctl:price:{current_symbol}")),
+        callback_button("Quote", format!("tgctl:quote:{current_symbol}")),
+        callback_button("24h", format!("tgctl:ticker:{current_symbol}")),
+    ]);
+    buttons
+}
+
 fn strategy_chart_market_buttons(
     params: &Value,
     response: &OpsExecuteResponse,
@@ -673,21 +710,29 @@ fn pagination_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     let language = language_from_params(params);
     let mut buttons = Vec::new();
     for option in PAGINATION_LIST_OPTIONS {
-        let value = params
+        let current = params
             .get("pagination")
             .and_then(|value| value.get(option.key))
             .and_then(Value::as_i64)
             .unwrap_or(option.default)
-            .clamp(option.min, option.max)
-            .to_string();
+            .clamp(option.min, option.max);
+        let value = current.to_string();
+        let decrease_label = if current <= option.min { "Min" } else { "-" };
+        let increase_label = if current >= option.max { "Max" } else { "+" };
         buttons.extend([
             callback_button(
                 pagination_label(language, option.key, option.label),
                 format!("tgctl:pgedit:{}", option.callback_key),
             ),
-            callback_button("-", format!("tgctl:pgdec:{}", option.callback_key)),
+            callback_button(
+                decrease_label,
+                format!("tgctl:pgdec:{}", option.callback_key),
+            ),
             callback_button(value, format!("tgctl:pgedit:{}", option.callback_key)),
-            callback_button("+", format!("tgctl:pginc:{}", option.callback_key)),
+            callback_button(
+                increase_label,
+                format!("tgctl:pginc:{}", option.callback_key),
+            ),
         ]);
     }
     buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
@@ -1360,14 +1405,16 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
                     ];
                 }
                 if param_is_numeric(params, &param) {
+                    let (decrease_label, increase_label) =
+                        numeric_adjust_button_labels(response, params, &param);
                     return vec![
                         callback_button(label, format!("tgctl:pedit:{index}")),
-                        callback_button("-", format!("tgctl:pdec:{index}")),
+                        callback_button(decrease_label, format!("tgctl:pdec:{index}")),
                         callback_button(
                             truncate_button_label(&value, 16),
                             format!("tgctl:pedit:{index}"),
                         ),
-                        callback_button("+", format!("tgctl:pinc:{index}")),
+                        callback_button(increase_label, format!("tgctl:pinc:{index}")),
                     ];
                 }
                 if param_is_color(params, &param) {
@@ -1547,6 +1594,50 @@ fn param_is_color(params: &Value, param: &Value) -> bool {
     matches!(param_kind(params, param).as_str(), "color" | "colour")
 }
 
+fn numeric_adjust_button_labels(
+    response: &OpsExecuteResponse,
+    params: &Value,
+    param: &Value,
+) -> (&'static str, &'static str) {
+    let current =
+        param_current_raw_value(response, params, param).and_then(|value| value_as_f64(&value));
+    let min = param_numeric_bound(params, param, "min");
+    let max = param_numeric_bound(params, param, "max");
+    let decrease = if at_numeric_bound(current, min, ParamAdjustDirection::Decrease) {
+        "Min"
+    } else {
+        "-"
+    };
+    let increase = if at_numeric_bound(current, max, ParamAdjustDirection::Increase) {
+        "Max"
+    } else {
+        "+"
+    };
+    (decrease, increase)
+}
+
+fn at_numeric_bound(
+    current: Option<f64>,
+    bound: Option<f64>,
+    direction: ParamAdjustDirection,
+) -> bool {
+    let (Some(current), Some(bound)) = (current, bound) else {
+        return false;
+    };
+    let epsilon = 0.000_000_001_f64.max(bound.abs() * 0.000_000_001);
+    match direction {
+        ParamAdjustDirection::Decrease => current <= bound + epsilon,
+        ParamAdjustDirection::Increase => current >= bound - epsilon,
+    }
+}
+
+fn param_numeric_bound(params: &Value, param: &Value, key: &str) -> Option<f64> {
+    param
+        .get(key)
+        .and_then(Value::as_f64)
+        .or_else(|| schema_for_param(params, param)?.get(key)?.as_f64())
+}
+
 fn param_kind(params: &Value, param: &Value) -> String {
     str_value(param.get("kind"))
         .or_else(|| {
@@ -1655,6 +1746,12 @@ fn param_current_raw_value(
                 .or_else(|| param.get("default"))
                 .cloned()
         })
+}
+
+fn value_as_f64(value: &Value) -> Option<f64> {
+    value
+        .as_f64()
+        .or_else(|| value.as_str()?.trim().replace(',', ".").parse::<f64>().ok())
 }
 
 fn param_value_matches_type(params: &Value, param: &Value, value: &Value) -> bool {
@@ -1872,6 +1969,15 @@ fn chart_callback(script_id: &str, symbol: &str, timeframe: &str) -> String {
         callback
     } else {
         format!("tgctl:chart:{script_id}")
+    }
+}
+
+fn market_chart_callback(symbol: &str, timeframe: &str) -> String {
+    let callback = format!("tgctl:mchart:{symbol}:{timeframe}");
+    if callback.as_bytes().len() <= 64 {
+        callback
+    } else {
+        "tgctl:mnav:mchart".to_string()
     }
 }
 

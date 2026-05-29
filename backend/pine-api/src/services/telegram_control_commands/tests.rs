@@ -276,8 +276,9 @@ fn parses_deterministic_read_only_commands() {
     );
     assert_eq!(
         parse_telegram_command("Market"),
-        Some(TelegramParsedCommand::Price {
-            symbol: Some("BTCUSDT".to_string())
+        Some(TelegramParsedCommand::MarketChart {
+            symbol: None,
+            timeframe: None
         })
     );
     assert_eq!(
@@ -306,8 +307,7 @@ fn parses_deterministic_read_only_commands() {
     );
     assert_eq!(
         parse_telegram_command("chart"),
-        Some(TelegramParsedCommand::StrategyChart {
-            script_id: None,
+        Some(TelegramParsedCommand::MarketChart {
             symbol: None,
             timeframe: None
         })
@@ -718,6 +718,20 @@ fn parses_confirm_commands_and_callbacks() {
             limit: 10,
             offset: 0,
             query: None
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:mnav:mchart:SOLUSDT:1h"),
+        Some(TelegramParsedCommand::MarketChart {
+            symbol: Some("SOLUSDT".to_string()),
+            timeframe: Some("1h".to_string())
+        })
+    );
+    assert_eq!(
+        parse_telegram_callback("tgctl:mchart:BTCUSDT:15m"),
+        Some(TelegramParsedCommand::MarketChart {
+            symbol: Some("BTCUSDT".to_string()),
+            timeframe: Some("15m".to_string())
         })
     );
     assert_eq!(
@@ -1277,7 +1291,7 @@ fn menu_and_help_have_separate_surfaces() {
         .collect::<Vec<_>>();
     assert_eq!(
         menu_labels,
-        vec!["Strategies", "Bots", "Market", "Stats", "Settings"]
+        vec!["Strategies", "Bots", "Chart", "Stats", "Settings"]
     );
     assert!(menu
         .buttons

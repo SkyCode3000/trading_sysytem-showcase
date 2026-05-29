@@ -146,8 +146,12 @@ impl DeliveryReplyKeyboard {
     }
 
     pub fn cancel() -> Self {
+        Self::cancel_with_label("Cancel")
+    }
+
+    pub fn cancel_with_label(label: impl Into<String>) -> Self {
         Self {
-            rows: vec![vec!["Cancel".to_string()]],
+            rows: vec![vec![label.into()]],
             resize_keyboard: true,
             is_persistent: true,
             one_time_keyboard: false,
