@@ -37,13 +37,15 @@ pub async fn ai_chat(
         "tools": req.tools.clone(),
     }));
 
-    let token = match ai_service::require_openrouter_token(&state, auth.id).await {
-        Ok(token) => token,
+    let route = match ai_service::resolve_openrouter_route(&state, auth.id, Some(&req.model)).await
+    {
+        Ok(route) => route,
         Err(error) => {
             record_http_ai_error(
                 &state,
                 auth.id,
                 &req,
+                None,
                 Some(&context_hash),
                 error.code.as_str(),
                 &error.message,
@@ -69,9 +71,9 @@ pub async fn ai_chat(
 
     let started_at = Instant::now();
     let completion = match ai_service::complete_chat(
-        &token,
+        &route.token,
         ai_service::OpenRouterChatCompletionRequest {
-            model: req.model.clone(),
+            model: route.model.clone(),
             messages: request_messages,
             tools: req.tools.clone(),
             max_tokens: Some(token_budget.max_output_tokens),
@@ -85,6 +87,7 @@ pub async fn ai_chat(
                 &state,
                 auth.id,
                 &req,
+                Some(&route.model),
                 Some(&context_hash),
                 error.code.as_str(),
                 &error.message,
@@ -125,7 +128,7 @@ pub async fn ai_chat(
             surface: "web",
             task: "answer",
             provider: "openrouter",
-            model: Some(&req.model),
+            model: Some(&route.model),
             request_id: None,
             conversation_id: Some(conv_id),
             context_hash: Some(&context_hash),
@@ -168,6 +171,7 @@ async fn record_http_ai_error(
     state: &AppState,
     user_id: Uuid,
     req: &AiChatRequest,
+    model: Option<&str>,
     context_hash: Option<&str>,
     error_code: &str,
     error: &str,
@@ -182,7 +186,7 @@ async fn record_http_ai_error(
             surface: "web",
             task: "answer",
             provider: "openrouter",
-            model: Some(&req.model),
+            model: model.or(Some(req.model.as_str())),
             request_id: None,
             conversation_id: uuid::Uuid::parse_str(&req.conversation_id).ok(),
             context_hash,

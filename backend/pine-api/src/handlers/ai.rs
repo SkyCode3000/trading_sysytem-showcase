@@ -13,9 +13,9 @@ use crate::auth::AuthUser;
 use crate::handlers::ai_contract::AiChatRequest;
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
 pub use crate::services::ai::{
-    AddMessageRequest, AiSettingsResponse, ConversationResponse, ConversationsListResponse,
-    CreateConversationRequest, MessageResponse, MessagesListResponse, UpdateAiSettingsRequest,
-    UpdateConversationRequest,
+    AddMessageRequest, AdminAiSettingsResponse, AiSettingsResponse, ConversationResponse,
+    ConversationsListResponse, CreateConversationRequest, MessageResponse, MessagesListResponse,
+    UpdateAdminAiSettingsRequest, UpdateAiSettingsRequest, UpdateConversationRequest,
 };
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
@@ -33,5 +33,7 @@ pub use conversations::{
 };
 pub use messages::{add_message, list_messages};
 pub use models::list_ai_models;
-pub use settings::{get_ai_settings, update_ai_settings};
+pub use settings::{
+    get_admin_ai_settings, get_ai_settings, update_admin_ai_settings, update_ai_settings,
+};
 use shared::parse_uuid;

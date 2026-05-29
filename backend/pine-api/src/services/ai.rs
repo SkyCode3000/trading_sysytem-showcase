@@ -16,6 +16,7 @@ pub use conversations::{
 };
 pub(crate) use openrouter::{complete_chat, OpenRouterChatCompletionRequest};
 pub use settings::{
-    get_settings, list_models, require_openrouter_token, update_settings, AiSettingsResponse,
+    get_admin_settings, get_settings, list_models, resolve_openrouter_route, update_admin_settings,
+    update_settings, AdminAiSettingsResponse, AiSettingsResponse, UpdateAdminAiSettingsRequest,
     UpdateAiSettingsRequest,
 };

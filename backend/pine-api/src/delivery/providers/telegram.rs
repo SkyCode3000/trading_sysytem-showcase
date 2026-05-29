@@ -1,3 +1,4 @@
+use std::sync::{Arc, RwLock};
 use std::time::Instant;
 
 use reqwest::Client;
@@ -11,6 +12,7 @@ const TELEGRAM_TIMEOUT_SECS: u64 = 10;
 pub(in crate::delivery) struct TelegramDeliveryClient {
     client: Client,
     config: TelegramConfig,
+    default_bot_token_override: Arc<RwLock<Option<String>>>,
 }
 
 #[derive(Debug)]
@@ -68,19 +70,34 @@ impl TelegramDeliveryClient {
             .timeout(std::time::Duration::from_secs(TELEGRAM_TIMEOUT_SECS))
             .build()
             .unwrap_or_else(|_| Client::new());
-        Self { client, config }
+        Self {
+            client,
+            config,
+            default_bot_token_override: Arc::new(RwLock::new(None)),
+        }
     }
 
     pub fn default_bot_available(&self) -> bool {
-        self.config
-            .bot_token
-            .as_ref()
+        self.default_bot_token()
             .map(|value| !value.trim().is_empty())
             .unwrap_or(false)
     }
 
     pub fn default_bot_token(&self) -> Option<String> {
-        self.config.bot_token.clone()
+        self.default_bot_token_override
+            .read()
+            .ok()
+            .and_then(|guard| guard.clone())
+            .or_else(|| self.config.bot_token.clone())
+            .filter(|value| !value.trim().is_empty())
+    }
+
+    pub fn set_default_bot_token_override(&self, token: Option<String>) {
+        if let Ok(mut guard) = self.default_bot_token_override.write() {
+            *guard = token
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty());
+        }
     }
 
     pub async fn send_message(

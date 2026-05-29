@@ -17,6 +17,7 @@ import { useNotificationsStore } from '../../../store/notificationsStore'
 export function useTelegramSettingsController() {
   const refreshNotificationSettings = useNotificationsStore((state) => state.initialize)
   const [token, setToken] = useState('')
+  const [botMode, setBotMode] = useState<'auto' | 'workspace_default' | 'personal_bot'>('auto')
   const [showToken, setShowToken] = useState(false)
   const [saving, setSaving] = useState(false)
   const [testingBot, setTestingBot] = useState(false)
@@ -62,6 +63,11 @@ export function useTelegramSettingsController() {
   const [contextTtlDraft, setContextTtlDraft] = useState('24')
   const [clearingControlContext, setClearingControlContext] = useState(false)
   const [settings, setSettings] = useState<TelegramSettingsResponse | null>(null)
+  const [demoVideoUrl, setDemoVideoUrl] = useState(() =>
+    typeof window === 'undefined'
+      ? ''
+      : window.localStorage.getItem('telegram.demoVideoUrl') ?? '',
+  )
 
   const applyBotLink = useCallback((link: TelegramBotLinkResponse) => {
     setBotLinkUrl(link.start_url ?? null)
@@ -80,6 +86,7 @@ export function useTelegramSettingsController() {
         if (cancelled) return
         setSettings(response)
         setToken(response.bot_token ?? '')
+        setBotMode(normalizeBotMode(response.bot_mode))
         if (response.delivery_available) {
           api
             .getTelegramBotLink()
@@ -118,10 +125,14 @@ export function useTelegramSettingsController() {
     try {
       const trimmed = token.trim()
       const response = await api.updateTelegramSettings(
-        isRedactedToken(trimmed) ? {} : { bot_token: token },
+        {
+          bot_mode: botMode,
+          ...(botMode === 'personal_bot' && !isRedactedToken(trimmed) ? { bot_token: token } : {}),
+        },
       )
       setSettings(response)
       setToken(response.bot_token ?? '')
+      setBotMode(normalizeBotMode(response.bot_mode))
       setSaved(true)
       window.setTimeout(() => setSaved(false), 2200)
     } catch {
@@ -138,7 +149,9 @@ export function useTelegramSettingsController() {
     try {
       const trimmed = token.trim()
       const response = await api.checkTelegramSetup(
-        trimmed && !isRedactedToken(trimmed) ? { bot_token: trimmed } : {},
+        botMode === 'personal_bot' && trimmed && !isRedactedToken(trimmed)
+          ? { bot_token: trimmed }
+          : {},
       )
       const tokenStep = response.steps.find((step) => step.id === 'bot_token')
       if (tokenStep?.status === 'ok') {
@@ -178,7 +191,9 @@ export function useTelegramSettingsController() {
     try {
       const trimmed = token.trim()
       const link = await api.completeTelegramBotLink(
-        trimmed && !isRedactedToken(trimmed) ? { bot_token: trimmed } : {},
+        botMode === 'personal_bot' && trimmed && !isRedactedToken(trimmed)
+          ? { bot_token: trimmed }
+          : {},
       )
       applyBotLink(link)
       setBotTestMessage(`Linked Telegram chat ${link.chat_id}.`)
@@ -384,7 +399,11 @@ export function useTelegramSettingsController() {
   )
 
   const canTestBot = Boolean(
-    token.trim() || settings?.personal_bot_configured || settings?.default_bot_available,
+    botMode === 'personal_bot'
+      ? token.trim() || settings?.personal_bot_configured
+      : botMode === 'workspace_default'
+        ? settings?.default_bot_available
+        : settings?.default_bot_available || settings?.personal_bot_configured,
   )
   const canPreviewAi = aiPreviewText.trim().length > 0
   const canPreviewInbound = inboundPreviewText.trim().length > 0
@@ -392,6 +411,8 @@ export function useTelegramSettingsController() {
   return {
     token,
     setToken,
+    botMode,
+    setBotMode,
     showToken,
     setShowToken,
     saving,
@@ -449,6 +470,17 @@ export function useTelegramSettingsController() {
     clearingControlContext,
     personalReady: settings?.personal_bot_configured ?? false,
     fallbackReady: settings?.default_bot_available ?? false,
+    effectiveBotSource: settings?.effective_bot_source ?? 'not_configured',
+    demoVideoUrl,
+    setDemoVideoUrl,
+    saveDemoVideoUrl: (url: string) => {
+      setDemoVideoUrl(url)
+      if (typeof window !== 'undefined') {
+        const trimmed = url.trim()
+        if (trimmed) window.localStorage.setItem('telegram.demoVideoUrl', trimmed)
+        else window.localStorage.removeItem('telegram.demoVideoUrl')
+      }
+    },
     deliveryReady: settings?.delivery_available ?? false,
     canTestBot,
     canPreviewAi,
@@ -474,6 +506,11 @@ export type TelegramSettingsController = ReturnType<typeof useTelegramSettingsCo
 
 function isRedactedToken(value: string) {
   return value.startsWith('***')
+}
+
+function normalizeBotMode(value: string | undefined): 'auto' | 'workspace_default' | 'personal_bot' {
+  if (value === 'workspace_default' || value === 'personal_bot') return value
+  return 'auto'
 }
 
 function formatBotLabel(bot: TelegramBotLinkResponse['bot']) {

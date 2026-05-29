@@ -15,10 +15,11 @@ export function useAiModelSettings(settingsRevision?: number) {
     api.getAiSettings()
       .then((settings) => {
         if (cancelled) return
-        setHasToken(!!settings.openrouter_token)
-        if (settings.selected_model) {
-          setSelectedModel(isValidModelId(settings.selected_model)
-            ? settings.selected_model
+        setHasToken(Boolean(settings.token_configured ?? settings.openrouter_token))
+        const model = settings.effective_model ?? settings.selected_model
+        if (model) {
+          setSelectedModel(isValidModelId(model)
+            ? model
             : DEFAULT_MODEL_ID)
         }
       })

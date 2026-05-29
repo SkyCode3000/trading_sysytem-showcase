@@ -40,6 +40,7 @@ pub mod permissions {
     pub const TELEGRAM_CONTROL: &str = "telegram.control";
     pub const AI_USE: &str = "ai.use";
     pub const AI_MANAGE: &str = "ai.manage";
+    pub const AI_USE_PROJECT_GATEWAY: &str = "ai.use_project_gateway";
     pub const OPS_READ: &str = "ops.read";
     pub const OPS_EXECUTE: &str = "ops.execute";
     pub const OPS_CONFIRM: &str = "ops.confirm";
@@ -317,6 +318,12 @@ pub const PERMISSION_CATALOG: &[PermissionDefinition] = &[
         "Manage AI settings, model preferences, and gateway policy.",
     ),
     permission(
+        permissions::AI_USE_PROJECT_GATEWAY,
+        "ai",
+        "medium",
+        "Use the workspace-funded OpenRouter gateway instead of a personal token.",
+    ),
+    permission(
         permissions::OPS_READ,
         "ops",
         "read_only",
@@ -391,6 +398,7 @@ const OWNER_PERMISSIONS: &[&str] = &[
     permissions::TELEGRAM_CONTROL,
     permissions::AI_USE,
     permissions::AI_MANAGE,
+    permissions::AI_USE_PROJECT_GATEWAY,
     permissions::OPS_READ,
     permissions::OPS_EXECUTE,
     permissions::OPS_CONFIRM,
@@ -436,6 +444,7 @@ const ADMIN_PERMISSIONS: &[&str] = &[
     permissions::TELEGRAM_CONTROL,
     permissions::AI_USE,
     permissions::AI_MANAGE,
+    permissions::AI_USE_PROJECT_GATEWAY,
     permissions::OPS_READ,
     permissions::OPS_EXECUTE,
     permissions::OPS_CONFIRM,

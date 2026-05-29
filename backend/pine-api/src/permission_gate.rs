@@ -64,6 +64,16 @@ fn required_permission(method: &str, path: &str) -> Option<&'static str> {
     if path.starts_with("/v1/admin/audit/") {
         return Some(permissions::USERS_AUDIT);
     }
+    if path.starts_with("/v1/admin/ai/") {
+        return Some(permissions::AI_MANAGE);
+    }
+    if path.starts_with("/v1/admin/telegram/") {
+        return if is_read(method) {
+            Some(permissions::TELEGRAM_READ)
+        } else {
+            Some(permissions::TELEGRAM_MANAGE)
+        };
+    }
     if path.starts_with("/v1/admin/database") {
         return if is_read(method) {
             Some(permissions::SYSTEM_READ)
@@ -490,6 +500,26 @@ mod tests {
         assert_eq!(
             required_permission("GET", "/v1/admin/observability/sql"),
             Some(permissions::SYSTEM_READ)
+        );
+    }
+
+    #[test]
+    fn admin_integration_routes_require_integration_permissions() {
+        assert_eq!(
+            required_permission("GET", "/v1/admin/ai/settings"),
+            Some(permissions::AI_MANAGE)
+        );
+        assert_eq!(
+            required_permission("PUT", "/v1/admin/ai/settings"),
+            Some(permissions::AI_MANAGE)
+        );
+        assert_eq!(
+            required_permission("GET", "/v1/admin/telegram/settings"),
+            Some(permissions::TELEGRAM_READ)
+        );
+        assert_eq!(
+            required_permission("PUT", "/v1/admin/telegram/settings"),
+            Some(permissions::TELEGRAM_MANAGE)
         );
     }
 

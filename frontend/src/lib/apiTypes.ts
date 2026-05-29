@@ -32,6 +32,7 @@ export type {
 } from './observability'
 
 export type {
+  AdminTelegramSettingsResponse,
   DeliveryEventsQuery,
   DeliveryEventsResponse,
   DeliveryEventSummary,
@@ -89,6 +90,7 @@ export type {
   UserNotification,
 } from './apiTypes/notificationTypes'
 export type {
+  AdminAiSettingsResponse,
   AiChatRequestMessage,
   AiChatResponse,
   AiConversation,

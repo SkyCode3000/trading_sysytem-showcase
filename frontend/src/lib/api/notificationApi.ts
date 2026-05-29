@@ -1,6 +1,7 @@
 import { client } from '../apiClient'
 import type {
   NotificationsResponse,
+  AdminTelegramSettingsResponse,
   DeliveryEventsQuery,
   DeliveryEventsResponse,
   NotificationSettingsResponse,
@@ -73,8 +74,25 @@ export const notificationApi = {
 
   async updateTelegramSettings(payload: {
     bot_token?: string
+    bot_mode?: string
   }): Promise<TelegramSettingsResponse> {
     const res = await client.put<TelegramSettingsResponse>('/v1/telegram/settings', payload)
+    return res.data
+  },
+
+  async getAdminTelegramSettings(): Promise<AdminTelegramSettingsResponse> {
+    const res = await client.get<AdminTelegramSettingsResponse>('/v1/admin/telegram/settings')
+    return res.data
+  },
+
+  async updateAdminTelegramSettings(payload: {
+    bot_token?: string | null
+    clear_bot_token?: boolean
+  }): Promise<AdminTelegramSettingsResponse> {
+    const res = await client.put<AdminTelegramSettingsResponse>(
+      '/v1/admin/telegram/settings',
+      payload,
+    )
     return res.data
   },
 

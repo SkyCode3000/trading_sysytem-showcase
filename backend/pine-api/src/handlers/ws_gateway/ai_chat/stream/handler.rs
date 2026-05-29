@@ -43,7 +43,7 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
                     return;
                 }
             };
-            let model = request.model.clone();
+            let requested_model = request.model.clone();
             let tools = request.tools.clone();
             let theme_id = request.theme_id.clone();
             let request_messages = request.messages_json();
@@ -82,26 +82,31 @@ pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
             {
                 return;
             }
-            let ai_token = match ai_service::require_openrouter_token(&state, user_id).await {
-                Ok(token) => token,
-                Err(error) => {
-                    record_stream_ai_error(
-                        &state,
-                        user_id,
-                        &request_id,
-                        Some(conv_id),
-                        Some(&context_hash),
-                        &model,
-                        error.code.as_str(),
-                        &error.message,
-                        Some(&token_budget),
-                        None,
-                    )
-                    .await;
-                    send_ai_error(&out_tx, &request_id, error.message).await;
-                    return;
-                }
-            };
+            let route =
+                match ai_service::resolve_openrouter_route(&state, user_id, Some(&requested_model))
+                    .await
+                {
+                    Ok(route) => route,
+                    Err(error) => {
+                        record_stream_ai_error(
+                            &state,
+                            user_id,
+                            &request_id,
+                            Some(conv_id),
+                            Some(&context_hash),
+                            &requested_model,
+                            error.code.as_str(),
+                            &error.message,
+                            Some(&token_budget),
+                            None,
+                        )
+                        .await;
+                        send_ai_error(&out_tx, &request_id, error.message).await;
+                        return;
+                    }
+                };
+            let ai_token = route.token;
+            let model = route.model;
             if let Err(error) = ai_service::ensure_conversation(&state, user_id, conv_id).await {
                 send_ai_error(&out_tx, &request_id, error.message).await;
                 return;

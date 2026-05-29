@@ -37,6 +37,21 @@ fn global_settings_catalog_includes_env_file_and_core_defaults() {
     assert!(items
         .iter()
         .any(|item| item.key == "observability.sql_query_history_limit"));
+    assert!(items.iter().any(|item| {
+        item.key == "ai.openrouter_token"
+            && item.secret
+            && item.env_vars.contains(&"PINE_OPENROUTER_TOKEN".to_string())
+    }));
+    assert!(items
+        .iter()
+        .any(|item| item.key == "ai.openrouter_model" && !item.secret));
+    assert!(items.iter().any(|item| {
+        item.key == "telegram.bot_token"
+            && item.secret
+            && item
+                .env_vars
+                .contains(&"PINE_TELEGRAM_BOT_TOKEN".to_string())
+    }));
     assert!(items.iter().any(|item| item.key == "speech_sidecar.port"));
     assert!(items
         .iter()

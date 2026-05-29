@@ -102,8 +102,8 @@ export default function useGridOptimizerAiGridFill({
       }
 
       const settings = await api.getAiSettings()
-      if (!settings.openrouter_token) {
-        throw new Error('Configure an OpenRouter token in AI settings before using AI grid fill')
+      if (!(settings.token_configured ?? settings.openrouter_token)) {
+        throw new Error('Configure AI access in settings before using AI grid fill')
       }
       const conversation = await api.createConversation()
       conversationId = conversation.id
@@ -114,7 +114,7 @@ export default function useGridOptimizerAiGridFill({
       })
       const response = await api.aiChat({
         conversation_id: conversationId,
-        model: settings.selected_model || DEFAULT_MODEL_ID,
+        model: settings.effective_model || settings.selected_model || DEFAULT_MODEL_ID,
         max_tokens: 1_000,
         messages: buildAiGridFillMessages({
           scriptName: script.name || selectedScript.name,

@@ -172,6 +172,15 @@ fn admin_routes() -> Router<AppState> {
             get(handlers::admin_user_action_analytics),
         )
         .route(
+            "/v1/admin/ai/settings",
+            get(handlers::get_admin_ai_settings).put(handlers::update_admin_ai_settings),
+        )
+        .route(
+            "/v1/admin/telegram/settings",
+            get(handlers::get_admin_telegram_settings)
+                .put(handlers::update_admin_telegram_settings),
+        )
+        .route(
             "/v1/admin/database/tables",
             get(crate::admin_database::admin_database_tables),
         )

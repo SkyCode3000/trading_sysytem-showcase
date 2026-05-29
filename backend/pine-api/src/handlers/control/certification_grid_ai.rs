@@ -7,7 +7,6 @@ use crate::handlers::gpu::{InputSchemaItem, ParamRangeOverride};
 use crate::services::ai as ai_service;
 use crate::state::AppState;
 
-const DEFAULT_AI_GRID_MODEL: &str = "google/gemini-2.5-pro-exp-03-25";
 const AI_GRID_MAX_NUMERIC_POINTS: usize = 41;
 const AI_GRID_MAX_ENABLED_PARAMS: usize = 6;
 const AI_GRID_TARGET_MIN_INPUT_COMBINATIONS: usize = 500;
@@ -50,12 +49,9 @@ pub(super) async fn maybe_build_ai_grid_plan(
     if candidates.is_empty() {
         return None;
     }
-    let settings = ai_service::get_settings(state, user_id).await.ok()?;
-    let token = settings.openrouter_token?;
-    let model = settings
-        .selected_model
-        .filter(|model| !model.trim().is_empty())
-        .unwrap_or_else(|| DEFAULT_AI_GRID_MODEL.to_string());
+    let route = ai_service::resolve_openrouter_route(state, user_id, None)
+        .await
+        .ok()?;
     let target = ai_grid_target(symbols, timeframes);
     let messages = ai_grid_messages(
         script_name,
@@ -67,9 +63,9 @@ pub(super) async fn maybe_build_ai_grid_plan(
         target,
     );
     let completion = ai_service::complete_chat(
-        &token,
+        &route.token,
         ai_service::OpenRouterChatCompletionRequest {
-            model,
+            model: route.model,
             messages,
             tools: None,
             max_tokens: Some(1_000),

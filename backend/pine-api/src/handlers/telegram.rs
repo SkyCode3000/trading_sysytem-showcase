@@ -7,6 +7,7 @@ use axum::{
 use uuid::Uuid;
 
 use crate::auth::AuthUser;
+use crate::authorization::permissions;
 use crate::handlers::common::{error_response, ErrorResponse};
 use crate::services::telegram as telegram_service;
 use crate::services::telegram_control as telegram_control_service;
@@ -33,8 +34,9 @@ pub use telegram_message_template_service::{
     UpdateTelegramMessageTemplateRequest,
 };
 pub use telegram_service::{
-    TelegramBotLinkRequest, TelegramBotLinkResponse, TelegramSetupCheckRequest,
-    TelegramSetupResponse, UpdateTelegramSettingsRequest,
+    AdminTelegramSettingsResponse, TelegramBotLinkRequest, TelegramBotLinkResponse,
+    TelegramSetupCheckRequest, TelegramSetupResponse, UpdateAdminTelegramSettingsRequest,
+    UpdateTelegramSettingsRequest,
 };
 pub use telegram_signal_card_service::{
     TelegramSignalCardPreviewResponse, TelegramSignalCardRequest, TelegramSignalCardSendResponse,
@@ -59,6 +61,31 @@ pub async fn update_telegram_settings(
     Json(req): Json<UpdateTelegramSettingsRequest>,
 ) -> Result<Json<TelegramSettingsResponse>, (StatusCode, Json<ErrorResponse>)> {
     telegram_service::update_settings(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn get_admin_telegram_settings(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> Result<Json<AdminTelegramSettingsResponse>, (StatusCode, Json<ErrorResponse>)> {
+    auth.require_permission(permissions::TELEGRAM_READ)
+        .map_err(error_response)?;
+    telegram_service::get_admin_settings(&state)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
+pub async fn update_admin_telegram_settings(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<UpdateAdminTelegramSettingsRequest>,
+) -> Result<Json<AdminTelegramSettingsResponse>, (StatusCode, Json<ErrorResponse>)> {
+    auth.require_permission(permissions::TELEGRAM_MANAGE)
+        .map_err(error_response)?;
+    telegram_service::update_admin_settings(&state, auth.id, req)
         .await
         .map(Json)
         .map_err(error_response)

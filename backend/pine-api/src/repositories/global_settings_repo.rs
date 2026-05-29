@@ -34,6 +34,19 @@ impl GlobalSettingsRepository {
         .await
     }
 
+    pub async fn get(&self, key: &str) -> Result<Option<GlobalSettingRecord>, sqlx::Error> {
+        sqlx::query_as::<_, GlobalSettingRecord>(
+            r#"
+            SELECT key, value, note, updated_by, created_at, updated_at
+            FROM global_settings
+            WHERE key = $1
+            "#,
+        )
+        .bind(key)
+        .fetch_optional(&self.pool)
+        .await
+    }
+
     pub async fn upsert(
         &self,
         key: &str,

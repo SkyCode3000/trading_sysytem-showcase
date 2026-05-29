@@ -490,12 +490,12 @@ const buildAiGridOptimizerPlan = async (
   })
 
   const settings = await api.getAiSettings().catch(() => null)
-  if (!settings?.openrouter_token) {
+  if (!(settings?.token_configured ?? settings?.openrouter_token)) {
     callbacks.onUpdate?.({
       stage: 'scan_prepare',
       label: depth === 'market_fit' ? 'Market fit' : 'AI grid',
       message: 'AI grid fill is not configured; using the safe local grid fallback...',
-      detail: 'OpenRouter token is missing in AI settings.',
+      detail: 'AI access is not configured in personal or project settings.',
       progress: 0.51,
     })
     return null
@@ -519,7 +519,7 @@ const buildAiGridOptimizerPlan = async (
 
     const response = await api.aiChat({
       conversation_id: conversationId,
-      model: settings.selected_model || DEFAULT_MODEL_ID,
+      model: settings.effective_model || settings.selected_model || DEFAULT_MODEL_ID,
       max_tokens: 1_000,
       messages: buildAiGridFillMessages({
         scriptName: script.name,

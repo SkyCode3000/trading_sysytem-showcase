@@ -15,13 +15,20 @@ export function useLlmSettingsController() {
   const [models, setModels] = useState<OrModel[]>([])
   const [modelsLoading, setModelsLoading] = useState(false)
   const [modelsError, setModelsError] = useState<string | null>(null)
+  const [usingProjectGateway, setUsingProjectGateway] = useState(false)
+  const [projectGatewayAvailable, setProjectGatewayAvailable] = useState(false)
+  const [tokenConfigured, setTokenConfigured] = useState(false)
 
   useEffect(() => {
     api
       .getAiSettings()
       .then((settings) => {
-        setToken(settings.openrouter_token ?? '')
-        const raw = settings.selected_model
+        const managed = Boolean(settings.using_project_gateway)
+        setUsingProjectGateway(managed)
+        setProjectGatewayAvailable(Boolean(settings.project_gateway_available))
+        setTokenConfigured(Boolean(settings.token_configured ?? settings.openrouter_token))
+        setToken(managed ? '' : settings.openrouter_token ?? '')
+        const raw = settings.effective_model ?? settings.selected_model
         const isValid = raw ? /^[\w.-]+\/[\w.\-:]+$/.test(raw) : false
         setModel(isValid ? raw! : DEFAULT_MODEL_ID)
       })
@@ -61,6 +68,7 @@ export function useLlmSettingsController() {
     setSaved(false)
     try {
       await api.updateAiSettings({ openrouter_token: token, selected_model: model })
+      setTokenConfigured(token.trim().length > 0)
       setSaved(true)
       window.setTimeout(() => setSaved(false), 2000)
     } catch {
@@ -71,7 +79,7 @@ export function useLlmSettingsController() {
   }
 
   const selectedModel = models.find((item) => item.id === model)
-  const hasToken = token.trim().length > 0
+  const hasToken = usingProjectGateway ? tokenConfigured : token.trim().length > 0
   const catalogReady = models.length > 0 && !modelsLoading
 
   return {
@@ -90,6 +98,8 @@ export function useLlmSettingsController() {
     selectedModel,
     hasToken,
     catalogReady,
+    usingProjectGateway,
+    projectGatewayAvailable,
     handleSave,
   }
 }

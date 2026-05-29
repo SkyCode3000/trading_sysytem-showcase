@@ -211,6 +211,7 @@ impl AppState {
     pub async fn apply_observability_overrides(&self, config: &AppConfig) {
         let mut server_log_limit = config.observability.server_log_history_limit;
         let mut sql_query_limit = config.observability.sql_query_history_limit;
+        let mut telegram_bot_token_override = None;
         if let Ok(records) = self.global_settings_repo().list().await {
             for record in records {
                 match record.key.as_str() {
@@ -222,12 +223,17 @@ impl AppState {
                         sql_query_limit =
                             read_limit_value(&record.value).unwrap_or(sql_query_limit);
                     }
+                    "telegram.bot_token" => {
+                        telegram_bot_token_override = read_string_value(&record.value);
+                    }
                     _ => {}
                 }
             }
         }
         self.observability().set_server_log_limit(server_log_limit);
         self.observability().set_sql_query_limit(sql_query_limit);
+        self.notification_service()
+            .set_telegram_default_bot_token_override(telegram_bot_token_override);
     }
 
     /// TradingView background collector state manager
@@ -291,4 +297,12 @@ fn read_limit_value(value: &serde_json::Value) -> Option<usize> {
     usize::try_from(value)
         .ok()
         .map(crate::config::clamp_observability_history_limit)
+}
+
+fn read_string_value(value: &serde_json::Value) -> Option<String> {
+    value
+        .as_str()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
 }

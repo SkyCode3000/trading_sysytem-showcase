@@ -6,6 +6,7 @@ export type AdminTab =
   | 'roles'
   | 'invites'
   | 'audit'
+  | 'integrations'
   | 'settings'
   | 'resources'
   | 'logs'
@@ -53,6 +54,8 @@ export type IssuedSecurityToken = {
 
 export const adminPermissions = appPermissions.users
 export const systemPermissions = appPermissions.system
+export const aiPermissions = appPermissions.ai
+export const telegramPermissions = appPermissions.telegram
 
 export const emptyUserDraft = (): UserDraft => ({
   email: '',
@@ -95,6 +98,9 @@ export const canOpenAdminWorkspace = (viewer: AdminViewer | null) =>
       userHasPermission(viewer, adminPermissions.manageUsers) ||
       userHasPermission(viewer, adminPermissions.manageRoles) ||
       userHasPermission(viewer, adminPermissions.audit) ||
+      userHasPermission(viewer, aiPermissions.manage) ||
+      userHasPermission(viewer, telegramPermissions.read) ||
+      userHasPermission(viewer, telegramPermissions.manage) ||
       userHasPermission(viewer, systemPermissions.read) ||
       userHasPermission(viewer, systemPermissions.maintain),
   )
@@ -118,9 +124,21 @@ export const canReadGlobalSettings = (viewer: AdminViewer | null) =>
 export const canManageGlobalSettings = (viewer: AdminViewer | null) =>
   userHasPermission(viewer, systemPermissions.maintain)
 
+export const canReadIntegrations = (viewer: AdminViewer | null) =>
+  userHasPermission(viewer, aiPermissions.manage) ||
+  userHasPermission(viewer, telegramPermissions.read) ||
+  userHasPermission(viewer, telegramPermissions.manage)
+
+export const canManageAiSettings = (viewer: AdminViewer | null) =>
+  userHasPermission(viewer, aiPermissions.manage)
+
+export const canManageTelegramSettings = (viewer: AdminViewer | null) =>
+  userHasPermission(viewer, telegramPermissions.manage)
+
 export const defaultAdminTab = (viewer: AdminViewer | null): AdminTab => {
   if (canReadUsers(viewer) || canManageUsers(viewer)) return 'users'
   if (canReadAudit(viewer)) return 'audit'
+  if (canReadIntegrations(viewer)) return 'integrations'
   if (canReadGlobalSettings(viewer)) return 'settings'
   return 'users'
 }

@@ -1,6 +1,7 @@
 import {
   Activity,
   AlertTriangle,
+  Bot,
   CheckCircle2,
   Database,
   KeyRound,
@@ -25,6 +26,7 @@ import {
   TabButton,
 } from './adminWorkspace/AdminPrimitives'
 import AuditAnalyticsPanel from './adminWorkspace/AuditAnalyticsPanel'
+import AdminIntegrationsPanel from './adminWorkspace/AdminIntegrationsPanel'
 import DatabaseManagerPanel from './adminWorkspace/DatabaseManagerPanel'
 import GlobalSettingsPanel from './adminWorkspace/GlobalSettingsPanel'
 import InviteEditorModal from './adminWorkspace/InviteEditorModal'
@@ -37,11 +39,14 @@ import UserEditorModal from './adminWorkspace/UserEditorModal'
 import UserManagementPanel from './adminWorkspace/UserManagementPanel'
 import {
   canManageGlobalSettings,
+  canManageAiSettings,
+  canManageTelegramSettings,
   canManageRoles,
   canManageUsers,
   canOpenAdminWorkspace,
   canReadAudit,
   canReadGlobalSettings,
+  canReadIntegrations,
   type AdminViewer,
 } from './adminWorkspace/types'
 import { useAdminWorkspaceController } from './adminWorkspace/useAdminWorkspaceController'
@@ -71,6 +76,9 @@ export default function AdminWorkspace() {
   const userManagementEnabled = canManageUsers(viewer)
   const roleManagementEnabled = canManageRoles(viewer)
   const auditEnabled = canReadAudit(viewer)
+  const integrationsEnabled = canReadIntegrations(viewer)
+  const aiManageEnabled = canManageAiSettings(viewer)
+  const telegramManageEnabled = canManageTelegramSettings(viewer)
   const settingsEnabled = canReadGlobalSettings(viewer)
   const settingsManageEnabled = canManageGlobalSettings(viewer)
 
@@ -104,6 +112,12 @@ export default function AdminWorkspace() {
                   icon={Activity}
                   label="Audit"
                   onClick={() => controller.setActiveTab('audit')}
+                />
+                <TabButton
+                  active={controller.activeTab === 'integrations'}
+                  icon={Bot}
+                  label="Integrations"
+                  onClick={() => controller.setActiveTab('integrations')}
                 />
                 <TabButton
                   active={controller.activeTab === 'settings'}
@@ -309,6 +323,25 @@ export default function AdminWorkspace() {
               </div>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 Your account can open the admin workspace, but cannot read global settings.
+              </p>
+            </section>
+          )
+        ) : null}
+
+        {controller.activeTab === 'integrations' ? (
+          integrationsEnabled ? (
+            <AdminIntegrationsPanel
+              canManageAi={aiManageEnabled}
+              canManageTelegram={telegramManageEnabled}
+            />
+          ) : (
+            <section className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)] p-6">
+              <div className="flex items-center gap-3 text-lg font-semibold text-foreground">
+                <ShieldCheck size={20} className="text-primary" />
+                Integration permission required
+              </div>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Your account can open the admin workspace, but cannot manage AI or Telegram integrations.
               </p>
             </section>
           )

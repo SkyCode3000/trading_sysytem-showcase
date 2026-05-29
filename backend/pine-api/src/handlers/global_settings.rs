@@ -266,6 +266,13 @@ async fn apply_runtime_setting(
     key: &str,
     value: Option<&Value>,
 ) {
+    if key == "telegram.bot_token" {
+        state
+            .notification_service()
+            .set_telegram_default_bot_token_override(value.and_then(read_string_setting));
+        return;
+    }
+
     let Some(limit) = value
         .and_then(read_limit_value)
         .or_else(|| default_observability_limit(config, key))
@@ -303,4 +310,12 @@ fn read_limit_value(value: &Value) -> Option<usize> {
     usize::try_from(value)
         .ok()
         .map(crate::config::clamp_observability_history_limit)
+}
+
+fn read_string_setting(value: &Value) -> Option<String> {
+    value
+        .as_str()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
 }

@@ -2,11 +2,10 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::time::Instant;
 
-use axum::http::StatusCode;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use pine_ir::{ErrorCode, ErrorMetadata};
+use pine_ir::ErrorCode;
 
 use crate::error::ApiError;
 use crate::services::ai::audit::{record_ai_gateway_run, AiGatewayRunLog};
@@ -140,11 +139,9 @@ pub(super) async fn preview_ai_gateway_request(
         return Ok(response);
     }
 
-    let settings = ai_service::get_settings(state, user_id).await?;
-    let token = match settings.openrouter_token {
-        Some(token) => token,
-        None => {
-            let message = "AI is not configured. Set OpenRouter token in AI settings, or use deterministic Telegram commands.";
+    let route = match ai_service::resolve_openrouter_route(state, user_id, None).await {
+        Ok(route) => route,
+        Err(error) => {
             record_ai_gateway_error(
                 state,
                 user_id,
@@ -153,46 +150,15 @@ pub(super) async fn preview_ai_gateway_request(
                 None,
                 "ai_gateway",
                 None,
-                ErrorCode::ApiInvalidRequest.as_str(),
-                message,
+                error.code.as_str(),
+                &error.message,
             )
             .await?;
-            return Err(ApiError::new(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                ErrorCode::ApiInvalidRequest,
-                message,
-                ErrorMetadata::default(),
-            ));
+            return Err(error);
         }
     };
-    let model = match settings
-        .selected_model
-        .filter(|value| !value.trim().is_empty())
-    {
-        Some(model) => model,
-        None => {
-            let message =
-                "AI model is not selected. Choose a model in AI settings before using Telegram AI.";
-            record_ai_gateway_error(
-                state,
-                user_id,
-                &gateway_request,
-                "openrouter",
-                None,
-                "ai_gateway",
-                None,
-                ErrorCode::ApiInvalidRequest.as_str(),
-                message,
-            )
-            .await?;
-            return Err(ApiError::new(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                ErrorCode::ApiInvalidRequest,
-                message,
-                ErrorMetadata::default(),
-            ));
-        }
-    };
+    let token = route.token;
+    let model = route.model;
 
     let context = gateway_request_context(&gateway_request);
     let messages = build_intent_messages(&gateway_request, context);

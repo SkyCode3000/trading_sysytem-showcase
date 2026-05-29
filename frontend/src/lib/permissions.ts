@@ -23,6 +23,16 @@ export const appPermissions = {
     manageUsers: 'users.manage',
     readUsers: 'users.read',
   },
+  telegram: {
+    control: 'telegram.control',
+    manage: 'telegram.manage',
+    read: 'telegram.read',
+  },
+  ai: {
+    manage: 'ai.manage',
+    use: 'ai.use',
+    useProjectGateway: 'ai.use_project_gateway',
+  },
   system: {
     maintain: 'system.maintain',
     read: 'system.read',

@@ -66,9 +66,16 @@ export interface NotificationSettingsUpdateRequest {
 
 export interface TelegramSettingsResponse {
   bot_token?: string | null
+  bot_mode: 'auto' | 'personal_bot' | 'workspace_default' | string
+  effective_bot_source: 'personal_bot' | 'workspace_default' | 'not_configured' | string
   personal_bot_configured: boolean
   default_bot_available: boolean
   delivery_available: boolean
+}
+
+export interface AdminTelegramSettingsResponse {
+  workspace_bot_configured: boolean
+  workspace_bot_source: string
 }
 
 export interface TelegramSetupCheckRequest {

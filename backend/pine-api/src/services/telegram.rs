@@ -9,14 +9,24 @@ use crate::repositories::telegram_bot_link_session_repo::{
 use crate::repositories::user_repo::{UserProfileRecord, UserRepository};
 use crate::state::AppState;
 use crate::telegram_settings::{
-    merge_telegram_settings, parse_telegram_settings, redact_secret, TelegramSettingsResponse,
+    effective_bot_source, merge_telegram_settings, normalize_bot_mode, parse_telegram_settings,
+    redact_secret, TelegramSettingsResponse,
 };
 
 const BOT_LINK_TTL_MINUTES: i64 = 15;
+const WORKSPACE_TELEGRAM_BOT_TOKEN_KEY: &str = "telegram.bot_token";
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateTelegramSettingsRequest {
     pub bot_token: Option<String>,
+    pub bot_mode: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct UpdateAdminTelegramSettingsRequest {
+    pub bot_token: Option<String>,
+    #[serde(default)]
+    pub clear_bot_token: bool,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -94,6 +104,12 @@ pub struct TelegramBotLinkResponse {
     pub message: String,
 }
 
+#[derive(Debug, Serialize)]
+pub struct AdminTelegramSettingsResponse {
+    pub workspace_bot_configured: bool,
+    pub workspace_bot_source: String,
+}
+
 pub async fn get_settings(
     state: &AppState,
     user_id: Uuid,
@@ -107,7 +123,7 @@ pub async fn get_settings(
 
     Ok(TelegramSettingsResponse::from_settings(
         parse_telegram_settings(&profile.settings),
-        state.notification_service().telegram_available(),
+        workspace_bot_available(state),
     ))
 }
 
@@ -144,7 +160,8 @@ pub async fn check_setup(
     let token = resolve_setup_token(
         req.bot_token.as_deref(),
         telegram.bot_token.as_deref(),
-        state.notification_service().telegram_available(),
+        telegram.bot_mode.as_deref(),
+        workspace_bot_available(state),
     );
     let chat_id = req
         .chat_id
@@ -409,7 +426,8 @@ async fn build_bot_link_status(
     let token = resolve_setup_token(
         bot_token_override,
         telegram.bot_token.as_deref(),
-        state.notification_service().telegram_available(),
+        telegram.bot_mode.as_deref(),
+        workspace_bot_available(state),
     );
     if !token.available {
         return Err(ApiError::invalid_request(
@@ -563,6 +581,9 @@ pub async fn update_settings(
             Some(trimmed.to_string())
         };
     }
+    if let Some(mode) = req.bot_mode {
+        telegram.bot_mode = Some(normalize_bot_mode(Some(&mode)));
+    }
 
     let merged = merge_telegram_settings(&current_settings, &telegram);
     repo.update_profile(user_id, None, None, None, None, Some(merged))
@@ -572,8 +593,76 @@ pub async fn update_settings(
 
     Ok(TelegramSettingsResponse::from_settings(
         telegram,
-        state.notification_service().telegram_available(),
+        workspace_bot_available(state),
     ))
+}
+
+pub async fn get_admin_settings(
+    state: &AppState,
+) -> Result<AdminTelegramSettingsResponse, ApiError> {
+    let override_token = state
+        .global_settings_repo()
+        .get(WORKSPACE_TELEGRAM_BOT_TOKEN_KEY)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .and_then(|record| string_from_json(&record.value));
+    let config_token = state
+        .telegram_config()
+        .bot_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let source = if override_token.is_some() {
+        "override"
+    } else if config_token.is_some() {
+        "env"
+    } else {
+        "default"
+    };
+
+    Ok(AdminTelegramSettingsResponse {
+        workspace_bot_configured: override_token.is_some() || config_token.is_some(),
+        workspace_bot_source: source.to_string(),
+    })
+}
+
+pub async fn update_admin_settings(
+    state: &AppState,
+    actor_id: Uuid,
+    req: UpdateAdminTelegramSettingsRequest,
+) -> Result<AdminTelegramSettingsResponse, ApiError> {
+    if req.clear_bot_token {
+        state
+            .global_settings_repo()
+            .delete(WORKSPACE_TELEGRAM_BOT_TOKEN_KEY)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?;
+        state
+            .notification_service()
+            .set_telegram_default_bot_token_override(None);
+    } else if let Some(token) = req.bot_token {
+        if let Some(token) = trimmed_optional(token) {
+            state
+                .global_settings_repo()
+                .upsert(
+                    WORKSPACE_TELEGRAM_BOT_TOKEN_KEY,
+                    &serde_json::json!(&token),
+                    Some("Updated from admin Telegram settings"),
+                    actor_id,
+                )
+                .await
+                .map_err(|error| ApiError::internal(error.to_string()))?;
+            state
+                .notification_service()
+                .set_telegram_default_bot_token_override(Some(token));
+        }
+    }
+
+    get_admin_settings(state).await
+}
+
+fn workspace_bot_available(state: &AppState) -> bool {
+    state.notification_service().telegram_available()
 }
 
 fn empty_profile(user_id: Uuid) -> UserProfileRecord {
@@ -610,6 +699,7 @@ struct ResolvedSetupToken {
 fn resolve_setup_token(
     request_token: Option<&str>,
     personal_token: Option<&str>,
+    bot_mode: Option<&str>,
     workspace_default_available: bool,
 ) -> ResolvedSetupToken {
     if let Some(token) = request_token
@@ -623,27 +713,46 @@ fn resolve_setup_token(
             override_token: Some(token.to_string()),
         };
     }
-    if let Some(token) = personal_token
+    let personal_token = personal_token
         .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
+        .filter(|value| !value.is_empty());
+    let mode = normalize_bot_mode(bot_mode);
+    let source = effective_bot_source(&mode, personal_token.is_some(), workspace_default_available);
+    if source == "personal_bot" {
         return ResolvedSetupToken {
             available: true,
             source: "personal_bot".to_string(),
-            redacted: redact_secret(Some(token)),
+            redacted: redact_secret(personal_token),
+            override_token: None,
+        };
+    }
+    if source == "not_configured" {
+        return ResolvedSetupToken {
+            available: false,
+            source: "not_configured".to_string(),
+            redacted: None,
             override_token: None,
         };
     }
     ResolvedSetupToken {
         available: workspace_default_available,
-        source: if workspace_default_available {
-            "workspace_default".to_string()
-        } else {
-            "not_configured".to_string()
-        },
+        source: "workspace_default".to_string(),
         redacted: None,
         override_token: None,
     }
+}
+
+fn trimmed_optional(value: String) -> Option<String> {
+    let trimmed = value.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+fn string_from_json(value: &serde_json::Value) -> Option<String> {
+    value
+        .as_str()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
 }
 
 async fn create_bot_link_session(
@@ -796,7 +905,8 @@ mod tests {
 
     #[test]
     fn request_token_takes_priority_over_personal_and_workspace_tokens() {
-        let token = resolve_setup_token(Some(" request-token "), Some("personal-token"), true);
+        let token =
+            resolve_setup_token(Some(" request-token "), Some("personal-token"), None, true);
 
         assert!(token.available);
         assert_eq!(token.source, "request_override");
@@ -806,7 +916,7 @@ mod tests {
 
     #[test]
     fn personal_token_takes_priority_over_workspace_default() {
-        let token = resolve_setup_token(None, Some("personal-token"), true);
+        let token = resolve_setup_token(None, Some("personal-token"), None, true);
 
         assert!(token.available);
         assert_eq!(token.source, "personal_bot");

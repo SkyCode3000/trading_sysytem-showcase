@@ -34,6 +34,22 @@ export interface WebSearchResponse {
 export interface AiSettingsResponse {
   openrouter_token?: string | null
   selected_model?: string | null
+  token_configured?: boolean
+  effective_model?: string | null
+  effective_token_source?: string
+  can_use_project_gateway?: boolean
+  project_gateway_available?: boolean
+  using_project_gateway?: boolean
+  personal_token_configured?: boolean
+  project_model?: string | null
+  project_model_source?: string
+}
+
+export interface AdminAiSettingsResponse {
+  project_openrouter_token_configured: boolean
+  project_openrouter_token_source: string
+  selected_model: string
+  selected_model_source: string
 }
 
 export interface AiConversation {

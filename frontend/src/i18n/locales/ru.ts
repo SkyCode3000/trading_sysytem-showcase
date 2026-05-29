@@ -89,6 +89,13 @@ export const ru = {
   'workspace.telegram.routingTitle': 'Маршрутизация Telegram',
   'workspace.telegram.routingCopy':
     'Управляйте включением Telegram, destination chat, тестовой доставкой и outbound audit из одного workspace.',
+  'workspace.telegram.tabs.overview': 'Обзор',
+  'workspace.telegram.tabs.routing': 'Маршрутизация',
+  'workspace.telegram.tabs.automation': 'Bot Studio',
+  'workspace.telegram.tabs.monitor': 'Live-монитор',
+  'workspace.telegram.automationTitle': 'Bot Studio',
+  'workspace.telegram.automationCopy':
+    'Политика управления, мобильные команды, AI preview и шаблоны сообщений собраны вместе, чтобы основной Telegram-флоу оставался простым.',
   'workspace.library.label': 'TV Library',
   'workspace.library.shortLabel': 'Импорт',
   'workspace.library.description': 'Поиск и импорт публичных TradingView скриптов',
@@ -191,7 +198,7 @@ export const ru = {
   'settings.telegram.eyebrow': 'Уведомления',
   'settings.telegram.title': 'Доставка в Telegram',
   'settings.telegram.description':
-    'Настройте персональный bot token для доставки уведомлений. Chat ID и маршрутизация событий остаются в панели уведомлений.',
+    'Выберите общего рабочего бота или своего BotFather-бота, затем привяжите чат для сигналов, аудита и мобильного контроля.',
   'settings.telegram.deliveryReady': 'Доставка готова',
   'settings.telegram.deliveryOffline': 'Доставка offline',
   'settings.telegram.personalBot': 'Персональный бот',
@@ -200,17 +207,70 @@ export const ru = {
     'Используйте собственный BotFather token для приватной доставки и независимой Telegram-маршрутизации.',
   'settings.telegram.configured': 'Настроено',
   'settings.telegram.notConfigured': 'Не настроено',
-  'settings.telegram.workspaceFallback': 'Workspace fallback',
+  'settings.telegram.workspaceFallback': 'Рабочий бот',
   'settings.telegram.workspaceFallbackCopy':
     'Если персональный token не задан, Pine может использовать workspace default bot, когда сервер его предоставляет.',
   'settings.telegram.available': 'Доступно',
   'settings.telegram.unavailable': 'Недоступно',
   'settings.telegram.botToken': 'Bot Token',
+  'settings.telegram.botChoiceCopy':
+    'Выберите общего рабочего бота для быстрого старта или подключите свой токен из BotFather.',
+  'settings.telegram.workspaceModeTitle': 'Использовать рабочего бота',
+  'settings.telegram.workspaceModeCopy':
+    'Лучший вариант для быстрого мобильного контроля и общих уведомлений проекта.',
+  'settings.telegram.workspaceModeSelected':
+    'Выбран рабочий бот. Персональный токен скрыт; привязка чата и тестовая доставка идут через общего бота.',
+  'settings.telegram.personalModeTitle': 'Использовать своего бота',
+  'settings.telegram.personalModeCopy':
+    'Подключите свой BotFather token, сохранив те же маршруты, шаблоны и сценарии доставки.',
+  'settings.telegram.ready': 'Готово',
+  'settings.telegram.adminTokenRequired': 'Нужен токен в админке',
+  'settings.telegram.tokenRequired': 'Нужен токен',
+  'settings.telegram.linkInstructions': 'Откройте ссылку бота, нажмите Start, затем Link chat. Код:',
+  'settings.telegram.preparing': 'Подготовка...',
+  'settings.telegram.connectBot': 'Подключить бота',
+  'settings.telegram.linking': 'Привязка...',
+  'settings.telegram.linkChat': 'Привязать чат',
+  'settings.telegram.testing': 'Проверка...',
+  'settings.telegram.testBot': 'Проверить бота',
   'settings.telegram.tokenField': 'Telegram bot token',
   'settings.telegram.tokenHelp':
     'Создайте бота в BotFather, вставьте token здесь, затем настройте `chat_id` в панели уведомлений.',
   'settings.telegram.note':
-    'Пустое значение удаляет персональный token и возвращает fallback к workspace bot, если он доступен.',
+    'Рабочий бот использует токен, которым управляет админ. Персональный бот хранит только ваш BotFather token.',
+  'settings.telegram.capabilities.title': 'Возможности Telegram-бота',
+  'settings.telegram.capabilities.copy':
+    'Начните отсюда: реальные Telegram-сценарии, которые поддержаны текущей интеграцией и продуктовым планом.',
+  'settings.telegram.capabilities.badge': 'Операционный канал',
+  'settings.telegram.capabilities.deliveryTitle': 'Надежная доставка событий',
+  'settings.telegram.capabilities.deliveryCopy':
+    'Сигналы стратегий, сборки скриптов, сканы и состояния ботов уходят в Telegram, а не теряются внутри веб-интерфейса.',
+  'settings.telegram.capabilities.signalCardsTitle': 'Карточки сигналов с доказательствами',
+  'settings.telegram.capabilities.signalCardsCopy':
+    'Собирайте Telegram-карточки из шаблонов, кнопок, заметок доставки и снимков графика для публикации в канале.',
+  'settings.telegram.capabilities.setupTitle': 'Простая привязка чата',
+  'settings.telegram.capabilities.setupCopy':
+    'Бот создает Start-ссылку, находит чат, проверяет токен и тестирует отправку текста/фото.',
+  'settings.telegram.capabilities.auditTitle': 'Delivery audit и retry',
+  'settings.telegram.capabilities.auditCopy':
+    'Каждая отправка хранит статус, попытки, задержку, ответ провайдера и безопасный preview payload.',
+  'settings.telegram.capabilities.lifecycleTitle': 'Живые Telegram-сообщения',
+  'settings.telegram.capabilities.lifecycleCopy':
+    'Inline-кнопки, callback-обработка и редактирование сообщений позволяют обновлять одну карточку без лишнего шума.',
+  'settings.telegram.capabilities.aiTitle': 'Ассистент на обычном языке',
+  'settings.telegram.capabilities.aiCopy':
+    'Telegram-ввод может классифицироваться AI, проходить через политику прав, использовать недавний контекст и попадать в историю AI/audit.',
+  'settings.telegram.capabilities.mobileTitle': 'Мобильный пульт владельца',
+  'settings.telegram.capabilities.mobileCopy':
+    'Telegram можно использовать как легкую консоль для стратегий, ботов, сканов, рынка и risk summary.',
+  'settings.telegram.capabilities.personalizationTitle': 'Персональный мобильный UI',
+  'settings.telegram.capabilities.personalizationCopy':
+    'Пользовательские настройки Telegram покрывают язык, формат чисел, тему графиков, пагинацию, иконки и очистку чувствительных prompt/file данных.',
+  'settings.telegram.demoVideo.title': 'Мобильное demo video',
+  'settings.telegram.demoVideo.caption': 'Тестовая живая видео запись работы бота с мобильника.',
+  'settings.telegram.demoVideo.empty': 'Добавьте URL видео, когда запись будет готова.',
+  'settings.telegram.demoVideo.placeholder': 'https://.../telegram-mobile-demo.mp4',
+  'settings.telegram.demoVideo.save': 'Сохранить',
   'settings.telegram.templates.title': 'Шаблоны сообщений',
   'settings.telegram.templates.choose': 'Шаблон',
   'settings.telegram.templates.blank': 'Пустой черновик',

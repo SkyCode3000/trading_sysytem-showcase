@@ -10,7 +10,7 @@ use tracing::{info, warn};
 use crate::notification_types::parse_notification_preferences;
 use crate::repositories::user_repo::UserProfileRecord;
 use crate::state::AppState;
-use crate::telegram_settings::parse_telegram_settings;
+use crate::telegram_settings::{effective_bot_source, normalize_bot_mode, parse_telegram_settings};
 
 use super::settings::parse_telegram_control_settings;
 use super::types::TelegramControlUpdate;
@@ -82,11 +82,23 @@ async fn polling_tokens(state: &AppState) -> Result<Vec<(String, String)>, Strin
             continue;
         }
         let telegram = parse_telegram_settings(&profile.settings);
-        let token = telegram
+        let personal_token = telegram
             .bot_token
-            .or_else(|| state.telegram_config().bot_token.clone())
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty());
+        let workspace_token = state.notification_service().telegram_default_bot_token();
+        let source = effective_bot_source(
+            normalize_bot_mode(telegram.bot_mode.as_deref()).as_str(),
+            personal_token.is_some(),
+            workspace_token.is_some(),
+        );
+        let token = if source == "personal_bot" {
+            personal_token
+        } else if source == "workspace_default" {
+            workspace_token
+        } else {
+            None
+        };
         let Some(token) = token else {
             continue;
         };

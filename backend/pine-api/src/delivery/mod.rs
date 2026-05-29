@@ -11,7 +11,7 @@ use crate::repositories::outbound_delivery_repo::{
     CompleteOutboundDeliveryEventParams, CreateOutboundDeliveryEventParams,
     OutboundDeliveryRepository,
 };
-use crate::telegram_settings::parse_telegram_settings;
+use crate::telegram_settings::{effective_bot_source, normalize_bot_mode, parse_telegram_settings};
 
 mod providers;
 mod types;
@@ -70,13 +70,13 @@ impl DeliveryService {
 
     pub fn telegram_source_for_settings(&self, settings: &Value) -> String {
         let telegram = parse_telegram_settings(settings);
-        if telegram.bot_token.is_some() {
-            "personal_bot".to_string()
-        } else if self.telegram_available() {
-            "workspace_default".to_string()
-        } else {
-            "not_configured".to_string()
-        }
+        let personal_bot_configured = telegram.bot_token.is_some();
+        effective_bot_source(
+            normalize_bot_mode(telegram.bot_mode.as_deref()).as_str(),
+            personal_bot_configured,
+            self.telegram_available(),
+        )
+        .to_string()
     }
 
     pub(crate) async fn verify_telegram_bot(
@@ -545,10 +545,16 @@ impl DeliveryService {
         {
             return Some(token.to_string());
         }
-        parse_telegram_settings(settings)
-            .bot_token
-            .or_else(|| self.telegram.default_bot_token())
-            .filter(|value| !value.trim().is_empty())
+        let telegram = parse_telegram_settings(settings);
+        let bot_mode = normalize_bot_mode(telegram.bot_mode.as_deref());
+        match bot_mode.as_str() {
+            "workspace_default" => self.telegram.default_bot_token(),
+            "personal_bot" => telegram.bot_token,
+            _ => telegram
+                .bot_token
+                .or_else(|| self.telegram.default_bot_token()),
+        }
+        .filter(|value| !value.trim().is_empty())
     }
 }
 

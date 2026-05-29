@@ -87,6 +87,13 @@ export const en = {
   'workspace.telegram.routingTitle': 'Telegram routing',
   'workspace.telegram.routingCopy':
     'Manage Telegram enablement, destination chat, test delivery and outbound audit from one workspace.',
+  'workspace.telegram.tabs.overview': 'Overview',
+  'workspace.telegram.tabs.routing': 'Routing',
+  'workspace.telegram.tabs.automation': 'Bot Studio',
+  'workspace.telegram.tabs.monitor': 'Live Monitor',
+  'workspace.telegram.automationTitle': 'Bot studio',
+  'workspace.telegram.automationCopy':
+    'Control policy, mobile commands, AI preview and message templates live together here so the main Telegram flow stays simple.',
   'workspace.library.label': 'TV Library',
   'workspace.library.shortLabel': 'Import',
   'workspace.library.description': 'Find and import public TradingView scripts',
@@ -189,7 +196,7 @@ export const en = {
   'settings.telegram.eyebrow': 'Notifications',
   'settings.telegram.title': 'Telegram delivery',
   'settings.telegram.description':
-    'Configure a personal bot token for notification delivery. Chat ID and event routing remain in the notifications panel.',
+    'Choose the workspace bot or your own BotFather bot, then connect a chat for signals, audits and mobile control.',
   'settings.telegram.deliveryReady': 'Delivery ready',
   'settings.telegram.deliveryOffline': 'Delivery offline',
   'settings.telegram.personalBot': 'Personal bot',
@@ -198,17 +205,70 @@ export const en = {
     'Use your own BotFather token for private delivery and independent Telegram routing.',
   'settings.telegram.configured': 'Configured',
   'settings.telegram.notConfigured': 'Not configured',
-  'settings.telegram.workspaceFallback': 'Workspace fallback',
+  'settings.telegram.workspaceFallback': 'Workspace bot',
   'settings.telegram.workspaceFallbackCopy':
     'If no personal token is set, Pine can still use the workspace default bot when the server provides one.',
   'settings.telegram.available': 'Available',
   'settings.telegram.unavailable': 'Unavailable',
   'settings.telegram.botToken': 'Bot Token',
+  'settings.telegram.botChoiceCopy':
+    'Choose the workspace bot for the fastest setup, or connect your own BotFather token.',
+  'settings.telegram.workspaceModeTitle': 'Use workspace bot',
+  'settings.telegram.workspaceModeCopy':
+    'Best for quick mobile control and shared project notifications.',
+  'settings.telegram.workspaceModeSelected':
+    'The workspace bot is selected. Personal token fields stay hidden; chat linking and test delivery use the shared bot.',
+  'settings.telegram.personalModeTitle': 'Use my own bot',
+  'settings.telegram.personalModeCopy':
+    'Use your own BotFather token while keeping the same routing and templates.',
+  'settings.telegram.ready': 'Ready',
+  'settings.telegram.adminTokenRequired': 'Admin token required',
+  'settings.telegram.tokenRequired': 'Token required',
+  'settings.telegram.linkInstructions': 'Open the bot link, press Start, then click Link chat. Code:',
+  'settings.telegram.preparing': 'Preparing...',
+  'settings.telegram.connectBot': 'Connect bot',
+  'settings.telegram.linking': 'Linking...',
+  'settings.telegram.linkChat': 'Link chat',
+  'settings.telegram.testing': 'Testing...',
+  'settings.telegram.testBot': 'Test bot',
   'settings.telegram.tokenField': 'Telegram bot token',
   'settings.telegram.tokenHelp':
     'Create a bot in BotFather, paste the token here, then configure `chat_id` inside the notifications panel.',
   'settings.telegram.note':
-    'Empty value removes the personal token and falls back to the workspace bot when one is available.',
+    'Workspace bot uses the token managed by admins. Personal bot stores only your own BotFather token.',
+  'settings.telegram.capabilities.title': 'Telegram bot capabilities',
+  'settings.telegram.capabilities.copy':
+    'Start here: real Telegram workflows supported by the current integration and product plan.',
+  'settings.telegram.capabilities.badge': 'Operational channel',
+  'settings.telegram.capabilities.deliveryTitle': 'Reliable event delivery',
+  'settings.telegram.capabilities.deliveryCopy':
+    'Route strategy signals, script builds, scans and bot state changes into Telegram instead of leaving them buried in the web UI.',
+  'settings.telegram.capabilities.signalCardsTitle': 'Signal cards with evidence',
+  'settings.telegram.capabilities.signalCardsCopy':
+    'Build Telegram cards from templates, buttons, delivery notes and optional chart snapshots for channel-ready posts.',
+  'settings.telegram.capabilities.setupTitle': 'Easy chat linking',
+  'settings.telegram.capabilities.setupCopy':
+    'The bot can create a Start link, detect the chat, validate the bot token and test text/photo delivery.',
+  'settings.telegram.capabilities.auditTitle': 'Delivery audit and retry',
+  'settings.telegram.capabilities.auditCopy':
+    'Each Telegram send is tracked with status, attempts, latency, provider response and a safe payload preview.',
+  'settings.telegram.capabilities.lifecycleTitle': 'Living Telegram messages',
+  'settings.telegram.capabilities.lifecycleCopy':
+    'Interactive buttons, callback handling and message edits let one card evolve instead of spamming duplicate updates.',
+  'settings.telegram.capabilities.aiTitle': 'Natural-language assistant',
+  'settings.telegram.capabilities.aiCopy':
+    'Telegram input can be classified by AI, routed through policy, linked to recent context and written to the AI/audit history.',
+  'settings.telegram.capabilities.mobileTitle': 'Mobile command center',
+  'settings.telegram.capabilities.mobileCopy':
+    'Use Telegram as a lightweight owner console for checking strategies, bots, scans, market context and risk summaries.',
+  'settings.telegram.capabilities.personalizationTitle': 'Personal mobile UI',
+  'settings.telegram.capabilities.personalizationCopy':
+    'Per-user Telegram preferences cover language, formatting, chart theme, paging, icons and cleanup of sensitive prompts/files.',
+  'settings.telegram.demoVideo.title': 'Mobile demo video',
+  'settings.telegram.demoVideo.caption': 'Test live mobile recording of the bot in action.',
+  'settings.telegram.demoVideo.empty': 'Add a video URL when the recording is ready.',
+  'settings.telegram.demoVideo.placeholder': 'https://.../telegram-mobile-demo.mp4',
+  'settings.telegram.demoVideo.save': 'Save',
   'settings.telegram.templates.title': 'Message templates',
   'settings.telegram.templates.choose': 'Template',
   'settings.telegram.templates.blank': 'Blank draft',

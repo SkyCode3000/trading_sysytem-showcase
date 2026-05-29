@@ -90,6 +90,14 @@ impl NotificationService {
         self.delivery.telegram_available()
     }
 
+    pub fn telegram_default_bot_token(&self) -> Option<String> {
+        self.delivery.telegram_default_bot_token()
+    }
+
+    pub fn set_telegram_default_bot_token_override(&self, token: Option<String>) {
+        self.delivery.set_telegram_default_bot_token_override(token);
+    }
+
     pub fn telegram_available_for_settings(&self, settings: &Value) -> bool {
         self.delivery.telegram_available_for_settings(settings)
     }

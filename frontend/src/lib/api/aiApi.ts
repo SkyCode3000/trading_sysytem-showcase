@@ -4,6 +4,7 @@ import type {
   AiChatResponse,
   AiConversation,
   AiMessage,
+  AdminAiSettingsResponse,
   AiSettingsResponse,
   RunPythonResponse,
   WebFetchResponse,
@@ -36,6 +37,20 @@ export const aiApi = {
 
   async listAiModels(): Promise<AiModelListResponse> {
     const res = await client.get<AiModelListResponse>('/v1/ai/models')
+    return res.data
+  },
+
+  async getAdminAiSettings(): Promise<AdminAiSettingsResponse> {
+    const res = await client.get<AdminAiSettingsResponse>('/v1/admin/ai/settings')
+    return res.data
+  },
+
+  async updateAdminAiSettings(payload: {
+    openrouter_token?: string | null
+    selected_model?: string | null
+    clear_openrouter_token?: boolean
+  }): Promise<AdminAiSettingsResponse> {
+    const res = await client.put<AdminAiSettingsResponse>('/v1/admin/ai/settings', payload)
     return res.data
   },
 
