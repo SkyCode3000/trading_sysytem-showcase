@@ -300,7 +300,7 @@ pub fn global_setting_specs(config: &AppConfig) -> Vec<GlobalSettingSpec> {
     data_runtime_settings(&mut items);
     optimizer_runtime_settings(&mut items);
     green_launch_settings(&mut items);
-    diagnostics_settings(&mut items);
+    diagnostics_settings(&mut items, &defaults, config);
     tradingview_runtime_settings(&mut items);
     gpu_runtime_settings(&mut items);
     frontend_and_deploy_settings(&mut items);
@@ -2050,7 +2050,11 @@ fn green_launch_settings(items: &mut Vec<GlobalSettingSpec>) {
     );
 }
 
-fn diagnostics_settings(items: &mut Vec<GlobalSettingSpec>) {
+fn diagnostics_settings(
+    items: &mut Vec<GlobalSettingSpec>,
+    defaults: &AppConfig,
+    config: &AppConfig,
+) {
     push_env_string(
         items,
         "logging.rust_log",
@@ -2060,6 +2064,32 @@ fn diagnostics_settings(items: &mut Vec<GlobalSettingSpec>) {
         "",
         &["RUST_LOG"],
         "backend/pine-api/src/logging.rs",
+    );
+    push_int(
+        items,
+        "observability.server_log_history_limit",
+        "observability",
+        "Server log history",
+        "Number of recent server console/tracing log entries retained for the admin live log view.",
+        defaults.observability.server_log_history_limit as i64,
+        config.observability.server_log_history_limit as i64,
+        &["PINE_SERVER_LOG_HISTORY_LIMIT"],
+        "backend/pine-api/src/config/observability.rs",
+        MIN_OBSERVABILITY_HISTORY_LIMIT as f64,
+        MAX_OBSERVABILITY_HISTORY_LIMIT as f64,
+    );
+    push_int(
+        items,
+        "observability.sql_query_history_limit",
+        "observability",
+        "SQL query history",
+        "Number of recent SQL query trace entries retained for the admin database live history.",
+        defaults.observability.sql_query_history_limit as i64,
+        config.observability.sql_query_history_limit as i64,
+        &["PINE_SQL_QUERY_HISTORY_LIMIT"],
+        "backend/pine-api/src/config/observability.rs",
+        MIN_OBSERVABILITY_HISTORY_LIMIT as f64,
+        MAX_OBSERVABILITY_HISTORY_LIMIT as f64,
     );
     for (key, label, description, env) in [
         (
@@ -3239,6 +3269,12 @@ mod tests {
             .iter()
             .any(|item| item.key == "diagnostics.cpu_strategy_trace"));
         assert!(items.iter().any(|item| item.key == "logging.rust_log"));
+        assert!(items
+            .iter()
+            .any(|item| item.key == "observability.server_log_history_limit"));
+        assert!(items
+            .iter()
+            .any(|item| item.key == "observability.sql_query_history_limit"));
         assert!(items.iter().any(|item| item.key == "speech_sidecar.port"));
         assert!(items
             .iter()

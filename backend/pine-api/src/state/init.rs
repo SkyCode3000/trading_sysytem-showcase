@@ -70,6 +70,7 @@ impl AppState {
             TelegramControlWebhookQueue::new();
         let (event_tx, _event_rx) = broadcast::channel(256);
         let system_monitor = SystemMonitorService::new(Some(250), Some(240));
+        let observability = crate::observability::global_or_init(&config.observability);
         let notification_service = NotificationService::new(config.telegram.clone());
 
         if options.reconcile_optimizer_runs {
@@ -136,11 +137,14 @@ impl AppState {
                 compile_jobs: ScriptCompileJobs::new(),
                 compile_job_semaphore: Arc::new(Semaphore::new(default_compile_job_concurrency())),
                 system_monitor,
+                observability,
                 tradingview_collector: TradingViewCollectorManager::new(),
                 tradingview_collector_service: TradingViewCollectorServiceManager::new(config),
                 tradingview_run: TradingViewRunManager::new(),
             }),
         };
+
+        state.apply_observability_overrides(config).await;
 
         if options.start_optimizer_queue {
             state.optimizer_queue().start(state.clone(), optimizer_rx);

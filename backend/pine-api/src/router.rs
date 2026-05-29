@@ -191,6 +191,14 @@ fn admin_routes() -> Router<AppState> {
             get(crate::admin_resources::admin_resource_snapshot),
         )
         .route(
+            "/v1/admin/observability/logs",
+            get(crate::admin_observability::admin_server_logs),
+        )
+        .route(
+            "/v1/admin/observability/sql",
+            get(crate::admin_observability::admin_sql_queries),
+        )
+        .route(
             "/v1/admin/terminal/ws",
             get(crate::admin_terminal::admin_terminal_ws),
         )

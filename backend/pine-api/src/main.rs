@@ -4,6 +4,7 @@
 use std::ffi::OsString;
 
 mod admin_database;
+mod admin_observability;
 mod admin_resources;
 mod admin_terminal;
 mod auth;
@@ -25,6 +26,7 @@ mod logging;
 mod metrics;
 mod notification_service;
 mod notification_types;
+mod observability;
 mod ops;
 mod optimizer_health;
 mod optimizer_health_policy;
@@ -314,6 +316,7 @@ async fn run_api(action: CliAction) -> anyhow::Result<()> {
 
     // Load configuration
     let config = AppConfig::from_env();
+    let _observability = observability::global_or_init(&config.observability);
 
     // Initialize logging based on environment
     let log_config = match config.server.environment {

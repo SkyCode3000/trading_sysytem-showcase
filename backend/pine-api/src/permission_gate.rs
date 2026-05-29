@@ -74,6 +74,9 @@ fn required_permission(method: &str, path: &str) -> Option<&'static str> {
     if path.starts_with("/v1/admin/resources") {
         return Some(permissions::SYSTEM_READ);
     }
+    if path.starts_with("/v1/admin/observability") {
+        return Some(permissions::SYSTEM_READ);
+    }
     if path.starts_with("/v1/admin/settings") {
         return if is_read(method) {
             Some(permissions::SYSTEM_READ)
@@ -478,6 +481,14 @@ mod tests {
     fn admin_resource_routes_require_system_read_permission() {
         assert_eq!(
             required_permission("GET", "/v1/admin/resources"),
+            Some(permissions::SYSTEM_READ)
+        );
+        assert_eq!(
+            required_permission("GET", "/v1/admin/observability/logs"),
+            Some(permissions::SYSTEM_READ)
+        );
+        assert_eq!(
+            required_permission("GET", "/v1/admin/observability/sql"),
             Some(permissions::SYSTEM_READ)
         );
     }

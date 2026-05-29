@@ -7,6 +7,7 @@ import { databaseAdminApi } from './api/databaseAdminApi'
 import { globalSettingsApi } from './api/globalSettingsApi'
 import { marketApi } from './api/marketApi'
 import { notificationApi } from './api/notificationApi'
+import { observabilityApi } from './api/observabilityApi'
 import { optimizerApi } from './api/optimizerApi'
 import { runtimeApi } from './api/runtimeApi'
 import { scriptApi } from './api/scriptApi'
@@ -49,4 +50,5 @@ export const api = {
   ...globalSettingsApi,
   ...systemResourcesApi,
   ...databaseAdminApi,
+  ...observabilityApi,
 }

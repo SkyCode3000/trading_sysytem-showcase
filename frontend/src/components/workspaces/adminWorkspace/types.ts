@@ -8,6 +8,7 @@ export type AdminTab =
   | 'audit'
   | 'settings'
   | 'resources'
+  | 'logs'
   | 'database'
   | 'terminal'
 export type AuditScope = 'selected' | 'all'

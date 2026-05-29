@@ -22,6 +22,14 @@ export type {
   AdminDirectoryResource,
   AdminResourceSnapshotResponse,
 } from './apiTypes/systemResourcesTypes'
+export type {
+  AdminServerLogsResponse,
+  AdminSqlQueriesResponse,
+  ServerLogEntry,
+  ServerLogSnapshot,
+  SqlQueryEntry,
+  SqlQuerySnapshot,
+} from './observability'
 
 export type {
   DeliveryEventsQuery,

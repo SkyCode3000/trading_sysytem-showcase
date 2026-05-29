@@ -33,6 +33,7 @@ use crate::db::Database;
 use crate::events::AppEvent;
 use crate::handlers::process_due_optimizer_schedules;
 use crate::notification_service::NotificationService;
+use crate::observability::ObservabilityService;
 use crate::optimizer_queue::OptimizerQueue;
 use crate::paper_trade::{PaperTradeConfig, PaperTradeService};
 use crate::passwords::PasswordService;
@@ -260,6 +261,8 @@ struct AppStateInner {
     compile_job_semaphore: Arc<Semaphore>,
     /// Live system monitor sampler and broadcaster
     system_monitor: SystemMonitorService,
+    /// Live server logs and SQL query history for the admin observability panels
+    observability: ObservabilityService,
     /// TradingView background collector runtime state
     tradingview_collector: TradingViewCollectorManager,
     /// Supervisor for external TradingView collector service process

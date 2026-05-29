@@ -6,6 +6,8 @@ pub(in crate::handlers::ws_gateway) async fn handle_unsubscribe(
     realtime_subs: &mut HashMap<String, SubscriptionHandle>,
     app_events_sub: &mut Option<SubscriptionHandle>,
     system_monitor_sub: &mut Option<SubscriptionHandle>,
+    server_logs_sub: &mut Option<SubscriptionHandle>,
+    sql_queries_sub: &mut Option<SubscriptionHandle>,
     socket: &mut WebSocket,
     seq: &mut u64,
 ) {
@@ -31,6 +33,16 @@ pub(in crate::handlers::ws_gateway) async fn handle_unsubscribe(
         }
         "system_monitor" => {
             if let Some(handle) = system_monitor_sub.take() {
+                handle.close();
+            }
+        }
+        "server_logs" => {
+            if let Some(handle) = server_logs_sub.take() {
+                handle.close();
+            }
+        }
+        "sql_queries" => {
+            if let Some(handle) = sql_queries_sub.take() {
                 handle.close();
             }
         }

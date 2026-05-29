@@ -29,6 +29,7 @@ import { RelationPill } from './DatabaseManagerCells'
 import DatabaseRowCreator from './DatabaseRowCreator'
 import DatabaseRowsGrid from './DatabaseRowsGrid'
 import DatabaseTablesSidebar from './DatabaseTablesSidebar'
+import SqlHistoryPanel from './SqlHistoryPanel'
 import {
   PAGE_SIZE_OPTIONS,
   formatCount,
@@ -313,18 +314,21 @@ export default function DatabaseManagerPanel({ canManage }: { canManage: boolean
   }
 
   return (
-    <div className="grid min-h-[680px] gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
-      <DatabaseTablesSidebar
-        filteredTables={filteredTables}
-        loadingTables={loadingTables}
-        selectedKey={selectedKey}
-        tableQuery={tableQuery}
-        onLoadTables={() => void loadTables()}
-        onSelectTable={selectTable}
-        onTableQueryChange={setTableQuery}
-      />
+    <div className="space-y-4">
+      <SqlHistoryPanel />
 
-      <section className="min-w-0 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)]">
+      <div className="grid min-h-[680px] gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
+        <DatabaseTablesSidebar
+          filteredTables={filteredTables}
+          loadingTables={loadingTables}
+          selectedKey={selectedKey}
+          tableQuery={tableQuery}
+          onLoadTables={() => void loadTables()}
+          onSelectTable={selectTable}
+          onTableQueryChange={setTableQuery}
+        />
+
+        <section className="min-w-0 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)]">
         {error ? <StatusBanner tone="danger" message={error} onClose={() => setError(null)} /> : null}
         {feedback ? (
           <StatusBanner tone="success" message={feedback} onClose={() => setFeedback(null)} />
@@ -472,7 +476,8 @@ export default function DatabaseManagerPanel({ canManage }: { canManage: boolean
             <DatabaseColumnCards columns={columns} />
           </>
         )}
-      </section>
+        </section>
+      </div>
     </div>
   )
 }

@@ -15,6 +15,10 @@ export type GatewayRequest =
   | { type: 'unsubscribe'; channel: 'app_events' }
   | { type: 'subscribe'; channel: 'system_monitor'; token: string }
   | { type: 'unsubscribe'; channel: 'system_monitor' }
+  | { type: 'subscribe'; channel: 'server_logs'; token: string }
+  | { type: 'unsubscribe'; channel: 'server_logs' }
+  | { type: 'subscribe'; channel: 'sql_queries'; token: string }
+  | { type: 'unsubscribe'; channel: 'sql_queries' }
   | { type: 'ai_chat'; token: string; request_id: string; payload: unknown }
   | { type: 'cancel_ai_chat'; request_id: string }
   | { type: 'ping' }

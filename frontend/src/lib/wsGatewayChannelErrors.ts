@@ -1,6 +1,7 @@
 import type { AppEventsHandlers } from './appEventsSocket'
 import type { RealtimeSocketHandlers } from './realtimeSocket'
 import type { SystemMonitorSample, SystemMonitorSnapshot } from './systemMonitor'
+import type { ServerLogsTarget, SqlQueriesTarget } from './wsGatewayObservabilityMessages'
 
 type SystemMonitorTarget = {
   handlers: {
@@ -15,14 +16,18 @@ export const handleGatewayErrorMessage = ({
   emitError,
   payloadObj,
   realtimeSubs,
+  serverLogs,
   systemMonitor,
+  sqlQueries,
   type,
 }: {
   appEvents: { handlers: AppEventsHandlers } | null
   emitError: (message: string) => void
   payloadObj: Record<string, unknown> | null
   realtimeSubs: Map<string, RealtimeSocketHandlers>
+  serverLogs: ServerLogsTarget
   systemMonitor: SystemMonitorTarget
+  sqlQueries: SqlQueriesTarget
   type: string
 }) => {
   if (type !== 'error') return false
@@ -39,6 +44,14 @@ export const handleGatewayErrorMessage = ({
   }
   if (channel === 'system_monitor') {
     systemMonitor?.handlers.onError?.(message)
+    return true
+  }
+  if (channel === 'server_logs') {
+    serverLogs?.handlers.onError?.(message)
+    return true
+  }
+  if (channel === 'sql_queries') {
+    sqlQueries?.handlers.onError?.(message)
     return true
   }
   if (sessionId && realtimeSubs.get(sessionId)) {

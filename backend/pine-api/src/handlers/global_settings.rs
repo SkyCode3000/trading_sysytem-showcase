@@ -57,7 +57,10 @@ pub async fn admin_list_global_settings(
 ) -> Result<Json<GlobalSettingsResponse>, (StatusCode, Json<ErrorResponse>)> {
     auth.require_permission(permissions::SYSTEM_READ)
         .map_err(error_response)?;
-    list_global_settings(&state).await.map(Json).map_err(error_response)
+    list_global_settings(&state)
+        .await
+        .map(Json)
+        .map_err(error_response)
 }
 
 pub async fn admin_update_global_setting(
@@ -92,6 +95,7 @@ pub async fn admin_update_global_setting(
         request.note.as_deref(),
     )
     .await;
+    apply_runtime_setting(&state, &config, &spec.key, Some(&record.value)).await;
     Ok(Json(setting_response(spec, Some(&record))))
 }
 
@@ -119,6 +123,7 @@ pub async fn admin_reset_global_setting(
         None,
     )
     .await;
+    apply_runtime_setting(&state, &config, &spec.key, None).await;
     Ok(Json(setting_response(spec, None)))
 }
 
@@ -161,7 +166,9 @@ fn setting_response(
     let configured = value_configured(&effective_raw);
     let default_value = visible_value(&spec, &spec.default_value);
     let env_value = visible_value(&spec, &spec.env_value);
-    let override_value = override_value.as_ref().map(|value| visible_value(&spec, value));
+    let override_value = override_value
+        .as_ref()
+        .map(|value| visible_value(&spec, value));
     let effective_value = visible_value(&spec, &effective_raw);
     GlobalSettingResponse {
         key: spec.key.clone(),
@@ -251,4 +258,49 @@ async fn record_global_settings_action(
             }),
         })
         .await;
+}
+
+async fn apply_runtime_setting(
+    state: &AppState,
+    config: &AppConfig,
+    key: &str,
+    value: Option<&Value>,
+) {
+    let Some(limit) = value
+        .and_then(read_limit_value)
+        .or_else(|| default_observability_limit(config, key))
+    else {
+        return;
+    };
+    match key {
+        "observability.server_log_history_limit" => {
+            state.observability().set_server_log_limit(limit);
+        }
+        "observability.sql_query_history_limit" => {
+            state.observability().set_sql_query_limit(limit);
+        }
+        _ => {}
+    }
+}
+
+fn default_observability_limit(config: &AppConfig, key: &str) -> Option<usize> {
+    match key {
+        "observability.server_log_history_limit" => {
+            Some(config.observability.server_log_history_limit)
+        }
+        "observability.sql_query_history_limit" => {
+            Some(config.observability.sql_query_history_limit)
+        }
+        _ => None,
+    }
+}
+
+fn read_limit_value(value: &Value) -> Option<usize> {
+    let value = value
+        .as_u64()
+        .or_else(|| value.as_i64()?.try_into().ok())
+        .or_else(|| value.as_str()?.trim().parse::<u64>().ok())?;
+    usize::try_from(value)
+        .ok()
+        .map(crate::config::clamp_observability_history_limit)
 }

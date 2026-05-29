@@ -203,6 +203,33 @@ impl AppState {
         &self.inner.system_monitor
     }
 
+    /// Live server logs and SQL query history service
+    pub fn observability(&self) -> &ObservabilityService {
+        &self.inner.observability
+    }
+
+    pub async fn apply_observability_overrides(&self, config: &AppConfig) {
+        let mut server_log_limit = config.observability.server_log_history_limit;
+        let mut sql_query_limit = config.observability.sql_query_history_limit;
+        if let Ok(records) = self.global_settings_repo().list().await {
+            for record in records {
+                match record.key.as_str() {
+                    "observability.server_log_history_limit" => {
+                        server_log_limit =
+                            read_limit_value(&record.value).unwrap_or(server_log_limit);
+                    }
+                    "observability.sql_query_history_limit" => {
+                        sql_query_limit =
+                            read_limit_value(&record.value).unwrap_or(sql_query_limit);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        self.observability().set_server_log_limit(server_log_limit);
+        self.observability().set_sql_query_limit(sql_query_limit);
+    }
+
     /// TradingView background collector state manager
     pub fn tradingview_collector(&self) -> &TradingViewCollectorManager {
         &self.inner.tradingview_collector
@@ -254,4 +281,14 @@ impl AppState {
         let _cache = self.inner.ir_cache.read().await;
         true
     }
+}
+
+fn read_limit_value(value: &serde_json::Value) -> Option<usize> {
+    let value = value
+        .as_u64()
+        .or_else(|| value.as_i64()?.try_into().ok())
+        .or_else(|| value.as_str()?.trim().parse::<u64>().ok())?;
+    usize::try_from(value)
+        .ok()
+        .map(crate::config::clamp_observability_history_limit)
 }

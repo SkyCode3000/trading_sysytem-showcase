@@ -7,6 +7,13 @@ import { handleAiGatewayMessage, type AiChatStreamHandlers } from './wsGatewayAi
 import { handleAppEventGatewayMessage } from './wsGatewayAppEventMessages'
 import { handleGatewayErrorMessage } from './wsGatewayChannelErrors'
 import { isWsGatewayDebugEnabled, logWsGatewayDebug } from './wsGatewayDebug'
+import type {
+  ServerLogEntry,
+  ServerLogSnapshot,
+  SqlQueryEntry,
+  SqlQuerySnapshot,
+} from './observability'
+import { handleObservabilityGatewayMessage } from './wsGatewayObservabilityMessages'
 import { handleRealtimeGatewayMessage } from './wsGatewayRealtimeMessages'
 import { handleSystemMonitorGatewayMessage } from './wsGatewaySystemMonitorMessages'
 import {
@@ -31,11 +38,29 @@ export type SystemMonitorHandlers = {
   onClose?: () => void
 }
 
+export type ServerLogsHandlers = {
+  onSnapshot: (snapshot: ServerLogSnapshot) => void
+  onEntry: (entry: ServerLogEntry) => void
+  onError?: (message: string) => void
+  onOpen?: () => void
+  onClose?: () => void
+}
+
+export type SqlQueriesHandlers = {
+  onSnapshot: (snapshot: SqlQuerySnapshot) => void
+  onEntry: (entry: SqlQueryEntry) => void
+  onError?: (message: string) => void
+  onOpen?: () => void
+  onClose?: () => void
+}
+
 export class WsGatewaySocketClient {
   private socket: WebSocket | null = null
   private realtimeSubs = new Map<string, RealtimeHandlers>()
   private appEvents: { tokenProvider: () => string | null; handlers: AppHandlers } | null = null
   private systemMonitor: { tokenProvider: () => string | null; handlers: SystemMonitorHandlers } | null = null
+  private serverLogs: { tokenProvider: () => string | null; handlers: ServerLogsHandlers } | null = null
+  private sqlQueries: { tokenProvider: () => string | null; handlers: SqlQueriesHandlers } | null = null
   private aiRequests = new Map<string, AiChatStreamHandlers>()
   private aiRequestTimers = new Map<string, number>()
   private pendingAiRequests: PendingAiRequest[] = []
@@ -121,6 +146,32 @@ export class WsGatewaySocketClient {
     this.maybeClose()
   }
 
+  subscribeServerLogs(tokenProvider: () => string | null, handlers: ServerLogsHandlers) {
+    this.serverLogs = { tokenProvider, handlers }
+    this.shouldReconnect = true
+    this.ensureOpen()
+    this.sendSubscribeServerLogs()
+  }
+
+  unsubscribeServerLogs() {
+    this.serverLogs = null
+    this.send({ type: 'unsubscribe', channel: 'server_logs' })
+    this.maybeClose()
+  }
+
+  subscribeSqlQueries(tokenProvider: () => string | null, handlers: SqlQueriesHandlers) {
+    this.sqlQueries = { tokenProvider, handlers }
+    this.shouldReconnect = true
+    this.ensureOpen()
+    this.sendSubscribeSqlQueries()
+  }
+
+  unsubscribeSqlQueries() {
+    this.sqlQueries = null
+    this.send({ type: 'unsubscribe', channel: 'sql_queries' })
+    this.maybeClose()
+  }
+
   isOpen(): boolean {
     return this.socket?.readyState === WebSocket.OPEN
   }
@@ -153,7 +204,13 @@ export class WsGatewaySocketClient {
   }
 
   private hasSubscriptions(): boolean {
-    return this.realtimeSubs.size > 0 || this.appEvents !== null || this.systemMonitor !== null
+    return (
+      this.realtimeSubs.size > 0 ||
+      this.appEvents !== null ||
+      this.systemMonitor !== null ||
+      this.serverLogs !== null ||
+      this.sqlQueries !== null
+    )
   }
 
   private hasActivity(): boolean {
@@ -204,6 +261,8 @@ export class WsGatewaySocketClient {
       }
       this.appEvents?.handlers.onOpen?.()
       this.systemMonitor?.handlers.onOpen?.()
+      this.serverLogs?.handlers.onOpen?.()
+      this.sqlQueries?.handlers.onOpen?.()
       this.resubscribe()
     }
 
@@ -235,6 +294,8 @@ export class WsGatewaySocketClient {
       }
       this.appEvents?.handlers.onClose?.()
       this.systemMonitor?.handlers.onClose?.()
+      this.serverLogs?.handlers.onClose?.()
+      this.sqlQueries?.handlers.onClose?.()
 
       if (this.aiRequests.size > 0) {
         this.failAllAiRequests('Connection lost')
@@ -262,6 +323,12 @@ export class WsGatewaySocketClient {
     if (this.systemMonitor) {
       this.sendSubscribeSystemMonitor()
     }
+    if (this.serverLogs) {
+      this.sendSubscribeServerLogs()
+    }
+    if (this.sqlQueries) {
+      this.sendSubscribeSqlQueries()
+    }
     for (const sessionId of this.realtimeSubs.keys()) {
       this.sendSubscribeRealtime(sessionId)
     }
@@ -285,6 +352,18 @@ export class WsGatewaySocketClient {
     const token = this.systemMonitor?.tokenProvider()
     if (!token) return
     this.send({ type: 'subscribe', channel: 'system_monitor', token })
+  }
+
+  private sendSubscribeServerLogs() {
+    const token = this.serverLogs?.tokenProvider()
+    if (!token) return
+    this.send({ type: 'subscribe', channel: 'server_logs', token })
+  }
+
+  private sendSubscribeSqlQueries() {
+    const token = this.sqlQueries?.tokenProvider()
+    if (!token) return
+    this.send({ type: 'subscribe', channel: 'sql_queries', token })
   }
 
   private send(request: GatewayRequest): boolean {
@@ -335,7 +414,9 @@ export class WsGatewaySocketClient {
         emitError: (message) => this.emitError(message),
         payloadObj,
         realtimeSubs: this.realtimeSubs,
+        serverLogs: this.serverLogs,
         systemMonitor: this.systemMonitor,
+        sqlQueries: this.sqlQueries,
         type: envelope.type,
       })
     ) {
@@ -368,6 +449,13 @@ export class WsGatewaySocketClient {
       systemMonitor: this.systemMonitor,
       type: envelope.type,
     })
+
+    handleObservabilityGatewayMessage({
+      payloadObj,
+      serverLogs: this.serverLogs,
+      sqlQueries: this.sqlQueries,
+      type: envelope.type,
+    })
   }
 
   private acceptSeq(seq?: number): boolean {
@@ -383,6 +471,8 @@ export class WsGatewaySocketClient {
     }
     this.appEvents?.handlers.onError?.(message)
     this.systemMonitor?.handlers.onError?.(message)
+    this.serverLogs?.handlers.onError?.(message)
+    this.sqlQueries?.handlers.onError?.(message)
   }
 }
 

@@ -14,6 +14,7 @@ mod database;
 mod global_settings;
 mod limits;
 mod oauth;
+mod observability;
 mod paper_trade;
 mod partition;
 mod realtime;
@@ -34,6 +35,10 @@ pub use global_settings::{
 };
 pub use limits::ApiLimitsConfig;
 pub use oauth::OAuthConfig;
+pub use observability::{
+    clamp_observability_history_limit, ObservabilityConfig, MAX_OBSERVABILITY_HISTORY_LIMIT,
+    MIN_OBSERVABILITY_HISTORY_LIMIT,
+};
 pub use paper_trade::{PaperFeeTier, PaperTradeSettings};
 pub use partition::PartitionConfig;
 pub use realtime::RealtimeConfig;

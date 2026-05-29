@@ -12,6 +12,8 @@ pub(super) async fn ws_gateway_socket(
     let mut realtime_subs: HashMap<String, SubscriptionHandle> = HashMap::new();
     let mut app_events_sub: Option<SubscriptionHandle> = None;
     let mut system_monitor_sub: Option<SubscriptionHandle> = None;
+    let mut server_logs_sub: Option<SubscriptionHandle> = None;
+    let mut sql_queries_sub: Option<SubscriptionHandle> = None;
     let ai_tasks: Arc<Mutex<HashMap<String, tokio::task::JoinHandle<()>>>> =
         Arc::new(Mutex::new(HashMap::new()));
     counter!("ws_gateway_connections_total", "state" => "opened").increment(1);
@@ -37,6 +39,8 @@ pub(super) async fn ws_gateway_socket(
                                     &mut realtime_subs,
                                     &mut app_events_sub,
                                     &mut system_monitor_sub,
+                                    &mut server_logs_sub,
+                                    &mut sql_queries_sub,
                                     &mut socket,
                                     &mut seq,
                                 )
@@ -49,6 +53,8 @@ pub(super) async fn ws_gateway_socket(
                                     &mut realtime_subs,
                                     &mut app_events_sub,
                                     &mut system_monitor_sub,
+                                    &mut server_logs_sub,
+                                    &mut sql_queries_sub,
                                     &mut socket,
                                     &mut seq,
                                 )
@@ -106,6 +112,12 @@ pub(super) async fn ws_gateway_socket(
         handle.close();
     }
     if let Some(handle) = system_monitor_sub {
+        handle.close();
+    }
+    if let Some(handle) = server_logs_sub {
+        handle.close();
+    }
+    if let Some(handle) = sql_queries_sub {
         handle.close();
     }
     for (_, task) in ai_tasks.lock().await.drain() {

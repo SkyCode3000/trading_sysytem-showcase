@@ -7,6 +7,7 @@ import {
   MailPlus,
   Plus,
   RefreshCw,
+  ScrollText,
   Server,
   Settings,
   ShieldCheck,
@@ -31,6 +32,7 @@ import InvitesManagementPanel from './adminWorkspace/InvitesManagementPanel'
 import ResourcesPanel from './adminWorkspace/ResourcesPanel'
 import RoleEditorModal from './adminWorkspace/RoleEditorModal'
 import RolesManagementPanel from './adminWorkspace/RolesManagementPanel'
+import ServerLogsPanel from './adminWorkspace/ServerLogsPanel'
 import UserEditorModal from './adminWorkspace/UserEditorModal'
 import UserManagementPanel from './adminWorkspace/UserManagementPanel'
 import {
@@ -114,6 +116,12 @@ export default function AdminWorkspace() {
                   icon={Server}
                   label="Resources"
                   onClick={() => controller.setActiveTab('resources')}
+                />
+                <TabButton
+                  active={controller.activeTab === 'logs'}
+                  icon={ScrollText}
+                  label="Logs"
+                  onClick={() => controller.setActiveTab('logs')}
                 />
                 <TabButton
                   active={controller.activeTab === 'database'}
@@ -317,6 +325,22 @@ export default function AdminWorkspace() {
               </div>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 Your account can open the admin workspace, but cannot read project resources.
+              </p>
+            </section>
+          )
+        ) : null}
+
+        {controller.activeTab === 'logs' ? (
+          settingsEnabled ? (
+            <ServerLogsPanel />
+          ) : (
+            <section className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)] p-6">
+              <div className="flex items-center gap-3 text-lg font-semibold text-foreground">
+                <ShieldCheck size={20} className="text-primary" />
+                System permission required
+              </div>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Your account can open the admin workspace, but cannot read server logs.
               </p>
             </section>
           )

@@ -30,6 +30,8 @@ pub struct AppConfig {
     pub cache: CacheConfig,
     /// Partitioning settings
     pub partition: PartitionConfig,
+    /// In-process logs, SQL query tracing, and live admin observability settings
+    pub observability: ObservabilityConfig,
 }
 
 impl Default for AppConfig {
@@ -49,6 +51,7 @@ impl Default for AppConfig {
             redis: RedisConfig::default(),
             cache: CacheConfig::default(),
             partition: PartitionConfig::default(),
+            observability: ObservabilityConfig::default(),
         }
     }
 }
@@ -71,6 +74,7 @@ impl AppConfig {
             redis: RedisConfig::from_env(),
             cache: CacheConfig::from_env(),
             partition: PartitionConfig::from_env(),
+            observability: ObservabilityConfig::from_env(),
         }
     }
 }

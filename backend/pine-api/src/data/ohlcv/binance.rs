@@ -207,7 +207,7 @@ impl DataProvider {
             });
         }
 
-        tracing::info!("Fetched {} bars for {}/{}", bars.len(), symbol, timeframe);
+        tracing::debug!("Fetched {} bars for {}/{}", bars.len(), symbol, timeframe);
 
         Ok(bars)
     }

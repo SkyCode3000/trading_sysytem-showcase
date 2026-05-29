@@ -1312,9 +1312,7 @@ fn http_error(
 }
 
 fn log_line(message: String) {
-    use std::io::Write;
-
-    let _ = writeln!(std::io::stdout(), "{message}");
+    tracing::info!(target: "pine_api::green_launch_scan", "{message}");
 }
 
 fn default_report_path(started_at: DateTime<Utc>) -> PathBuf {

@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 pub mod admin_database;
+pub mod admin_observability;
 pub mod admin_resources;
 pub mod admin_terminal;
 pub mod auth;
@@ -22,6 +23,7 @@ pub mod logging;
 pub mod metrics;
 pub mod notification_service;
 pub mod notification_types;
+pub mod observability;
 pub mod ops;
 pub mod optimizer_health;
 pub mod optimizer_health_policy;
