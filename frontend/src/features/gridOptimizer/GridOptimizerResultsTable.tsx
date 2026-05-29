@@ -1,4 +1,6 @@
 import type { GridResult } from '../../lib/api'
+import { cn } from '../../lib/cn'
+import { useResponsiveLayout } from '../../lib/responsiveLayout'
 import { useI18n } from '../../i18n'
 import {
   type OptimizerParamColumn,
@@ -41,9 +43,10 @@ export default function GridOptimizerResultsTable({
   onCreateBotFromResult,
 }: GridOptimizerResultsTableProps) {
   const { t } = useI18n()
+  const layout = useResponsiveLayout()
   return (
     <div className="flex-1 min-h-0 overflow-auto p-3">
-      <div className="min-w-max space-y-3">
+      <div className={cn('space-y-3', layout.isCompact ? 'min-w-0' : 'min-w-max')}>
         {groupedResults.map((symbolGroup) => {
           const symbolExpanded = expandedSymbols.has(symbolGroup.symbol)
           return (
@@ -70,7 +73,7 @@ export default function GridOptimizerResultsTable({
                     </div>
                   </div>
                 </div>
-                <div className="grid shrink-0 grid-cols-3 gap-5">
+                <div className={cn('shrink-0 grid-cols-3 gap-5', layout.isCompact ? 'hidden' : 'grid')}>
                   <GridOptimizerResultsSummaryMetric
                     label={t('scan.results.metric.bestReturn')}
                     value={`${symbolGroup.bestResult?.total_return_pct.toFixed(2) ?? '--'}%`}
@@ -120,7 +123,7 @@ export default function GridOptimizerResultsTable({
                               </div>
                             </div>
                           </div>
-                          <div className="grid shrink-0 grid-cols-3 gap-5">
+                          <div className={cn('shrink-0 grid-cols-3 gap-5', layout.isCompact ? 'hidden' : 'grid')}>
                             <GridOptimizerResultsSummaryMetric
                               label={t('scan.results.metric.bestReturn')}
                               value={`${timeframeGroup.bestResult?.total_return_pct.toFixed(2) ?? '--'}%`}

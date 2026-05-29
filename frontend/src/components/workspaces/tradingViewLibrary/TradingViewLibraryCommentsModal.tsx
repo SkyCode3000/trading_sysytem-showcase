@@ -73,8 +73,8 @@ export default function TradingViewLibraryCommentsModal({
       open={open}
       onClose={onClose}
       ariaLabel={t('modal.tvComments.aria')}
-      overlayClassName="px-4 py-4 backdrop-blur-sm"
-      panelClassName="flex h-[min(760px,calc(100vh-40px))] w-full max-w-[980px] flex-col overflow-hidden rounded-lg"
+      overlayClassName="backdrop-blur-sm md:px-4 md:py-4"
+      panelClassName="flex h-[min(760px,calc(100dvh-40px))] w-full max-w-[980px] flex-col overflow-hidden rounded-lg"
     >
       <div className="flex items-start justify-between gap-4 border-b border-border/65 bg-[hsl(var(--surface-soft)/0.20)] px-5 py-4">
         <div className="min-w-0">

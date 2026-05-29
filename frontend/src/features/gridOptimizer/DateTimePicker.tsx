@@ -34,7 +34,12 @@ export default function DateTimePicker({
   const containerRef = useRef<HTMLDivElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const popoverRef = useRef<HTMLDivElement | null>(null)
-  const [popoverStyle, setPopoverStyle] = useState<{ top: number; left: number; width: number } | null>(null)
+  const [popoverStyle, setPopoverStyle] = useState<{
+    top: number
+    left: number
+    width: number
+    maxHeight: number
+  } | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -77,8 +82,11 @@ export default function DateTimePicker({
     const spaceBelow = viewportHeight - rect.bottom - margin
     const spaceAbove = rect.top - margin
     let top = rect.bottom + 8
-    if (spaceBelow < estimatedHeight && spaceAbove > spaceBelow) top = Math.max(margin, rect.top - estimatedHeight - 8)
-    setPopoverStyle({ top, left, width })
+    const opensAbove = spaceBelow < estimatedHeight && spaceAbove > spaceBelow
+    const availableHeight = Math.max(280, (opensAbove ? spaceAbove : spaceBelow) - 8)
+    const maxHeight = Math.min(estimatedHeight, availableHeight)
+    if (opensAbove) top = Math.max(margin, rect.top - maxHeight - 8)
+    setPopoverStyle({ top, left, width, maxHeight })
   }, [])
 
   useLayoutEffect(() => {
@@ -168,7 +176,7 @@ export default function DateTimePicker({
         />
       </button>
       {open && createPortal(
-        <div ref={popoverRef} style={popoverStyle ? { position: 'fixed', top: popoverStyle.top, left: popoverStyle.left, width: popoverStyle.width, zIndex: 60 } : undefined} className="rounded-[14px] border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-[0_16px_34px_hsl(var(--background)/0.34)]">
+        <div ref={popoverRef} style={popoverStyle ? { position: 'fixed', top: popoverStyle.top, left: popoverStyle.left, width: popoverStyle.width, maxHeight: popoverStyle.maxHeight, zIndex: 60 } : undefined} className="overflow-y-auto rounded-[14px] border border-[hsl(var(--panel-border))] bg-[hsl(var(--panel-bg))] shadow-[0_16px_34px_hsl(var(--background)/0.34)]">
           <div className="flex items-center justify-between border-b border-border px-3 py-2"><div className="text-sm font-medium">{new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(viewMonth)}</div><div className="flex items-center gap-2"><IconButton icon={<ChevronLeft size={16} />} onClick={() => setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))} title={t('scan.datePicker.previousMonth')} /><IconButton icon={<ChevronRight size={16} />} onClick={() => setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))} title={t('scan.datePicker.nextMonth')} /></div></div>
           <div className="px-3 py-2"><div className="grid grid-cols-7 text-xs text-muted-foreground">{weekdayLabels.map((label) => <div key={label} className="py-1 text-center">{label}</div>)}</div><div className="grid grid-cols-7 gap-1">{calendarDays.map(({ date, isCurrentMonth }) => { const isSelected = date.getFullYear() === draftDate.getFullYear() && date.getMonth() === draftDate.getMonth() && date.getDate() === draftDate.getDate(); return <button key={date.toISOString()} type="button" onClick={() => handleDaySelect(date)} className={`h-8 rounded text-sm ${isSelected ? 'bg-primary text-primary-foreground' : isCurrentMonth ? 'text-foreground hover:bg-secondary/70' : 'text-muted-foreground/60 hover:bg-secondary/40'}`}>{date.getDate()}</button> })}</div></div>
           <div className="border-t border-border px-3 py-2"><div className="flex items-center gap-2"><Select searchable={false} value={String(draftDate.getHours()).padStart(2, '0')} onChange={(event) => { const next = new Date(draftDate); next.setHours(Number(event.target.value), next.getMinutes(), 0, 0); setDraftDate(next) }} className="h-9 w-24 text-sm">{HOURS.map((hour) => <option key={hour} value={hour}>{hour}</option>)}</Select><span className="text-sm text-muted-foreground">:</span><Select searchable={false} value={String(draftDate.getMinutes()).padStart(2, '0')} onChange={(event) => { const next = new Date(draftDate); next.setHours(next.getHours(), Number(event.target.value), 0, 0); setDraftDate(next) }} className="h-9 w-24 text-sm">{MINUTES.map((minute) => <option key={minute} value={minute}>{minute}</option>)}</Select><Button variant="ghost" size="sm" className="ml-auto" onClick={() => { const now = new Date(); setDraftDate(now); setViewMonth(new Date(now.getFullYear(), now.getMonth(), 1)) }}>{t('common.now')}</Button></div></div>

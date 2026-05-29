@@ -18,6 +18,7 @@ import useGridOptimizerShellState, {
 import useScriptCompileStatus from '../../components/scriptCompile/useScriptCompileStatus'
 import useGridOptimizerAppBindings from './useGridOptimizerAppBindings'
 import useGridOptimizerBuilderSummary from './useGridOptimizerBuilderSummary'
+import type { ScanWorkspaceView } from '../../lib/userSettings'
 
 interface GridOptimizerProps {
   onClose?: () => void
@@ -28,6 +29,7 @@ interface GridOptimizerProps {
   onCreateBot?: () => void
   resultsPortal?: HTMLElement | null
   historyPortal?: HTMLElement | null
+  preferredView?: ScanWorkspaceView
 }
 
 export default function GridOptimizer({
@@ -39,6 +41,7 @@ export default function GridOptimizer({
   onCreateBot,
   resultsPortal,
   historyPortal,
+  preferredView,
 }: GridOptimizerProps) {
   const {
     scripts,
@@ -143,8 +146,13 @@ export default function GridOptimizer({
   const shell = useGridOptimizerShellState({
     runHistory: controller.runHistory,
   })
+  const {
+    contentView,
+    setContentView,
+    setSidebarTab,
+    sidebarTab,
+  } = shell
   const { clearActiveRunDetail } = controller
-  const { setContentView } = shell
   const previousSelectedScriptIdRef = useRef(selection.selectedScriptId)
   const {
     repeatingRunId,
@@ -184,6 +192,28 @@ export default function GridOptimizer({
       setExecModeAuto(preferredMode)
     }
   }, [execMode, execModeTouched, setExecModeAuto])
+
+  useEffect(() => {
+    if (!embedded || !preferredView) return
+    const nextContentView = preferredView === 'builder' ? 'builder' : 'results'
+    if (contentView !== nextContentView) {
+      setContentView(nextContentView)
+    }
+
+    if (preferredView === 'history' && sidebarTab !== 'runs') {
+      setSidebarTab('runs')
+    }
+    if (preferredView === 'schedules' && sidebarTab !== 'schedules') {
+      setSidebarTab('schedules')
+    }
+  }, [
+    contentView,
+    embedded,
+    preferredView,
+    setContentView,
+    setSidebarTab,
+    sidebarTab,
+  ])
 
   useEffect(() => {
     const previousScriptId = previousSelectedScriptIdRef.current

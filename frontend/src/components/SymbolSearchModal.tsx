@@ -30,8 +30,8 @@ export default function SymbolSearchModal(props: SymbolSearchModalProps) {
       open={open}
       onClose={onClose}
       ariaLabel={title}
-      overlayClassName="items-start overflow-y-auto px-3 py-4 md:px-5 md:py-6"
-      panelClassName="my-auto h-[min(740px,86vh)] w-[min(1240px,95vw)] overflow-hidden p-0"
+      overlayClassName="overflow-y-auto"
+      panelClassName="my-auto h-[min(740px,calc(100dvh-2rem))] w-[min(1240px,95vw)] overflow-hidden p-0"
     >
       <div className="flex h-full flex-col">
         <SymbolSearchHeader

@@ -209,7 +209,7 @@ export default function GridOptimizerRobustnessMap({
   const selectedOrStable = selectedCell ?? stableCell ?? bestCell
 
   return (
-    <section className="mx-3 mb-3 overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.09)] shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)]">
+    <section className="mx-3 mb-3 flex min-h-[520px] flex-col overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.09)] shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)]">
       <div className="border-b border-border/55 bg-[linear-gradient(135deg,hsl(var(--surface-soft)/0.22),transparent)] px-4 py-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -302,7 +302,7 @@ export default function GridOptimizerRobustnessMap({
         </div>
       </div>
 
-      <div className="grid gap-3 p-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid min-h-0 flex-1 gap-3 p-3 xl:grid-cols-[minmax(0,1fr)_320px]">
         {visualMode === 'surface' ? (
           <GridOptimizerRobustnessSurface
             model={model}
@@ -311,7 +311,7 @@ export default function GridOptimizerRobustnessMap({
             onSelectCell={setSelectedKey}
           />
         ) : (
-          <div className="min-w-0 overflow-auto rounded-[14px] border border-border/55 bg-[hsl(var(--surface)/0.16)] p-3">
+          <div className="min-h-[360px] min-w-0 overflow-auto rounded-[14px] border border-border/55 bg-[hsl(var(--surface)/0.16)] p-3">
           <div
             className="grid min-w-max gap-1.5"
             style={{

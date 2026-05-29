@@ -13,6 +13,9 @@ export type WorkspaceTab =
   | 'admin'
 export type AuxPanel = 'ai' | 'monitor' | 'notifications' | null
 export type BotsWorkspaceView = 'monitor' | 'builder'
+export type BotsWorkspaceCompactView = 'list' | 'monitor' | 'details' | 'builder'
+export type EditorWorkspaceView = 'code' | 'chart' | 'settings' | 'report' | 'console'
+export type ScanWorkspaceView = 'results' | 'builder' | 'history' | 'schedules'
 export type StrategyReportSubTab = 'metrics' | 'trades'
 export type StrategyReportMetricsTab =
   | 'overview'
@@ -81,6 +84,7 @@ export type UserSettings = {
     consoleHeight?: number
     isConsoleVisible?: boolean
     isInspectorCollapsed?: boolean
+    compactView?: EditorWorkspaceView
   }
   strategyReport?: {
     subTab?: StrategyReportSubTab
@@ -88,6 +92,7 @@ export type UserSettings = {
   }
   scanWorkspace?: {
     lastOpenedScriptId?: string | null
+    view?: ScanWorkspaceView
   }
   strategyLab?: {
     scriptIds?: string[]
@@ -111,6 +116,7 @@ export type UserSettings = {
     selectedBotId?: string | null
     lastOpenedScriptId?: string | null
     view?: BotsWorkspaceView
+    compactView?: BotsWorkspaceCompactView
     inspectorHeight?: number
   }
 }
@@ -169,6 +175,27 @@ const asAuxPanel = (value: unknown): AuxPanel | undefined =>
 
 const asBotsWorkspaceView = (value: unknown): BotsWorkspaceView | undefined =>
   value === 'monitor' || value === 'builder' ? value : undefined
+
+const asBotsWorkspaceCompactView = (
+  value: unknown
+): BotsWorkspaceCompactView | undefined =>
+  value === 'list' || value === 'monitor' || value === 'details' || value === 'builder'
+    ? value
+    : undefined
+
+const asEditorWorkspaceView = (value: unknown): EditorWorkspaceView | undefined =>
+  value === 'code' ||
+  value === 'chart' ||
+  value === 'settings' ||
+  value === 'report' ||
+  value === 'console'
+    ? value
+    : undefined
+
+const asScanWorkspaceView = (value: unknown): ScanWorkspaceView | undefined =>
+  value === 'results' || value === 'builder' || value === 'history' || value === 'schedules'
+    ? value
+    : undefined
 
 const asStrategyReportSubTab = (value: unknown): StrategyReportSubTab | undefined =>
   value === 'metrics' || value === 'trades' ? value : undefined
@@ -286,6 +313,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
         consoleHeight: asFiniteNumber(value.editorWorkspace.consoleHeight),
         isConsoleVisible: asBoolean(value.editorWorkspace.isConsoleVisible),
         isInspectorCollapsed: asBoolean(value.editorWorkspace.isInspectorCollapsed),
+        compactView: asEditorWorkspaceView(value.editorWorkspace.compactView),
       }
     : undefined
 
@@ -311,6 +339,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
   const scanWorkspace = scanWorkspaceSource
     ? {
         lastOpenedScriptId: asNullableString(scanWorkspaceSource.lastOpenedScriptId),
+        view: asScanWorkspaceView(scanWorkspaceSource.view),
       }
     : undefined
 
@@ -352,6 +381,7 @@ const sanitizeUserSettings = (value: unknown): UserSettings => {
             : asTrimmedString(value.botsWorkspace.selectedBotId),
         lastOpenedScriptId: asNullableString(value.botsWorkspace.lastOpenedScriptId),
         view: asBotsWorkspaceView(value.botsWorkspace.view),
+        compactView: asBotsWorkspaceCompactView(value.botsWorkspace.compactView),
         inspectorHeight: asFiniteNumber(value.botsWorkspace.inspectorHeight),
       }
     : undefined

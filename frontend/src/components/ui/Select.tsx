@@ -97,7 +97,12 @@ export default function Select({
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
-  const [menuStyle, setMenuStyle] = useState<{ top: number; left: number; width: number } | null>(null)
+  const [menuStyle, setMenuStyle] = useState<{
+    top: number
+    left: number
+    width: number
+    maxHeight: number
+  } | null>(null)
 
   const options = useMemo(() => collectOptions(children), [children])
   const selectedValue =
@@ -133,10 +138,13 @@ export default function Select({
     const spaceBelow = viewportHeight - rect.bottom - margin
     const spaceAbove = rect.top - margin
     let top = rect.bottom + 8
-    if (spaceBelow < estimatedHeight && spaceAbove > spaceBelow) {
-      top = Math.max(margin, rect.top - estimatedHeight - 8)
+    const opensAbove = spaceBelow < estimatedHeight && spaceAbove > spaceBelow
+    const availableHeight = Math.max(120, (opensAbove ? spaceAbove : spaceBelow) - 8)
+    const maxHeight = Math.min(320, availableHeight)
+    if (opensAbove) {
+      top = Math.max(margin, rect.top - maxHeight - 8)
     }
-    setMenuStyle({ top, left, width })
+    setMenuStyle({ top, left, width, maxHeight })
   }, [options.length])
 
   useLayoutEffect(() => {
@@ -232,6 +240,7 @@ export default function Select({
                 top: menuStyle.top,
                 left: menuStyle.left,
                 width: menuStyle.width,
+                maxHeight: menuStyle.maxHeight,
                 zIndex: 80,
               }}
               className={cn(
@@ -241,7 +250,7 @@ export default function Select({
               role="listbox"
               aria-label={ariaLabel ?? title}
             >
-              <div className="max-h-80 overflow-y-auto">
+              <div className="overflow-y-auto" style={{ maxHeight: menuStyle.maxHeight }}>
                 {showSearch ? (
                   <div className="sticky top-0 z-10 border-b border-border/70 bg-[hsl(var(--panel-bg)/0.98)] px-2.5 py-2 backdrop-blur-xl">
                     <div className="relative">

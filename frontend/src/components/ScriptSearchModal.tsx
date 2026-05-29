@@ -52,8 +52,8 @@ export default function ScriptSearchModal({
       open={open}
       onClose={onClose}
       ariaLabel={modalTitle}
-      overlayClassName="items-start overflow-y-auto px-3 py-5 md:px-5 md:py-7"
-      panelClassName="my-auto h-[min(720px,86vh)] w-[min(980px,94vw)] overflow-hidden p-0"
+      overlayClassName="overflow-y-auto"
+      panelClassName="my-auto h-[min(720px,calc(100dvh-2rem))] w-[min(980px,94vw)] overflow-hidden p-0"
     >
       <div className="flex h-full flex-col">
         <ScriptSearchHeader

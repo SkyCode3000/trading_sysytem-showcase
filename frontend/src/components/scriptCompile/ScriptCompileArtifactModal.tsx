@@ -132,7 +132,7 @@ export default function ScriptCompileArtifactModal({
       open={open}
       onClose={onClose}
       ariaLabelledBy="artifact-preview-title"
-      panelClassName="flex h-[78vh] w-[min(1100px,96vw)] flex-col overflow-hidden p-0"
+      panelClassName="flex h-[min(720px,calc(100dvh-2rem))] w-[min(1100px,96vw)] flex-col overflow-hidden p-0"
     >
       <div className="flex items-center justify-between gap-4 border-b border-border/70 px-5 py-4">
         <div className="min-w-0">

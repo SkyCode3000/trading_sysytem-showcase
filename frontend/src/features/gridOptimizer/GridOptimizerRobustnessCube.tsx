@@ -644,7 +644,7 @@ export default function GridOptimizerRobustnessCube({
       : null
 
   return (
-    <section className="flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.09)] shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)]">
+    <section className="flex min-h-[560px] w-full flex-1 flex-col overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.09)] shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)]">
       <div className="border-b border-border/55 bg-[linear-gradient(135deg,hsl(var(--surface-soft)/0.22),transparent)] px-3 py-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
@@ -724,7 +724,7 @@ export default function GridOptimizerRobustnessCube({
       <div className="grid min-h-0 flex-1 items-stretch gap-3 p-3 xl:grid-cols-[minmax(0,1fr)_320px]">
         <CubeScene model={model} selectedKey={selectedKey} onSelectPoint={setSelectedKey} />
 
-        <aside className="flex h-full min-h-[520px] flex-col self-stretch overflow-auto rounded-[14px] border border-border/55 bg-[hsl(var(--surface)/0.18)] p-2.5">
+        <aside className="flex h-full min-h-[360px] flex-col self-stretch overflow-auto rounded-[14px] border border-border/55 bg-[hsl(var(--surface)/0.18)] p-2.5 xl:min-h-[520px]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <TrendingUp size={14} className="text-primary" />

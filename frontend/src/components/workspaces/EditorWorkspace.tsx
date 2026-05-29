@@ -1,9 +1,16 @@
-import { Suspense, lazy, useCallback } from 'react'
+import { BarChart3, Code2, FileText, SlidersHorizontal, TerminalSquare } from 'lucide-react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
+import {
+  readUserSettings,
+  updateUserSettings,
+  type EditorWorkspaceView,
+} from '../../lib/userSettings'
 import { useAppStore } from '../../store/appStore'
 import { AiCodeReviewActions } from '../editor/AiCodeReviewPanel'
+import AdaptivePaneTabs, { type AdaptivePaneTabItem } from '../ui/AdaptivePaneTabs'
 import EditorConsoleToggle from './editorWorkspace/EditorConsoleToggle'
 import EditorWorkspacePanelFallback from './editorWorkspace/EditorWorkspacePanelFallback'
 import EditorWorkspaceResizeHandle from './editorWorkspace/EditorWorkspaceResizeHandle'
@@ -27,6 +34,9 @@ export default function EditorWorkspace({
 }: EditorWorkspaceProps) {
   const { t } = useI18n()
   const layout = useEditorWorkspaceLayout()
+  const [compactView, setCompactView] = useState<EditorWorkspaceView>(
+    () => readUserSettings().editorWorkspace?.compactView ?? 'code'
+  )
   const { logCount, aiCodeReview, setAiCodeReview, setCode } = useAppStore(
     (state) => ({
       logCount: (state.compileLog?.length ?? 0) + (state.result?.runtimeLogs?.length ?? 0),
@@ -51,6 +61,125 @@ export default function EditorWorkspace({
       onRollback={handleRollbackAiChanges}
     />
   ) : null
+
+  useEffect(() => {
+    if (!layout.isCompactWorkspace) return
+    const timer = window.setTimeout(() => {
+      updateUserSettings({
+        editorWorkspace: {
+          compactView,
+        },
+      })
+    }, 120)
+    return () => window.clearTimeout(timer)
+  }, [compactView, layout.isCompactWorkspace])
+
+  const compactTabs: AdaptivePaneTabItem<EditorWorkspaceView>[] = [
+    {
+      id: 'code',
+      label: t('editor.fallback.editor'),
+      icon: <Code2 size={14} />,
+    },
+    {
+      id: 'chart',
+      label: t('editor.fallback.chart'),
+      icon: <BarChart3 size={14} />,
+    },
+    {
+      id: 'settings',
+      label: t('editor.fallback.settings'),
+      icon: <SlidersHorizontal size={14} />,
+    },
+    {
+      id: 'report',
+      label: t('editor.fallback.report'),
+      icon: <FileText size={14} />,
+    },
+    {
+      id: 'console',
+      label: t('editor.fallback.console'),
+      icon: <TerminalSquare size={14} />,
+    },
+  ]
+
+  if (layout.isCompactWorkspace) {
+    return (
+      <main className="editor-workspace-main flex-1 overflow-y-auto px-3 pb-3 sm:px-4 sm:pb-4">
+        <div className="flex min-h-full flex-col gap-3 overflow-visible">
+          <EditorWorkspaceToolbar
+            isInspectorCollapsed={layout.isInspectorCollapsed}
+            onToggleInspector={layout.toggleInspector}
+          />
+
+          <AdaptivePaneTabs
+            items={compactTabs}
+            value={compactView}
+            onChange={setCompactView}
+            ariaLabel="Studio panels"
+          />
+
+          {compactView === 'code' ? (
+            <div className="flex min-h-[calc(100dvh-230px)] flex-col overflow-hidden">
+              <div className="shell-panel min-h-0 flex-1 overflow-hidden rounded-lg">
+                <Suspense fallback={<EditorWorkspacePanelFallback label={t('editor.fallback.editor')} />}>
+                  <EditorPanel onOpenLibrary={onOpenLibrary} onOpenScript={onOpenScript} />
+                </Suspense>
+              </div>
+              {layout.isConsoleVisible ? null : (
+                <EditorConsoleToggle
+                  logCount={logCount}
+                  onShow={() => {
+                    layout.setIsConsoleVisible(true)
+                    setCompactView('console')
+                  }}
+                  reviewActions={reviewActions}
+                />
+              )}
+            </div>
+          ) : null}
+
+          {compactView === 'chart' ? (
+            <div className="shell-panel min-h-[min(62dvh,560px)] overflow-hidden rounded-lg">
+              <Suspense fallback={<EditorWorkspacePanelFallback label={t('editor.fallback.chart')} />}>
+                <ChartPanel showToolbar />
+              </Suspense>
+            </div>
+          ) : null}
+
+          {compactView === 'settings' ? (
+            <div className="shell-panel min-h-[440px] overflow-hidden rounded-lg">
+              <Suspense fallback={<EditorWorkspacePanelFallback label={t('editor.fallback.settings')} />}>
+                <StrategySettingsPanel />
+              </Suspense>
+            </div>
+          ) : null}
+
+          {compactView === 'report' ? (
+            <div className="shell-panel min-h-[460px] overflow-hidden rounded-lg">
+              <Suspense fallback={<EditorWorkspacePanelFallback label={t('editor.fallback.report')} />}>
+                <StrategyReportPanel />
+              </Suspense>
+            </div>
+          ) : null}
+
+          {compactView === 'console' ? (
+            <div className="shell-panel min-h-[360px] overflow-hidden rounded-lg">
+              <Suspense fallback={<EditorWorkspacePanelFallback label={t('editor.fallback.console')} />}>
+                <ConsolePanel
+                  embedded
+                  onHide={() => {
+                    layout.setIsConsoleVisible(false)
+                    setCompactView('code')
+                  }}
+                  reviewActions={reviewActions}
+                />
+              </Suspense>
+            </div>
+          ) : null}
+        </div>
+      </main>
+    )
+  }
 
   return (
     <main className={cn('editor-workspace-main flex-1 px-3 pb-3 sm:px-4 sm:pb-4', layout.isCompactWorkspace ? 'overflow-y-auto' : 'overflow-hidden')}>
