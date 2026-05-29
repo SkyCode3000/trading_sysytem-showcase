@@ -17,7 +17,7 @@ export default function AppBootScreen({
   const resolvedCopy = copy ?? t('boot.copy')
 
   return (
-    <div className="app-shell h-screen w-screen flex items-center justify-center px-6">
+    <div className="app-shell flex h-[100dvh] w-screen items-center justify-center px-6">
       <div className="shell-panel rounded-lg px-8 py-6 text-center">
         <div className="section-kicker mb-3">{resolvedEyebrow}</div>
         <div className="text-lg font-semibold text-foreground">{resolvedTitle}</div>

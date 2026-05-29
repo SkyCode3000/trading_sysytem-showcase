@@ -76,7 +76,7 @@ export default function HeaderWorkspaceNav({
   return (
     <div
       ref={navMenusRef}
-      className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:flex-nowrap"
+      className="flex w-full flex-wrap items-center gap-2 min-[1400px]:w-auto min-[1400px]:flex-nowrap"
     >
       <div
         className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border/80 bg-[hsl(var(--surface-soft)/0.66)] p-1"

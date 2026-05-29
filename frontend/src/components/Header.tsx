@@ -91,8 +91,8 @@ export default function Header({
 
   return (
     <header className="relative z-40 border-b border-white/5 px-3 py-2 backdrop-blur-xl sm:px-4">
-      <div className="shell-panel flex flex-wrap items-center gap-3 rounded-lg px-3 py-3 sm:px-4 xl:flex-nowrap">
-        <div className="flex min-w-[180px] flex-1 items-center gap-3 xl:flex-none">
+      <div className="shell-panel flex flex-wrap items-center gap-3 rounded-lg px-3 py-3 sm:px-4 min-[1400px]:flex-nowrap">
+        <div className="flex min-w-[180px] flex-1 items-center gap-3 min-[1400px]:flex-none">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(180deg,hsl(var(--surface-soft)),hsl(var(--surface)))] text-primary shadow-[0_8px_18px_hsl(var(--shadow)/0.18)]">
             <ActiveTitleIcon size={18} />
           </div>
@@ -118,9 +118,9 @@ export default function Header({
           </div>
         </div>
 
-        <div className="flex w-full flex-wrap items-center gap-2 xl:ml-auto xl:w-auto xl:flex-nowrap">
+        <div className="flex w-full flex-wrap items-center gap-2 min-[1400px]:ml-auto min-[1400px]:w-auto min-[1400px]:flex-nowrap">
           <HeaderWorkspaceNav activeTab={activeTab} onTabChange={onTabChange} />
-          <div className="xl:ml-2">
+          <div className="min-[1400px]:ml-2">
             <HeaderActions
               auxPanel={auxPanel}
               unreadCount={unreadCount}

@@ -36,7 +36,7 @@ export default function HeaderActions({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
+    <div className="flex flex-wrap items-center gap-2 min-[1400px]:flex-nowrap">
       <button
         type="button"
         onClick={onToggleNotificationsPanel}

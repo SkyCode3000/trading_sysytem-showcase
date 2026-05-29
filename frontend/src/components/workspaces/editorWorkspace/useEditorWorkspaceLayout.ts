@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { RESPONSIVE_BREAKPOINTS } from '../../../lib/responsiveLayout'
 import { readUserSettings, updateUserSettings } from '../../../lib/userSettings'
 
-const MOBILE_INSPECTOR_BREAKPOINT = 1360
-const COMPACT_WORKSPACE_BREAKPOINT = 960
+const MOBILE_INSPECTOR_BREAKPOINT = RESPONSIVE_BREAKPOINTS.desktop
+const COMPACT_WORKSPACE_BREAKPOINT = RESPONSIVE_BREAKPOINTS.tablet
 
 const getMaxBottomHeight = () => {
   if (typeof window === 'undefined') return 520

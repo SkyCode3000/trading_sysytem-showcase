@@ -19,6 +19,7 @@ import {
   toScriptListItems,
   upsertCachedScript,
 } from '../lib/scriptCatalog'
+import { useResponsiveLayout } from '../lib/responsiveLayout'
 import AuxPanelHost from './AuxPanelHost'
 import WorkspaceRouter from './WorkspaceRouter'
 import { useAuxPanelLayout } from './useAuxPanelLayout'
@@ -74,6 +75,7 @@ export default function WorkspaceApp() {
     activeTab,
     initialAppUi,
   })
+  const responsiveLayout = useResponsiveLayout()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('llm')
   const [settingsKey, setSettingsKey] = useState(0)
@@ -152,8 +154,9 @@ export default function WorkspaceApp() {
 
   return (
     <div
-      className="app-shell h-screen flex flex-col text-foreground"
+      className="app-shell flex h-[100dvh] min-h-[100dvh] flex-col text-foreground"
       data-aux-panel-open={auxPanel ? 'true' : 'false'}
+      data-responsive-mode={responsiveLayout.mode}
     >
       <Header
         activeTab={activeTab}
@@ -199,6 +202,7 @@ export default function WorkspaceApp() {
         {auxPanel && (
           <AuxPanelHost
             auxPanel={auxPanel}
+            mode={responsiveLayout.shouldUseOverlayPanels ? 'overlay' : 'docked'}
             panelWidth={auxPanelWidth}
             settingsRevision={settingsKey}
             onClose={closeAuxPanel}
