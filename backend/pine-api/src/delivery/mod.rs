@@ -873,6 +873,7 @@ fn is_navigation_button(button: &Value, label: &str) -> bool {
                 || value.starts_with("tgctl:aihist:")
                 || value == "tgctl:risk"
                 || value.starts_with("tgctl:chart:")
+                || value.starts_with("tgctl:mchart:")
                 || value.starts_with("tgctl:status:")
                 || value.starts_with("tgctl:params:")
                 || value.starts_with("tgctl:bt:")
@@ -907,7 +908,7 @@ fn is_menu_navigation_button(button: &Value) -> bool {
     button
         .get("callback_data")
         .and_then(Value::as_str)
-        .is_some_and(|value| value.starts_with("tgctl:mnav:"))
+        .is_some_and(|value| value.starts_with("tgctl:mnav:") || value.starts_with("tgctl:sg:"))
 }
 
 fn is_market_pair_manage_button(button: &Value) -> bool {
@@ -975,7 +976,9 @@ fn is_chart_callback(button: &Value) -> bool {
     button
         .get("callback_data")
         .and_then(Value::as_str)
-        .is_some_and(|value| value.starts_with("tgctl:chart:"))
+        .is_some_and(|value| {
+            value.starts_with("tgctl:chart:") || value.starts_with("tgctl:mchart:")
+        })
 }
 
 fn is_strategy_select_option_button(button: &Value) -> bool {
@@ -1504,6 +1507,54 @@ mod tests {
                 "text": "IA",
                 "callback_data": "tgctl:aihist:10"
             }]])
+        );
+    }
+
+    #[test]
+    fn telegram_reply_markup_keeps_market_chart_navigation_in_one_row() {
+        let markup = telegram_reply_markup(&[
+            DeliveryButton::callback("BTCUSDT", "tgctl:mchart:BTCUSDT:1h"),
+            DeliveryButton::callback("ETHUSDT", "tgctl:mchart:ETHUSDT:1h"),
+            DeliveryButton::callback("1h", "tgctl:mchart:BTCUSDT:1h"),
+            DeliveryButton::callback("4h", "tgctl:mchart:BTCUSDT:4h"),
+            DeliveryButton::callback("Chart", "tgctl:mchart:BTCUSDT:1h"),
+            DeliveryButton::callback("Price", "tgctl:price:BTCUSDT"),
+            DeliveryButton::callback("Quote", "tgctl:quote:BTCUSDT"),
+            DeliveryButton::callback("24h", "tgctl:ticker:BTCUSDT"),
+        ])
+        .expect("market chart reply markup");
+
+        assert_eq!(
+            markup["inline_keyboard"],
+            json!([
+                [{
+                    "text": "BTCUSDT",
+                    "callback_data": "tgctl:mchart:BTCUSDT:1h"
+                }, {
+                    "text": "ETHUSDT",
+                    "callback_data": "tgctl:mchart:ETHUSDT:1h"
+                }],
+                [{
+                    "text": "1h",
+                    "callback_data": "tgctl:mchart:BTCUSDT:1h"
+                }, {
+                    "text": "4h",
+                    "callback_data": "tgctl:mchart:BTCUSDT:4h"
+                }],
+                [{
+                    "text": "Chart",
+                    "callback_data": "tgctl:mchart:BTCUSDT:1h"
+                }, {
+                    "text": "Price",
+                    "callback_data": "tgctl:price:BTCUSDT"
+                }, {
+                    "text": "Quote",
+                    "callback_data": "tgctl:quote:BTCUSDT"
+                }, {
+                    "text": "24h",
+                    "callback_data": "tgctl:ticker:BTCUSDT"
+                }]
+            ])
         );
     }
 

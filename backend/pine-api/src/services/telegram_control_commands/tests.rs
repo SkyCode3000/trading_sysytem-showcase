@@ -1515,22 +1515,39 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         .iter()
         .filter_map(|button| button.callback_data.as_deref())
         .collect::<Vec<_>>();
-    assert!(settings_root_labels.contains(&"Trading pairs"));
-    assert!(settings_root_labels.contains(&"Timeframes"));
-    assert!(settings_root_labels.contains(&"Display mode"));
-    assert!(settings_root_labels.contains(&"Keyboard"));
-    assert!(settings_root_labels.contains(&"Time"));
     assert!(settings_root_labels.contains(&"Language"));
-    assert!(settings_root_labels.contains(&"Numbers"));
-    assert!(settings_root_labels.contains(&"Percent"));
-    assert!(settings_root_labels.contains(&"Units"));
-    assert!(settings_root_labels.contains(&"Notifications"));
-    assert!(settings_root_labels.contains(&"AI"));
-    assert!(settings_root_labels.contains(&"Voice"));
-    assert!(settings_root_labels.contains(&"AI history"));
+    assert!(settings_root_labels.contains(&"Interface"));
+    assert!(settings_root_labels.contains(&"Market"));
+    assert!(settings_root_labels.contains(&"Formats"));
+    assert!(settings_root_labels.contains(&"Automation"));
+    assert!(!settings_root_labels.contains(&"Trading pairs"));
+    assert!(!settings_root_labels.contains(&"Display mode"));
     assert!(!settings_root_labels.contains(&"Menu"));
-    assert!(settings_root_callbacks.contains(&"tgctl:msym"));
-    assert!(settings_root_callbacks.contains(&"tgctl:mtf"));
+    assert!(settings_root_callbacks.contains(&"tgctl:mnav:langset"));
+    assert!(settings_root_callbacks.contains(&"tgctl:sg:interface"));
+    assert!(settings_root_callbacks.contains(&"tgctl:sg:market"));
+    assert!(settings_root_callbacks.contains(&"tgctl:sg:formats"));
+    assert!(settings_root_callbacks.contains(&"tgctl:sg:automation"));
+
+    let market_settings_buttons = response_buttons(
+        "settings_group",
+        &json!({ "settings_group": "market" }),
+        &response,
+    );
+    let market_settings_labels = market_settings_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    let market_settings_callbacks = market_settings_buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+    assert!(market_settings_labels.contains(&"Trading pairs"));
+    assert!(market_settings_labels.contains(&"Timeframes"));
+    assert!(market_settings_labels.contains(&"Back"));
+    assert!(market_settings_callbacks.contains(&"tgctl:msym"));
+    assert!(market_settings_callbacks.contains(&"tgctl:mtf"));
+    assert!(market_settings_callbacks.contains(&"tgctl:mset"));
 
     let global_settings_root_buttons =
         response_buttons("chart_market_settings", &json!({}), &response);
@@ -1542,14 +1559,11 @@ fn strategy_chart_buttons_offer_default_market_switches() {
         renderers::render_strategy_chart_market_settings_result(&response, &json!({}));
     assert!(global_settings_text.contains("<b>Settings</b>"));
     assert!(!global_settings_text.contains("Telegram settings"));
-    assert!(global_settings_root_labels.contains(&"Trading pairs"));
-    assert!(global_settings_root_labels.contains(&"Timeframes"));
-    assert!(global_settings_root_labels.contains(&"Keyboard"));
-    assert!(global_settings_root_labels.contains(&"Time"));
     assert!(global_settings_root_labels.contains(&"Language"));
-    assert!(global_settings_root_labels.contains(&"Numbers"));
-    assert!(global_settings_root_labels.contains(&"Percent"));
-    assert!(global_settings_root_labels.contains(&"Units"));
+    assert!(global_settings_root_labels.contains(&"Interface"));
+    assert!(global_settings_root_labels.contains(&"Market"));
+    assert!(global_settings_root_labels.contains(&"Formats"));
+    assert!(global_settings_root_labels.contains(&"Automation"));
 
     let display_mode_buttons = response_buttons(
         "display_settings",
@@ -1806,6 +1820,7 @@ fn renders_strategy_cockpit_views_for_telegram() {
         None,
         None,
         Some(&json!({
+            "net_profit": -646.19,
             "net_profit_percent": -0.15,
             "total_trades": 33,
             "win_rate": 24.24,
@@ -1851,8 +1866,9 @@ fn renders_strategy_cockpit_views_for_telegram() {
 
     assert!(params.contains("HF Pulse params"));
     assert!(params.contains("SOLUSDT / 15m"));
-    assert!(params.contains("Net -0.15% • PF 0.31"));
-    assert!(params.contains("Win 24.24% • Trades 33"));
+    assert!(params.contains("Backtest"));
+    assert!(params.contains("-646.19 (-0.15%)"));
+    assert!(params.contains("33 • Win 24.24%"));
     assert!(!params.contains("Length"));
     assert!(details.contains("HF Pulse report"));
     assert!(details.contains("Performance"));
@@ -2497,6 +2513,27 @@ fn renders_market_price_for_telegram() {
     assert!(rendered.contains("24h: <code>3.46%</code>"));
     assert!(rendered.contains("Volume <code>123.46M</code>"));
     assert!(rendered.contains("Bid/ask: <code>181.2 / 181.25</code>"));
+
+    let buttons = response_buttons(
+        "price",
+        &json!({ "symbol": "SOLUSDT", "timeframe": "15m" }),
+        &response,
+    );
+    let labels = buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    let callbacks = buttons
+        .iter()
+        .filter_map(|button| button.callback_data.as_deref())
+        .collect::<Vec<_>>();
+    assert!(labels.contains(&"Chart"));
+    assert!(labels.contains(&"\u{2713} Price"));
+    assert!(labels.contains(&"Quote"));
+    assert!(labels.contains(&"24h"));
+    assert!(callbacks.contains(&"tgctl:mchart:SOLUSDT:15m"));
+    assert!(callbacks.contains(&"tgctl:quote:SOLUSDT"));
+    assert!(callbacks.contains(&"tgctl:ticker:SOLUSDT"));
 }
 
 #[test]
@@ -2560,6 +2597,19 @@ fn renders_market_quote_and_ticker_for_telegram() {
     assert!(rendered_quote.contains("Market quote"));
     assert!(rendered_quote.contains("Bid/ask: <code>181.2 / 181.25</code>"));
     assert!(rendered_quote.contains("Spread: <code>0.05 (0.03%)</code>"));
+    let quote_buttons = response_buttons(
+        "quote",
+        &json!({ "symbol": "SOLUSDT", "timeframe": "15m" }),
+        &quote,
+    );
+    let quote_labels = quote_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert!(quote_labels.contains(&"Chart"));
+    assert!(quote_labels.contains(&"Price"));
+    assert!(quote_labels.contains(&"\u{2713} Quote"));
+    assert!(quote_labels.contains(&"24h"));
 
     let ticker = OpsExecuteResponse {
         execution_id: "exec-2".to_string(),
@@ -2582,6 +2632,19 @@ fn renders_market_quote_and_ticker_for_telegram() {
     assert!(rendered_ticker.contains("24h ticker"));
     assert!(rendered_ticker.contains("Change <code>3.46%</code>"));
     assert!(rendered_ticker.contains("Volume: <code>123.46M</code>"));
+    let ticker_buttons = response_buttons(
+        "ticker",
+        &json!({ "symbol": "SOLUSDT", "timeframe": "15m" }),
+        &ticker,
+    );
+    let ticker_labels = ticker_buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect::<Vec<_>>();
+    assert!(ticker_labels.contains(&"Chart"));
+    assert!(ticker_labels.contains(&"Price"));
+    assert!(ticker_labels.contains(&"Quote"));
+    assert!(ticker_labels.contains(&"\u{2713} 24h"));
 }
 
 #[test]
@@ -2594,6 +2657,20 @@ fn renders_market_chart_and_digest_for_telegram() {
             "symbol": "SOLUSDT",
             "timeframe": "15m",
             "bars_count": 500,
+            "current_market": {
+                "price": 186.42,
+                "change_percent_24h": -1.2,
+                "quote_volume_24h": 987654321.0
+            },
+            "chart": {
+                "payload": {
+                    "bars": [
+                        { "close": 180.0, "volume": 100.0 },
+                        { "close": 184.0, "volume": 120.0 },
+                        { "close": 185.0, "volume": 140.0 }
+                    ]
+                }
+            },
             "range": {
                 "label": "2026-05-01 00:00 - 2026-05-08 00:00 UTC"
             },
@@ -2602,8 +2679,15 @@ fn renders_market_chart_and_digest_for_telegram() {
     };
     let rendered_chart = renderers::render_market_chart_result(&chart);
     assert!(rendered_chart.contains("Market chart"));
-    assert!(rendered_chart.contains("SOLUSDT / 15m"));
-    assert!(rendered_chart.contains("Bars: <code>500</code>"));
+    assert!(rendered_chart.contains("\u{1F534} <b>SOLUSDT / 15m</b>"));
+    assert!(rendered_chart.contains("Price: <code>186.42</code>"));
+    assert!(rendered_chart.contains("Period (UTC)"));
+    assert!(rendered_chart.contains("From"));
+    assert!(rendered_chart.contains("2026-05-01 00:00"));
+    assert!(rendered_chart.contains("To"));
+    assert!(rendered_chart.contains("2026-05-08 00:00"));
+    assert!(!rendered_chart.contains("Bars:"));
+    assert!(!rendered_chart.contains("Source:"));
 
     let digest = OpsExecuteResponse {
         execution_id: "exec-2".to_string(),
@@ -2966,6 +3050,16 @@ fn renders_strategy_chart_caption_for_telegram() {
             "max_drawdown_percent": 4.2,
             "sharpe_ratio": 1.17
         })),
+        Some(&json!({
+            "price": 118.4,
+            "bid": 118.39,
+            "ask": 118.41,
+            "spread_percent": 0.0169,
+            "change_percent_24h": 2.14,
+            "high_24h": 121.0,
+            "low_24h": 114.2,
+            "quote_volume_24h": 123456789.0
+        })),
         None,
     );
 
@@ -2976,6 +3070,8 @@ fn renders_strategy_chart_caption_for_telegram() {
     assert!(rendered.contains("2026-05-01 00:00"));
     assert!(rendered.contains("To"));
     assert!(rendered.contains("2026-05-08 00:00"));
+    assert!(rendered.contains("Current market"));
+    assert!(rendered.contains("118.4"));
     assert!(rendered.contains("Backtest"));
     assert!(rendered.contains("+128.5 (3.25%)"));
     assert!(rendered.contains("12 • Win 58.33%"));

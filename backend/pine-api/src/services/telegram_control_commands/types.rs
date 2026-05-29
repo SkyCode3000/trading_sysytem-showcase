@@ -151,6 +151,9 @@ pub(crate) enum TelegramParsedCommand {
         view: String,
     },
     StrategyMarketSettings,
+    SettingsGroup {
+        group: String,
+    },
     DisplaySettings,
     DisplayModeSet {
         screen: String,

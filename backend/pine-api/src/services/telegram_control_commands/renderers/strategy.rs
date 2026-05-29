@@ -2,7 +2,7 @@ use serde_json::Value;
 
 use crate::services::ops::OpsExecuteResponse;
 use crate::services::telegram_control::i18n::{language_from_params, t, TextKey};
-use crate::services::telegram_control::ui_preferences::PERCENT_PNL;
+use crate::services::telegram_control::ui_preferences::{TelegramLanguage, PERCENT_PNL};
 
 use super::super::formatting::{percent_entity_for_key, TelegramFormatContext};
 use super::super::helpers::{
@@ -11,7 +11,6 @@ use super::super::helpers::{
 };
 use super::super::metric_cards::{
     render_chart_backtest_summary_with_format, render_chart_period_lines,
-    render_two_line_backtest_summary_with_format,
 };
 use super::{html_bold, html_code, html_escape, html_line, strategy_name, string_array_label};
 
@@ -597,6 +596,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_resu
     timeframe: Option<&str>,
     range_label: Option<&str>,
     backtest_summary: Option<&Value>,
+    current_market: Option<&Value>,
     render_error: Option<&str>,
 ) -> String {
     let fmt = TelegramFormatContext::from_values(&response.result, backtest_summary);
@@ -610,6 +610,10 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_resu
         html_bold(name),
         chart_caption_row("Market", &format!("{symbol} / {timeframe}")),
     ];
+    if let Some(market_lines) = render_current_market_lines(current_market, &fmt) {
+        lines.push(String::new());
+        lines.extend(market_lines);
+    }
     if let Some(range_label) = range_label {
         lines.push(String::new());
         lines.extend(render_chart_period_lines(range_label));
@@ -627,6 +631,62 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_resu
         ));
     }
     lines.join("\n")
+}
+
+fn render_current_market_lines(
+    current_market: Option<&Value>,
+    fmt: &TelegramFormatContext,
+) -> Option<Vec<String>> {
+    let market = current_market?;
+    let price = market.get("price").and_then(Value::as_f64)?;
+    let change = market.get("change_percent_24h").and_then(Value::as_f64);
+    let circle = match change {
+        Some(value) if value > 0.0 => "\u{1f7e2}",
+        Some(value) if value < 0.0 => "\u{1f534}",
+        _ => "\u{1f7e1}",
+    };
+    let change_label = change
+        .map(|value| fmt.percent("pnl", value))
+        .unwrap_or_else(|| "-".to_string());
+    let mut lines = vec![html_bold("Current market")];
+    lines.push(format!(
+        "{circle} {}",
+        chart_caption_row(
+            "Price",
+            &format!("{} ({change_label} 24h)", fmt.price(price))
+        )
+    ));
+    if let (Some(bid), Some(ask)) = (
+        market.get("bid").and_then(Value::as_f64),
+        market.get("ask").and_then(Value::as_f64),
+    ) {
+        let spread = market
+            .get("spread_percent")
+            .and_then(Value::as_f64)
+            .map(|value| fmt.metric_percent("tiny", value))
+            .unwrap_or_else(|| "-".to_string());
+        lines.push(chart_caption_row(
+            "Bid/Ask",
+            &format!(
+                "{} / {} \u{2022} Spread {spread}",
+                fmt.price(bid),
+                fmt.price(ask)
+            ),
+        ));
+    }
+    if let (Some(low), Some(high)) = (
+        market.get("low_24h").and_then(Value::as_f64),
+        market.get("high_24h").and_then(Value::as_f64),
+    ) {
+        lines.push(chart_caption_row(
+            "24h range",
+            &format!("{} / {}", fmt.price(low), fmt.price(high)),
+        ));
+    }
+    if let Some(volume) = market.get("quote_volume_24h").and_then(Value::as_f64) {
+        lines.push(chart_caption_row("24h volume", &fmt.volume(volume)));
+    }
+    Some(lines)
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_params_result(
@@ -647,9 +707,8 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_params_res
             "Market",
             &format!("{symbol} / {timeframe}"),
         ));
-        if let Some(summary) = render_two_line_backtest_summary_with_format(backtest_summary, &fmt)
-        {
-            lines.push(html_bold("Backtest"));
+        if let Some(summary) = render_chart_backtest_summary_with_format(backtest_summary, &fmt) {
+            lines.push(String::new());
             lines.extend(summary);
         }
     }
@@ -663,72 +722,23 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_backtest_s
     response: &OpsExecuteResponse,
     symbol: Option<&str>,
     timeframe: Option<&str>,
-    settings: Option<&Value>,
-    custom: bool,
+    backtest_summary: Option<&Value>,
 ) -> String {
     let name = strategy_name(&response.result);
-    let mut lines = vec![html_bold(&format!("{name} backtest"))];
+    let fmt = TelegramFormatContext::from_values(&response.result, backtest_summary);
+    let mut lines = vec![html_bold(&format!("{name} test"))];
     if let (Some(symbol), Some(timeframe)) = (symbol, timeframe) {
         lines.push(chart_caption_row(
             "Market",
             &format!("{symbol} / {timeframe}"),
         ));
     }
-    if !custom {
-        lines.push("Using strategy defaults until a value is changed.".to_string());
+    lines.push(String::new());
+    if let Some(summary) = render_chart_backtest_summary_with_format(backtest_summary, &fmt) {
+        lines.extend(summary);
+    } else {
+        lines.push("No backtest metrics are available for this selection.".to_string());
     }
-    let Some(settings) = settings else {
-        return lines.join("\n");
-    };
-    lines.push(String::new());
-    lines.push(html_bold("Capital and size"));
-    lines.extend(report_rows(&[
-        (
-            "Initial capital",
-            setting_number(settings, "initial_capital"),
-        ),
-        (
-            "Order size",
-            format!(
-                "{} {}",
-                setting_number(settings, "default_qty_value"),
-                setting_label(settings, "default_qty_type")
-            ),
-        ),
-        ("Pyramiding", setting_number(settings, "pyramiding")),
-    ]));
-    lines.push(String::new());
-    lines.push(html_bold("Costs and fills"));
-    lines.extend(report_rows(&[
-        (
-            "Commission",
-            format!(
-                "{} {}",
-                setting_number(settings, "commission_value"),
-                setting_label(settings, "commission_type")
-            ),
-        ),
-        ("Slippage", setting_number(settings, "slippage")),
-        (
-            "Limit verification",
-            setting_number(settings, "backtest_fill_limits_assumption"),
-        ),
-    ]));
-    lines.push(String::new());
-    lines.push(html_bold("Execution"));
-    lines.extend(report_rows(&[
-        ("After fill", setting_bool(settings, "calc_on_order_fills")),
-        ("Every tick", setting_bool(settings, "calc_on_every_tick")),
-        ("Bar magnifier", setting_bool(settings, "use_bar_magnifier")),
-        (
-            "On bar close",
-            setting_bool(settings, "process_orders_on_close"),
-        ),
-        (
-            "Standard OHLC",
-            setting_bool(settings, "fill_orders_on_standard_ohlc"),
-        ),
-    ]));
     lines.join("\n")
 }
 
@@ -842,42 +852,6 @@ fn render_report_details_lines(
         ),
     ]));
     lines
-}
-
-fn setting_number(settings: &Value, key: &str) -> String {
-    settings
-        .get(key)
-        .and_then(Value::as_f64)
-        .map(|value| {
-            if value.fract().abs() < f64::EPSILON {
-                format!("{}", value as i64)
-            } else {
-                format!("{value:.2}")
-            }
-        })
-        .unwrap_or_else(|| "-".to_string())
-}
-
-fn setting_label(settings: &Value, key: &str) -> String {
-    settings
-        .get(key)
-        .and_then(Value::as_str)
-        .map(|value| match value {
-            "percent_of_equity" => "% equity",
-            "cash_per_order" => "cash/order",
-            "cash_per_contract" => "cash/contract",
-            other => other,
-        })
-        .unwrap_or("-")
-        .to_string()
-}
-
-fn setting_bool(settings: &Value, key: &str) -> String {
-    if settings.get(key).and_then(Value::as_bool).unwrap_or(false) {
-        "On".to_string()
-    } else {
-        "Off".to_string()
-    }
 }
 
 fn report_rows(rows: &[(&str, String)]) -> Vec<String> {
@@ -1222,87 +1196,55 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
     [
         html_bold(t(language, TextKey::Settings)),
         String::new(),
-        format!(
-            "{} - global quick symbol buttons for chart screens.",
-            html_bold(t(language, TextKey::TradingPairs))
+        settings_root_line(
+            language,
+            TextKey::Language,
+            "choose the interface language.",
+            "выбор языка интерфейса.",
         ),
         String::new(),
-        format!(
-            "{} - global quick interval buttons for chart screens.",
-            html_bold(t(language, TextKey::Timeframes))
+        settings_root_line(
+            language,
+            TextKey::Interface,
+            "display mode, chart theme, keyboard, time, and pagination.",
+            "режим отображения, тема графика, клавиатура, время и пагинация.",
         ),
         String::new(),
-        format!(
-            "{} - choose card, messages, or smart mode per screen.",
-            html_bold(t(language, TextKey::DisplayMode))
+        settings_root_line(
+            language,
+            TextKey::Market,
+            "trading pairs and timeframes for chart screens.",
+            "торговые пары и таймфреймы для экранов графиков.",
         ),
         String::new(),
-        format!(
-            "{} - tune how many rows each Telegram list shows per page.",
-            html_bold(t(language, TextKey::Pagination))
+        settings_root_line(
+            language,
+            TextKey::Formats,
+            "numbers, percent style, and units.",
+            "числа, формат процентов и единицы.",
         ),
         String::new(),
-        format!(
-            "{} - choose dark or light chart snapshots.",
-            html_bold(t(language, TextKey::ChartTheme))
-        ),
-        String::new(),
-        format!(
-            "{} - remove selected user inputs after they are processed.",
-            html_bold(t(language, TextKey::ChatCleanup))
-        ),
-        String::new(),
-        format!(
-            "{} - choose which buttons appear under the message field.",
-            html_bold(t(language, TextKey::Keyboard))
-        ),
-        String::new(),
-        format!(
-            "{} - choose local, UTC, or exchange time for Telegram screens.",
-            html_bold(t(language, TextKey::Time))
-        ),
-        String::new(),
-        format!(
-            "{} - choose the interface language for Telegram text.",
-            html_bold(t(language, TextKey::Language))
-        ),
-        String::new(),
-        format!(
-            "{} - choose full, short, compact RU, or smart number display.",
-            html_bold(t(language, TextKey::Numbers))
-        ),
-        String::new(),
-        format!(
-            "{} - tune percent style and precision by value type.",
-            html_bold(t(language, TextKey::Percent))
-        ),
-        String::new(),
-        format!(
-            "{} - choose money, duration, large-number, and position suffixes.",
-            html_bold(t(language, TextKey::Units))
-        ),
-        String::new(),
-        format!(
-            "{} - choose where operational alerts go and which events are noisy enough.",
-            html_bold(t(language, TextKey::Notifications))
-        ),
-        String::new(),
-        format!(
-            "{} - turn natural routing on/off and tune allowed AI modes.",
-            html_bold(t(language, TextKey::Ai))
-        ),
-        String::new(),
-        format!(
-            "{} - voice command switch and speech engine status.",
-            html_bold(t(language, TextKey::Voice))
-        ),
-        String::new(),
-        format!(
-            "{} - review recent AI answers and routed commands.",
-            html_bold(t(language, TextKey::AiHistory))
+        settings_root_line(
+            language,
+            TextKey::Automation,
+            "notifications, AI, voice, AI history, and chat cleanup.",
+            "уведомления, ИИ, голос, история ИИ и очистка чата.",
         ),
     ]
     .join("\n")
+}
+
+fn settings_root_line(
+    language: TelegramLanguage,
+    key: TextKey,
+    en_description: &str,
+    ru_description: &str,
+) -> String {
+    let description = match language {
+        TelegramLanguage::English => en_description,
+        TelegramLanguage::Russian => ru_description,
+    };
+    format!("{} - {description}", html_bold(t(language, key)))
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_chart_market_pairs_settings_result(

@@ -553,6 +553,11 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             timeframe: parts.next().map(ToOwned::to_owned),
         }),
         "mset" => Some(TelegramParsedCommand::StrategyMarketSettings),
+        "sg" => parts
+            .next()
+            .map(|group| TelegramParsedCommand::SettingsGroup {
+                group: group.to_string(),
+            }),
         "dset" => Some(TelegramParsedCommand::DisplaySettings),
         "dmode" => Some(TelegramParsedCommand::DisplayModeSet {
             screen: parts.next().unwrap_or_default().to_string(),
@@ -738,6 +743,11 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
             symbol: args.first().map(|value| value.to_string()),
         }),
         "mset" => Some(TelegramParsedCommand::StrategyMarketSettings),
+        "sg" => args
+            .first()
+            .map(|group| TelegramParsedCommand::SettingsGroup {
+                group: (*group).to_string(),
+            }),
         "msym" => Some(TelegramParsedCommand::StrategyMarketListEdit {
             list: "symbols".to_string(),
         }),

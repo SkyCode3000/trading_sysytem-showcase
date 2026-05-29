@@ -66,6 +66,64 @@ pub(in crate::services::telegram_control_commands) fn render_display_settings_re
     lines.join("\n")
 }
 
+pub(in crate::services::telegram_control_commands) fn render_settings_group_result(
+    group: &str,
+    language: TelegramLanguage,
+) -> String {
+    let (title, items) = match group {
+        "interface" => (
+            t(language, TextKey::Interface),
+            vec![
+                t(language, TextKey::DisplayMode),
+                t(language, TextKey::ChartTheme),
+                t(language, TextKey::Keyboard),
+                t(language, TextKey::Time),
+                t(language, TextKey::Pagination),
+            ],
+        ),
+        "market" => (
+            t(language, TextKey::Market),
+            vec![
+                t(language, TextKey::TradingPairs),
+                t(language, TextKey::Timeframes),
+            ],
+        ),
+        "formats" => (
+            t(language, TextKey::Formats),
+            vec![
+                t(language, TextKey::Numbers),
+                t(language, TextKey::Percent),
+                t(language, TextKey::Units),
+            ],
+        ),
+        "automation" => (
+            t(language, TextKey::Automation),
+            vec![
+                t(language, TextKey::Notifications),
+                t(language, TextKey::Ai),
+                t(language, TextKey::Voice),
+                t(language, TextKey::AiHistory),
+                t(language, TextKey::ChatCleanup),
+            ],
+        ),
+        _ => (t(language, TextKey::Settings), Vec::new()),
+    };
+    let mut lines = vec![html_bold(title), String::new()];
+    if items.is_empty() {
+        lines.push(
+            localized(
+                language,
+                "Choose a settings group.",
+                "Выбери группу настроек.",
+            )
+            .to_string(),
+        );
+    } else {
+        lines.push(html_escape(&items.join(" • ")));
+    }
+    lines.join("\n")
+}
+
 pub(in crate::services::telegram_control_commands) fn render_ai_history_result(
     runs: &[AiGatewayRunRecord],
     preferences: &TelegramUiPreferences,

@@ -74,6 +74,7 @@ pub(super) fn response_buttons(
         "market_chart" => market_chart_buttons(params, response),
         "chart_market" => strategy_chart_market_buttons(params, response),
         "chart_market_settings" => strategy_chart_market_settings_root_buttons(params),
+        "settings_group" => settings_group_buttons(params),
         "chart_market_pairs" | "chart_market_edit" => strategy_chart_market_pairs_buttons(params),
         "chart_market_timeframes" => strategy_chart_market_timeframe_buttons(params),
         "display_settings" => display_settings_buttons(params),
@@ -117,35 +118,9 @@ pub(super) fn response_buttons(
         "stats_root" => stats_nav_buttons("Stats"),
         "stats" => stats_nav_buttons("Overview"),
         "risk" => stats_nav_buttons("Risk"),
-        "price" => str_value(params.get("symbol"))
-            .map(|symbol| {
-                vec![
-                    callback_button("Chart", format!("tgctl:mchart:{symbol}:1h")),
-                    callback_button("Refresh", format!("tgctl:price:{symbol}")),
-                    callback_button("Quote", format!("tgctl:quote:{symbol}")),
-                    callback_button("24h", format!("tgctl:ticker:{symbol}")),
-                ]
-            })
-            .unwrap_or_else(menu_buttons),
-        "quote" => str_value(params.get("symbol"))
-            .map(|symbol| {
-                vec![
-                    callback_button("Refresh", format!("tgctl:quote:{symbol}")),
-                    callback_button("Price", format!("tgctl:price:{symbol}")),
-                    callback_button("24h", format!("tgctl:ticker:{symbol}")),
-                ]
-            })
-            .unwrap_or_else(menu_buttons),
-        "ticker" => str_value(params.get("symbol"))
-            .map(|symbol| {
-                vec![
-                    callback_button("Refresh", format!("tgctl:ticker:{symbol}")),
-                    callback_button("Price", format!("tgctl:price:{symbol}")),
-                    callback_button("Quote", format!("tgctl:quote:{symbol}")),
-                    callback_button("Stats", "tgctl:stats"),
-                ]
-            })
-            .unwrap_or_else(menu_buttons),
+        "price" => market_nav_buttons(params, "Price"),
+        "quote" => market_nav_buttons(params, "Quote"),
+        "ticker" => market_nav_buttons(params, "24h"),
         _ => menu_buttons(),
     }
 }
@@ -404,7 +379,6 @@ fn bot_create_strategy_list_buttons(
             format!("tgctl:bnew:{page_size}:{next}"),
         ));
     }
-    buttons.push(callback_button("Bots", "tgctl:bots:10"));
     buttons
 }
 
@@ -527,16 +501,31 @@ fn market_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<De
                 callback_button(label, market_chart_callback(current_symbol, &timeframe))
             }),
     );
-    buttons.extend([
-        callback_button(
-            "Refresh",
-            market_chart_callback(current_symbol, current_timeframe),
-        ),
-        callback_button("Price", format!("tgctl:price:{current_symbol}")),
-        callback_button("Quote", format!("tgctl:quote:{current_symbol}")),
-        callback_button("24h", format!("tgctl:ticker:{current_symbol}")),
-    ]);
+    buttons.extend(market_nav_buttons(params, "Chart"));
     buttons
+}
+
+fn market_nav_buttons(params: &Value, current: &str) -> Vec<DeliveryButton> {
+    let symbol = str_value(params.get("symbol")).unwrap_or("BTCUSDT");
+    let timeframe = str_value(params.get("timeframe")).unwrap_or("1h");
+    vec![
+        callback_button(
+            current_page_label("Chart", current == "Chart"),
+            market_chart_callback(symbol, timeframe),
+        ),
+        callback_button(
+            current_page_label("Price", current == "Price"),
+            format!("tgctl:price:{symbol}"),
+        ),
+        callback_button(
+            current_page_label("Quote", current == "Quote"),
+            format!("tgctl:quote:{symbol}"),
+        ),
+        callback_button(
+            current_page_label("24h", current == "24h"),
+            format!("tgctl:ticker:{symbol}"),
+        ),
+    ]
 }
 
 fn strategy_chart_market_buttons(
@@ -586,23 +575,45 @@ fn strategy_chart_market_buttons(
 fn strategy_chart_market_settings_root_buttons(params: &Value) -> Vec<DeliveryButton> {
     let language = language_from_params(params);
     vec![
-        callback_button(t(language, TextKey::DisplayMode), "tgctl:mnav:dset"),
-        callback_button(t(language, TextKey::Pagination), "tgctl:mnav:pgset"),
-        callback_button(t(language, TextKey::ChartTheme), "tgctl:mnav:ctheme"),
-        callback_button(t(language, TextKey::ChatCleanup), "tgctl:mnav:clset"),
-        callback_button(t(language, TextKey::Keyboard), "tgctl:mnav:kset"),
-        callback_button(t(language, TextKey::Time), "tgctl:mnav:tzset"),
         callback_button(t(language, TextKey::Language), "tgctl:mnav:langset"),
-        callback_button(t(language, TextKey::Numbers), "tgctl:mnav:numset"),
-        callback_button(t(language, TextKey::Percent), "tgctl:mnav:pctset"),
-        callback_button(t(language, TextKey::Units), "tgctl:mnav:unitset"),
-        callback_button(t(language, TextKey::Notifications), "tgctl:mnav:nset"),
-        callback_button(t(language, TextKey::Ai), "tgctl:mnav:aiset"),
-        callback_button(t(language, TextKey::Voice), "tgctl:mnav:vset"),
-        callback_button(t(language, TextKey::AiHistory), "tgctl:mnav:aihist:10"),
-        callback_button(t(language, TextKey::TradingPairs), "tgctl:msym"),
-        callback_button(t(language, TextKey::Timeframes), "tgctl:mtf"),
+        callback_button(t(language, TextKey::Interface), "tgctl:sg:interface"),
+        callback_button(t(language, TextKey::Market), "tgctl:sg:market"),
+        callback_button(t(language, TextKey::Formats), "tgctl:sg:formats"),
+        callback_button(t(language, TextKey::Automation), "tgctl:sg:automation"),
     ]
+}
+
+fn settings_group_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
+    let group = str_value(params.get("settings_group")).unwrap_or("");
+    let mut buttons = match group {
+        "interface" => vec![
+            callback_button(t(language, TextKey::DisplayMode), "tgctl:mnav:dset"),
+            callback_button(t(language, TextKey::ChartTheme), "tgctl:mnav:ctheme"),
+            callback_button(t(language, TextKey::Keyboard), "tgctl:mnav:kset"),
+            callback_button(t(language, TextKey::Time), "tgctl:mnav:tzset"),
+            callback_button(t(language, TextKey::Pagination), "tgctl:mnav:pgset"),
+        ],
+        "market" => vec![
+            callback_button(t(language, TextKey::TradingPairs), "tgctl:msym"),
+            callback_button(t(language, TextKey::Timeframes), "tgctl:mtf"),
+        ],
+        "formats" => vec![
+            callback_button(t(language, TextKey::Numbers), "tgctl:mnav:numset"),
+            callback_button(t(language, TextKey::Percent), "tgctl:mnav:pctset"),
+            callback_button(t(language, TextKey::Units), "tgctl:mnav:unitset"),
+        ],
+        "automation" => vec![
+            callback_button(t(language, TextKey::Notifications), "tgctl:mnav:nset"),
+            callback_button(t(language, TextKey::Ai), "tgctl:mnav:aiset"),
+            callback_button(t(language, TextKey::Voice), "tgctl:mnav:vset"),
+            callback_button(t(language, TextKey::AiHistory), "tgctl:mnav:aihist:10"),
+            callback_button(t(language, TextKey::ChatCleanup), "tgctl:mnav:clset"),
+        ],
+        _ => Vec::new(),
+    };
+    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
+    buttons
 }
 
 fn display_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
@@ -1449,7 +1460,6 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
             callback_button("Create Bot", "tgctl:bcreate"),
             callback_button("Strategies", "tgctl:bnew:10:0"),
         ]);
-        buttons.extend(strategy_nav_buttons(script_id, symbol, timeframe, "Params"));
     } else {
         buttons.push(callback_button("Reset", "tgctl:preset"));
         buttons.extend(strategy_nav_buttons(script_id, symbol, timeframe, "Params"));

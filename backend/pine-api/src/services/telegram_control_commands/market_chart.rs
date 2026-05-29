@@ -17,7 +17,7 @@ use super::formatting::{attach_telegram_ui, TELEGRAM_UI_KEY};
 use super::helpers::command_request_id;
 use super::market_preferences::load_market_settings_params;
 use super::renderers::render_market_chart_result;
-use super::strategy_chart::cache_chart_theme_preview;
+use super::strategy_chart::{cache_chart_theme_preview, current_market_snapshot};
 use super::types::TelegramControlCommandPreview;
 
 const DEFAULT_MARKET_SYMBOL: &str = "BTCUSDT";
@@ -60,7 +60,11 @@ pub(super) async fn execute_market_chart_command(
         },
     )
     .await?;
-    attach_telegram_ui(&mut ops.result, telegram_ui);
+    if let Some(current_market) = current_market_snapshot(state, &symbol).await {
+        ops.result["current_market"] = current_market;
+    }
+    attach_telegram_ui(&mut ops.result, telegram_ui.clone());
+    params[TELEGRAM_UI_KEY] = telegram_ui;
 
     let photo = market_chart_photo(state, user_id, chat_id, &ops.result).await;
     let reply_text = render_market_chart_result(&ops);

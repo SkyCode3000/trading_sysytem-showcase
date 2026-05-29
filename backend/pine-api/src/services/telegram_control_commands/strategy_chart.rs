@@ -96,10 +96,12 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_cha
     let mut range_label = None;
     let mut render_error = None;
     let mut backtest_summary = None;
+    let mut current_market = None;
     let mut photo = None;
     if let (Some(symbol), Some(timeframe)) =
         (selected.symbol.as_deref(), selected.timeframe.as_deref())
     {
+        current_market = current_market_snapshot(state, symbol).await;
         let strategy_settings =
             load_strategy_backtest_settings_patch(state, user_id, chat_id, &selected.script_id)
                 .await?;
@@ -208,10 +210,14 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_cha
         selected.timeframe.as_deref(),
         range_label.as_deref(),
         backtest_summary.as_ref(),
+        current_market.as_ref(),
         render_error.as_deref(),
     );
     if let Some(summary) = backtest_summary.clone() {
         params["backtest_summary"] = summary;
+    }
+    if let Some(market) = current_market {
+        params["current_market"] = market;
     }
     let buttons = response_buttons("chart", &params, &ops);
     Ok(TelegramControlCommandPreview {
@@ -224,6 +230,29 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_cha
         photo,
         ops: Some(ops),
     })
+}
+
+pub(super) async fn current_market_snapshot(state: &AppState, symbol: &str) -> Option<Value> {
+    let normalized = normalize_binance_symbol(symbol);
+    let stat = state
+        .data_provider()
+        .get_symbol_market_stats()
+        .await
+        .ok()?
+        .into_iter()
+        .find(|stat| normalize_binance_symbol(&stat.symbol) == normalized)?;
+    Some(json!({
+        "symbol": stat.symbol,
+        "price": stat.last_price,
+        "bid": stat.bid_price,
+        "ask": stat.ask_price,
+        "spread_percent": stat.spread_percent,
+        "change_percent_24h": stat.price_change_percent,
+        "high_24h": stat.high_price,
+        "low_24h": stat.low_price,
+        "quote_volume_24h": stat.quote_volume,
+        "volatility_percent_24h": stat.volatility_percent,
+    }))
 }
 
 pub(super) async fn cache_chart_theme_preview(

@@ -383,6 +383,12 @@ fn active_route_command_from_context(
             script_id: context_strategy_id(context),
         }),
         "settings" => Some(TelegramParsedCommand::StrategyMarketSettings),
+        "settings_group" => Some(TelegramParsedCommand::SettingsGroup {
+            group: context
+                .active_view
+                .clone()
+                .unwrap_or_else(|| "interface".to_string()),
+        }),
         "settings_pairs" => Some(TelegramParsedCommand::StrategyMarketListEdit {
             list: "symbols".to_string(),
         }),
@@ -625,7 +631,9 @@ fn active_route_from_preview(
         symbol: string_param(params, "symbol"),
         timeframe: string_param(params, "timeframe"),
         page: int_param(params, "page").or_else(|| int_param(params, "offset")),
-        view: string_param(params, "trade_view").or_else(|| string_param(params, "view")),
+        view: string_param(params, "trade_view")
+            .or_else(|| string_param(params, "view"))
+            .or_else(|| string_param(params, "settings_group")),
     })
 }
 
@@ -639,6 +647,7 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "chart" => Some("strategy_chart"),
         "chart_market" => Some("strategy_chart_market"),
         "chart_market_settings" => Some("settings"),
+        "settings_group" => Some("settings_group"),
         "chart_market_pairs" | "chart_market_edit" => Some("settings_pairs"),
         "chart_market_timeframes" => Some("settings_timeframes"),
         "display_settings" => Some("settings_display"),
@@ -697,6 +706,7 @@ fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
         | "bot_create" => Some("bot"),
         "risk" => Some("portfolio"),
         "chart_market_settings"
+        | "settings_group"
         | "chart_market_pairs"
         | "chart_market_edit"
         | "chart_market_timeframes"

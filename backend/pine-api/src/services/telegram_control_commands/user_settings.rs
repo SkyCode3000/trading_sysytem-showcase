@@ -29,8 +29,8 @@ use super::renderers::{
     render_display_mode_updated_result, render_display_settings_result,
     render_keyboard_settings_result, render_language_settings_result,
     render_notification_settings_result, render_number_format_settings_result,
-    render_pagination_settings_result, render_percent_settings_result, render_time_settings_result,
-    render_units_settings_result,
+    render_pagination_settings_result, render_percent_settings_result,
+    render_settings_group_result, render_time_settings_result, render_units_settings_result,
 };
 use super::strategy_chart::cached_chart_theme_preview_photo;
 use super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
@@ -47,6 +47,23 @@ pub(super) async fn execute_display_settings_command(
         &ui_preferences,
         |preferences, language| render_display_settings_result(preferences, language),
         "display_settings",
+    ))
+}
+
+pub(super) async fn execute_settings_group_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    group: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let mut params = ui_settings_params(&preferences);
+    params["settings_group"] = json!(group);
+    Ok(ui_settings_preview(
+        "settings_group",
+        "telegram.settings",
+        params,
+        render_settings_group_result(group, preferences.language),
     ))
 }
 

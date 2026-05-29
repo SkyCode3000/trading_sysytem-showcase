@@ -202,7 +202,14 @@ pub fn command_group_allowed(settings: &TelegramControlSettings, capability_id: 
     settings.allowed_command_groups.iter().any(|allowed| {
         allowed == group
             || allowed == "*"
-            || (capability_id == "chart.render_symbol" && allowed == "status")
+            || (matches!(
+                capability_id,
+                "chart.render_symbol"
+                    | "market.price"
+                    | "market.quote"
+                    | "market.ticker_24h"
+                    | "market.symbol_search"
+            ) && allowed == "status")
     })
 }
 
@@ -399,6 +406,9 @@ mod tests {
         assert_eq!(settings.context_ttl_hours, 72);
         assert!(command_group_allowed(&settings, "stats.summary"));
         assert!(command_group_allowed(&settings, "chart.render_symbol"));
+        assert!(command_group_allowed(&settings, "market.price"));
+        assert!(command_group_allowed(&settings, "market.quote"));
+        assert!(command_group_allowed(&settings, "market.ticker_24h"));
         assert!(!command_group_allowed(&settings, "bot.status"));
         assert!(ai_mode_allowed(&settings, "answer"));
         assert!(!ai_mode_allowed(&settings, "route"));

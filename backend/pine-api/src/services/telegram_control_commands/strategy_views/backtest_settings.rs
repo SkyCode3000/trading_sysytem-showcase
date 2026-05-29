@@ -11,11 +11,9 @@ use crate::state::AppState;
 use super::super::buttons::response_buttons;
 use super::super::formatting::{attach_telegram_ui, TELEGRAM_UI_KEY};
 use super::super::renderers::render_strategy_backtest_settings_result;
+use super::super::strategy_chart::execute_strategy_chart_command;
 use super::super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
-use super::common::{
-    load_param_context, load_strategy_status, missing_strategy_command, select_symbol,
-    select_timeframe, valid_script_id,
-};
+use super::common::{load_param_context, missing_strategy_command, valid_script_id};
 
 const STRATEGY_BACKTEST_SETTINGS_KEY: &str = "strategy_backtest";
 
@@ -32,29 +30,30 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_bac
     let Some(script_id) = valid_script_id(script_id) else {
         return Ok(missing_strategy_command("backtest"));
     };
-    let mut ops = load_strategy_status(
+    let (settings, custom) =
+        load_strategy_backtest_settings_value(state, user_id, chat_id, &script_id).await?;
+    let mut preview = execute_strategy_chart_command(
         state,
         user_id,
         update_id,
+        chat_id,
         message_id,
-        "backtest_settings",
-        script_id.clone(),
+        Some(script_id.clone()),
+        symbol,
+        timeframe,
+        None,
     )
     .await?;
-    let (settings, custom) =
-        load_strategy_backtest_settings_value(state, user_id, chat_id, &script_id).await?;
-    let symbol = symbol.or_else(|| select_symbol(&ops.result, None));
-    let timeframe = timeframe.or_else(|| select_timeframe(&ops.result, None));
-    let mut params = json!({
-        "script_id": script_id,
-        "strategy_settings": settings,
-        "strategy_settings_custom": custom,
-    });
-    if let Some(symbol) = symbol.as_deref() {
-        params["symbol"] = json!(symbol);
-    }
-    if let Some(timeframe) = timeframe.as_deref() {
-        params["timeframe"] = json!(timeframe);
+    let Some(ops) = preview.ops.clone() else {
+        return Ok(preview);
+    };
+    if preview
+        .params
+        .get("script_id")
+        .and_then(Value::as_str)
+        .is_none()
+    {
+        preview.params["script_id"] = json!(script_id);
     }
     let telegram_ui = crate::services::telegram_control::ui_preferences::load_ui_preferences(
         state, user_id, chat_id,
@@ -63,25 +62,26 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_bac
     .map(|preferences| {
         crate::services::telegram_control::ui_preferences::ui_preferences_payload(&preferences)
     })?;
+    let mut ops = ops;
     attach_telegram_ui(&mut ops.result, telegram_ui.clone());
-    params[TELEGRAM_UI_KEY] = telegram_ui;
+    preview.params[TELEGRAM_UI_KEY] = telegram_ui;
+    preview.params["strategy_settings"] = settings;
+    preview.params["strategy_settings_custom"] = json!(custom);
+    let symbol = preview.params.get("symbol").and_then(Value::as_str);
+    let timeframe = preview.params.get("timeframe").and_then(Value::as_str);
     let reply_text = render_strategy_backtest_settings_result(
         &ops,
-        symbol.as_deref(),
-        timeframe.as_deref(),
-        params.get("strategy_settings"),
-        custom,
+        symbol,
+        timeframe,
+        preview.params.get("backtest_summary"),
     );
-    Ok(TelegramControlCommandPreview {
-        command: "backtest_settings".to_string(),
-        status: ops.status.clone(),
-        capability_id: Some("strategy.status".to_string()),
-        params: params.clone(),
-        reply_text,
-        buttons: response_buttons("backtest_settings", &params, &ops),
-        photo: None,
-        ops: Some(ops),
-    })
+    preview.command = "backtest_settings".to_string();
+    preview.status = ops.status.clone();
+    preview.capability_id = Some("strategy.status".to_string());
+    preview.reply_text = reply_text;
+    preview.buttons = response_buttons("backtest_settings", &preview.params, &ops);
+    preview.ops = Some(ops);
+    Ok(preview)
 }
 
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_backtest_setting_adjust_command(

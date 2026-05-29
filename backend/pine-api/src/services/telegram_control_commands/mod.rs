@@ -109,8 +109,8 @@ use user_settings::{
     execute_pagination_page_size_edit_command, execute_pagination_page_size_set_exact_command,
     execute_pagination_settings_command, execute_percent_precision_set_command,
     execute_percent_settings_command, execute_percent_style_set_command,
-    execute_time_settings_command, execute_time_zone_set_command, execute_unit_format_set_command,
-    execute_units_settings_command,
+    execute_settings_group_command, execute_time_settings_command, execute_time_zone_set_command,
+    execute_unit_format_set_command, execute_units_settings_command,
 };
 
 const TELEGRAM_MENU_IMAGE_BYTES: &[u8] =
@@ -528,6 +528,9 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 message.message_id,
             )
             .await
+        }
+        TelegramParsedCommand::SettingsGroup { group } => {
+            execute_settings_group_command(state, user_id, chat_id, &group).await
         }
         TelegramParsedCommand::DisplaySettings => {
             execute_display_settings_command(state, user_id, chat_id).await
@@ -1482,17 +1485,31 @@ async fn execute_market_symbol_command(
             missing_params_message.to_string(),
         ));
     };
+    let mut params = json!({ "symbol": symbol });
+    params["timeframe"] = json!(market_nav_timeframe(state, user_id, chat_id).await);
     execute_read_only_command(
         state,
         user_id,
         chat_id,
         command,
         capability_id,
-        json!({ "symbol": symbol }),
+        params,
         command_request_id(update_id, message_id, command),
         render,
     )
     .await
+}
+
+async fn market_nav_timeframe(state: &AppState, user_id: Uuid, chat_id: &str) -> String {
+    TelegramControlContextRepository::new(state.db().pool().clone())
+        .get(user_id, chat_id)
+        .await
+        .ok()
+        .flatten()
+        .and_then(|context| context.active_timeframe)
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "1h".to_string())
 }
 
 async fn execute_market_symbol_search_command(
@@ -1787,6 +1804,7 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         TelegramParsedCommand::StrategyMarketListEdit { .. } => None,
         TelegramParsedCommand::StrategyMarketListSet { .. } => None,
         TelegramParsedCommand::StrategyMarketListReset { .. } => None,
+        TelegramParsedCommand::SettingsGroup { .. } => None,
         TelegramParsedCommand::StrategyParams { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyBacktestSettings { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyBacktestSettingAdjust { .. } => Some("strategy.status"),

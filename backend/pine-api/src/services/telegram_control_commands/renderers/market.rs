@@ -5,6 +5,7 @@ use crate::services::telegram_control::ui_preferences::{PERCENT_PNL, PERCENT_TIN
 
 use super::super::formatting::TelegramFormatContext;
 use super::super::helpers::str_value;
+use super::super::metric_cards::render_chart_period_lines;
 use super::{html_bold, html_code, html_escape};
 
 pub(in crate::services::telegram_control_commands) fn render_market_price_result(
@@ -254,66 +255,92 @@ pub(in crate::services::telegram_control_commands) fn render_market_chart_result
     let symbol = str_value(value.get("symbol")).unwrap_or("-");
     let timeframe = str_value(value.get("timeframe")).unwrap_or("-");
     let fetched_at = str_value(value.get("fetched_at")).unwrap_or("-");
-    let bars_count = value
-        .get("bars_count")
-        .and_then(Value::as_u64)
-        .unwrap_or_default();
     let range = value
         .pointer("/range/label")
         .and_then(Value::as_str)
         .unwrap_or("-");
     let chart = market_chart_snapshot(value);
-    let (price_line, movement_line, session_line, volume_line) = match chart {
+    let current = value.get("current_market");
+    let current_change = current
+        .and_then(|value| value.get("change_percent_24h"))
+        .and_then(Value::as_f64);
+    let direction = current_change
+        .map(price_change_icon)
+        .or_else(|| chart.map(|chart| price_direction_icon(chart.last_close, chart.previous_close)))
+        .unwrap_or("\u{1f7e1}");
+    let (price_line, movement_line, volume_line) = match chart {
         Some(chart) => {
-            let direction = price_direction_icon(chart.last_close, chart.previous_close);
-            let price = fmt.price(chart.last_close);
+            let current_price = current
+                .and_then(|value| value.get("price"))
+                .and_then(Value::as_f64)
+                .unwrap_or(chart.last_close);
+            let price = fmt.price(current_price);
             let movement = chart
                 .previous_close
-                .and_then(|previous| percent_change(previous, chart.last_close))
+                .and_then(|previous| percent_change(previous, current_price))
                 .map(|value| fmt.percent(PERCENT_PNL, value))
                 .unwrap_or_else(|| "-".to_string());
-            let trend = percent_change(chart.first_close, chart.last_close)
+            let day_change = current_change
                 .map(|value| fmt.percent(PERCENT_PNL, value))
                 .unwrap_or_else(|| "-".to_string());
+            let trend = percent_change(chart.first_close, current_price)
+                .map(|value| fmt.percent(PERCENT_PNL, value))
+                .unwrap_or_else(|| "-".to_string());
+            let volume = current
+                .and_then(|value| value.get("quote_volume_24h"))
+                .and_then(Value::as_f64)
+                .unwrap_or(chart.volume);
             (
-                format!("{direction} Price: {}", html_code(&price)),
+                format!("Price: {}", html_code(&price)),
                 format!(
-                    "Move: {} - Trend {}",
+                    "Move: {} - 24h {} - Trend {}",
                     html_code(&movement),
+                    html_code(&day_change),
                     html_code(&trend)
                 ),
-                format!(
-                    "Range: {}",
-                    html_code(&format!(
-                        "{} - {}",
-                        fmt.price(chart.low),
-                        fmt.price(chart.high)
-                    ))
-                ),
-                format!("Volume: {}", html_code(&fmt.volume(chart.volume))),
+                format!("Volume: {}", html_code(&fmt.volume(volume))),
             )
         }
-        None => (
-            "Price: -".to_string(),
-            "Move: -".to_string(),
-            format!("Range: {}", html_code(range)),
-            "Volume: -".to_string(),
-        ),
+        None => {
+            let price = current
+                .and_then(|value| value.get("price"))
+                .and_then(Value::as_f64)
+                .map(|value| fmt.price(value))
+                .unwrap_or_else(|| "-".to_string());
+            let change = current
+                .and_then(|value| value.get("change_percent_24h"))
+                .and_then(Value::as_f64);
+            let change = change
+                .map(|value| fmt.percent(PERCENT_PNL, value))
+                .unwrap_or_else(|| "-".to_string());
+            let volume = current
+                .and_then(|value| value.get("quote_volume_24h"))
+                .and_then(Value::as_f64)
+                .map(|value| fmt.volume(value))
+                .unwrap_or_else(|| "-".to_string());
+            (
+                format!("Price: {}", html_code(&price)),
+                format!("24h: {}", html_code(&change)),
+                format!("Volume: {}", html_code(&volume)),
+            )
+        }
     };
-    [
+    let mut lines = vec![
         html_bold("Market chart"),
         String::new(),
-        html_bold(&format!("{symbol} / {timeframe}")),
+        format!(
+            "{direction} {}",
+            html_bold(&format!("{symbol} / {timeframe}"))
+        ),
         price_line,
         movement_line,
-        session_line,
         volume_line,
         String::new(),
-        format!("Bars: {}", html_code(&bars_count.to_string())),
-        format!("Source: {}", html_code("Binance spot klines")),
-        format!("Fetched: {}", html_code(fetched_at)),
-    ]
-    .join("\n")
+    ];
+    lines.extend(render_chart_period_lines(range));
+    lines.push(String::new());
+    lines.push(format!("Fetched: {}", html_code(fetched_at)));
+    lines.join("\n")
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -321,8 +348,6 @@ struct MarketChartSnapshot {
     first_close: f64,
     previous_close: Option<f64>,
     last_close: f64,
-    high: f64,
-    low: f64,
     volume: f64,
 }
 
@@ -337,22 +362,10 @@ fn market_chart_snapshot(value: &Value) -> Option<MarketChartSnapshot> {
         .rev()
         .nth(1)
         .and_then(|bar| bar_number(bar, "close"));
-    let mut high = f64::MIN;
-    let mut low = f64::MAX;
-    for bar in bars {
-        if let Some(value) = bar_number(bar, "high") {
-            high = high.max(value);
-        }
-        if let Some(value) = bar_number(bar, "low") {
-            low = low.min(value);
-        }
-    }
     Some(MarketChartSnapshot {
         first_close,
         previous_close,
         last_close,
-        high,
-        low,
         volume: bar_number(last, "volume").unwrap_or(0.0),
     })
 }
@@ -370,6 +383,16 @@ fn price_direction_icon(last: f64, previous: Option<f64>) -> &'static str {
         Some(previous) if last >= previous => "\u{1F7E2}",
         Some(_) => "\u{1F534}",
         None => "\u{26AA}",
+    }
+}
+
+fn price_change_icon(value: f64) -> &'static str {
+    if value > 0.0 {
+        "\u{1F7E2}"
+    } else if value < 0.0 {
+        "\u{1F534}"
+    } else {
+        "\u{1F7E1}"
     }
 }
 

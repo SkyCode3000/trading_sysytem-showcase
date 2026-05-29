@@ -31,9 +31,12 @@ pub(crate) enum TextKey {
     English,
     ExchangeTime,
     Files,
+    Automation,
+    Formats,
     Full,
     GroupSafety,
     InputValues,
+    Interface,
     Keyboard,
     Language,
     LargeNumbers,
@@ -161,6 +164,14 @@ impl TextKey {
                 en: "Files",
                 ru: "Файлы",
             },
+            Self::Automation => TextEntry {
+                en: "Automation",
+                ru: "Автоматизация",
+            },
+            Self::Formats => TextEntry {
+                en: "Formats",
+                ru: "Форматы",
+            },
             Self::Full => TextEntry {
                 en: "Full",
                 ru: "Полный",
@@ -172,6 +183,10 @@ impl TextKey {
             Self::InputValues => TextEntry {
                 en: "Input values",
                 ru: "Ввод значений",
+            },
+            Self::Interface => TextEntry {
+                en: "Interface",
+                ru: "Интерфейс",
             },
             Self::Keyboard => TextEntry {
                 en: "Keyboard",
@@ -801,6 +816,18 @@ const RU_PHRASES: &[PhraseEntry] = &[
     PhraseEntry {
         en: "Market settings",
         ru: "Настройки рынка",
+    },
+    PhraseEntry {
+        en: "Interface",
+        ru: "Интерфейс",
+    },
+    PhraseEntry {
+        en: "Formats",
+        ru: "Форматы",
+    },
+    PhraseEntry {
+        en: "Automation",
+        ru: "Автоматизация",
     },
     PhraseEntry {
         en: "Display mode",
@@ -1950,6 +1977,9 @@ mod tests {
             "Summarize",
             "Draft",
             "Memory",
+            "Interface",
+            "Formats",
+            "Automation",
             "In app",
             "Spam guard",
             "Bot status",
