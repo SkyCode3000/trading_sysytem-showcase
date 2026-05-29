@@ -131,9 +131,10 @@ export default function StrategyPassportArtifactModal({
       open={open}
       onClose={onClose}
       ariaLabel={t('modal.passport.aria')}
-      panelClassName="max-h-[88vh] w-[min(1120px,calc(100vw-32px))] overflow-hidden rounded-lg"
+      overlayClassName="md:px-4 md:py-4"
+      panelClassName="h-[min(820px,calc(100dvh-2rem))] w-[min(1120px,calc(100vw-32px))] overflow-hidden rounded-lg"
     >
-      <div className="flex max-h-[88vh] flex-col">
+      <div className="flex h-full min-h-0 flex-col">
         <div className="flex items-start justify-between gap-4 border-b border-border/55 px-5 py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -170,7 +171,7 @@ export default function StrategyPassportArtifactModal({
                 <Loader2 size={13} className="animate-spin text-muted-foreground" />
               ) : null}
             </div>
-            <div className="mt-3 max-h-[260px] space-y-2 overflow-y-auto pr-1 lg:max-h-[calc(88vh-156px)]">
+            <div className="mt-3 max-h-[260px] space-y-2 overflow-y-auto pr-1 lg:max-h-[calc(100dvh-156px)]">
               {items.map((artifact) => (
                 <ArtifactListItem
                   key={artifact.id}

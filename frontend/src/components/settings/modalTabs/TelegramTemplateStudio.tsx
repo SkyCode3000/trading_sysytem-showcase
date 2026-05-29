@@ -1,4 +1,4 @@
-import { Eye, Image, Plus, Save, Send, Trash2, X } from 'lucide-react'
+import { Eye, FileText, Image, List, MessageSquareText, Plus, Save, Send, Trash2, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { shallow } from 'zustand/shallow'
 import { useI18n } from '../../../i18n'
@@ -9,6 +9,8 @@ import {
   type TelegramRenderedMessagePreview,
   type TelegramTemplateMacro,
 } from '../../../lib/api'
+import { cn } from '../../../lib/cn'
+import { useResponsiveLayout } from '../../../lib/responsiveLayout'
 import { loadScripts, toScriptListItems } from '../../../lib/scriptCatalog'
 import { runStrategyPreview, type StrategyPreviewRunState } from '../../../lib/strategyPreviewRunner'
 import {
@@ -18,6 +20,7 @@ import {
 import { useAppStore, type SavedScript } from '../../../store/appStore'
 import { useNotificationsStore } from '../../../store/notificationsStore'
 import Button from '../../ui/Button'
+import AdaptivePaneTabs, { type AdaptivePaneTabItem } from '../../ui/AdaptivePaneTabs'
 import Input from '../../ui/Input'
 import Select from '../../ui/Select'
 import Switch from '../../ui/Switch'
@@ -38,6 +41,8 @@ type Draft = {
   isEnabled: boolean
   isBuiltin: boolean
 }
+
+type TemplateStudioView = 'templates' | 'editor' | 'preview'
 
 const emptyDraft = (): Draft => ({
   id: null,
@@ -63,6 +68,7 @@ const emptyDraft = (): Draft => ({
 
 export default function TelegramTemplateStudio() {
   const { t } = useI18n()
+  const layout = useResponsiveLayout()
   const storeTelegramChatId = useNotificationsStore((state) => state.settings?.channels.telegram_chat_id ?? null)
   const studioPreviewState = useAppStore(
     (state) => ({
@@ -100,6 +106,7 @@ export default function TelegramTemplateStudio() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [telegramChatIdFallback, setTelegramChatIdFallback] = useState<string | null>(null)
+  const [compactView, setCompactView] = useState<TemplateStudioView>('editor')
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const telegramChatId = storeTelegramChatId ?? telegramChatIdFallback
   const selectedStrategy = useMemo(
@@ -244,6 +251,11 @@ export default function TelegramTemplateStudio() {
     [draft, workspacePreview.sampleData],
   )
   const preview = serverPreview?.key === draftPreviewKey ? serverPreview.preview : localPreview
+  const compactTabs: AdaptivePaneTabItem<TemplateStudioView>[] = [
+    { id: 'templates', label: 'Templates', icon: <List size={14} /> },
+    { id: 'editor', label: 'Editor', icon: <FileText size={14} /> },
+    { id: 'preview', label: 'Preview', icon: <MessageSquareText size={14} /> },
+  ]
 
   const refreshPreview = useCallback(async () => {
     setError(null)
@@ -451,8 +463,23 @@ export default function TelegramTemplateStudio() {
 
   return (
     <SettingsCard className="overflow-hidden rounded-[20px] bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.20),hsl(var(--surface)/0.72))] p-0">
+      {layout.isCompact ? (
+        <div className="border-b border-border/55 p-3">
+          <AdaptivePaneTabs
+            items={compactTabs}
+            value={compactView}
+            onChange={setCompactView}
+            ariaLabel="Telegram template studio sections"
+          />
+        </div>
+      ) : null}
       <div className="grid items-start xl:grid-cols-[280px_minmax(0,1fr)_minmax(320px,400px)] 2xl:grid-cols-[300px_minmax(0,1fr)_minmax(340px,420px)]">
-        <aside className="border-b border-border/55 bg-[hsl(var(--surface-soft)/0.13)] p-4 xl:max-h-[calc(100vh-104px)] xl:overflow-y-auto xl:border-b-0 xl:border-r">
+        <aside
+          className={cn(
+            'border-b border-border/55 bg-[hsl(var(--surface-soft)/0.13)] p-4 xl:max-h-[calc(100dvh-104px)] xl:overflow-y-auto xl:border-b-0 xl:border-r',
+            layout.isCompact && compactView !== 'templates' && 'hidden xl:block',
+          )}
+        >
           <div className="mb-4 flex min-h-[66px] items-center justify-between gap-3 rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] p-3">
             <div>
               <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -507,7 +534,12 @@ export default function TelegramTemplateStudio() {
           </div>
         </aside>
 
-        <section className="min-w-0 space-y-4 border-b border-border/55 p-4 xl:border-b-0 xl:border-r">
+        <section
+          className={cn(
+            'min-w-0 space-y-4 border-b border-border/55 p-4 xl:border-b-0 xl:border-r',
+            layout.isCompact && compactView !== 'editor' && 'hidden xl:block',
+          )}
+        >
           <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] p-3">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div className="text-sm font-semibold text-foreground">{draft.name || emptyDraft().name}</div>
@@ -675,7 +707,12 @@ export default function TelegramTemplateStudio() {
           </SettingsActionBar>
         </section>
 
-        <aside className="w-full space-y-3 p-4 xl:max-h-[calc(100vh-104px)] xl:overflow-y-auto">
+        <aside
+          className={cn(
+            'w-full space-y-3 p-4 xl:max-h-[calc(100dvh-104px)] xl:overflow-y-auto',
+            layout.isCompact && compactView !== 'preview' && 'hidden xl:block',
+          )}
+        >
           <TelegramPreview
             preview={preview}
             showChart={draft.includeChart}
@@ -772,8 +809,8 @@ const TelegramPreview = memo(function TelegramPreview({
         </div>
       </div>
 
-      <div className="min-h-[360px] rounded-[16px] border border-border/45 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.34),hsl(var(--surface-muted)/0.18))] p-3">
-        <div className="mr-auto max-w-[92%] overflow-hidden rounded-[16px] rounded-tl-[6px] border border-border/55 bg-[hsl(var(--surface)/0.94)] text-xs leading-5 text-foreground shadow-[0_14px_24px_hsl(var(--shadow)/0.16)]">
+      <div className="min-h-[280px] rounded-[16px] border border-border/45 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.34),hsl(var(--surface-muted)/0.18))] p-3 sm:min-h-[360px]">
+        <div className="mr-auto max-w-full overflow-hidden rounded-[16px] rounded-tl-[6px] border border-border/55 bg-[hsl(var(--surface)/0.94)] text-xs leading-5 text-foreground shadow-[0_14px_24px_hsl(var(--shadow)/0.16)] sm:max-w-[92%]">
           <div className="border-b border-border/45 px-4 py-2 text-xs font-semibold text-[hsl(var(--primary))]">
             Bot
           </div>
@@ -793,7 +830,7 @@ const TelegramPreview = memo(function TelegramPreview({
         </div>
 
         {preview?.buttons.length ? (
-          <div className="mr-auto mt-2 grid max-w-[92%] gap-1.5">
+          <div className="mr-auto mt-2 grid max-w-full gap-1.5 sm:max-w-[92%]">
             {preview.buttons.map((button) => (
               <div
                 key={`${button.label}:${button.url}`}

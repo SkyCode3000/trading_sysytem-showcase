@@ -65,41 +65,43 @@ export default function AdminWorkspace() {
   const settingsManageEnabled = canManageGlobalSettings(viewer)
 
   return (
-    <main className="flex-1 overflow-y-auto px-4 pb-6 [scrollbar-gutter:stable] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border/70 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-2">
+    <main className="flex-1 overflow-y-auto px-3 pb-6 sm:px-4 [scrollbar-gutter:stable] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border/70 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-2">
       <div className="space-y-4">
         <div className="sticky top-0 z-10 border-b border-border/50 bg-background/94 py-3 backdrop-blur">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex flex-wrap gap-1 rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.32)] p-1">
-              <TabButton
-                active={controller.activeTab === 'users'}
-                icon={Users}
-                label="Users"
-                onClick={() => controller.setActiveTab('users')}
-              />
-              <TabButton
-                active={controller.activeTab === 'roles'}
-                icon={KeyRound}
-                label="Roles"
-                onClick={() => controller.setActiveTab('roles')}
-              />
-              <TabButton
-                active={controller.activeTab === 'invites'}
-                icon={MailPlus}
-                label="Invites"
-                onClick={() => controller.setActiveTab('invites')}
-              />
-              <TabButton
-                active={controller.activeTab === 'audit'}
-                icon={Activity}
-                label="Audit"
-                onClick={() => controller.setActiveTab('audit')}
-              />
-              <TabButton
-                active={controller.activeTab === 'settings'}
-                icon={Settings}
-                label="Settings"
-                onClick={() => controller.setActiveTab('settings')}
-              />
+            <div className="max-w-full overflow-x-auto">
+              <div className="inline-flex min-w-max flex-nowrap gap-1 rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.32)] p-1">
+                <TabButton
+                  active={controller.activeTab === 'users'}
+                  icon={Users}
+                  label="Users"
+                  onClick={() => controller.setActiveTab('users')}
+                />
+                <TabButton
+                  active={controller.activeTab === 'roles'}
+                  icon={KeyRound}
+                  label="Roles"
+                  onClick={() => controller.setActiveTab('roles')}
+                />
+                <TabButton
+                  active={controller.activeTab === 'invites'}
+                  icon={MailPlus}
+                  label="Invites"
+                  onClick={() => controller.setActiveTab('invites')}
+                />
+                <TabButton
+                  active={controller.activeTab === 'audit'}
+                  icon={Activity}
+                  label="Audit"
+                  onClick={() => controller.setActiveTab('audit')}
+                />
+                <TabButton
+                  active={controller.activeTab === 'settings'}
+                  icon={Settings}
+                  label="Settings"
+                  onClick={() => controller.setActiveTab('settings')}
+                />
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button

@@ -101,10 +101,15 @@ export function CorpusTable({
         workspaceError={workspaceError}
       />
 
-      <CorpusTableHeader />
-
-      <div ref={listViewportRef} className="min-h-0 flex-1 overflow-auto px-3 py-2">
+      <div
+        ref={listViewportRef}
+        className="min-h-0 flex-1 overflow-auto px-3 pb-2"
+        data-testid="corpus-table-local-scroll"
+      >
         <div className="min-w-[2560px]">
+          <div className="sticky top-0 z-10 bg-[hsl(var(--surface)/0.96)] pt-2">
+            <CorpusTableHeader />
+          </div>
           <div className="relative" style={{ height: `${listHeight}px` }}>
             {virtualItems.map(({ row, top }) => (
               <div

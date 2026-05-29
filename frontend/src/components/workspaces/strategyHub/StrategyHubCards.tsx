@@ -7,9 +7,11 @@ import {
   FileText,
   Gauge,
   Loader2,
+  MoreHorizontal,
   Radar,
   Trash2,
 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { StrategyControlSnapshot } from '../../../lib/api'
 import { cn } from '../../../lib/cn'
 import type { SavedScriptListItem } from '../../../lib/scriptCatalog'
@@ -213,7 +215,7 @@ export function PassportListCard({
   return (
     <article
       className={cn(
-        'flex min-h-[330px] flex-col rounded-lg border transition',
+        'flex min-h-[300px] flex-col rounded-lg border transition sm:min-h-[330px]',
         active
           ? 'border-[hsl(var(--primary)/0.34)] bg-[hsl(var(--surface-soft)/0.48)] shadow-[0_12px_26px_hsl(var(--shadow)/0.16)]'
           : 'border-border/65 bg-[hsl(var(--surface-soft)/0.14)] hover:border-[hsl(var(--primary)/0.18)] hover:bg-[hsl(var(--surface-soft)/0.24)]',
@@ -283,7 +285,7 @@ export function PassportListCard({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-px border-y border-border/45 bg-border/35 text-xs sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px border-y border-border/45 bg-border/35 text-xs min-[520px]:grid-cols-4">
         <div className="bg-[hsl(var(--surface)/0.74)] px-4 py-3">
           <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
             Health
@@ -502,7 +504,7 @@ export function PassportListCard({
               </div>
             ) : null}
             {timelineItems.length > 0 ? (
-              <div className="mt-2 space-y-1.5 border-t border-border/45 pt-2">
+              <div className="mt-2 max-h-28 space-y-1.5 overflow-y-auto border-t border-border/45 pt-2 pr-1">
                 {timelineItems.map((item, index) => {
                   const pct = progressPct(item.progress)
                   const title = [item.stageLabel, item.status].filter(Boolean).join(' · ')
@@ -562,41 +564,57 @@ export function PassportListCard({
         ) : null}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 border-t border-border/45 px-4 py-3 sm:grid-cols-4">
-        <button
-          type="button"
-          onClick={onOpenPassport}
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border/65 bg-[hsl(var(--surface-soft)/0.20)] px-2 text-xs font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.28)] hover:bg-[hsl(var(--surface-soft)/0.42)]"
-        >
-          <FileText size={12} />
-          Passport
-        </button>
-        <button
-          type="button"
-          onClick={onOpenStudio}
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border/65 bg-[hsl(var(--surface-soft)/0.20)] px-2 text-xs font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.28)] hover:bg-[hsl(var(--surface-soft)/0.42)]"
-        >
-          <Code2 size={12} />
-          Edit
-        </button>
-        <button
-          type="button"
-          onClick={onOpenScan}
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border/65 bg-[hsl(var(--surface-soft)/0.20)] px-2 text-xs font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.28)] hover:bg-[hsl(var(--surface-soft)/0.42)]"
-        >
-          <Gauge size={12} />
-          Scan
-        </button>
-        <button
-          type="button"
-          onClick={onOpenBots}
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--primary)/0.10)] px-2 text-xs font-semibold text-[hsl(var(--primary)/0.95)] transition hover:bg-[hsl(var(--primary)/0.16)]"
-        >
-          <Bot size={12} />
-          Create bot
-        </button>
+      <div className="border-t border-border/45 px-4 py-3">
+        <div className="grid grid-cols-2 gap-2 min-[520px]:hidden">
+          <StrategyCardAction icon={<FileText size={12} />} label="Passport" onClick={onOpenPassport} />
+          <details className="group">
+            <summary className="inline-flex min-h-9 w-full cursor-pointer list-none items-center justify-center gap-1.5 rounded-lg border border-border/65 bg-[hsl(var(--surface-soft)/0.20)] px-2 text-xs font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.28)] hover:bg-[hsl(var(--surface-soft)/0.42)] [&::-webkit-details-marker]:hidden">
+              <MoreHorizontal size={12} />
+              More
+            </summary>
+            <div className="mt-2 grid gap-2 rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] p-2">
+              <StrategyCardAction icon={<Code2 size={12} />} label="Edit" onClick={onOpenStudio} />
+              <StrategyCardAction icon={<Gauge size={12} />} label="Scan" onClick={onOpenScan} />
+              <StrategyCardAction icon={<Bot size={12} />} label="Create bot" primary onClick={onOpenBots} />
+            </div>
+          </details>
+        </div>
+        <div className="hidden grid-cols-4 gap-2 min-[520px]:grid">
+          <StrategyCardAction icon={<FileText size={12} />} label="Passport" onClick={onOpenPassport} />
+          <StrategyCardAction icon={<Code2 size={12} />} label="Edit" onClick={onOpenStudio} />
+          <StrategyCardAction icon={<Gauge size={12} />} label="Scan" onClick={onOpenScan} />
+          <StrategyCardAction icon={<Bot size={12} />} label="Create bot" primary onClick={onOpenBots} />
+        </div>
       </div>
     </article>
+  )
+}
+
+function StrategyCardAction({
+  icon,
+  label,
+  onClick,
+  primary = false,
+}: {
+  icon: ReactNode
+  label: string
+  onClick: () => void
+  primary?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition',
+        primary
+          ? 'border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--primary)/0.10)] font-semibold text-[hsl(var(--primary)/0.95)] hover:bg-[hsl(var(--primary)/0.16)]'
+          : 'border-border/65 bg-[hsl(var(--surface-soft)/0.20)] text-foreground hover:border-[hsl(var(--primary)/0.28)] hover:bg-[hsl(var(--surface-soft)/0.42)]',
+      )}
+    >
+      {icon}
+      {label}
+    </button>
   )
 }
 

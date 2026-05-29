@@ -369,7 +369,7 @@ export default function StrategyHubWorkspace({
   )
 
   return (
-    <main className="flex-1 overflow-hidden px-4 pb-4">
+    <main className="flex-1 overflow-hidden px-3 pb-3 sm:px-4 sm:pb-4">
       <div className="flex h-full min-h-0 flex-col gap-4">
         <section className="shell-panel rounded-lg px-4 py-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -402,7 +402,7 @@ export default function StrategyHubWorkspace({
             </div>
           </div>
 
-          <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-4 grid gap-2 min-[520px]:grid-cols-2 xl:grid-cols-4">
             <HubStat label={t('strategyHub.ready')} value={summary.ready} tone="good" />
             <HubStat label={t('strategyHub.blocked')} value={summary.blocked} tone={summary.blocked > 0 ? 'bad' : 'neutral'} />
             <HubStat label={t('strategyHub.activeScans')} value={summary.activeScans} tone={summary.activeScans > 0 ? 'running' : 'neutral'} />
@@ -463,8 +463,8 @@ export default function StrategyHubWorkspace({
             </div>
           ) : (
             <div
-              className="grid justify-start gap-4 pb-1"
-              style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 360px), 420px))' }}
+              className="grid gap-4 pb-1"
+              style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))' }}
             >
               {visibleScripts.map((script) => (
                 <PassportListCard

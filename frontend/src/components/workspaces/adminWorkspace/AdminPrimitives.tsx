@@ -26,13 +26,13 @@ export function TabButton({
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-muted-foreground transition',
+        'inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-muted-foreground transition',
         active
           ? 'border border-primary/24 bg-[hsl(var(--primary)/0.13)] text-[hsl(var(--primary))]'
           : 'hover:bg-[hsl(var(--surface-soft)/0.48)] hover:text-foreground',
       )}
     >
-      <Icon size={14} />
+      <Icon size={14} className="shrink-0" />
       {label}
     </button>
   )

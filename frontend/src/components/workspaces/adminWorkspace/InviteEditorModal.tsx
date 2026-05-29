@@ -34,7 +34,7 @@ export default function InviteEditorModal({
     <Modal
       open={open}
       onClose={onClose}
-      panelClassName="w-[min(820px,calc(100vw-2rem))] max-h-[calc(100vh-3rem)] overflow-hidden rounded-lg"
+      panelClassName="w-[min(820px,calc(100vw-2rem))] max-h-[calc(100dvh-3rem)] overflow-hidden rounded-lg"
       ariaLabel="Create invite"
     >
       <div className="border-b border-border/70 p-4">
@@ -44,7 +44,7 @@ export default function InviteEditorModal({
         </div>
       </div>
 
-      <div className="max-h-[calc(100vh-12rem)] overflow-y-auto p-4">
+      <div className="max-h-[calc(100dvh-12rem)] overflow-y-auto p-4">
         <div className="grid gap-3 md:grid-cols-[1fr_1fr_160px]">
           <Field label="Email">
             <Input

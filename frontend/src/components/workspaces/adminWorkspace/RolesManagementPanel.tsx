@@ -1,7 +1,10 @@
-import { Copy, KeyRound, Pencil, Plus, Search, ShieldCheck, Trash2 } from 'lucide-react'
+import { ArrowLeft, Copy, KeyRound, List, PanelRight, Pencil, Plus, Search, ShieldCheck, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import type { PermissionDefinition, RoleDefinition, UserAccessResponse } from '../../../lib/apiTypes'
 import { cn } from '../../../lib/cn'
+import { useResponsiveLayout } from '../../../lib/responsiveLayout'
 import Button from '../../ui/Button'
+import AdaptivePaneTabs, { type AdaptivePaneTabItem } from '../../ui/AdaptivePaneTabs'
 import Input from '../../ui/Input'
 import {
   EmptyBlock,
@@ -12,6 +15,8 @@ import {
   SectionTitle,
 } from './AdminPrimitives'
 import { formatFullDate } from './formatters'
+
+type AdminRoleCompactView = 'list' | 'detail'
 
 export default function RolesManagementPanel({
   canManageRoles,
@@ -48,10 +53,37 @@ export default function RolesManagementPanel({
     ? users.filter((user) => user.roles.includes(selectedRole.name)).slice(0, 12)
     : []
   const permissionMap = new Map(permissions.map((permission) => [permission.id, permission]))
+  const layout = useResponsiveLayout()
+  const [compactView, setCompactView] = useState<AdminRoleCompactView>('list')
+  const compactTabs: AdaptivePaneTabItem<AdminRoleCompactView>[] = [
+    { id: 'list', label: 'Role list', icon: <List size={14} /> },
+    { id: 'detail', label: 'Detail', icon: <PanelRight size={14} /> },
+  ]
+  const handleSelectRole = (roleName: string) => {
+    onSelectRole(roleName)
+    if (layout.isCompact) {
+      setCompactView('detail')
+    }
+  }
 
   return (
-    <div className="grid min-h-[620px] gap-4 xl:grid-cols-[minmax(420px,0.9fr)_minmax(520px,1.1fr)]">
-      <section className="min-h-0 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)]">
+    <div className="space-y-3">
+      {layout.isCompact ? (
+        <AdaptivePaneTabs
+          items={compactTabs}
+          value={compactView}
+          onChange={setCompactView}
+          ariaLabel="Admin role management sections"
+        />
+      ) : null}
+
+      <div className="grid min-h-[520px] gap-4 xl:min-h-[620px] xl:grid-cols-[minmax(420px,0.9fr)_minmax(520px,1.1fr)]">
+      <section
+        className={cn(
+          'min-h-0 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)]',
+          layout.isCompact && compactView !== 'list' && 'hidden xl:block',
+        )}
+      >
         <div className="flex flex-wrap items-center gap-2 border-b border-border/60 p-3">
           <div className="relative min-w-[220px] flex-1">
             <Search
@@ -70,7 +102,7 @@ export default function RolesManagementPanel({
             Role
           </Button>
         </div>
-        <div className="max-h-[680px] overflow-y-auto p-2">
+        <div className="max-h-[520px] overflow-y-auto p-2 xl:max-h-[680px]">
           {loading ? (
             <LoadingBlock label="Loading roles" />
           ) : filteredRoles.length === 0 ? (
@@ -80,7 +112,7 @@ export default function RolesManagementPanel({
               <button
                 key={role.name}
                 type="button"
-                onClick={() => onSelectRole(role.name)}
+                onClick={() => handleSelectRole(role.name)}
                 className={cn(
                   'mb-1.5 flex w-full items-start justify-between gap-3 rounded-lg border p-3 text-left transition',
                   selectedRole?.name === role.name
@@ -109,7 +141,20 @@ export default function RolesManagementPanel({
         </div>
       </section>
 
-      <section className="min-h-0 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)]">
+      <section
+        className={cn(
+          'min-h-0 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)]',
+          layout.isCompact && compactView !== 'detail' && 'hidden xl:block',
+        )}
+      >
+        {layout.isCompact ? (
+          <div className="border-b border-border/60 p-3 xl:hidden">
+            <Button variant="ghost" size="sm" onClick={() => setCompactView('list')}>
+              <ArrowLeft size={14} />
+              Role list
+            </Button>
+          </div>
+        ) : null}
         {selectedRole ? (
           <div className="flex h-full min-h-0 flex-col">
             <div className="border-b border-border/60 p-4">
@@ -206,6 +251,7 @@ export default function RolesManagementPanel({
           <EmptyBlock label="Select a role" />
         )}
       </section>
+      </div>
     </div>
   )
 }

@@ -36,7 +36,7 @@ export default function UserEditorModal({
     <Modal
       open={mode !== null}
       onClose={onClose}
-      panelClassName="w-[min(820px,calc(100vw-2rem))] max-h-[calc(100vh-3rem)] overflow-hidden rounded-lg"
+      panelClassName="w-[min(820px,calc(100vw-2rem))] max-h-[calc(100dvh-3rem)] overflow-hidden rounded-lg"
       ariaLabel={isCreate ? 'Create user' : 'Edit user'}
     >
       <div className="border-b border-border/70 p-4">
@@ -45,7 +45,7 @@ export default function UserEditorModal({
           {isCreate ? 'Create user' : `Edit ${selectedUser?.email ?? 'user'}`}
         </div>
       </div>
-      <div className="max-h-[calc(100vh-12rem)] overflow-y-auto p-4">
+      <div className="max-h-[calc(100dvh-12rem)] overflow-y-auto p-4">
         <div className="grid gap-3 md:grid-cols-2">
           <Field label="Email">
             <Input

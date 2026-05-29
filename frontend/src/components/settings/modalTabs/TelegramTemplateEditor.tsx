@@ -24,6 +24,7 @@ import { useI18n, type TranslationKey } from '../../../i18n'
 import type { TelegramTemplateMacro } from '../../../lib/api'
 import Button from '../../ui/Button'
 import { Field } from '../SettingsModalLayout'
+import { insertTextAtRange } from './TelegramTemplateEditorModel'
 
 type ParseMode = 'plain' | 'markdown' | 'html'
 type FormatCommand = 'bold' | 'italic' | 'underline' | 'strike' | 'spoiler' | 'code' | 'pre' | 'link'
@@ -289,7 +290,7 @@ export default function TelegramTemplateEditor({
               <SmilePlus size={14} />
             </Button>
             {emojiOpen ? (
-              <div className="absolute left-0 top-9 z-30 max-h-[420px] w-[270px] overflow-y-auto rounded-[14px] border border-border/70 bg-[hsl(var(--surface)/0.98)] p-3 shadow-[0_18px_42px_hsl(var(--shadow)/0.28)]">
+              <div className="absolute left-0 top-9 z-30 max-h-[min(420px,calc(100dvh-6rem))] w-[min(270px,calc(100vw-2rem))] overflow-y-auto rounded-[14px] border border-border/70 bg-[hsl(var(--surface)/0.98)] p-3 shadow-[0_18px_42px_hsl(var(--shadow)/0.28)]">
                 {EMOJI_GROUPS.map((group) => (
                   <div key={group.label} className="mb-3 last:mb-0">
                     <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
@@ -458,17 +459,6 @@ function linkFormat(value: string, start: number, end: number, text: string, sel
     value: `${value.slice(0, start)}${text}${value.slice(end)}`,
     selectionStart: start + selectionStart,
     selectionEnd: start + selectionEnd,
-  }
-}
-
-export function insertTextAtRange(value: string, start: number, end: number, text: string) {
-  const safeStart = Math.max(0, Math.min(start, value.length))
-  const safeEnd = Math.max(safeStart, Math.min(end, value.length))
-  const nextCaret = safeStart + text.length
-  return {
-    value: `${value.slice(0, safeStart)}${text}${value.slice(safeEnd)}`,
-    selectionStart: nextCaret,
-    selectionEnd: nextCaret,
   }
 }
 

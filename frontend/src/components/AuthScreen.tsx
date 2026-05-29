@@ -168,7 +168,7 @@ export default function AuthScreen({
               : t('auth.welcomeCopy')
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#061014] text-white">
+    <main className="relative min-h-[100dvh] overflow-x-hidden overflow-y-auto bg-[#061014] text-white">
       <div className="absolute inset-0" aria-hidden="true">
         <img
           src="/assets/stratix-validation-hero.png"
@@ -178,7 +178,7 @@ export default function AuthScreen({
         <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(5,13,16,0.98)_0%,rgba(5,13,16,0.9)_40%,rgba(5,13,16,0.58)_100%),linear-gradient(180deg,rgba(5,13,16,0.48)_0%,rgba(5,13,16,0.96)_100%)]" />
       </div>
 
-      <div className="relative z-10 flex min-h-screen flex-col">
+      <div className="relative z-10 flex min-h-[100dvh] flex-col">
         <header className="flex min-h-[72px] items-center justify-between border-b border-white/10 px-5 sm:px-8">
           <button
             type="button"
@@ -204,7 +204,7 @@ export default function AuthScreen({
               <LockKeyhole className="h-4 w-4" aria-hidden="true" />
               {t('auth.accessEyebrow')}
             </div>
-            <h1 className="mt-6 text-5xl font-semibold leading-[1.03] sm:text-6xl">
+            <h1 className="mt-6 text-4xl font-semibold leading-[1.05] sm:text-6xl">
               {t('auth.heroTitle')}
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-8 text-white/68">

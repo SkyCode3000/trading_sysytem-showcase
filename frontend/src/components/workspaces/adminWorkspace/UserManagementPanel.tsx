@@ -1,4 +1,5 @@
-import { Search } from 'lucide-react'
+import { ArrowLeft, List, PanelRight, Search } from 'lucide-react'
+import { useState } from 'react'
 import type {
   LoginAttemptResponse,
   RoleDefinition,
@@ -7,6 +8,9 @@ import type {
   UserActionEvent,
 } from '../../../lib/apiTypes'
 import { cn } from '../../../lib/cn'
+import { useResponsiveLayout } from '../../../lib/responsiveLayout'
+import Button from '../../ui/Button'
+import AdaptivePaneTabs, { type AdaptivePaneTabItem } from '../../ui/AdaptivePaneTabs'
 import Input from '../../ui/Input'
 import {
   EmptyBlock,
@@ -17,6 +21,8 @@ import {
 } from './AdminPrimitives'
 import UserDetailPanel from './UserDetailPanel'
 import type { AdminViewer, IssuedSecurityToken } from './types'
+
+type AdminUserCompactView = 'list' | 'detail'
 
 export default function UserManagementPanel({
   events,
@@ -61,9 +67,37 @@ export default function UserManagementPanel({
   userSecurityLoading: boolean
   viewer: AdminViewer
 }) {
+  const layout = useResponsiveLayout()
+  const [compactView, setCompactView] = useState<AdminUserCompactView>('list')
+  const compactTabs: AdaptivePaneTabItem<AdminUserCompactView>[] = [
+    { id: 'list', label: 'User list', icon: <List size={14} /> },
+    { id: 'detail', label: 'Detail', icon: <PanelRight size={14} /> },
+  ]
+  const handleSelectUser = (userId: string) => {
+    onSelectUser(userId)
+    if (layout.isCompact) {
+      setCompactView('detail')
+    }
+  }
+
   return (
-    <div className="grid min-h-[620px] gap-4 xl:grid-cols-[minmax(420px,0.95fr)_minmax(460px,1.05fr)]">
-      <section className="min-h-0 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)]">
+    <div className="space-y-3">
+      {layout.isCompact ? (
+        <AdaptivePaneTabs
+          items={compactTabs}
+          value={compactView}
+          onChange={setCompactView}
+          ariaLabel="Admin user management sections"
+        />
+      ) : null}
+
+      <div className="grid min-h-[520px] gap-4 xl:min-h-[620px] xl:grid-cols-[minmax(420px,0.95fr)_minmax(460px,1.05fr)]">
+      <section
+        className={cn(
+          'min-h-0 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)]',
+          layout.isCompact && compactView !== 'list' && 'hidden xl:block',
+        )}
+      >
         <div className="border-b border-border/60 p-3">
           <div className="relative">
             <Search
@@ -78,7 +112,7 @@ export default function UserManagementPanel({
             />
           </div>
         </div>
-        <div className="max-h-[640px] overflow-y-auto p-2">
+        <div className="max-h-[520px] overflow-y-auto p-2 xl:max-h-[640px]">
           {loading ? (
             <LoadingBlock label="Loading users" />
           ) : filteredUsers.length === 0 ? (
@@ -88,7 +122,7 @@ export default function UserManagementPanel({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => onSelectUser(item.id)}
+                onClick={() => handleSelectUser(item.id)}
                 className={cn(
                   'mb-1.5 flex w-full items-start gap-3 rounded-lg border p-3 text-left transition',
                   selectedUser?.id === item.id
@@ -121,7 +155,20 @@ export default function UserManagementPanel({
         </div>
       </section>
 
-      <section className="min-h-0 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)]">
+      <section
+        className={cn(
+          'min-h-0 rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)]',
+          layout.isCompact && compactView !== 'detail' && 'hidden xl:block',
+        )}
+      >
+        {layout.isCompact ? (
+          <div className="border-b border-border/60 p-3 xl:hidden">
+            <Button variant="ghost" size="sm" onClick={() => setCompactView('list')}>
+              <ArrowLeft size={14} />
+              User list
+            </Button>
+          </div>
+        ) : null}
         {selectedUser ? (
           <UserDetailPanel
             events={events}
@@ -144,6 +191,7 @@ export default function UserManagementPanel({
           <EmptyBlock label="Select a user" />
         )}
       </section>
+      </div>
     </div>
   )
 }

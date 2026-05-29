@@ -47,7 +47,7 @@ export default function TradingViewLibraryResultsPanel({
 }: TradingViewLibraryResultsPanelProps) {
   return (
     <section className="shell-panel flex min-h-0 flex-col overflow-hidden rounded-lg bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.18),transparent_28rem)]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3 sm:px-5 sm:py-4">
         <div>
           <div className="text-base font-semibold text-foreground">Results</div>
           {typeof totalAvailablePages === 'number' && totalAvailablePages > 0 ? (
@@ -68,11 +68,11 @@ export default function TradingViewLibraryResultsPanel({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-5 py-5">
+      <div className="flex-1 overflow-y-auto px-3 py-3 sm:px-5 sm:py-5">
         {searchResults.length === 0 ? (
           <TradingViewLibraryResultsEmptyState searching={searching} />
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-4 2xl:grid-cols-[repeat(auto-fill,minmax(390px,1fr))]">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 2xl:grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))]">
             {searchResults.map((item) => (
               <TradingViewLibraryResultCard
                 key={item.external_id}
