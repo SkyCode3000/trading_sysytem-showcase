@@ -9,6 +9,7 @@ import { notificationApi } from './api/notificationApi'
 import { optimizerApi } from './api/optimizerApi'
 import { runtimeApi } from './api/runtimeApi'
 import { scriptApi } from './api/scriptApi'
+import { systemResourcesApi } from './api/systemResourcesApi'
 import { tradingViewApi } from './api/tradingViewApi'
 
 export {
@@ -45,4 +46,5 @@ export const api = {
   ...controlApi,
   ...aiApi,
   ...globalSettingsApi,
+  ...systemResourcesApi,
 }

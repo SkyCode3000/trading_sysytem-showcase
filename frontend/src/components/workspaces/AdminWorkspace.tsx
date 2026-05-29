@@ -6,6 +6,7 @@ import {
   MailPlus,
   Plus,
   RefreshCw,
+  Server,
   Settings,
   ShieldCheck,
   Users,
@@ -23,6 +24,7 @@ import AuditAnalyticsPanel from './adminWorkspace/AuditAnalyticsPanel'
 import GlobalSettingsPanel from './adminWorkspace/GlobalSettingsPanel'
 import InviteEditorModal from './adminWorkspace/InviteEditorModal'
 import InvitesManagementPanel from './adminWorkspace/InvitesManagementPanel'
+import ResourcesPanel from './adminWorkspace/ResourcesPanel'
 import RoleEditorModal from './adminWorkspace/RoleEditorModal'
 import RolesManagementPanel from './adminWorkspace/RolesManagementPanel'
 import UserEditorModal from './adminWorkspace/UserEditorModal'
@@ -100,6 +102,12 @@ export default function AdminWorkspace() {
                   icon={Settings}
                   label="Settings"
                   onClick={() => controller.setActiveTab('settings')}
+                />
+                <TabButton
+                  active={controller.activeTab === 'resources'}
+                  icon={Server}
+                  label="Resources"
+                  onClick={() => controller.setActiveTab('resources')}
                 />
               </div>
             </div>
@@ -275,6 +283,22 @@ export default function AdminWorkspace() {
               </div>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 Your account can open the admin workspace, but cannot read global settings.
+              </p>
+            </section>
+          )
+        ) : null}
+
+        {controller.activeTab === 'resources' ? (
+          settingsEnabled ? (
+            <ResourcesPanel />
+          ) : (
+            <section className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)] p-6">
+              <div className="flex items-center gap-3 text-lg font-semibold text-foreground">
+                <ShieldCheck size={20} className="text-primary" />
+                System permission required
+              </div>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Your account can open the admin workspace, but cannot read project resources.
               </p>
             </section>
           )

@@ -10,6 +10,7 @@ use tokio::sync::{broadcast, Notify, RwLock};
 
 mod gpu;
 mod info;
+mod processes;
 mod sampler;
 
 use gpu::init_gpu_monitor;
@@ -48,6 +49,40 @@ pub struct SystemMonitorGpuSample {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct SystemMonitorProjectProcess {
+    pub pid: u32,
+    pub parent_pid: Option<u32>,
+    pub role: String,
+    pub name: String,
+    pub executable: Option<String>,
+    pub cwd: Option<String>,
+    pub command: Vec<String>,
+    pub cpu_usage_percent: f32,
+    pub memory_bytes: u64,
+    pub virtual_memory_bytes: u64,
+    pub disk_read_bytes: u64,
+    pub disk_written_bytes: u64,
+    pub total_disk_read_bytes: u64,
+    pub total_disk_written_bytes: u64,
+    pub start_time_secs: u64,
+    pub run_time_secs: u64,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SystemMonitorProjectTotals {
+    pub process_count: usize,
+    pub cpu_usage_percent: f32,
+    pub normalized_cpu_usage_percent: f32,
+    pub memory_bytes: u64,
+    pub virtual_memory_bytes: u64,
+    pub disk_read_bytes: u64,
+    pub disk_written_bytes: u64,
+    pub total_disk_read_bytes: u64,
+    pub total_disk_written_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct SystemMonitorSample {
     pub timestamp: i64,
     pub uptime_secs: u64,
@@ -58,6 +93,8 @@ pub struct SystemMonitorSample {
     pub memory_usage_percent: f32,
     pub per_core: Vec<SystemMonitorCpuCore>,
     pub gpus: Vec<SystemMonitorGpuSample>,
+    pub project_processes: Vec<SystemMonitorProjectProcess>,
+    pub project_totals: SystemMonitorProjectTotals,
 }
 
 #[derive(Debug, Clone, Serialize)]

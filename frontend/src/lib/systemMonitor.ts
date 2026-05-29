@@ -23,6 +23,38 @@ export type SystemMonitorGpuSample = {
   fan_speed_percent?: number | null
 }
 
+export type SystemMonitorProjectProcess = {
+  pid: number
+  parent_pid?: number | null
+  role: string
+  name: string
+  executable?: string | null
+  cwd?: string | null
+  command: string[]
+  cpu_usage_percent: number
+  memory_bytes: number
+  virtual_memory_bytes: number
+  disk_read_bytes: number
+  disk_written_bytes: number
+  total_disk_read_bytes: number
+  total_disk_written_bytes: number
+  start_time_secs: number
+  run_time_secs: number
+  status: string
+}
+
+export type SystemMonitorProjectTotals = {
+  process_count: number
+  cpu_usage_percent: number
+  normalized_cpu_usage_percent: number
+  memory_bytes: number
+  virtual_memory_bytes: number
+  disk_read_bytes: number
+  disk_written_bytes: number
+  total_disk_read_bytes: number
+  total_disk_written_bytes: number
+}
+
 export type SystemMonitorSample = {
   timestamp: number
   uptime_secs: number
@@ -33,6 +65,8 @@ export type SystemMonitorSample = {
   memory_usage_percent: number
   per_core: SystemMonitorCpuCore[]
   gpus: SystemMonitorGpuSample[]
+  project_processes?: SystemMonitorProjectProcess[]
+  project_totals?: SystemMonitorProjectTotals | null
 }
 
 export type SystemMonitorInfo = {

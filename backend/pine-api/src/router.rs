@@ -176,6 +176,10 @@ fn admin_routes() -> Router<AppState> {
             get(handlers::admin_list_global_settings),
         )
         .route(
+            "/v1/admin/resources",
+            get(crate::admin_resources::admin_resource_snapshot),
+        )
+        .route(
             "/v1/admin/settings/:key",
             patch(handlers::admin_update_global_setting)
                 .delete(handlers::admin_reset_global_setting),

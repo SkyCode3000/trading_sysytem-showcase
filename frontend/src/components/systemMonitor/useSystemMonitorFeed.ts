@@ -37,6 +37,14 @@ const buildDemoMonitorSample = (index: number): SystemMonitorSample => {
   const cpuUsage = gpuActive ? 41 + wave(index, 6, 4.2) : 18 + wave(index, 4.5, 5.6)
   const gpuMemoryUsage = gpuActive ? 72 + wave(index, 2.6, 4.4) : 28 + wave(index, 1.4, 6.5)
   const powerWatts = gpuActive ? 332 + wave(index, 12, 3.4) : 68 + wave(index, 9, 5)
+  const apiCpu = gpuActive ? 18 + wave(index, 4.2, 3.8) : 7 + wave(index, 1.8, 4.6)
+  const optimizerCpu = gpuActive ? 146 + wave(index, 12, 2.7) : 0.8 + wave(index, 0.3, 5.4)
+  const renderCpu = gpuActive ? 4.5 + wave(index, 1.5, 3.1) : 2.5 + wave(index, 0.7, 4.2)
+  const apiMemory = 910 * 1024 ** 2
+  const optimizerMemory = gpuActive ? 4.8 * 1024 ** 3 : 780 * 1024 ** 2
+  const renderMemory = 320 * 1024 ** 2
+  const projectMemory = apiMemory + optimizerMemory + renderMemory
+  const projectCpu = apiCpu + optimizerCpu + renderCpu
 
   return {
     timestamp: Date.now(),
@@ -66,6 +74,76 @@ const buildDemoMonitorSample = (index: number): SystemMonitorSample => {
         fan_speed_percent: gpuActive ? Math.round(67 + wave(index, 5, 3.8)) : Math.round(28 + wave(index, 3, 6)),
       },
     ],
+    project_processes: [
+      {
+        pid: 8512,
+        parent_pid: null,
+        role: 'api',
+        name: 'pine-api.exe',
+        executable: 'D:\\PROJECTS\\pine_1\\backend\\target\\debug\\pine-api.exe',
+        cwd: 'D:\\PROJECTS\\pine_1',
+        command: ['pine-api.exe'],
+        cpu_usage_percent: apiCpu,
+        memory_bytes: Math.round(apiMemory),
+        virtual_memory_bytes: Math.round(apiMemory * 1.8),
+        disk_read_bytes: 128 * 1024,
+        disk_written_bytes: 64 * 1024,
+        total_disk_read_bytes: 2.4 * 1024 ** 3,
+        total_disk_written_bytes: 680 * 1024 ** 2,
+        start_time_secs: Math.floor(Date.now() / 1000) - 86_400,
+        run_time_secs: 86_400 + index,
+        status: 'Run',
+      },
+      {
+        pid: 11244,
+        parent_pid: 8512,
+        role: 'optimizer_worker',
+        name: 'pine-api.exe',
+        executable: 'D:\\PROJECTS\\pine_1\\backend\\target\\debug\\pine-api.exe',
+        cwd: 'D:\\PROJECTS\\pine_1',
+        command: ['pine-api.exe', '--optimizer-worker'],
+        cpu_usage_percent: optimizerCpu,
+        memory_bytes: Math.round(optimizerMemory),
+        virtual_memory_bytes: Math.round(optimizerMemory * 1.6),
+        disk_read_bytes: gpuActive ? 18 * 1024 ** 2 : 2 * 1024 ** 2,
+        disk_written_bytes: gpuActive ? 9 * 1024 ** 2 : 512 * 1024,
+        total_disk_read_bytes: 18 * 1024 ** 3,
+        total_disk_written_bytes: 6.2 * 1024 ** 3,
+        start_time_secs: Math.floor(Date.now() / 1000) - 740,
+        run_time_secs: 740 + index,
+        status: 'Run',
+      },
+      {
+        pid: 12980,
+        parent_pid: 8512,
+        role: 'chart_render_worker',
+        name: 'node.exe',
+        executable: 'C:\\Program Files\\nodejs\\node.exe',
+        cwd: 'D:\\PROJECTS\\pine_1\\tools\\chart-render',
+        command: ['node.exe', 'render_chart_worker.mjs'],
+        cpu_usage_percent: renderCpu,
+        memory_bytes: Math.round(renderMemory),
+        virtual_memory_bytes: Math.round(renderMemory * 2.1),
+        disk_read_bytes: 2 * 1024 ** 2,
+        disk_written_bytes: 4 * 1024 ** 2,
+        total_disk_read_bytes: 420 * 1024 ** 2,
+        total_disk_written_bytes: 980 * 1024 ** 2,
+        start_time_secs: Math.floor(Date.now() / 1000) - 3600,
+        run_time_secs: 3600 + index,
+        status: 'Run',
+      },
+    ],
+    project_totals: {
+      process_count: 3,
+      cpu_usage_percent: projectCpu,
+      normalized_cpu_usage_percent: projectCpu / 16,
+      memory_bytes: Math.round(projectMemory),
+      virtual_memory_bytes: Math.round(projectMemory * 1.8),
+      disk_read_bytes: Math.round((gpuActive ? 20 : 4) * 1024 ** 2),
+      disk_written_bytes: Math.round((gpuActive ? 13 : 1) * 1024 ** 2),
+      total_disk_read_bytes: Math.round(20.8 * 1024 ** 3),
+      total_disk_written_bytes: Math.round(7.8 * 1024 ** 3),
+    },
   }
 }
 

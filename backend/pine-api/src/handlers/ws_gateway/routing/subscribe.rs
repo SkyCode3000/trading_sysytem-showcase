@@ -123,6 +123,48 @@ pub(in crate::handlers::ws_gateway) async fn handle_subscribe(
                 }
             };
             let user_id = claims.sub;
+            let user = match state.user_repo().get_by_id(user_id).await {
+                Ok(Some(user)) if user.status == "active" || user.status == "system" => user,
+                Ok(_) => {
+                    let _ = send_ws_value(
+                        socket,
+                        seq,
+                        serde_json::json!({"type": "error", "message": "User account is not active", "channel": "system_monitor"}),
+                    )
+                    .await;
+                    return;
+                }
+                Err(_) => {
+                    let _ = send_ws_value(
+                        socket,
+                        seq,
+                        serde_json::json!({"type": "error", "message": "Authorization check failed", "channel": "system_monitor"}),
+                    )
+                    .await;
+                    return;
+                }
+            };
+            let snapshot = match state.authorization_repo().snapshot_for_user(user.id).await {
+                Ok(snapshot) => snapshot,
+                Err(_) => {
+                    let _ = send_ws_value(
+                        socket,
+                        seq,
+                        serde_json::json!({"type": "error", "message": "Authorization check failed", "channel": "system_monitor"}),
+                    )
+                    .await;
+                    return;
+                }
+            };
+            if !snapshot.has_permission(crate::authorization::permissions::SYSTEM_READ) {
+                let _ = send_ws_value(
+                    socket,
+                    seq,
+                    serde_json::json!({"type": "error", "message": "Missing permission 'system.read'", "channel": "system_monitor"}),
+                )
+                .await;
+                return;
+            }
             let user_id_str = user_id.to_string();
             let target_id = hash_label(&user_id_str);
 

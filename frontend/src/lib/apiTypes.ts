@@ -4,6 +4,12 @@ export type {
   GlobalSettingUpdateRequest,
   GlobalSettingValueType,
 } from './apiTypes/globalSettingsTypes'
+export type {
+  AdminDatabaseResource,
+  AdminDatabaseTableResource,
+  AdminDirectoryResource,
+  AdminResourceSnapshotResponse,
+} from './apiTypes/systemResourcesTypes'
 
 export type {
   DeliveryEventsQuery,

@@ -64,6 +64,9 @@ fn required_permission(method: &str, path: &str) -> Option<&'static str> {
     if path.starts_with("/v1/admin/audit/") {
         return Some(permissions::USERS_AUDIT);
     }
+    if path.starts_with("/v1/admin/resources") {
+        return Some(permissions::SYSTEM_READ);
+    }
     if path.starts_with("/v1/admin/settings") {
         return if is_read(method) {
             Some(permissions::SYSTEM_READ)
@@ -460,6 +463,14 @@ mod tests {
         assert_eq!(
             required_permission("GET", "/v1/admin/audit/analytics"),
             Some(permissions::USERS_AUDIT)
+        );
+    }
+
+    #[test]
+    fn admin_resource_routes_require_system_read_permission() {
+        assert_eq!(
+            required_permission("GET", "/v1/admin/resources"),
+            Some(permissions::SYSTEM_READ)
         );
     }
 
