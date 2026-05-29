@@ -187,6 +187,15 @@ pub(crate) enum TelegramParsedCommand {
         key: String,
         direction: ParamAdjustDirection,
     },
+    IconSettings,
+    IconPicker {
+        key: String,
+        group: String,
+    },
+    IconSet {
+        key: String,
+        icon: String,
+    },
     TimeSettings,
     TimeZoneSet {
         mode: String,

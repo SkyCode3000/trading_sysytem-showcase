@@ -6,16 +6,17 @@ use crate::services::telegram_control::display_preferences::{
     TelegramDisplayMode, DISPLAY_SCREEN_OPTIONS,
 };
 use crate::services::telegram_control::i18n::{
-    language_from_params, on_off as localized_on_off, reply_keyboard_label,
-    selected_label as selected_i18n_label, t, TextKey,
+    icon_group_label, icon_option_label, language_from_params, on_off as localized_on_off, phrase,
+    reply_keyboard_label, t, TextKey,
 };
 use crate::services::telegram_control::ui_preferences::{
     TelegramChartTheme, TelegramLanguage, TelegramNumberFormat, TelegramPercentPrecision,
-    TelegramPercentStyle, TelegramTimeZoneMode, CLEANUP_OPTIONS, PAGINATION_LIST_OPTIONS,
-    PERCENT_ENTITY_OPTIONS, REPLY_KEYBOARD_OPTIONS, UNIT_CURRENCY, UNIT_DURATION,
-    UNIT_LARGE_NUMBER, UNIT_POSITION,
+    TelegramPercentStyle, TelegramTimeZoneMode, CLEANUP_OPTIONS, ICON_OPTIONS, ICON_PALETTE_GROUPS,
+    PAGINATION_LIST_OPTIONS, PERCENT_ENTITY_OPTIONS, REPLY_KEYBOARD_OPTIONS, UNIT_CURRENCY,
+    UNIT_DURATION, UNIT_LARGE_NUMBER, UNIT_POSITION,
 };
 
+use super::formatting::TelegramFormatContext;
 use super::helpers::{
     color_name_for_hex, color_value_hex_and_alpha, color_value_to_rgba, is_uuid,
     merged_strategy_params, str_value,
@@ -27,11 +28,6 @@ const DEFAULT_CHART_SYMBOLS: &[&str] = &[
 ];
 const DEFAULT_CHART_TIMEFRAMES: &[&str] = &["5m", "15m", "1h", "4h", "1d", "1w"];
 const MAX_STRATEGY_PARAM_BUTTONS: usize = 30;
-const SELECTED_SYMBOL_MARK: &str = "\u{2713} ";
-const SELECTED_TIMEFRAME_MARK: &str = "\u{2713} ";
-const SELECTED_OPTION_MARK: &str = "\u{2713} ";
-const CURRENT_PAGE_MARK: &str = "\u{2713} ";
-
 pub(super) fn confirmation_buttons(response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
     str_value(response.result.get("confirmation_token"))
         .map(|token| {
@@ -67,7 +63,8 @@ pub(super) fn response_buttons(
             .map(|script_id| {
                 let symbol = str_value(params.get("symbol")).unwrap_or("");
                 let timeframe = str_value(params.get("timeframe")).unwrap_or("");
-                strategy_nav_buttons(script_id, symbol, timeframe, "Details")
+                let fmt = TelegramFormatContext::from_values(params, Some(&response.result));
+                strategy_nav_buttons(script_id, symbol, timeframe, "Details", &fmt)
             })
             .unwrap_or_else(menu_buttons),
         "chart" => strategy_chart_buttons(params, response),
@@ -82,6 +79,8 @@ pub(super) fn response_buttons(
         "chart_theme_settings" => chart_theme_settings_buttons(params),
         "cleanup_settings" => cleanup_settings_buttons(params),
         "keyboard_settings" => keyboard_settings_buttons(params),
+        "icon_settings" => icon_settings_buttons(params),
+        "icon_picker" => icon_picker_buttons(params),
         "time_settings" => time_settings_buttons(params),
         "language_settings" => language_settings_buttons(params),
         "number_format_settings" => number_format_settings_buttons(params),
@@ -90,7 +89,7 @@ pub(super) fn response_buttons(
         "ai_preferences" => ai_preferences_buttons(params),
         "voice_settings" => voice_settings_buttons(params),
         "notification_settings" => notification_settings_buttons(params),
-        "ai_history" => stats_nav_buttons("AI"),
+        "ai_history" => stats_nav_buttons(params, "AI"),
         "params" | "bot_create_params" => strategy_params_buttons(params, response),
         "params_options" => strategy_param_options_buttons(params, response),
         "backtest_settings" => strategy_backtest_settings_buttons(params),
@@ -115,9 +114,9 @@ pub(super) fn response_buttons(
             .unwrap_or_else(menu_buttons),
         "bot_chart" | "bot_details" | "bot_params" | "bot_trades" | "bot_status" | "bot_start"
         | "bot_stop" => bot_cockpit_buttons(command, params),
-        "stats_root" => stats_nav_buttons("Stats"),
-        "stats" => stats_nav_buttons("Overview"),
-        "risk" => stats_nav_buttons("Risk"),
+        "stats_root" => stats_nav_buttons(params, "Stats"),
+        "stats" => stats_nav_buttons(params, "Overview"),
+        "risk" => stats_nav_buttons(params, "Risk"),
         "price" => market_nav_buttons(params, "Price"),
         "quote" => market_nav_buttons(params, "Quote"),
         "ticker" => market_nav_buttons(params, "24h"),
@@ -131,6 +130,7 @@ fn bot_cockpit_buttons(command: &str, params: &Value) -> Vec<DeliveryButton> {
     };
     let page = int_param(params, "page", 0).max(0);
     let total_pages = int_param(params, "total_pages", 1).max(1);
+    let fmt = TelegramFormatContext::from_value(params);
     let mut buttons = Vec::new();
     if command == "bot_trades" {
         if page > 0 {
@@ -147,7 +147,7 @@ fn bot_cockpit_buttons(command: &str, params: &Value) -> Vec<DeliveryButton> {
         }
     }
     buttons.push(bot_toggle_button(bot_id, params));
-    buttons.extend(bot_nav_buttons(bot_id, bot_nav_current(command)));
+    buttons.extend(bot_nav_buttons(bot_id, bot_nav_current(command), &fmt));
     buttons.push(bot_refresh_button(command, bot_id, page));
     buttons
 }
@@ -161,18 +161,22 @@ fn bot_nav_current(command: &str) -> &'static str {
     }
 }
 
-fn bot_nav_buttons(bot_id: &str, current: &str) -> Vec<DeliveryButton> {
+fn bot_nav_buttons(
+    bot_id: &str,
+    current: &str,
+    fmt: &TelegramFormatContext,
+) -> Vec<DeliveryButton> {
     vec![
         callback_button(
-            current_page_label("Status", current == "Status"),
+            current_page_label_with_icon(fmt, "Status", current == "Status"),
             format!("tgctl:bdet:{bot_id}"),
         ),
         callback_button(
-            current_page_label("Params", current == "Params"),
+            current_page_label_with_icon(fmt, "Params", current == "Params"),
             format!("tgctl:bparams:{bot_id}"),
         ),
         callback_button(
-            current_page_label("Fill", current == "Fill"),
+            current_page_label_with_icon(fmt, "Fill", current == "Fill"),
             format!("tgctl:btr:{bot_id}:0"),
         ),
     ]
@@ -187,13 +191,20 @@ fn bot_refresh_button(command: &str, bot_id: &str, page: i64) -> DeliveryButton 
 }
 
 fn bot_toggle_button(bot_id: &str, params: &Value) -> DeliveryButton {
+    let fmt = TelegramFormatContext::from_value(params);
     let status = str_value(params.get("bot_status"))
         .unwrap_or("stopped")
         .to_ascii_lowercase();
     if matches!(status.as_str(), "running" | "starting" | "stopping") {
-        callback_button("\u{1F534} Stop Bot", format!("tgctl:bstop:{bot_id}"))
+        callback_button(
+            format!("{} Stop Bot", fmt.status_icon("error")),
+            format!("tgctl:bstop:{bot_id}"),
+        )
     } else {
-        callback_button("\u{1F7E2} Start Bot", format!("tgctl:bstart:{bot_id}"))
+        callback_button(
+            format!("{} Start Bot", fmt.status_icon("running")),
+            format!("tgctl:bstart:{bot_id}"),
+        )
     }
 }
 
@@ -207,18 +218,25 @@ fn menu_buttons() -> Vec<DeliveryButton> {
     ]
 }
 
-fn stats_nav_buttons(current: &str) -> Vec<DeliveryButton> {
+fn stats_nav_buttons(params: &Value, current: &str) -> Vec<DeliveryButton> {
+    let fmt = TelegramFormatContext::from_value(params);
     vec![
         callback_button(
-            current_page_label("Stats", current == "Stats"),
+            current_page_label_with_icon(&fmt, "Stats", current == "Stats"),
             "tgctl:stats",
         ),
         callback_button(
-            current_page_label("Overview", current == "Overview"),
+            current_page_label_with_icon(&fmt, "Overview", current == "Overview"),
             "tgctl:stov",
         ),
-        callback_button(current_page_label("Risk", current == "Risk"), "tgctl:risk"),
-        callback_button(current_page_label("AI", current == "AI"), "tgctl:aihist:10"),
+        callback_button(
+            current_page_label_with_icon(&fmt, "Risk", current == "Risk"),
+            "tgctl:risk",
+        ),
+        callback_button(
+            current_page_label_with_icon(&fmt, "AI", current == "AI"),
+            "tgctl:aihist:10",
+        ),
     ]
 }
 
@@ -420,26 +438,27 @@ fn strategy_nav_buttons(
     symbol: &str,
     timeframe: &str,
     current: &str,
+    fmt: &TelegramFormatContext,
 ) -> Vec<DeliveryButton> {
     vec![
         callback_button(
-            current_page_label("Chart", current == "Chart"),
+            current_page_label_with_icon(fmt, "Chart", current == "Chart"),
             chart_callback(script_id, symbol, timeframe),
         ),
         callback_button(
-            current_page_label("Details", current == "Details"),
+            current_page_label_with_icon(fmt, "Details", current == "Details"),
             status_callback(script_id, symbol, timeframe),
         ),
         callback_button(
-            current_page_label("Trades", current == "Trades"),
+            current_page_label_with_icon(fmt, "Trades", current == "Trades"),
             trades_callback(script_id, symbol, timeframe),
         ),
         callback_button(
-            current_page_label("Params", current == "Params"),
+            current_page_label_with_icon(fmt, "Params", current == "Params"),
             params_callback(script_id, symbol, timeframe),
         ),
         callback_button(
-            current_page_label("Test", current == "Backtest"),
+            current_page_label_with_icon(fmt, "Test", current == "Backtest"),
             backtest_callback(script_id, symbol, timeframe),
         ),
     ]
@@ -451,13 +470,14 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
     };
     let current_symbol = str_value(params.get("symbol")).unwrap_or("");
     let current_timeframe = str_value(params.get("timeframe")).unwrap_or("");
+    let fmt = TelegramFormatContext::from_values(params, Some(&response.result));
     let mut buttons = Vec::new();
     buttons.extend(
         chart_symbols_for_params(params, response)
             .into_iter()
             .take(6)
             .map(|symbol| {
-                let label = selected_symbol_label(&symbol, current_symbol);
+                let label = selected_symbol_label(&fmt, &symbol, current_symbol);
                 callback_button(label, chart_callback(script_id, &symbol, current_timeframe))
             }),
     );
@@ -466,7 +486,7 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
             .into_iter()
             .take(6)
             .map(|timeframe| {
-                let label = selected_timeframe_label(&timeframe, current_timeframe);
+                let label = selected_timeframe_label(&fmt, &timeframe, current_timeframe);
                 callback_button(label, chart_callback(script_id, current_symbol, &timeframe))
             }),
     );
@@ -475,6 +495,7 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
         current_symbol,
         current_timeframe,
         "Chart",
+        &fmt,
     ));
     buttons
 }
@@ -482,13 +503,14 @@ fn strategy_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<
 fn market_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<DeliveryButton> {
     let current_symbol = str_value(params.get("symbol")).unwrap_or("BTCUSDT");
     let current_timeframe = str_value(params.get("timeframe")).unwrap_or("1h");
+    let fmt = TelegramFormatContext::from_values(params, Some(&response.result));
     let mut buttons = Vec::new();
     buttons.extend(
         chart_symbols_for_params(params, response)
             .into_iter()
             .take(6)
             .map(|symbol| {
-                let label = selected_symbol_label(&symbol, current_symbol);
+                let label = selected_symbol_label(&fmt, &symbol, current_symbol);
                 callback_button(label, market_chart_callback(&symbol, current_timeframe))
             }),
     );
@@ -497,7 +519,7 @@ fn market_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<De
             .into_iter()
             .take(6)
             .map(|timeframe| {
-                let label = selected_timeframe_label(&timeframe, current_timeframe);
+                let label = selected_timeframe_label(&fmt, &timeframe, current_timeframe);
                 callback_button(label, market_chart_callback(current_symbol, &timeframe))
             }),
     );
@@ -508,21 +530,22 @@ fn market_chart_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec<De
 fn market_nav_buttons(params: &Value, current: &str) -> Vec<DeliveryButton> {
     let symbol = str_value(params.get("symbol")).unwrap_or("BTCUSDT");
     let timeframe = str_value(params.get("timeframe")).unwrap_or("1h");
+    let fmt = TelegramFormatContext::from_value(params);
     vec![
         callback_button(
-            current_page_label("Chart", current == "Chart"),
+            current_page_label_with_icon(&fmt, "Chart", current == "Chart"),
             market_chart_callback(symbol, timeframe),
         ),
         callback_button(
-            current_page_label("Price", current == "Price"),
+            current_page_label_with_icon(&fmt, "Price", current == "Price"),
             format!("tgctl:price:{symbol}"),
         ),
         callback_button(
-            current_page_label("Quote", current == "Quote"),
+            current_page_label_with_icon(&fmt, "Quote", current == "Quote"),
             format!("tgctl:quote:{symbol}"),
         ),
         callback_button(
-            current_page_label("24h", current == "24h"),
+            current_page_label_with_icon(&fmt, "24h", current == "24h"),
             format!("tgctl:ticker:{symbol}"),
         ),
     ]
@@ -537,13 +560,14 @@ fn strategy_chart_market_buttons(
     };
     let current_symbol = str_value(params.get("symbol")).unwrap_or("");
     let current_timeframe = str_value(params.get("timeframe")).unwrap_or("");
+    let fmt = TelegramFormatContext::from_values(params, Some(&response.result));
     let mut buttons = Vec::new();
     buttons.extend(
         chart_symbols_for_params(params, response)
             .into_iter()
             .take(12)
             .map(|symbol| {
-                let label = selected_symbol_label(&symbol, current_symbol);
+                let label = selected_symbol_label(&fmt, &symbol, current_symbol);
                 callback_button(label, chart_callback(script_id, &symbol, current_timeframe))
             }),
     );
@@ -552,7 +576,7 @@ fn strategy_chart_market_buttons(
             .into_iter()
             .take(12)
             .map(|timeframe| {
-                let label = selected_timeframe_label(&timeframe, current_timeframe);
+                let label = selected_timeframe_label(&fmt, &timeframe, current_timeframe);
                 callback_button(label, chart_callback(script_id, current_symbol, &timeframe))
             }),
     );
@@ -568,6 +592,7 @@ fn strategy_chart_market_buttons(
         current_symbol,
         current_timeframe,
         "Chart",
+        &fmt,
     ));
     buttons
 }
@@ -591,6 +616,7 @@ fn settings_group_buttons(params: &Value) -> Vec<DeliveryButton> {
             callback_button(t(language, TextKey::DisplayMode), "tgctl:mnav:dset"),
             callback_button(t(language, TextKey::ChartTheme), "tgctl:mnav:ctheme"),
             callback_button(t(language, TextKey::Keyboard), "tgctl:mnav:kset"),
+            callback_button(t(language, TextKey::Icons), "tgctl:mnav:iset"),
             callback_button(t(language, TextKey::Time), "tgctl:mnav:tzset"),
             callback_button(t(language, TextKey::Pagination), "tgctl:mnav:pgset"),
         ],
@@ -696,6 +722,7 @@ fn cleanup_label(language: TelegramLanguage, key: &str, fallback: &'static str) 
         "input_values" => t(language, TextKey::InputValues),
         "files" => t(language, TextKey::Files),
         "ai_prompts" => t(language, TextKey::AiPrompts),
+        "commands" => phrase(language, "Commands"),
         "voice" => t(language, TextKey::Voice),
         _ => fallback,
     }
@@ -711,19 +738,15 @@ fn percent_entity_label(
         "winrate" => "Winrate",
         "drawdown" => "Drawdown",
         "commission" => "Commission",
-        "tiny" => {
-            if language == TelegramLanguage::Russian {
-                "Мелкие значения"
-            } else {
-                fallback
-            }
-        }
+        "tiny" => phrase(language, "Tiny values"),
         _ => fallback,
     }
 }
 
 fn pagination_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     let language = language_from_params(params);
+    let fmt = TelegramFormatContext::from_value(params);
+    let (decrease_icon, increase_icon) = numeric_adjust_pair(&fmt);
     let mut buttons = Vec::new();
     for option in PAGINATION_LIST_OPTIONS {
         let current = params
@@ -733,8 +756,16 @@ fn pagination_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             .unwrap_or(option.default)
             .clamp(option.min, option.max);
         let value = current.to_string();
-        let decrease_label = if current <= option.min { "Min" } else { "-" };
-        let increase_label = if current >= option.max { "Max" } else { "+" };
+        let decrease_label = if current <= option.min {
+            "Min"
+        } else {
+            decrease_icon
+        };
+        let increase_label = if current >= option.max {
+            "Max"
+        } else {
+            increase_icon
+        };
         buttons.extend([
             callback_button(
                 pagination_label(language, option.key, option.label),
@@ -757,16 +788,23 @@ fn pagination_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
 
 fn chart_theme_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     let language = language_from_params(params);
+    let fmt = TelegramFormatContext::from_value(params);
     let current = str_value(params.get("chart_theme"))
         .and_then(TelegramChartTheme::parse)
         .unwrap_or(TelegramChartTheme::Dark);
     vec![
         callback_button(
-            selected_i18n_label(language, TextKey::Dark, current == TelegramChartTheme::Dark),
+            selected_text_key_label(
+                &fmt,
+                language,
+                TextKey::Dark,
+                current == TelegramChartTheme::Dark,
+            ),
             "tgctl:ctset:dark",
         ),
         callback_button(
-            selected_i18n_label(
+            selected_text_key_label(
+                &fmt,
                 language,
                 TextKey::Light,
                 current == TelegramChartTheme::Light,
@@ -808,6 +846,7 @@ fn cleanup_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
 
 fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     let language = language_from_params(params);
+    let fmt = TelegramFormatContext::from_value(params);
     let mut buttons = Vec::new();
     if let Some(items) = params
         .pointer("/reply_keyboard/items")
@@ -823,7 +862,11 @@ fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             let enabled = item.get("enabled").and_then(Value::as_bool).unwrap_or(true);
             buttons.extend([
                 callback_button(
-                    current_page_label(&reply_keyboard_label(language, key, label), enabled),
+                    current_page_label_with_icon(
+                        &fmt,
+                        &reply_keyboard_label(language, key, label),
+                        enabled,
+                    ),
                     format!("tgctl:ktog:{callback_key}"),
                 ),
                 callback_button("\u{2191}", format!("tgctl:kup:{callback_key}")),
@@ -834,7 +877,8 @@ fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         for option in REPLY_KEYBOARD_OPTIONS {
             buttons.extend([
                 callback_button(
-                    current_page_label(
+                    current_page_label_with_icon(
+                        &fmt,
                         &reply_keyboard_label(language, option.key, option.label),
                         option.default_enabled,
                     ),
@@ -849,14 +893,78 @@ fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     buttons
 }
 
+fn icon_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
+    let mut buttons = Vec::new();
+    for option in ICON_OPTIONS {
+        let value = params
+            .pointer(&format!("/icons/{}/value", option.key))
+            .and_then(Value::as_str)
+            .unwrap_or(option.default);
+        let callback = format!(
+            "tgctl:icpick:{}:{}",
+            option.callback_key, option.default_group
+        );
+        buttons.extend(setting_pair_buttons(
+            &icon_option_label(language, option.key, option.label),
+            value,
+            callback.clone(),
+            callback,
+        ));
+    }
+    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
+    buttons
+}
+
+fn icon_picker_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
+    let fmt = TelegramFormatContext::from_value(params);
+    let option_callback = str_value(params.get("icon_key")).unwrap_or("pair");
+    let group_callback = str_value(params.get("icon_group")).unwrap_or("checks");
+    let current = params
+        .get("icon_value")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let mut buttons = Vec::new();
+    buttons.extend(ICON_PALETTE_GROUPS.iter().map(|group| {
+        callback_button(
+            current_page_label_with_icon(
+                &fmt,
+                &icon_group_label(language, group.key, group.label),
+                group.callback_key == group_callback,
+            ),
+            format!("tgctl:icpick:{option_callback}:{}", group.callback_key),
+        )
+    }));
+    let group = ICON_PALETTE_GROUPS
+        .iter()
+        .find(|group| group.callback_key == group_callback)
+        .unwrap_or(&ICON_PALETTE_GROUPS[0]);
+    buttons.extend(group.items.iter().map(|item| {
+        let label = if item.emoji == current {
+            format!("{} {}", fmt.option_selected_icon(), item.emoji)
+        } else {
+            item.emoji.to_string()
+        };
+        callback_button(
+            label,
+            format!("tgctl:icset:{option_callback}:{}", item.callback_key),
+        )
+    }));
+    buttons.push(callback_button(t(language, TextKey::Icons), "tgctl:iset"));
+    buttons
+}
+
 fn time_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     let language = language_from_params(params);
+    let fmt = TelegramFormatContext::from_value(params);
     let current = str_value(params.get("time_zone"))
         .and_then(TelegramTimeZoneMode::parse)
         .unwrap_or(TelegramTimeZoneMode::Local);
     vec![
         callback_button(
-            selected_i18n_label(
+            selected_text_key_label(
+                &fmt,
                 language,
                 TextKey::LocalTime,
                 current == TelegramTimeZoneMode::Local,
@@ -864,11 +972,12 @@ fn time_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             "tgctl:tzmode:local",
         ),
         callback_button(
-            current_page_label("UTC", current == TelegramTimeZoneMode::Utc),
+            current_page_label_with_icon(&fmt, "UTC", current == TelegramTimeZoneMode::Utc),
             "tgctl:tzmode:utc",
         ),
         callback_button(
-            selected_i18n_label(
+            selected_text_key_label(
+                &fmt,
                 language,
                 TextKey::ExchangeTime,
                 current == TelegramTimeZoneMode::Exchange,
@@ -881,12 +990,14 @@ fn time_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
 
 fn language_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     let language = language_from_params(params);
+    let fmt = TelegramFormatContext::from_value(params);
     let current = str_value(params.get("language"))
         .and_then(TelegramLanguage::parse)
         .unwrap_or(TelegramLanguage::English);
     vec![
         callback_button(
-            selected_i18n_label(
+            selected_text_key_label(
+                &fmt,
                 language,
                 TextKey::English,
                 current == TelegramLanguage::English,
@@ -894,7 +1005,8 @@ fn language_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             "tgctl:lang:en",
         ),
         callback_button(
-            selected_i18n_label(
+            selected_text_key_label(
+                &fmt,
                 language,
                 TextKey::Russian,
                 current == TelegramLanguage::Russian,
@@ -907,12 +1019,14 @@ fn language_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
 
 fn number_format_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     let language = language_from_params(params);
+    let fmt = TelegramFormatContext::from_value(params);
     let current = str_value(params.get("number_format"))
         .and_then(TelegramNumberFormat::parse)
         .unwrap_or(TelegramNumberFormat::Smart);
     vec![
         callback_button(
-            selected_i18n_label(
+            selected_text_key_label(
+                &fmt,
                 language,
                 TextKey::Full,
                 current == TelegramNumberFormat::Full,
@@ -920,7 +1034,8 @@ fn number_format_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             "tgctl:numfmt:full",
         ),
         callback_button(
-            selected_i18n_label(
+            selected_text_key_label(
+                &fmt,
                 language,
                 TextKey::Short,
                 current == TelegramNumberFormat::Short,
@@ -928,11 +1043,16 @@ fn number_format_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             "tgctl:numfmt:short",
         ),
         callback_button(
-            current_page_label("Compact RU", current == TelegramNumberFormat::CompactRu),
+            current_page_label_with_icon(
+                &fmt,
+                "Compact RU",
+                current == TelegramNumberFormat::CompactRu,
+            ),
             "tgctl:numfmt:compact_ru",
         ),
         callback_button(
-            selected_i18n_label(
+            selected_text_key_label(
+                &fmt,
                 language,
                 TextKey::Smart,
                 current == TelegramNumberFormat::Smart,
@@ -1272,13 +1392,14 @@ fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
 }
 
 fn strategy_chart_market_timeframe_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let fmt = TelegramFormatContext::from_value(params);
     let mut buttons = Vec::new();
     for timeframe in system_timeframes() {
         let selected = string_array_param(params, "market_timeframes")
             .iter()
             .any(|value| value == timeframe);
         let label = if selected {
-            selected_timeframe_label(timeframe, timeframe)
+            selected_timeframe_label(&fmt, timeframe, timeframe)
         } else {
             timeframe.to_string()
         };
@@ -1375,7 +1496,8 @@ fn strategy_cockpit_buttons(params: &Value) -> Vec<DeliveryButton> {
     };
     let symbol = str_value(params.get("symbol")).unwrap_or("");
     let timeframe = str_value(params.get("timeframe")).unwrap_or("");
-    let mut buttons = strategy_nav_buttons(script_id, symbol, timeframe, "Details");
+    let fmt = TelegramFormatContext::from_value(params);
+    let mut buttons = strategy_nav_buttons(script_id, symbol, timeframe, "Details", &fmt);
     buttons.push(callback_button(
         "Optimizer",
         format!("tgctl:optimizer:{script_id}"),
@@ -1389,6 +1511,8 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
     };
     let symbol = str_value(params.get("symbol")).unwrap_or("");
     let timeframe = str_value(params.get("timeframe")).unwrap_or("");
+    let fmt = TelegramFormatContext::from_values(params, Some(&response.result));
+    let (left_arrow, right_arrow) = arrow_pair(&fmt);
     let mut buttons = Vec::new();
     buttons.extend(
         merged_strategy_params(&response.result, params.get("input_schema"))
@@ -1412,17 +1536,17 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
                 if param_is_select(params, &param) {
                     return vec![
                         callback_button(label, format!("tgctl:pedit:{index}")),
-                        callback_button("‹", format!("tgctl:pdec:{index}")),
+                        callback_button(left_arrow, format!("tgctl:pdec:{index}")),
                         callback_button(
                             truncate_button_label(&value, 16),
                             format!("tgctl:psel:{index}"),
                         ),
-                        callback_button("›", format!("tgctl:pinc:{index}")),
+                        callback_button(right_arrow, format!("tgctl:pinc:{index}")),
                     ];
                 }
                 if param_is_numeric(params, &param) {
                     let (decrease_label, increase_label) =
-                        numeric_adjust_button_labels(response, params, &param);
+                        numeric_adjust_button_labels(&fmt, response, params, &param);
                     return vec![
                         callback_button(label, format!("tgctl:pedit:{index}")),
                         callback_button(decrease_label, format!("tgctl:pdec:{index}")),
@@ -1462,7 +1586,9 @@ fn strategy_params_buttons(params: &Value, response: &OpsExecuteResponse) -> Vec
         ]);
     } else {
         buttons.push(callback_button("Reset", "tgctl:preset"));
-        buttons.extend(strategy_nav_buttons(script_id, symbol, timeframe, "Params"));
+        buttons.extend(strategy_nav_buttons(
+            script_id, symbol, timeframe, "Params", &fmt,
+        ));
     }
     buttons
 }
@@ -1474,8 +1600,10 @@ fn strategy_backtest_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     let symbol = str_value(params.get("symbol")).unwrap_or("");
     let timeframe = str_value(params.get("timeframe")).unwrap_or("");
     let settings = params.get("strategy_settings").unwrap_or(&Value::Null);
+    let fmt = TelegramFormatContext::from_value(params);
     let mut buttons = Vec::new();
     buttons.extend(numeric_backtest_setting_buttons(
+        &fmt,
         "Initial capital",
         "initial_capital",
         settings,
@@ -1485,6 +1613,7 @@ fn strategy_backtest_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         "Currency", "currency", settings, 16,
     ));
     buttons.extend(numeric_backtest_setting_buttons(
+        &fmt,
         "Order size",
         "default_qty_value",
         settings,
@@ -1497,12 +1626,14 @@ fn strategy_backtest_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         16,
     ));
     buttons.extend(numeric_backtest_setting_buttons(
+        &fmt,
         "Pyramiding",
         "pyramiding",
         settings,
         12,
     ));
     buttons.extend(numeric_backtest_setting_buttons(
+        &fmt,
         "Commission",
         "commission_value",
         settings,
@@ -1515,21 +1646,24 @@ fn strategy_backtest_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         16,
     ));
     buttons.extend(numeric_backtest_setting_buttons(
+        &fmt,
         "Verify price",
         "backtest_fill_limits_assumption",
         settings,
         12,
     ));
     buttons.extend(numeric_backtest_setting_buttons(
-        "Slippage", "slippage", settings, 12,
+        &fmt, "Slippage", "slippage", settings, 12,
     ));
     buttons.extend(numeric_backtest_setting_buttons(
+        &fmt,
         "Margin long",
         "margin_long",
         settings,
         12,
     ));
     buttons.extend(numeric_backtest_setting_buttons(
+        &fmt,
         "Margin short",
         "margin_short",
         settings,
@@ -1552,25 +1686,27 @@ fn strategy_backtest_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     }
     buttons.push(callback_button("Reset backtest", "tgctl:btrst"));
     buttons.extend(strategy_nav_buttons(
-        script_id, symbol, timeframe, "Backtest",
+        script_id, symbol, timeframe, "Backtest", &fmt,
     ));
     buttons
 }
 
 fn numeric_backtest_setting_buttons(
+    fmt: &TelegramFormatContext,
     label: &str,
     key: &str,
     settings: &Value,
     value_limit: usize,
 ) -> Vec<DeliveryButton> {
+    let (decrease_icon, increase_icon) = numeric_adjust_pair(fmt);
     vec![
         callback_button(label, format!("tgctl:btval:{key}")),
-        callback_button("-", format!("tgctl:btdec:{key}")),
+        callback_button(decrease_icon, format!("tgctl:btdec:{key}")),
         callback_button(
             truncate_button_label(&backtest_setting_value_label(settings, key), value_limit),
             format!("tgctl:btval:{key}"),
         ),
-        callback_button("+", format!("tgctl:btinc:{key}")),
+        callback_button(increase_icon, format!("tgctl:btinc:{key}")),
     ]
 }
 
@@ -1617,7 +1753,8 @@ fn strategy_details_buttons(params: &Value) -> Vec<DeliveryButton> {
     };
     let symbol = str_value(params.get("symbol")).unwrap_or("");
     let timeframe = str_value(params.get("timeframe")).unwrap_or("");
-    strategy_nav_buttons(script_id, symbol, timeframe, "Details")
+    let fmt = TelegramFormatContext::from_value(params);
+    strategy_nav_buttons(script_id, symbol, timeframe, "Details", &fmt)
 }
 
 fn strategy_trades_buttons(params: &Value) -> Vec<DeliveryButton> {
@@ -1629,6 +1766,7 @@ fn strategy_trades_buttons(params: &Value) -> Vec<DeliveryButton> {
     let page = int_param(params, "page", 0).max(0);
     let total_pages = int_param(params, "total_trade_pages", 1).max(1);
     let view = str_value(params.get("trade_view")).unwrap_or("all");
+    let fmt = TelegramFormatContext::from_value(params);
     let mut buttons = Vec::new();
     if page > 0 {
         buttons.push(callback_button(
@@ -1642,8 +1780,10 @@ fn strategy_trades_buttons(params: &Value) -> Vec<DeliveryButton> {
             trades_page_callback(script_id, symbol, timeframe, page + 1, view),
         ));
     }
-    buttons.extend(trade_view_buttons(script_id, symbol, timeframe, view));
-    buttons.extend(strategy_nav_buttons(script_id, symbol, timeframe, "Trades"));
+    buttons.extend(trade_view_buttons(script_id, symbol, timeframe, view, &fmt));
+    buttons.extend(strategy_nav_buttons(
+        script_id, symbol, timeframe, "Trades", &fmt,
+    ));
     buttons
 }
 
@@ -1652,6 +1792,7 @@ fn trade_view_buttons(
     symbol: &str,
     timeframe: &str,
     current_view: &str,
+    fmt: &TelegramFormatContext,
 ) -> Vec<DeliveryButton> {
     [
         ("All", "all"),
@@ -1663,7 +1804,7 @@ fn trade_view_buttons(
     ]
     .into_iter()
     .map(|(label, view)| {
-        let label = current_page_label(label, view == current_view);
+        let label = current_page_label_with_icon(fmt, label, view == current_view);
         callback_button(
             label,
             trades_page_callback(script_id, symbol, timeframe, 0, view),
@@ -1681,6 +1822,7 @@ pub(super) fn strategy_param_options_buttons(
     };
     let symbol = str_value(params.get("symbol")).unwrap_or("");
     let timeframe = str_value(params.get("timeframe")).unwrap_or("");
+    let fmt = TelegramFormatContext::from_values(params, Some(&response.result));
     let param_index = params
         .get("param_index")
         .and_then(Value::as_u64)
@@ -1704,7 +1846,7 @@ pub(super) fn strategy_param_options_buttons(
                 .as_ref()
                 .is_some_and(|current| values_match(current, &option_value))
             {
-                label = selected_option_label(&label);
+                label = selected_option_label(&fmt, &label);
             }
             callback_button(
                 truncate_button_label(&label, 24),
@@ -1755,25 +1897,27 @@ fn param_is_color(params: &Value, param: &Value) -> bool {
 }
 
 fn numeric_adjust_button_labels(
+    fmt: &TelegramFormatContext,
     response: &OpsExecuteResponse,
     params: &Value,
     param: &Value,
-) -> (&'static str, &'static str) {
+) -> (String, String) {
     let current =
         param_current_raw_value(response, params, param).and_then(|value| value_as_f64(&value));
     let min = param_numeric_bound(params, param, "min");
     let max = param_numeric_bound(params, param, "max");
+    let (decrease_icon, increase_icon) = numeric_adjust_pair(fmt);
     let decrease = if at_numeric_bound(current, min, ParamAdjustDirection::Decrease) {
         "Min"
     } else {
-        "-"
+        decrease_icon
     };
     let increase = if at_numeric_bound(current, max, ParamAdjustDirection::Increase) {
         "Max"
     } else {
-        "+"
+        increase_icon
     };
-    (decrease, increase)
+    (decrease.to_string(), increase.to_string())
 }
 
 fn at_numeric_bound(
@@ -1954,32 +2098,64 @@ fn values_match(left: &Value, right: &Value) -> bool {
     left == right || button_value_label(left).eq_ignore_ascii_case(&button_value_label(right))
 }
 
-fn selected_symbol_label(value: &str, current: &str) -> String {
-    selected_label(value, current, SELECTED_SYMBOL_MARK)
+fn selected_symbol_label(fmt: &TelegramFormatContext, value: &str, current: &str) -> String {
+    selected_label(value, current, fmt.pair_selected_icon())
 }
 
-fn selected_timeframe_label(value: &str, current: &str) -> String {
-    selected_label(value, current, SELECTED_TIMEFRAME_MARK)
+fn selected_timeframe_label(fmt: &TelegramFormatContext, value: &str, current: &str) -> String {
+    selected_label(value, current, fmt.timeframe_selected_icon())
 }
 
-fn selected_option_label(value: &str) -> String {
-    format!("{SELECTED_OPTION_MARK}{value}")
+fn selected_option_label(fmt: &TelegramFormatContext, value: &str) -> String {
+    format!("{} {value}", fmt.option_selected_icon())
 }
 
-fn current_page_label(value: &str, selected: bool) -> String {
+fn current_page_label_with_icon(
+    fmt: &TelegramFormatContext,
+    value: &str,
+    selected: bool,
+) -> String {
     if selected {
-        format!("{CURRENT_PAGE_MARK}{value}")
+        format!("{} {value}", fmt.navigation_selected_icon())
     } else {
         value.to_string()
     }
+}
+
+fn selected_text_key_label(
+    fmt: &TelegramFormatContext,
+    language: TelegramLanguage,
+    key: TextKey,
+    selected: bool,
+) -> String {
+    current_page_label_with_icon(fmt, t(language, key), selected)
 }
 
 fn selected_label(value: &str, current: &str, mark: &str) -> String {
     if !current.is_empty() && value == current {
-        format!("{mark}{value}")
+        format!("{mark} {value}")
     } else {
         value.to_string()
     }
+}
+
+fn arrow_pair(fmt: &TelegramFormatContext) -> (&str, &str) {
+    split_pair(fmt.arrow_pair_icon(), "‹", "›")
+}
+
+fn numeric_adjust_pair(fmt: &TelegramFormatContext) -> (&str, &str) {
+    split_pair(fmt.numeric_adjust_icon(), "-", "+")
+}
+
+fn split_pair<'a>(
+    pair: &'a str,
+    default_left: &'static str,
+    default_right: &'static str,
+) -> (&'a str, &'a str) {
+    let mut parts = pair.split_whitespace();
+    let left = parts.next().unwrap_or(default_left);
+    let right = parts.next().unwrap_or(default_right);
+    (left, right)
 }
 
 fn param_value_label(params: &Value, param: &Value, value: &Value) -> String {

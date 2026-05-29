@@ -20,6 +20,7 @@ use super::types::{
     TelegramControlInboundPreviewResponse, TelegramControlMessage, TelegramControlUpdate,
     TelegramControlVoicePreview,
 };
+use super::ui_preferences::TelegramLanguage;
 use super::voice::{
     map_speech_error, speech_error_reply_text, telegram_file_name, telegram_voice_mime_type,
 };
@@ -178,7 +179,10 @@ fn strategy_import_auto_submit_requires_enabled_non_empty_chunks() {
 
 #[test]
 fn ai_errors_are_rendered_as_user_friendly_fallbacks() {
-    let reply = friendly_ai_error_reply("AI proposed unknown capability: ops.debug");
+    let reply = friendly_ai_error_reply(
+        TelegramLanguage::Russian,
+        "AI proposed unknown capability: ops.debug",
+    );
 
     assert!(reply.contains("Не смог выполнить"));
     assert!(reply.contains("Strategies"));
@@ -443,7 +447,8 @@ fn voice_replies_keep_transcript_only_when_it_helps() {
         source: SpeechAudioSource::TelegramVoice,
     };
 
-    let command_reply = voice_command_reply_text(&transcript, "Chart opened.");
+    let command_reply =
+        voice_command_reply_text(TelegramLanguage::Russian, &transcript, "Chart opened.");
     assert!(command_reply.contains("Понял: switch to BTC 1h"));
     assert!(command_reply.contains("Chart opened."));
 

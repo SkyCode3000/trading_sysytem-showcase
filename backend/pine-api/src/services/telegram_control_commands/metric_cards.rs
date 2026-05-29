@@ -79,6 +79,7 @@ pub(super) fn render_chart_backtest_summary_with_format(
         chart_metric_rows(&[
             (
                 metric_circle(
+                    fmt,
                     summary.get("net_profit_percent").and_then(Value::as_f64),
                     1.0,
                     0.0,
@@ -89,6 +90,7 @@ pub(super) fn render_chart_backtest_summary_with_format(
             ),
             (
                 metric_circle(
+                    fmt,
                     summary.get("win_rate").and_then(Value::as_f64),
                     50.0,
                     40.0,
@@ -99,6 +101,7 @@ pub(super) fn render_chart_backtest_summary_with_format(
             ),
             (
                 metric_circle(
+                    fmt,
                     summary.get("profit_factor").and_then(Value::as_f64),
                     1.5,
                     1.0,
@@ -109,6 +112,7 @@ pub(super) fn render_chart_backtest_summary_with_format(
             ),
             (
                 metric_circle(
+                    fmt,
                     summary.get("sharpe_ratio").and_then(Value::as_f64),
                     1.0,
                     0.3,
@@ -153,7 +157,7 @@ pub(super) fn render_compact_backtest_summary_with_format(
         .unwrap_or_default();
     Some(format!(
         "{} Net {net_profit_percent} • PF {profit_factor} • Win {win_rate} • Trades {total_trades}",
-        backtest_quality_circle(summary)
+        backtest_quality_circle(summary, fmt)
     ))
 }
 
@@ -191,7 +195,7 @@ pub(super) fn render_two_line_backtest_summary_with_format(
     Some(vec![
         format!(
             "{} Net {net_profit_percent} • PF {profit_factor}",
-            backtest_quality_circle(summary)
+            backtest_quality_circle(summary, fmt)
         ),
         format!("Win {win_rate} • Trades {total_trades}"),
     ])
@@ -214,13 +218,8 @@ fn chart_row(label: &str, value: &str) -> String {
     format!("{}: {}", html_bold(label), html_escape(value))
 }
 
-fn backtest_quality_circle(summary: &Value) -> &'static str {
-    match backtest_quality_score(summary) {
-        3.. => "\u{1f7e2}",
-        1..=2 => "\u{1f7e1}",
-        -1..=0 => "\u{1f7e0}",
-        _ => "\u{1f534}",
-    }
+fn backtest_quality_circle<'a>(summary: &Value, fmt: &'a TelegramFormatContext) -> &'a str {
+    fmt.level_icon(backtest_quality_score(summary))
 }
 
 fn backtest_quality_label(summary: &Value) -> &'static str {
@@ -259,13 +258,14 @@ fn backtest_quality_score(summary: &Value) -> i32 {
     score
 }
 
-fn metric_circle(value: Option<f64>, green: f64, yellow: f64, orange: f64) -> &'static str {
-    match value.map(|value| metric_score(value, green, yellow, orange)) {
-        Some(1) => "\u{1f7e2}",
-        Some(0) => "\u{1f7e1}",
-        Some(-1) => "\u{1f7e0}",
-        _ => "\u{1f534}",
-    }
+fn metric_circle<'a>(
+    fmt: &'a TelegramFormatContext,
+    value: Option<f64>,
+    green: f64,
+    yellow: f64,
+    orange: f64,
+) -> &'a str {
+    fmt.metric_icon(value, green, yellow, orange)
 }
 
 fn metric_score(value: f64, green: f64, yellow: f64, orange: f64) -> i32 {

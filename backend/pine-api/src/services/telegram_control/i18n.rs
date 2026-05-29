@@ -31,10 +31,18 @@ pub(crate) enum TextKey {
     English,
     ExchangeTime,
     Files,
+    FlowIcons,
     Automation,
     Formats,
     Full,
+    Good,
     GroupSafety,
+    IconNavigationCheck,
+    IconOptionCheck,
+    IconPairCheck,
+    IconTimeframeCheck,
+    IconArrowPair,
+    Icons,
     InputValues,
     Interface,
     Keyboard,
@@ -59,17 +67,21 @@ pub(crate) enum TextKey {
     Settings,
     Short,
     Smart,
+    Stopped,
+    Strong,
     Speech,
     Stats,
     Strategies,
     StrategyList,
     StrategyScreens,
+    StatusIcons,
     Time,
     TimeUnits,
     Timeframes,
     TradingPairs,
     Units,
     Voice,
+    Weak,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -164,6 +176,10 @@ impl TextKey {
                 en: "Files",
                 ru: "Файлы",
             },
+            Self::FlowIcons => TextEntry {
+                en: "Flow icons",
+                ru: "Иконки действий",
+            },
             Self::Automation => TextEntry {
                 en: "Automation",
                 ru: "Автоматизация",
@@ -176,9 +192,37 @@ impl TextKey {
                 en: "Full",
                 ru: "Полный",
             },
+            Self::Good => TextEntry {
+                en: "Good",
+                ru: "Хорошо",
+            },
             Self::GroupSafety => TextEntry {
                 en: "Group safety",
                 ru: "Безопасность групп",
+            },
+            Self::IconNavigationCheck => TextEntry {
+                en: "Navigation check",
+                ru: "Галочка вкладки",
+            },
+            Self::IconOptionCheck => TextEntry {
+                en: "Option check",
+                ru: "Галочка пункта",
+            },
+            Self::IconPairCheck => TextEntry {
+                en: "Pair check",
+                ru: "Галочка пары",
+            },
+            Self::IconTimeframeCheck => TextEntry {
+                en: "Timeframe check",
+                ru: "Галочка таймфрейма",
+            },
+            Self::IconArrowPair => TextEntry {
+                en: "Arrow pair",
+                ru: "Пара стрелок",
+            },
+            Self::Icons => TextEntry {
+                en: "Icons",
+                ru: "Иконки",
             },
             Self::InputValues => TextEntry {
                 en: "Input values",
@@ -276,6 +320,14 @@ impl TextKey {
                 en: "Smart",
                 ru: "Умный",
             },
+            Self::Stopped => TextEntry {
+                en: "Stopped",
+                ru: "Остановлен",
+            },
+            Self::Strong => TextEntry {
+                en: "Strong",
+                ru: "Сильно",
+            },
             Self::Speech => TextEntry {
                 en: "Speech",
                 ru: "Речь",
@@ -295,6 +347,10 @@ impl TextKey {
             Self::StrategyScreens => TextEntry {
                 en: "Strategy",
                 ru: "Экраны стратегий",
+            },
+            Self::StatusIcons => TextEntry {
+                en: "Status icons",
+                ru: "Иконки статуса",
             },
             Self::Time => TextEntry {
                 en: "Time",
@@ -320,6 +376,10 @@ impl TextKey {
                 en: "Voice",
                 ru: "Голос",
             },
+            Self::Weak => TextEntry {
+                en: "Weak",
+                ru: "Слабо",
+            },
         }
     }
 }
@@ -330,6 +390,17 @@ pub(crate) fn t(language: TelegramLanguage, key: TextKey) -> &'static str {
         TelegramLanguage::English => entry.en,
         TelegramLanguage::Russian => entry.ru,
     }
+}
+
+pub(crate) fn phrase(language: TelegramLanguage, english: &'static str) -> &'static str {
+    if language == TelegramLanguage::English {
+        return english;
+    }
+    RU_PHRASES
+        .iter()
+        .find(|entry| entry.en == english)
+        .map(|entry| entry.ru)
+        .unwrap_or(english)
 }
 
 pub(crate) fn on_off(language: TelegramLanguage, value: bool) -> &'static str {
@@ -382,6 +453,40 @@ pub(crate) fn reply_keyboard_label(
         "stats" => t(language, TextKey::Stats).to_string(),
         "settings" => t(language, TextKey::Settings).to_string(),
         "new_card" => t(language, TextKey::NewCard).to_string(),
+        _ => fallback.to_string(),
+    }
+}
+
+pub(crate) fn icon_option_label(language: TelegramLanguage, key: &str, fallback: &str) -> String {
+    match key {
+        "pair_selected" => t(language, TextKey::IconPairCheck).to_string(),
+        "timeframe_selected" => t(language, TextKey::IconTimeframeCheck).to_string(),
+        "navigation_selected" => t(language, TextKey::IconNavigationCheck).to_string(),
+        "option_selected" => t(language, TextKey::IconOptionCheck).to_string(),
+        "numeric_adjust" => phrase(language, "Numeric controls").to_string(),
+        "arrow_pair" => t(language, TextKey::IconArrowPair).to_string(),
+        "level_strong" => t(language, TextKey::Strong).to_string(),
+        "level_good" => t(language, TextKey::Good).to_string(),
+        "level_mixed" => phrase(language, "Mixed").to_string(),
+        "level_weak" => t(language, TextKey::Weak).to_string(),
+        "status_running" => phrase(language, "Running").to_string(),
+        "status_pending" => phrase(language, "Pending").to_string(),
+        "status_stopped" => t(language, TextKey::Stopped).to_string(),
+        "status_error" => phrase(language, "Error").to_string(),
+        "trade_buy" => phrase(language, "Buy").to_string(),
+        "trade_sell" => phrase(language, "Sell").to_string(),
+        _ => fallback.to_string(),
+    }
+}
+
+pub(crate) fn icon_group_label(language: TelegramLanguage, key: &str, fallback: &str) -> String {
+    match key {
+        "checks" => phrase(language, "Checks").to_string(),
+        "levels" => phrase(language, "Metric levels").to_string(),
+        "status" => t(language, TextKey::StatusIcons).to_string(),
+        "flow" => t(language, TextKey::FlowIcons).to_string(),
+        "shapes" => phrase(language, "Shapes").to_string(),
+        "arrows" => phrase(language, "Arrows").to_string(),
         _ => fallback.to_string(),
     }
 }
@@ -1458,6 +1563,10 @@ const RU_PHRASES: &[PhraseEntry] = &[
         ru: "малые значения",
     },
     PhraseEntry {
+        en: "Tiny values",
+        ru: "Малые значения",
+    },
+    PhraseEntry {
         en: "USDT or $.",
         ru: "USDT или $.",
     },
@@ -1552,6 +1661,38 @@ const RU_PHRASES: &[PhraseEntry] = &[
     PhraseEntry {
         en: "Unknown notification setting.",
         ru: "Неизвестная настройка уведомлений.",
+    },
+    PhraseEntry {
+        en: "Unknown Telegram icon setting.",
+        ru: "Неизвестная настройка иконки Telegram.",
+    },
+    PhraseEntry {
+        en: "Unknown Telegram icon choice.",
+        ru: "Неизвестная иконка Telegram.",
+    },
+    PhraseEntry {
+        en: "Preparing voice message transcription.",
+        ru: "Готовлю распознавание голосового сообщения.",
+    },
+    PhraseEntry {
+        en: "Model `{model}` is not available in the local cache yet, so the first download will start now. This is a one-time setup: the first run can take a few minutes, then responses will be faster.",
+        ru: "Модель `{model}` еще не найдена в локальном кеше, поэтому сейчас начнется первая загрузка. Это одноразовая процедура: первый запуск может занять несколько минут, дальше ответы будут быстрее.",
+    },
+    PhraseEntry {
+        en: "Understood",
+        ru: "Понял",
+    },
+    PhraseEntry {
+        en: "I could not run this as a command.",
+        ru: "Не смог выполнить это как команду.",
+    },
+    PhraseEntry {
+        en: "I can open Market, Strategies, Bots, or answer with text.",
+        ru: "Могу открыть Market, Strategies, Bots или ответить текстом.",
+    },
+    PhraseEntry {
+        en: "Try: Control, Strategies, Bots, or Market.",
+        ru: "Попробуй: Control, Strategies, Bots или Market.",
     },
     PhraseEntry {
         en: "Best trades",
@@ -1832,6 +1973,426 @@ const RU_PHRASES: &[PhraseEntry] = &[
     PhraseEntry {
         en: "stopping",
         ru: "останавливается",
+    },
+    PhraseEntry {
+        en: "Mixed",
+        ru: "Смешанно",
+    },
+    PhraseEntry {
+        en: "Pending",
+        ru: "В ожидании",
+    },
+    PhraseEntry {
+        en: "Error",
+        ru: "Ошибка",
+    },
+    PhraseEntry {
+        en: "Buy",
+        ru: "Покупка",
+    },
+    PhraseEntry {
+        en: "Sell",
+        ru: "Продажа",
+    },
+    PhraseEntry {
+        en: "Checks",
+        ru: "Галочки",
+    },
+    PhraseEntry {
+        en: "Metric levels",
+        ru: "Уровни метрик",
+    },
+    PhraseEntry {
+        en: "Shapes",
+        ru: "Формы",
+    },
+    PhraseEntry {
+        en: "Arrows",
+        ru: "Стрелки",
+    },
+    PhraseEntry {
+        en: "Numeric controls",
+        ru: "Числовые кнопки",
+    },
+    PhraseEntry {
+        en: "Icon settings",
+        ru: "Настройки иконок",
+    },
+    PhraseEntry {
+        en: "Icon picker",
+        ru: "Выбор иконки",
+    },
+    PhraseEntry {
+        en: "customizes checkmarks, navigation marks, status dots, trade icons, and metric-level symbols.",
+        ru: "настраивает галочки, метки навигации, статусы, иконки сделок и уровни метрик.",
+    },
+    PhraseEntry {
+        en: "opens a grouped emoji grid for each UI role.",
+        ru: "открывает сгруппированную сетку эмодзи для каждой роли интерфейса.",
+    },
+    PhraseEntry {
+        en: "Choose a role below, then select an emoji from a grouped grid.",
+        ru: "Выбери роль ниже, затем выбери эмодзи из сгруппированной сетки.",
+    },
+    PhraseEntry {
+        en: "Select an emoji for",
+        ru: "Выбери эмодзи для",
+    },
+    PhraseEntry {
+        en: "Use the group buttons to switch the 5-column emoji grid.",
+        ru: "Кнопки групп переключают сетку эмодзи в 5 колонок.",
+    },
+    PhraseEntry {
+        en: "chooses whether numeric parameter buttons use + - or the selected arrow pair.",
+        ru: "выбирает, показывать ли в числовых параметрах + - или выбранную пару стрелок.",
+    },
+    PhraseEntry {
+        en: "Use arrow pairs for select-style controls.",
+        ru: "Пары стрелок используются в селектах и похожих контролах.",
+    },
+    PhraseEntry {
+        en: "chooses how each Telegram screen behaves when it is opened or refreshed.",
+        ru: "выбирает, как каждый экран Telegram ведет себя при открытии и обновлении.",
+    },
+    PhraseEntry {
+        en: "updates the active control card, keeping settings and dashboards tidy.",
+        ru: "обновляет текущую карточку управления и не засоряет чат.",
+    },
+    PhraseEntry {
+        en: "sends each result as a separate chat message when history matters.",
+        ru: "отправляет каждый результат отдельным сообщением, когда важна история.",
+    },
+    PhraseEntry {
+        en: "uses cards for control screens and messages for AI/history.",
+        ru: "использует карточки для управления и сообщения для ИИ/истории.",
+    },
+    PhraseEntry {
+        en: "Settings screens always stay in Card mode so changes edit the same panel.",
+        ru: "Экраны настроек всегда остаются в режиме карточки, чтобы изменения обновляли ту же панель.",
+    },
+    PhraseEntry {
+        en: "Use the buttons below to choose a mode for",
+        ru: "Кнопками ниже выбери режим для",
+    },
+    PhraseEntry {
+        en: "controls card, message, and smart display behavior.",
+        ru: "управляет режимом карточек, отдельных сообщений и smart-логикой.",
+    },
+    PhraseEntry {
+        en: "chooses dark or light chart snapshots.",
+        ru: "выбирает темную или светлую тему снимков графика.",
+    },
+    PhraseEntry {
+        en: "customizes the reply keyboard under the message field.",
+        ru: "настраивает клавиатуру под строкой ввода.",
+    },
+    PhraseEntry {
+        en: "chooses local, UTC, or exchange time on Telegram cards.",
+        ru: "выбирает локальное, UTC или биржевое время в карточках Telegram.",
+    },
+    PhraseEntry {
+        en: "sets how many rows each paged list shows.",
+        ru: "задает, сколько строк показывать в списках с пагинацией.",
+    },
+    PhraseEntry {
+        en: "sets global quick pair buttons for chart screens.",
+        ru: "задает быстрые кнопки торговых пар для экранов графиков.",
+    },
+    PhraseEntry {
+        en: "sets global quick interval buttons for chart screens.",
+        ru: "задает быстрые кнопки таймфреймов для экранов графиков.",
+    },
+    PhraseEntry {
+        en: "chooses full, short, compact, or smart number display.",
+        ru: "выбирает полный, короткий, компактный или умный формат чисел.",
+    },
+    PhraseEntry {
+        en: "sets percent style and precision for each metric type.",
+        ru: "задает стиль и точность процентов для каждого типа метрик.",
+    },
+    PhraseEntry {
+        en: "chooses money, time, large-number, and position suffixes.",
+        ru: "выбирает суффиксы денег, времени, больших чисел и позиции.",
+    },
+    PhraseEntry {
+        en: "controls alert delivery and Telegram noise limits.",
+        ru: "управляет доставкой уведомлений и защитой от шума.",
+    },
+    PhraseEntry {
+        en: "controls natural-language routing and AI answers.",
+        ru: "управляет маршрутизацией и ответами ИИ на естественном языке.",
+    },
+    PhraseEntry {
+        en: "controls voice commands and speech recognition status.",
+        ru: "управляет голосовыми командами и статусом распознавания речи.",
+    },
+    PhraseEntry {
+        en: "opens recent AI answers and routed commands.",
+        ru: "открывает последние ответы ИИ и маршрутизированные команды.",
+    },
+    PhraseEntry {
+        en: "removes selected user inputs after processing.",
+        ru: "удаляет выбранные пользовательские вводы после обработки.",
+    },
+    PhraseEntry {
+        en: "Choose a settings group.",
+        ru: "Выбери группу настроек.",
+    },
+    PhraseEntry {
+        en: "controls how many rows appear on one Telegram page before Next/Prev.",
+        ru: "управляет количеством строк на одной странице Telegram до кнопок Next/Prev.",
+    },
+    PhraseEntry {
+        en: "sets the page size for every strategy list.",
+        ru: "задает размер страницы для всех списков стратегий.",
+    },
+    PhraseEntry {
+        en: "sets the page size for the bot list.",
+        ru: "задает размер страницы для списка ботов.",
+    },
+    PhraseEntry {
+        en: "sets how many bot fills are shown at once.",
+        ru: "задает, сколько исполнений бота показывать за раз.",
+    },
+    PhraseEntry {
+        en: "sets how many backtest trades are shown at once.",
+        ru: "задает, сколько сделок бэктеста показывать за раз.",
+    },
+    PhraseEntry {
+        en: "sets how many AI history rows are shown at once.",
+        ru: "задает, сколько строк истории ИИ показывать за раз.",
+    },
+    PhraseEntry {
+        en: "chooses how chart images are rendered in Telegram.",
+        ru: "выбирает, как изображения графиков рендерятся в Telegram.",
+    },
+    PhraseEntry {
+        en: "uses a dark chart palette for dark Telegram themes.",
+        ru: "использует темную палитру графика для темной темы Telegram.",
+    },
+    PhraseEntry {
+        en: "uses a light chart palette for bright screens and screenshots.",
+        ru: "использует светлую палитру графика для светлых экранов и снимков.",
+    },
+    PhraseEntry {
+        en: "Preview",
+        ru: "Превью",
+    },
+    PhraseEntry {
+        en: "shows a cached chart example so this settings page opens instantly.",
+        ru: "показывает пример из кэша, чтобы страница настроек открывалась сразу.",
+    },
+    PhraseEntry {
+        en: "removes selected user messages after the bot has processed them.",
+        ru: "удаляет выбранные сообщения пользователя после обработки ботом.",
+    },
+    PhraseEntry {
+        en: "cleans one-off values such as parameter edits and manual list entries.",
+        ru: "чистит разовые значения: правки параметров и ручной ввод списков.",
+    },
+    PhraseEntry {
+        en: "cleans uploaded text files after strategy import finishes.",
+        ru: "удаляет загруженные текстовые файлы после импорта стратегии.",
+    },
+    PhraseEntry {
+        en: "cleans natural-language questions and routing prompts after a reply.",
+        ru: "чистит вопросы к ИИ и текстовые команды после ответа.",
+    },
+    PhraseEntry {
+        en: "Commands",
+        ru: "Команды",
+    },
+    PhraseEntry {
+        en: "cleans direct command messages after the command is handled.",
+        ru: "чистит прямые команды после выполнения.",
+    },
+    PhraseEntry {
+        en: "cleans voice notes after transcription and routing.",
+        ru: "чистит голосовые сообщения после распознавания и маршрутизации.",
+    },
+    PhraseEntry {
+        en: "Use the rows below to choose what should disappear from the chat. Categories:",
+        ru: "Кнопками ниже выбери, что удалять из чата. Категории:",
+    },
+    PhraseEntry {
+        en: "chooses which reply keyboard buttons appear under the message field.",
+        ru: "выбирает, какие кнопки клавиатуры показывать под строкой ввода.",
+    },
+    PhraseEntry {
+        en: "Enabled buttons",
+        ru: "Включенные кнопки",
+    },
+    PhraseEntry {
+        en: "checked rows stay visible in the Telegram reply keyboard.",
+        ru: "строки с галочкой остаются видимыми в клавиатуре Telegram.",
+    },
+    PhraseEntry {
+        en: "Order",
+        ru: "Порядок",
+    },
+    PhraseEntry {
+        en: "arrow buttons move items up or down without changing their meaning.",
+        ru: "стрелки перемещают пункты вверх или вниз без изменения их смысла.",
+    },
+    PhraseEntry {
+        en: "opens another card for the current workspace flow when history is useful.",
+        ru: "открывает еще одну карточку текущего сценария, когда нужна история.",
+    },
+    PhraseEntry {
+        en: "chooses the time basis used in Telegram cards and lists.",
+        ru: "выбирает основу времени для карточек и списков Telegram.",
+    },
+    PhraseEntry {
+        en: "shows timestamps in the user's local time zone.",
+        ru: "показывает время в локальном часовом поясе пользователя.",
+    },
+    PhraseEntry {
+        en: "shows exchange-neutral timestamps for audits and logs.",
+        ru: "показывает нейтральное UTC-время для аудита и логов.",
+    },
+    PhraseEntry {
+        en: "uses the market/exchange time basis where available.",
+        ru: "использует биржевую основу времени там, где она доступна.",
+    },
+    PhraseEntry {
+        en: "switches Telegram card text, inline buttons, and reply keyboard labels.",
+        ru: "переключает текст карточек, inline-кнопки и клавиатуру Telegram.",
+    },
+    PhraseEntry {
+        en: "uses Russian wording for the Telegram control interface.",
+        ru: "использует русский язык для Telegram-интерфейса управления.",
+    },
+    PhraseEntry {
+        en: "uses English wording for the Telegram control interface.",
+        ru: "использует английский язык для Telegram-интерфейса управления.",
+    },
+    PhraseEntry {
+        en: "controls how large and small numeric values are displayed.",
+        ru: "управляет отображением больших и малых числовых значений.",
+    },
+    PhraseEntry {
+        en: "small values stay full, large values are shortened.",
+        ru: "малые значения показываются полностью, большие сокращаются.",
+    },
+    PhraseEntry {
+        en: "controls percent signs, spacing, commas, and precision per metric type.",
+        ru: "управляет знаками процентов, пробелами, запятыми и точностью по типам метрик.",
+    },
+    PhraseEntry {
+        en: "+2.45%, 2.45 %, +2,45%, or 2.45 pct.",
+        ru: "+2.45%, 2.45 %, +2,45% или 2.45 pct.",
+    },
+    PhraseEntry {
+        en: "Metric type",
+        ru: "Тип метрики",
+    },
+    PhraseEntry {
+        en: "keeps separate rules for PnL, winrate, drawdown, commission, and tiny values.",
+        ru: "хранит отдельные правила для PnL, winrate, drawdown, комиссии и малых значений.",
+    },
+    PhraseEntry {
+        en: "0, 1, 2, 3, or auto per percent type.",
+        ru: "0, 1, 2, 3 или auto отдельно для каждого типа процентов.",
+    },
+    PhraseEntry {
+        en: "controls suffixes used in Telegram cards and metric rows.",
+        ru: "управляет суффиксами в карточках Telegram и строках метрик.",
+    },
+    PhraseEntry {
+        en: "turns natural-language control and answers on or off for Telegram.",
+        ru: "включает или выключает управление и ответы на естественном языке.",
+    },
+    PhraseEntry {
+        en: "keeps group chats read-only or allows guarded confirmations.",
+        ru: "оставляет группы в режиме чтения или разрешает подтверждения.",
+    },
+    PhraseEntry {
+        en: "chooses which AI actions are available: routing, answers, explanations, summaries, and drafts.",
+        ru: "выбирает доступные действия ИИ: маршрутизацию, ответы, объяснения, сводки и черновики.",
+    },
+    PhraseEntry {
+        en: "sets how long recent Telegram context remains useful for follow-up requests.",
+        ru: "задает, как долго контекст Telegram полезен для уточняющих запросов.",
+    },
+    PhraseEntry {
+        en: "lets voice notes control Telegram screens and actions.",
+        ru: "позволяет голосовыми сообщениями управлять экранами и действиями.",
+    },
+    PhraseEntry {
+        en: "passes recognized speech into the same natural command router.",
+        ru: "передает распознанную речь в тот же роутер команд.",
+    },
+    PhraseEntry {
+        en: "shows whether the transcription engine is ready for voice messages.",
+        ru: "показывает, готов ли движок распознавания речи.",
+    },
+    PhraseEntry {
+        en: "choose whether alerts stay in the app, go to Telegram, or both.",
+        ru: "выбирают, остаются ли уведомления в приложении, уходят в Telegram или в оба канала.",
+    },
+    PhraseEntry {
+        en: "keeps repeated Telegram alerts from flooding the chat.",
+        ru: "не дает повторяющимся уведомлениям засорять чат.",
+    },
+    PhraseEntry {
+        en: "switch broad operational alert categories on or off.",
+        ru: "включают или выключают крупные категории операционных уведомлений.",
+    },
+    PhraseEntry {
+        en: "choose the interface language.",
+        ru: "выбор языка интерфейса.",
+    },
+    PhraseEntry {
+        en: "display mode, chart theme, keyboard, time, icons, and pagination.",
+        ru: "режим отображения, тема графика, клавиатура, время, иконки и пагинация.",
+    },
+    PhraseEntry {
+        en: "trading pairs and timeframes for chart screens.",
+        ru: "торговые пары и таймфреймы для экранов графиков.",
+    },
+    PhraseEntry {
+        en: "numbers, percent style, and units.",
+        ru: "числа, формат процентов и единицы.",
+    },
+    PhraseEntry {
+        en: "notifications, AI, voice, AI history, and chat cleanup.",
+        ru: "уведомления, ИИ, голос, история ИИ и очистка чата.",
+    },
+    PhraseEntry {
+        en: "sets global quick pair buttons for Chart and strategy chart screens.",
+        ru: "задает быстрые кнопки торговых пар для Chart и графиков стратегий.",
+    },
+    PhraseEntry {
+        en: "Selected pairs",
+        ru: "Выбранные пары",
+    },
+    PhraseEntry {
+        en: "stay visible as buttons and are marked with a checkmark.",
+        ru: "остаются видимыми как кнопки и отмечаются галочкой.",
+    },
+    PhraseEntry {
+        en: "Add / remove",
+        ru: "Добавить / удалить",
+    },
+    PhraseEntry {
+        en: "changes the global list without tying it to a strategy.",
+        ru: "меняет общий список без привязки к стратегии.",
+    },
+    PhraseEntry {
+        en: "sets global quick interval buttons for Chart and strategy chart screens.",
+        ru: "задает быстрые кнопки интервалов для Chart и графиков стратегий.",
+    },
+    PhraseEntry {
+        en: "Selected timeframes",
+        ru: "Выбранные таймфреймы",
+    },
+    PhraseEntry {
+        en: "Global list",
+        ru: "Общий список",
+    },
+    PhraseEntry {
+        en: "applies to chart screens, not to a specific strategy.",
+        ru: "применяется к экранам графиков, а не к конкретной стратегии.",
     },
 ];
 

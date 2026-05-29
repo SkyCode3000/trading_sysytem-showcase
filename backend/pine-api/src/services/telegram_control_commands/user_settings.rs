@@ -14,20 +14,21 @@ use crate::services::telegram_control::display_preferences::{
     TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS,
 };
 use crate::services::telegram_control::ui_preferences::{
-    adjust_page_size, load_ui_preferences, move_reply_keyboard_button,
-    pagination_option_by_callback, save_chart_theme, save_language, save_number_format,
-    save_percent_precision, save_percent_style, save_time_zone_mode, save_unit_preference,
-    set_page_size, toggle_cleanup_preference, toggle_reply_keyboard_button, ui_preferences_payload,
-    TelegramChartTheme, TelegramLanguage, TelegramNumberFormat, TelegramPercentPrecision,
-    TelegramPercentStyle, TelegramTimeZoneMode, TelegramUiPreferences,
+    adjust_page_size, icon_option_by_callback, icon_palette_group_by_callback,
+    icon_palette_group_for_item_callback, load_ui_preferences, move_reply_keyboard_button,
+    pagination_option_by_callback, save_chart_theme, save_icon_preference, save_language,
+    save_number_format, save_percent_precision, save_percent_style, save_time_zone_mode,
+    save_unit_preference, set_page_size, toggle_cleanup_preference, toggle_reply_keyboard_button,
+    ui_preferences_payload, TelegramChartTheme, TelegramLanguage, TelegramNumberFormat,
+    TelegramPercentPrecision, TelegramPercentStyle, TelegramTimeZoneMode, TelegramUiPreferences,
 };
 use crate::state::AppState;
 
 use super::buttons::response_buttons;
 use super::renderers::{
     render_ai_history_result, render_chart_theme_settings_result, render_cleanup_settings_result,
-    render_display_mode_updated_result, render_display_settings_result,
-    render_keyboard_settings_result, render_language_settings_result,
+    render_display_mode_updated_result, render_display_settings_result, render_icon_picker_result,
+    render_icon_settings_result, render_keyboard_settings_result, render_language_settings_result,
     render_notification_settings_result, render_number_format_settings_result,
     render_pagination_settings_result, render_percent_settings_result,
     render_settings_group_result, render_time_settings_result, render_units_settings_result,
@@ -317,6 +318,81 @@ pub(super) async fn execute_keyboard_button_move_command(
         "telegram.keyboard_settings",
         ui_settings_params(&preferences),
         render_keyboard_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_icon_settings_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(ui_settings_preview(
+        "icon_settings",
+        "telegram.icon_settings",
+        ui_settings_params(&preferences),
+        render_icon_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_icon_picker_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+    group: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(option) = icon_option_by_callback(key) else {
+        return Ok(static_settings_preview(
+            "icon_settings",
+            "invalid_params",
+            "Unknown Telegram icon setting.",
+        ));
+    };
+    let group = icon_palette_group_by_callback(group)
+        .or_else(|| icon_palette_group_by_callback(option.default_group))
+        .map(|group| group.callback_key)
+        .unwrap_or("checks");
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let mut params = ui_settings_params(&preferences);
+    params["icon_key"] = json!(option.callback_key);
+    params["icon_group"] = json!(group);
+    params["icon_value"] = json!(preferences.icons.icon(option.key));
+    Ok(ui_settings_preview(
+        "icon_picker",
+        "telegram.icon_settings",
+        params,
+        render_icon_picker_result(&preferences, option.callback_key, group),
+    ))
+}
+
+pub(super) async fn execute_icon_set_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+    icon: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = save_icon_preference(state, user_id, chat_id, key, icon).await?;
+    let Some(option) = icon_option_by_callback(key) else {
+        return Ok(static_settings_preview(
+            "icon_settings",
+            "invalid_params",
+            "Unknown Telegram icon setting.",
+        ));
+    };
+    let mut params = ui_settings_params(&preferences);
+    params["icon_key"] = json!(option.callback_key);
+    let group = icon_palette_group_for_item_callback(icon)
+        .map(|group| group.callback_key)
+        .unwrap_or(option.default_group);
+    params["icon_group"] = json!(group);
+    params["icon_value"] = json!(preferences.icons.icon(option.key));
+    Ok(ui_settings_preview(
+        "icon_picker",
+        "telegram.icon_settings",
+        params,
+        render_icon_picker_result(&preferences, option.callback_key, group),
     ))
 }
 

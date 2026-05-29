@@ -8,7 +8,7 @@ use crate::error::ApiError;
 use crate::state::AppState;
 
 use super::display_preferences::{force_new_message_for_preview, load_display_preferences};
-use super::i18n::{translate_buttons, translate_text};
+use super::i18n::{language_from_params, phrase, translate_buttons, translate_text};
 use super::types::TelegramControlInboundPreviewResponse;
 use super::ui_preferences::{load_ui_preferences, TelegramLanguage, TelegramUiPreferences};
 
@@ -360,8 +360,15 @@ pub(super) async fn send_voice_model_download_notice(
     settings: &Value,
     model: &str,
 ) {
+    let language = language_from_params(settings);
     let message = format!(
-        "Готовлю распознавание голосового сообщения.\n\nМодель `{model}` ещё не найдена в локальном кеше, поэтому сейчас начнётся первая загрузка. Это одноразовая процедура: первый запуск может занять несколько минут, дальше ответы будут быстрее."
+        "{}\n\n{}",
+        phrase(language, "Preparing voice message transcription."),
+        phrase(
+            language,
+            "Model `{model}` is not available in the local cache yet, so the first download will start now. This is a one-time setup: the first run can take a few minutes, then responses will be faster.",
+        )
+        .replace("{model}", model)
     );
     let source_id = update_id.to_string();
     let idempotency_key = format!("telegram-control-voice-model-download-{update_id}");

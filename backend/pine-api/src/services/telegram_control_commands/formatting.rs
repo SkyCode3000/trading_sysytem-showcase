@@ -4,8 +4,12 @@ use serde_json::Value;
 use crate::error::ApiError;
 use crate::services::telegram_control::ui_preferences::{
     load_ui_preferences, ui_preferences_payload, TelegramCurrencyUnit, TelegramDurationUnit,
-    TelegramLanguage, TelegramLargeNumberUnit, TelegramNumberFormat, TelegramPercentPrecision,
-    TelegramPercentStyle, TelegramPositionUnit, TelegramTimeZoneMode, TelegramUiPreferences,
+    TelegramIconPreferences, TelegramLanguage, TelegramLargeNumberUnit, TelegramNumberFormat,
+    TelegramPercentPrecision, TelegramPercentStyle, TelegramPositionUnit, TelegramTimeZoneMode,
+    TelegramUiPreferences, ICON_ARROW_PAIR, ICON_LEVEL_GOOD, ICON_LEVEL_MIXED, ICON_LEVEL_STRONG,
+    ICON_LEVEL_WEAK, ICON_NAVIGATION_SELECTED, ICON_NUMERIC_ADJUST, ICON_OPTION_SELECTED,
+    ICON_PAIR_SELECTED, ICON_STATUS_ERROR, ICON_STATUS_PENDING, ICON_STATUS_RUNNING,
+    ICON_STATUS_STOPPED, ICON_TIMEFRAME_SELECTED, ICON_TRADE_BUY, ICON_TRADE_SELL,
     PERCENT_COMMISSION, PERCENT_DRAWDOWN, PERCENT_PNL, PERCENT_TINY, PERCENT_WINRATE,
     UNIT_CURRENCY, UNIT_DURATION, UNIT_LARGE_NUMBER, UNIT_POSITION,
 };
@@ -24,6 +28,7 @@ pub(super) struct TelegramFormatContext {
     duration: TelegramDurationUnit,
     large_number: TelegramLargeNumberUnit,
     position: TelegramPositionUnit,
+    icons: TelegramIconPreferences,
     percent_formats: std::collections::BTreeMap<String, PercentFormat>,
 }
 
@@ -202,6 +207,84 @@ impl TelegramFormatContext {
         }
     }
 
+    pub(super) fn icon(&self, key: &str) -> &str {
+        self.icons.icon(key)
+    }
+
+    pub(super) fn pair_selected_icon(&self) -> &str {
+        self.icon(ICON_PAIR_SELECTED)
+    }
+
+    pub(super) fn timeframe_selected_icon(&self) -> &str {
+        self.icon(ICON_TIMEFRAME_SELECTED)
+    }
+
+    pub(super) fn navigation_selected_icon(&self) -> &str {
+        self.icon(ICON_NAVIGATION_SELECTED)
+    }
+
+    pub(super) fn option_selected_icon(&self) -> &str {
+        self.icon(ICON_OPTION_SELECTED)
+    }
+
+    pub(super) fn arrow_pair_icon(&self) -> &str {
+        self.icon(ICON_ARROW_PAIR)
+    }
+
+    pub(super) fn numeric_adjust_icon(&self) -> &str {
+        self.icon(ICON_NUMERIC_ADJUST)
+    }
+
+    pub(super) fn level_icon(&self, score: i32) -> &str {
+        match score {
+            3.. => self.icon(ICON_LEVEL_STRONG),
+            1..=2 => self.icon(ICON_LEVEL_GOOD),
+            -1..=0 => self.icon(ICON_LEVEL_MIXED),
+            _ => self.icon(ICON_LEVEL_WEAK),
+        }
+    }
+
+    pub(super) fn metric_icon(
+        &self,
+        value: Option<f64>,
+        green: f64,
+        yellow: f64,
+        orange: f64,
+    ) -> &str {
+        match value.map(|value| metric_score(value, green, yellow, orange)) {
+            Some(1) => self.icon(ICON_LEVEL_STRONG),
+            Some(0) => self.icon(ICON_LEVEL_GOOD),
+            Some(-1) => self.icon(ICON_LEVEL_MIXED),
+            _ => self.icon(ICON_LEVEL_WEAK),
+        }
+    }
+
+    pub(super) fn signed_icon(&self, value: Option<f64>) -> &str {
+        match value {
+            Some(value) if value > 0.0 => self.icon(ICON_LEVEL_STRONG),
+            Some(value) if value < 0.0 => self.icon(ICON_LEVEL_WEAK),
+            Some(_) => self.icon(ICON_LEVEL_GOOD),
+            None => self.icon(ICON_STATUS_STOPPED),
+        }
+    }
+
+    pub(super) fn status_icon(&self, status: &str) -> &str {
+        match status.to_ascii_lowercase().as_str() {
+            "running" => self.icon(ICON_STATUS_RUNNING),
+            "starting" | "stopping" | "queued" | "pending" => self.icon(ICON_STATUS_PENDING),
+            "error" | "failed" => self.icon(ICON_STATUS_ERROR),
+            _ => self.icon(ICON_STATUS_STOPPED),
+        }
+    }
+
+    pub(super) fn trade_side_icon(&self, side: &str) -> &str {
+        match side.to_ascii_lowercase().as_str() {
+            "buy" => self.icon(ICON_TRADE_BUY),
+            "sell" => self.icon(ICON_TRADE_SELL),
+            _ => self.icon(ICON_STATUS_STOPPED),
+        }
+    }
+
     fn from_preferences_with_flag(
         preferences: &TelegramUiPreferences,
         has_preferences: bool,
@@ -228,6 +311,7 @@ impl TelegramFormatContext {
             duration: preferences.units.duration,
             large_number: preferences.units.large_number,
             position: preferences.units.position,
+            icons: preferences.icons.clone(),
             percent_formats,
         }
     }
@@ -293,6 +377,18 @@ impl TelegramFormatContext {
                 context
                     .percent_formats
                     .insert(key.clone(), PercentFormat { style, precision });
+            }
+        }
+        if let Some(icons) = payload.get("icons").and_then(Value::as_object) {
+            for (key, value) in icons {
+                let Some(icon) = value
+                    .get("value")
+                    .and_then(Value::as_str)
+                    .or_else(|| value.as_str())
+                else {
+                    continue;
+                };
+                context.icons.values.insert(key.clone(), icon.to_string());
             }
         }
         context
@@ -391,6 +487,18 @@ impl TelegramFormatContext {
                 style: TelegramPercentStyle::Signed,
                 precision: TelegramPercentPrecision::Digits(2),
             })
+    }
+}
+
+fn metric_score(value: f64, green: f64, yellow: f64, orange: f64) -> i32 {
+    if value >= green {
+        1
+    } else if value >= yellow {
+        0
+    } else if value >= orange {
+        -1
+    } else {
+        -2
     }
 }
 

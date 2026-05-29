@@ -100,6 +100,12 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     }
     if matches!(
         normalized.as_str(),
+        "icons" | "icon settings" | "emoji" | "emoji settings" | "иконки" | "эмодзи"
+    ) {
+        return Some(TelegramParsedCommand::IconSettings);
+    }
+    if matches!(
+        normalized.as_str(),
         "time settings" | "timezone" | "time zone"
     ) {
         return Some(TelegramParsedCommand::TimeSettings);
@@ -328,6 +334,7 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "keyboard" | "reply_keyboard" | "control_keyboard" | "buttons" => {
             Some(TelegramParsedCommand::KeyboardSettings)
         }
+        "icons" | "icon_settings" | "emoji" => Some(TelegramParsedCommand::IconSettings),
         "time" | "time_settings" | "timezone" | "time_zone" => {
             Some(TelegramParsedCommand::TimeSettings)
         }
@@ -585,6 +592,15 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         }),
         "kup" => parse_keyboard_button_move(parts.next(), ParamAdjustDirection::Decrease),
         "kdown" => parse_keyboard_button_move(parts.next(), ParamAdjustDirection::Increase),
+        "iset" => Some(TelegramParsedCommand::IconSettings),
+        "icpick" => Some(TelegramParsedCommand::IconPicker {
+            key: parts.next().unwrap_or("pair").to_string(),
+            group: parts.next().unwrap_or("checks").to_string(),
+        }),
+        "icset" => Some(TelegramParsedCommand::IconSet {
+            key: parts.next().unwrap_or("pair").to_string(),
+            icon: parts.next().unwrap_or_default().to_string(),
+        }),
         "tzset" => Some(TelegramParsedCommand::TimeSettings),
         "tzmode" => Some(TelegramParsedCommand::TimeZoneSet {
             mode: parts.next().unwrap_or("local").to_string(),
@@ -759,6 +775,7 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
         "ctheme" | "chart_theme" => Some(TelegramParsedCommand::ChartThemeSettings),
         "clset" | "cleanup" | "chat_cleanup" => Some(TelegramParsedCommand::CleanupSettings),
         "kset" | "keyboard" | "reply_keyboard" => Some(TelegramParsedCommand::KeyboardSettings),
+        "iset" | "icons" | "icon_settings" | "emoji" => Some(TelegramParsedCommand::IconSettings),
         "tzset" | "time" | "timezone" => Some(TelegramParsedCommand::TimeSettings),
         "langset" | "language" => Some(TelegramParsedCommand::LanguageSettings),
         "numset" | "numbers" => Some(TelegramParsedCommand::NumberFormatSettings),

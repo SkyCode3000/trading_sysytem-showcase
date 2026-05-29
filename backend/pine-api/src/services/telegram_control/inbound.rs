@@ -41,6 +41,7 @@ use super::delivery::{
     CANCEL_REPLY_KEYBOARD_VERSION,
 };
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
+use super::i18n::{language_from_params, phrase};
 use super::settings::{ai_mode_allowed, parse_telegram_control_settings, TelegramControlSettings};
 use super::types::{
     TelegramControlChat, TelegramControlInboundKind, TelegramControlInboundPreviewRequest,
@@ -48,8 +49,8 @@ use super::types::{
     TelegramControlVoicePreview, TelegramControlWebhookResponse,
 };
 use super::ui_preferences::{
-    load_ui_preferences, CLEANUP_AI_PROMPTS, CLEANUP_COMMANDS, CLEANUP_FILES, CLEANUP_INPUT_VALUES,
-    CLEANUP_VOICE,
+    load_ui_preferences, TelegramLanguage, CLEANUP_AI_PROMPTS, CLEANUP_COMMANDS, CLEANUP_FILES,
+    CLEANUP_INPUT_VALUES, CLEANUP_VOICE,
 };
 use super::voice::{
     map_telegram_download_error, speech_error_reply_text, telegram_file_name,
@@ -537,6 +538,7 @@ async fn preview_inbound_message(
 ) -> Result<TelegramControlInboundPreviewResponse, ApiError> {
     let chat_id = normalize_chat_id(&message.chat.id);
     let user_settings = load_user_settings(state, user_id).await?;
+    let language = language_from_params(&user_settings);
     let control_settings = parse_telegram_control_settings(&user_settings);
     if !control_settings.enabled {
         return Ok(TelegramControlInboundPreviewResponse {
@@ -610,6 +612,7 @@ async fn preview_inbound_message(
             &chat_id,
             &message,
             &control_settings,
+            language,
             decision,
         )
         .await;
@@ -715,6 +718,7 @@ async fn preview_inbound_message(
                 voice.file_size,
                 transcript_preview,
                 &control_settings,
+                language,
                 decision,
                 voice_started_at,
                 voice_timings,
@@ -828,6 +832,7 @@ async fn preview_inbound_message(
             downloaded.file_size,
             transcript_preview,
             &control_settings,
+            language,
             decision,
             voice_started_at,
             voice_timings,
@@ -1247,6 +1252,8 @@ fn should_defer_control_reply_keyboard(command: &str) -> bool {
             | "chart_theme_settings"
             | "cleanup_settings"
             | "keyboard_settings"
+            | "icon_settings"
+            | "icon_picker"
             | "time_settings"
             | "language_settings"
             | "number_format_settings"
@@ -1802,6 +1809,7 @@ async fn resolve_text_decision(
     chat_id: &str,
     message: &TelegramControlMessage,
     control_settings: &TelegramControlSettings,
+    language: TelegramLanguage,
     decision: ControlInputDecision<
         crate::services::telegram_control_commands::TelegramParsedCommand,
     >,
@@ -1858,7 +1866,7 @@ async fn resolve_text_decision(
                         message_id: Some(message.message_id),
                         kind: TelegramControlInboundKind::Text,
                         text: Some(text),
-                        reply_text: Some(friendly_ai_error_reply(&error.message)),
+                        reply_text: Some(friendly_ai_error_reply(language, &error.message)),
                         command: None,
                         ai: None,
                         voice: None,
@@ -1891,6 +1899,7 @@ async fn resolve_voice_decision(
     downloaded_file_size: Option<u64>,
     transcript: crate::services::speech_transcription::SpeechTranscriptionResult,
     control_settings: &TelegramControlSettings,
+    language: TelegramLanguage,
     decision: ControlInputDecision<
         crate::services::telegram_control_commands::TelegramParsedCommand,
     >,
@@ -1911,7 +1920,7 @@ async fn resolve_voice_decision(
             )
             .await?;
             timings.command_ms = Some(elapsed_ms(command_started_at));
-            let reply_text = voice_command_reply_text(&transcript, &command.reply_text);
+            let reply_text = voice_command_reply_text(language, &transcript, &command.reply_text);
             let next_step = voice_next_step_for_command(&command, "command");
             let timings = timings.finish(voice_started_at);
             Ok(TelegramControlInboundPreviewResponse {
@@ -1942,6 +1951,7 @@ async fn resolve_voice_decision(
                     kind: TelegramControlInboundKind::Voice,
                     text: Some(text),
                     reply_text: Some(voice_command_reply_text(
+                        language,
                         &transcript,
                         "Telegram AI routing is disabled for this workspace. Use a deterministic command.",
                     )),
@@ -1973,8 +1983,9 @@ async fn resolve_voice_decision(
                         kind: TelegramControlInboundKind::Voice,
                         text: Some(text),
                         reply_text: Some(voice_command_reply_text(
+                            language,
                             &transcript,
-                            &friendly_ai_error_reply(&error.message),
+                            &friendly_ai_error_reply(language, &error.message),
                         )),
                         command: None,
                         ai: None,
@@ -1994,7 +2005,7 @@ async fn resolve_voice_decision(
             timings.command_ms = Some(elapsed_ms(command_started_at));
             let reply_text = reply_text.map(|text| {
                 if command.is_some() {
-                    voice_command_reply_text(&transcript, &text)
+                    voice_command_reply_text(language, &transcript, &text)
                 } else {
                     voice_answer_reply_text(&text)
                 }
@@ -2200,6 +2211,7 @@ fn voice_preview(
 }
 
 pub(super) fn voice_command_reply_text(
+    language: TelegramLanguage,
     transcript: &crate::services::speech_transcription::SpeechTranscriptionResult,
     reply_text: &str,
 ) -> String {
@@ -2207,18 +2219,24 @@ pub(super) fn voice_command_reply_text(
     if transcript_preview.is_empty() {
         return reply_text.to_string();
     }
-    format!("Понял: {transcript_preview}\n\n{reply_text}")
+    format!(
+        "{}: {transcript_preview}\n\n{reply_text}",
+        phrase(language, "Understood")
+    )
 }
 
 pub(super) fn voice_answer_reply_text(reply_text: &str) -> String {
     reply_text.trim().to_string()
 }
 
-pub(super) fn friendly_ai_error_reply(_error: &str) -> String {
+pub(super) fn friendly_ai_error_reply(language: TelegramLanguage, _error: &str) -> String {
     [
-        "Не смог выполнить это как команду.",
-        "Могу открыть Market, Strategies, Bots или ответить текстом.",
-        "Попробуй: Control, Strategies, Bots или Market.",
+        phrase(language, "I could not run this as a command."),
+        phrase(
+            language,
+            "I can open Market, Strategies, Bots, or answer with text.",
+        ),
+        phrase(language, "Try: Control, Strategies, Bots, or Market."),
     ]
     .join("\n")
 }

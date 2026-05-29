@@ -56,6 +56,14 @@ impl DeliveryService {
         self.telegram.default_bot_available()
     }
 
+    pub fn telegram_default_bot_token(&self) -> Option<String> {
+        self.telegram.default_bot_token()
+    }
+
+    pub fn set_telegram_default_bot_token_override(&self, token: Option<String>) {
+        self.telegram.set_default_bot_token_override(token);
+    }
+
     pub fn telegram_available_for_settings(&self, settings: &Value) -> bool {
         self.resolve_telegram_bot_token(settings).is_some()
     }
@@ -670,6 +678,7 @@ enum TelegramButtonLayout {
     SettingsPair,
     SelectOption,
     TradeView,
+    IconGrid,
     Pagination,
     Timeframe,
     MenuNav,
@@ -687,6 +696,7 @@ impl TelegramButtonLayout {
             Self::SettingsPair => 2,
             Self::SelectOption => 3,
             Self::TradeView => 3,
+            Self::IconGrid => 5,
             Self::Pagination => 2,
             Self::Market | Self::Timeframe => 3,
             Self::MenuNav => 1,
@@ -712,6 +722,9 @@ fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
     }
     if is_settings_pair_button(button) {
         return TelegramButtonLayout::SettingsPair;
+    }
+    if is_icon_grid_button(button) {
+        return TelegramButtonLayout::IconGrid;
     }
     if is_full_row_control_button(button) {
         return TelegramButtonLayout::Full;
@@ -788,7 +801,16 @@ fn is_settings_pair_button(button: &Value) -> bool {
                 || value.starts_with("tgctl:vtog:")
                 || value.starts_with("tgctl:ntog:")
                 || value.starts_with("tgctl:nfreq:")
+                || value == "tgctl:iset"
+                || value.starts_with("tgctl:icpick:")
         })
+}
+
+fn is_icon_grid_button(button: &Value) -> bool {
+    button
+        .get("callback_data")
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.starts_with("tgctl:icset:"))
 }
 
 fn is_single_column_settings_button(button: &Value) -> bool {
@@ -959,6 +981,11 @@ fn strip_selected_button_marker(label: &str) -> &str {
         "* ",
     ] {
         if let Some(value) = label.strip_prefix(prefix) {
+            return value;
+        }
+    }
+    if let Some((prefix, value)) = label.split_once(' ') {
+        if !prefix.chars().any(|ch| ch.is_ascii_alphanumeric()) {
             return value;
         }
     }
@@ -1477,6 +1504,54 @@ mod tests {
                 }, {
                     "text": "Menu",
                     "callback_data": "tgctl:menu"
+                }]
+            ])
+        );
+    }
+
+    #[test]
+    fn telegram_reply_markup_uses_five_columns_for_icon_picker_grid() {
+        let markup = telegram_reply_markup(&[
+            DeliveryButton::callback("Checks", "tgctl:icpick:pair:checks"),
+            DeliveryButton::callback("Arrows", "tgctl:icpick:pair:arrows"),
+            DeliveryButton::callback("✓", "tgctl:icset:pair:ck01"),
+            DeliveryButton::callback("✔️", "tgctl:icset:pair:ck02"),
+            DeliveryButton::callback("✅", "tgctl:icset:pair:ck03"),
+            DeliveryButton::callback("☑️", "tgctl:icset:pair:ck04"),
+            DeliveryButton::callback("🔹", "tgctl:icset:pair:ck05"),
+            DeliveryButton::callback("Icons", "tgctl:iset"),
+        ])
+        .expect("icon picker reply markup");
+
+        assert_eq!(
+            markup["inline_keyboard"],
+            json!([
+                [{
+                    "text": "Checks",
+                    "callback_data": "tgctl:icpick:pair:checks"
+                }, {
+                    "text": "Arrows",
+                    "callback_data": "tgctl:icpick:pair:arrows"
+                }],
+                [{
+                    "text": "✓",
+                    "callback_data": "tgctl:icset:pair:ck01"
+                }, {
+                    "text": "✔️",
+                    "callback_data": "tgctl:icset:pair:ck02"
+                }, {
+                    "text": "✅",
+                    "callback_data": "tgctl:icset:pair:ck03"
+                }, {
+                    "text": "☑️",
+                    "callback_data": "tgctl:icset:pair:ck04"
+                }, {
+                    "text": "🔹",
+                    "callback_data": "tgctl:icset:pair:ck05"
+                }],
+                [{
+                    "text": "Icons",
+                    "callback_data": "tgctl:iset"
                 }]
             ])
         );

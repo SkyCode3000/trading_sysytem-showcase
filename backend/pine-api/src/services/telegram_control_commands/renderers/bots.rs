@@ -46,7 +46,7 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
         ));
         lines.push(format!(
             "{} {}",
-            bot_status_dot(status),
+            fmt.status_icon(status),
             html_bold(&truncate_text(&strategy, 54))
         ));
         let net = stats
@@ -57,14 +57,14 @@ pub(in crate::services::telegram_control_commands) fn render_bots_result(
             .and_then(Value::as_f64);
         lines.push(format!(
             "{} Net {} - {} Pos {}",
-            metric_dot(net),
+            fmt.signed_icon(net),
             html_code(&stat_metric(
                 &fmt,
                 stats,
                 "net_pnl",
                 BotMetricKind::SignedMoney
             )),
-            metric_dot(pos),
+            fmt.signed_icon(pos),
             html_code(&stat_metric(
                 &fmt,
                 stats,
@@ -258,7 +258,11 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
     if let Some((ok, message)) = notice {
         lines.push(format!(
             "{} {}",
-            if ok { "\u{1F7E2}" } else { "\u{1F534}" },
+            if ok {
+                fmt.status_icon("running")
+            } else {
+                fmt.status_icon("error")
+            },
             html_bold(message)
         ));
         lines.push(String::new());
@@ -267,7 +271,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
         html_bold(&title),
         format!(
             "{} {} / {} • {}",
-            bot_status_dot(status),
+            fmt.status_icon(status),
             html_escape(symbol),
             html_escape(timeframe),
             html_escape(status)
@@ -280,7 +284,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
     lines.push(html_bold("Runtime"));
     lines.push(format!(
         "{} {} {}",
-        metric_dot(
+        fmt.signed_icon(
             stats
                 .and_then(|stats| stats.get("net_pnl"))
                 .and_then(Value::as_f64)
@@ -295,7 +299,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
     ));
     lines.push(format!(
         "{} {} {}",
-        metric_dot(
+        fmt.signed_icon(
             stats
                 .and_then(|stats| stats.get("position_qty"))
                 .and_then(Value::as_f64)
@@ -405,7 +409,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_params_result(
         html_bold(&title),
         format!(
             "{} {} / {} • {}",
-            bot_status_dot(status),
+            fmt.status_icon(status),
             html_escape(symbol),
             html_escape(timeframe),
             html_escape(status)
@@ -498,11 +502,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_trades_result(
             .and_then(Value::as_i64)
             .map(|value| fmt.timestamp_ms(value))
             .unwrap_or_else(|| "-".to_string());
-        let dot = match side {
-            "buy" => "\u{1F535}",
-            "sell" => "\u{1F7E0}",
-            _ => "\u{26AA}",
-        };
+        let dot = fmt.trade_side_icon(side);
         lines.push(String::new());
         lines.push(format!(
             "{dot} {}",
@@ -531,15 +531,6 @@ fn strategy_name(params: &Value, bot: &Value) -> Option<String> {
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(ToOwned::to_owned)
-}
-
-fn metric_dot(value: Option<f64>) -> &'static str {
-    match value {
-        Some(value) if value > 0.0 => "\u{1F7E2}",
-        Some(value) if value < 0.0 => "\u{1F534}",
-        Some(_) => "\u{1F7E1}",
-        None => "\u{26AA}",
-    }
 }
 
 fn input_id(input: &Value, index: usize) -> String {
@@ -600,15 +591,6 @@ fn render_param_value(fmt: &TelegramFormatContext, value: &Value) -> String {
             .collect::<Vec<_>>()
             .join(", "),
         Value::Object(_) => "{...}".to_string(),
-    }
-}
-
-fn bot_status_dot(status: &str) -> &'static str {
-    match status.to_ascii_lowercase().as_str() {
-        "running" => "\u{1F7E2}",
-        "starting" | "stopping" => "\u{1F7E1}",
-        "error" | "failed" => "\u{1F534}",
-        _ => "\u{26AA}",
     }
 }
 

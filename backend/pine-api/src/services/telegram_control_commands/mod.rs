@@ -99,7 +99,8 @@ use user_settings::{
     execute_ai_history_command, execute_chart_theme_set_command,
     execute_chart_theme_settings_command, execute_cleanup_settings_command,
     execute_cleanup_toggle_command, execute_display_mode_set_command,
-    execute_display_settings_command, execute_keyboard_button_move_command,
+    execute_display_settings_command, execute_icon_picker_command, execute_icon_set_command,
+    execute_icon_settings_command, execute_keyboard_button_move_command,
     execute_keyboard_button_toggle_command, execute_keyboard_settings_command,
     execute_language_set_command, execute_language_settings_command,
     execute_notification_bind_chat_command, execute_notification_frequency_set_command,
@@ -572,6 +573,15 @@ pub(crate) async fn execute_telegram_command_from_origin(
         }
         TelegramParsedCommand::KeyboardButtonMove { key, direction } => {
             execute_keyboard_button_move_command(state, user_id, chat_id, &key, direction).await
+        }
+        TelegramParsedCommand::IconSettings => {
+            execute_icon_settings_command(state, user_id, chat_id).await
+        }
+        TelegramParsedCommand::IconPicker { key, group } => {
+            execute_icon_picker_command(state, user_id, chat_id, &key, &group).await
+        }
+        TelegramParsedCommand::IconSet { key, icon } => {
+            execute_icon_set_command(state, user_id, chat_id, &key, &icon).await
         }
         TelegramParsedCommand::TimeSettings => {
             execute_time_settings_command(state, user_id, chat_id).await
@@ -1775,6 +1785,9 @@ fn capability_for_parsed_command(command: &TelegramParsedCommand) -> Option<&'st
         | TelegramParsedCommand::KeyboardSettings
         | TelegramParsedCommand::KeyboardButtonToggle { .. }
         | TelegramParsedCommand::KeyboardButtonMove { .. }
+        | TelegramParsedCommand::IconSettings
+        | TelegramParsedCommand::IconPicker { .. }
+        | TelegramParsedCommand::IconSet { .. }
         | TelegramParsedCommand::TimeSettings
         | TelegramParsedCommand::TimeZoneSet { .. }
         | TelegramParsedCommand::LanguageSettings

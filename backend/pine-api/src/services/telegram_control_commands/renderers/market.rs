@@ -265,9 +265,11 @@ pub(in crate::services::telegram_control_commands) fn render_market_chart_result
         .and_then(|value| value.get("change_percent_24h"))
         .and_then(Value::as_f64);
     let direction = current_change
-        .map(price_change_icon)
-        .or_else(|| chart.map(|chart| price_direction_icon(chart.last_close, chart.previous_close)))
-        .unwrap_or("\u{1f7e1}");
+        .map(|value| fmt.signed_icon(Some(value)))
+        .or_else(|| {
+            chart.map(|chart| price_direction_icon(&fmt, chart.last_close, chart.previous_close))
+        })
+        .unwrap_or_else(|| fmt.signed_icon(Some(0.0)));
     let (price_line, movement_line, volume_line) = match chart {
         Some(chart) => {
             let current_price = current
@@ -378,21 +380,14 @@ fn percent_change(from: f64, to: f64) -> Option<f64> {
     (from.abs() > f64::EPSILON).then_some(((to - from) / from) * 100.0)
 }
 
-fn price_direction_icon(last: f64, previous: Option<f64>) -> &'static str {
+fn price_direction_icon<'a>(
+    fmt: &'a TelegramFormatContext,
+    last: f64,
+    previous: Option<f64>,
+) -> &'a str {
     match previous {
-        Some(previous) if last >= previous => "\u{1F7E2}",
-        Some(_) => "\u{1F534}",
-        None => "\u{26AA}",
-    }
-}
-
-fn price_change_icon(value: f64) -> &'static str {
-    if value > 0.0 {
-        "\u{1F7E2}"
-    } else if value < 0.0 {
-        "\u{1F534}"
-    } else {
-        "\u{1F7E1}"
+        Some(previous) => fmt.signed_icon(Some(last - previous)),
+        None => fmt.signed_icon(None),
     }
 }
 

@@ -1,7 +1,7 @@
 use serde_json::Value;
 
 use crate::services::ops::OpsExecuteResponse;
-use crate::services::telegram_control::i18n::{language_from_params, t, TextKey};
+use crate::services::telegram_control::i18n::{language_from_params, phrase, t, TextKey};
 use crate::services::telegram_control::ui_preferences::{TelegramLanguage, PERCENT_PNL};
 
 use super::super::formatting::{percent_entity_for_key, TelegramFormatContext};
@@ -308,8 +308,8 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
         let pnl_circle = trade
             .get("pnl")
             .and_then(Value::as_f64)
-            .map(trade_pnl_circle)
-            .unwrap_or("⚪");
+            .map(|value| fmt.signed_icon(Some(value)))
+            .unwrap_or_else(|| fmt.signed_icon(None));
         let entry = trade
             .get("entry_price")
             .and_then(Value::as_f64)
@@ -580,16 +580,6 @@ fn compact_trade_time(value: &str) -> String {
         .to_string()
 }
 
-fn trade_pnl_circle(value: f64) -> &'static str {
-    if value > 0.0 {
-        "🟢"
-    } else if value < 0.0 {
-        "🔴"
-    } else {
-        "🟡"
-    }
-}
-
 pub(in crate::services::telegram_control_commands) fn render_strategy_chart_result(
     response: &OpsExecuteResponse,
     symbol: Option<&str>,
@@ -640,11 +630,7 @@ fn render_current_market_lines(
     let market = current_market?;
     let price = market.get("price").and_then(Value::as_f64)?;
     let change = market.get("change_percent_24h").and_then(Value::as_f64);
-    let circle = match change {
-        Some(value) if value > 0.0 => "\u{1f7e2}",
-        Some(value) if value < 0.0 => "\u{1f534}",
-        _ => "\u{1f7e1}",
-    };
+    let circle = fmt.signed_icon(change);
     let change_label = change
         .map(|value| fmt.percent("pnl", value))
         .unwrap_or_else(|| "-".to_string());
@@ -1200,35 +1186,30 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
             language,
             TextKey::Language,
             "choose the interface language.",
-            "выбор языка интерфейса.",
         ),
         String::new(),
         settings_root_line(
             language,
             TextKey::Interface,
-            "display mode, chart theme, keyboard, time, and pagination.",
-            "режим отображения, тема графика, клавиатура, время и пагинация.",
+            "display mode, chart theme, keyboard, time, icons, and pagination.",
         ),
         String::new(),
         settings_root_line(
             language,
             TextKey::Market,
             "trading pairs and timeframes for chart screens.",
-            "торговые пары и таймфреймы для экранов графиков.",
         ),
         String::new(),
         settings_root_line(
             language,
             TextKey::Formats,
             "numbers, percent style, and units.",
-            "числа, формат процентов и единицы.",
         ),
         String::new(),
         settings_root_line(
             language,
             TextKey::Automation,
             "notifications, AI, voice, AI history, and chat cleanup.",
-            "уведомления, ИИ, голос, история ИИ и очистка чата.",
         ),
     ]
     .join("\n")
@@ -1237,17 +1218,12 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
 fn settings_root_line(
     language: TelegramLanguage,
     key: TextKey,
-    en_description: &str,
-    ru_description: &str,
+    en_description: &'static str,
 ) -> String {
-    let description = match language {
-        TelegramLanguage::English => en_description,
-        TelegramLanguage::Russian => ru_description,
-    };
     format!(
         "{} - {}",
         html_bold(t(language, key)),
-        html_escape(description)
+        html_escape(phrase(language, en_description))
     )
 }
 
@@ -1263,23 +1239,18 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
             language,
             TextKey::TradingPairs,
             "sets global quick pair buttons for Chart and strategy chart screens.",
-            "задает быстрые кнопки торговых пар для Chart и графиков стратегий.",
         ),
         String::new(),
         settings_plain_line(
             language,
             "Selected pairs",
-            "Выбранные пары",
             "stay visible as buttons and are marked with a checkmark.",
-            "остаются видимыми как кнопки и отмечаются галочкой.",
         ),
         String::new(),
         settings_plain_line(
             language,
             "Add / remove",
-            "Добавить / удалить",
             "changes the global list without tying it to a strategy.",
-            "меняет общий список без привязки к стратегии.",
         ),
     ]
     .join("\n")
@@ -1297,23 +1268,18 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
             language,
             TextKey::Timeframes,
             "sets global quick interval buttons for Chart and strategy chart screens.",
-            "задает быстрые кнопки интервалов для Chart и графиков стратегий.",
         ),
         String::new(),
         settings_plain_line(
             language,
             "Selected timeframes",
-            "Выбранные таймфреймы",
             "stay visible as buttons and are marked with a checkmark.",
-            "остаются видимыми как кнопки и отмечаются галочкой.",
         ),
         String::new(),
         settings_plain_line(
             language,
             "Global list",
-            "Общий список",
             "applies to chart screens, not to a specific strategy.",
-            "применяется к экранам графиков, а не к конкретной стратегии.",
         ),
     ]
     .join("\n")
@@ -1321,16 +1287,14 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
 
 fn settings_plain_line(
     language: TelegramLanguage,
-    en_label: &str,
-    ru_label: &str,
-    en_description: &str,
-    ru_description: &str,
+    en_label: &'static str,
+    en_description: &'static str,
 ) -> String {
-    let (label, description) = match language {
-        TelegramLanguage::English => (en_label, en_description),
-        TelegramLanguage::Russian => (ru_label, ru_description),
-    };
-    format!("{} - {}", html_bold(label), html_escape(description))
+    format!(
+        "{} - {}",
+        html_bold(phrase(language, en_label)),
+        html_escape(phrase(language, en_description))
+    )
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_explain_result(

@@ -3,8 +3,8 @@ use crate::repositories::ai_gateway_run_repo::AiGatewayRunRecord;
 use crate::services::telegram_control::ui_preferences::TelegramLanguage;
 use crate::services::telegram_control::{
     display_preferences::{TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS},
-    i18n::{t, TextKey},
-    ui_preferences::{TelegramUiPreferences, CLEANUP_OPTIONS},
+    i18n::{icon_group_label, icon_option_label, phrase, t, TextKey},
+    ui_preferences::{TelegramUiPreferences, CLEANUP_OPTIONS, ICON_OPTIONS, ICON_PALETTE_GROUPS},
     TelegramControlSettingsResponse,
 };
 
@@ -21,50 +21,45 @@ pub(in crate::services::telegram_control_commands) fn render_display_settings_re
         String::new(),
         display_mode_description(
             t(language, TextKey::DisplayMode),
-            localized(
+            phrase(
                 language,
                 "chooses how each Telegram screen behaves when it is opened or refreshed.",
-                "выбирает, как каждый экран Telegram ведет себя при открытии и обновлении.",
             ),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::Card),
-            localized(
+            phrase(
                 language,
                 "updates the active control card, keeping settings and dashboards tidy.",
-                "обновляет текущую карточку управления и не засоряет чат.",
             ),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::Messages),
-            localized(
+            phrase(
                 language,
                 "sends each result as a separate chat message when history matters.",
-                "отправляет каждый результат отдельным сообщением, когда важна история.",
             ),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::Smart),
-            localized(
+            phrase(
                 language,
                 "uses cards for control screens and messages for AI/history.",
-                "использует карточки для управления и сообщения для ИИ/истории.",
             ),
         ),
         String::new(),
-        localized(
+        phrase(
             language,
             "Settings screens always stay in Card mode so changes edit the same panel.",
-            "Экраны настроек всегда остаются в режиме карточки, чтобы изменения обновляли ту же панель.",
         )
         .to_string(),
         String::new(),
         format!(
             "{} {}.",
-            localized(language, "Use the buttons below to choose a mode for", "Кнопками ниже выбери режим для"),
+            phrase(language, "Use the buttons below to choose a mode for"),
             DISPLAY_SCREEN_OPTIONS
                 .iter()
                 .map(|(screen, label)| display_screen_name(language, screen, label))
@@ -85,43 +80,30 @@ pub(in crate::services::telegram_control_commands) fn render_settings_group_resu
             vec![
                 (
                     t(language, TextKey::DisplayMode),
-                    localized(
-                        language,
-                        "controls card, message, and smart display behavior.",
-                        "управляет режимом карточек, отдельных сообщений и smart-логикой.",
-                    ),
+                    phrase(language, "controls card, message, and smart display behavior."),
                 ),
                 (
                     t(language, TextKey::ChartTheme),
-                    localized(
-                        language,
-                        "chooses dark or light chart snapshots.",
-                        "выбирает темную или светлую тему снимков графика.",
-                    ),
+                    phrase(language, "chooses dark or light chart snapshots."),
                 ),
                 (
                     t(language, TextKey::Keyboard),
-                    localized(
+                    phrase(language, "customizes the reply keyboard under the message field."),
+                ),
+                (
+                    t(language, TextKey::Icons),
+                    phrase(
                         language,
-                        "customizes the reply keyboard under the message field.",
-                        "настраивает клавиатуру под строкой ввода.",
+                        "customizes checkmarks, navigation marks, status dots, trade icons, and metric-level symbols.",
                     ),
                 ),
                 (
                     t(language, TextKey::Time),
-                    localized(
-                        language,
-                        "chooses local, UTC, or exchange time on Telegram cards.",
-                        "выбирает локальное, UTC или биржевое время в карточках Telegram.",
-                    ),
+                    phrase(language, "chooses local, UTC, or exchange time on Telegram cards."),
                 ),
                 (
                     t(language, TextKey::Pagination),
-                    localized(
-                        language,
-                        "sets how many rows each paged list shows.",
-                        "задает, сколько строк показывать в списках с пагинацией.",
-                    ),
+                    phrase(language, "sets how many rows each paged list shows."),
                 ),
             ],
         ),
@@ -130,19 +112,11 @@ pub(in crate::services::telegram_control_commands) fn render_settings_group_resu
             vec![
                 (
                     t(language, TextKey::TradingPairs),
-                    localized(
-                        language,
-                        "sets global quick pair buttons for chart screens.",
-                        "задает быстрые кнопки торговых пар для экранов графиков.",
-                    ),
+                    phrase(language, "sets global quick pair buttons for chart screens."),
                 ),
                 (
                     t(language, TextKey::Timeframes),
-                    localized(
-                        language,
-                        "sets global quick interval buttons for chart screens.",
-                        "задает быстрые кнопки таймфреймов для экранов графиков.",
-                    ),
+                    phrase(language, "sets global quick interval buttons for chart screens."),
                 ),
             ],
         ),
@@ -151,27 +125,15 @@ pub(in crate::services::telegram_control_commands) fn render_settings_group_resu
             vec![
                 (
                     t(language, TextKey::Numbers),
-                    localized(
-                        language,
-                        "chooses full, short, compact, or smart number display.",
-                        "выбирает полный, короткий, компактный или умный формат чисел.",
-                    ),
+                    phrase(language, "chooses full, short, compact, or smart number display."),
                 ),
                 (
                     t(language, TextKey::Percent),
-                    localized(
-                        language,
-                        "sets percent style and precision for each metric type.",
-                        "задает стиль и точность процентов для каждого типа метрик.",
-                    ),
+                    phrase(language, "sets percent style and precision for each metric type."),
                 ),
                 (
                     t(language, TextKey::Units),
-                    localized(
-                        language,
-                        "chooses money, time, large-number, and position suffixes.",
-                        "выбирает суффиксы денег, времени, больших чисел и позиции.",
-                    ),
+                    phrase(language, "chooses money, time, large-number, and position suffixes."),
                 ),
             ],
         ),
@@ -180,43 +142,23 @@ pub(in crate::services::telegram_control_commands) fn render_settings_group_resu
             vec![
                 (
                     t(language, TextKey::Notifications),
-                    localized(
-                        language,
-                        "controls alert delivery and Telegram noise limits.",
-                        "управляет доставкой уведомлений и защитой от шума.",
-                    ),
+                    phrase(language, "controls alert delivery and Telegram noise limits."),
                 ),
                 (
                     t(language, TextKey::Ai),
-                    localized(
-                        language,
-                        "controls natural-language routing and AI answers.",
-                        "управляет маршрутизацией и ответами ИИ на естественном языке.",
-                    ),
+                    phrase(language, "controls natural-language routing and AI answers."),
                 ),
                 (
                     t(language, TextKey::Voice),
-                    localized(
-                        language,
-                        "controls voice commands and speech recognition status.",
-                        "управляет голосовыми командами и статусом распознавания речи.",
-                    ),
+                    phrase(language, "controls voice commands and speech recognition status."),
                 ),
                 (
                     t(language, TextKey::AiHistory),
-                    localized(
-                        language,
-                        "opens recent AI answers and routed commands.",
-                        "открывает последние ответы ИИ и маршрутизированные команды.",
-                    ),
+                    phrase(language, "opens recent AI answers and routed commands."),
                 ),
                 (
                     t(language, TextKey::ChatCleanup),
-                    localized(
-                        language,
-                        "removes selected user inputs after processing.",
-                        "удаляет выбранные пользовательские вводы после обработки.",
-                    ),
+                    phrase(language, "removes selected user inputs after processing."),
                 ),
             ],
         ),
@@ -224,14 +166,7 @@ pub(in crate::services::telegram_control_commands) fn render_settings_group_resu
     };
     let mut lines = vec![html_bold(title), String::new()];
     if items.is_empty() {
-        lines.push(
-            localized(
-                language,
-                "Choose a settings group.",
-                "Выбери группу настроек.",
-            )
-            .to_string(),
-        );
+        lines.push(phrase(language, "Choose a settings group.").to_string());
     } else {
         lines.extend(settings_description_rows(&items));
     }
@@ -301,51 +236,30 @@ pub(in crate::services::telegram_control_commands) fn render_pagination_settings
         &[
             (
                 t(language, TextKey::Pagination),
-                localized(
+                phrase(
                     language,
                     "controls how many rows appear on one Telegram page before Next/Prev.",
-                    "управляет количеством строк на одной странице Telegram до кнопок Next/Prev.",
                 ),
             ),
             (
                 t(language, TextKey::StrategyList),
-                localized(
-                    language,
-                    "sets the page size for every strategy list.",
-                    "задает размер страницы для всех списков стратегий.",
-                ),
+                phrase(language, "sets the page size for every strategy list."),
             ),
             (
                 t(language, TextKey::BotList),
-                localized(
-                    language,
-                    "sets the page size for the bot list.",
-                    "задает размер страницы для списка ботов.",
-                ),
+                phrase(language, "sets the page size for the bot list."),
             ),
             (
                 t(language, TextKey::BotTrades),
-                localized(
-                    language,
-                    "sets how many bot fills are shown at once.",
-                    "задает, сколько исполнений бота показывать за раз.",
-                ),
+                phrase(language, "sets how many bot fills are shown at once."),
             ),
             (
-                localized(language, "Strategy trades", "Сделки стратегии"),
-                localized(
-                    language,
-                    "sets how many backtest trades are shown at once.",
-                    "задает, сколько сделок бэктеста показывать за раз.",
-                ),
+                phrase(language, "Strategy trades"),
+                phrase(language, "sets how many backtest trades are shown at once."),
             ),
             (
                 t(language, TextKey::AiHistory),
-                localized(
-                    language,
-                    "sets how many AI history rows are shown at once.",
-                    "задает, сколько строк истории ИИ показывать за раз.",
-                ),
+                phrase(language, "sets how many AI history rows are shown at once."),
             ),
         ],
     )
@@ -360,34 +274,30 @@ pub(in crate::services::telegram_control_commands) fn render_chart_theme_setting
         &[
             (
                 t(language, TextKey::ChartTheme),
-                localized(
+                phrase(
                     language,
                     "chooses how chart images are rendered in Telegram.",
-                    "выбирает, как изображения графиков рендерятся в Telegram.",
                 ),
             ),
             (
                 t(language, TextKey::Dark),
-                localized(
+                phrase(
                     language,
                     "uses a dark chart palette for dark Telegram themes.",
-                    "использует темную палитру графика для темной темы Telegram.",
                 ),
             ),
             (
                 t(language, TextKey::Light),
-                localized(
+                phrase(
                     language,
                     "uses a light chart palette for bright screens and screenshots.",
-                    "использует светлую палитру графика для светлых экранов и снимков.",
                 ),
             ),
             (
-                localized(language, "Preview", "Превью"),
-                localized(
+                phrase(language, "Preview"),
+                phrase(
                     language,
                     "shows a cached chart example so this settings page opens instantly.",
-                    "показывает пример из кэша, чтобы страница настроек открывалась сразу.",
                 ),
             ),
         ],
@@ -403,64 +313,57 @@ pub(in crate::services::telegram_control_commands) fn render_cleanup_settings_re
         String::new(),
         display_mode_description(
             t(language, TextKey::Cleanup),
-            localized(
+            phrase(
                 language,
                 "removes selected user messages after the bot has processed them.",
-                "удаляет выбранные сообщения пользователя после обработки ботом.",
             ),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::InputValues),
-            localized(
+            phrase(
                 language,
                 "cleans one-off values such as parameter edits and manual list entries.",
-                "чистит разовые значения: правки параметров и ручной ввод списков.",
             ),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::Files),
-            localized(
+            phrase(
                 language,
                 "cleans uploaded text files after strategy import finishes.",
-                "удаляет загруженные текстовые файлы после импорта стратегии.",
             ),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::AiPrompts),
-            localized(
+            phrase(
                 language,
                 "cleans natural-language questions and routing prompts after a reply.",
-                "чистит вопросы к ИИ и текстовые команды после ответа.",
             ),
         ),
         String::new(),
         display_mode_description(
-            localized(language, "Commands", "Команды"),
-            localized(
+            phrase(language, "Commands"),
+            phrase(
                 language,
                 "cleans direct command messages after the command is handled.",
-                "чистит прямые команды после выполнения.",
             ),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::Voice),
-            localized(
+            phrase(
                 language,
                 "cleans voice notes after transcription and routing.",
-                "чистит голосовые сообщения после распознавания и маршрутизации.",
             ),
         ),
         String::new(),
         format!(
             "{} {}.",
-            localized(
+            phrase(
                 language,
-                "Use the rows below to choose what should disappear from the chat. Categories:",
-                "Кнопками ниже выбери, что удалять из чата. Категории:"
+                "Use the rows below to choose what should disappear from the chat. Categories:"
             ),
             CLEANUP_OPTIONS
                 .iter()
@@ -481,38 +384,104 @@ pub(in crate::services::telegram_control_commands) fn render_keyboard_settings_r
         &[
             (
                 t(language, TextKey::Keyboard),
-                localized(
+                phrase(
                     language,
                     "chooses which reply keyboard buttons appear under the message field.",
-                    "выбирает, какие кнопки клавиатуры показывать под строкой ввода.",
                 ),
             ),
             (
-                localized(language, "Enabled buttons", "Включенные кнопки"),
-                localized(
+                phrase(language, "Enabled buttons"),
+                phrase(
                     language,
                     "checked rows stay visible in the Telegram reply keyboard.",
-                    "строки с галочкой остаются видимыми в клавиатуре Telegram.",
                 ),
             ),
             (
-                localized(language, "Order", "Порядок"),
-                localized(
+                phrase(language, "Order"),
+                phrase(
                     language,
                     "arrow buttons move items up or down without changing their meaning.",
-                    "стрелки перемещают пункты вверх или вниз без изменения их смысла.",
                 ),
             ),
             (
                 t(language, TextKey::NewCard),
-                localized(
+                phrase(
                     language,
                     "opens another card for the current workspace flow when history is useful.",
-                    "открывает еще одну карточку текущего сценария, когда нужна история.",
                 ),
             ),
         ],
     )
+}
+
+pub(in crate::services::telegram_control_commands) fn render_icon_settings_result(
+    preferences: &TelegramUiPreferences,
+) -> String {
+    let language = preferences.language;
+    settings_description(
+        t(language, TextKey::Icons),
+        &[
+            (
+                t(language, TextKey::Icons),
+                phrase(
+                    language,
+                    "customizes checkmarks, navigation marks, status dots, trade icons, and metric-level symbols.",
+                ),
+            ),
+            (
+                phrase(language, "Icon picker"),
+                phrase(language, "opens a grouped emoji grid for each UI role."),
+            ),
+            (
+                phrase(language, "Numeric controls"),
+                phrase(
+                    language,
+                    "chooses whether numeric parameter buttons use + - or the selected arrow pair.",
+                ),
+            ),
+            (
+                t(language, TextKey::IconArrowPair),
+                phrase(language, "Use arrow pairs for select-style controls."),
+            ),
+        ],
+    )
+}
+
+pub(in crate::services::telegram_control_commands) fn render_icon_picker_result(
+    preferences: &TelegramUiPreferences,
+    key: &str,
+    group: &str,
+) -> String {
+    let language = preferences.language;
+    let option = ICON_OPTIONS
+        .iter()
+        .find(|option| option.callback_key == key || option.key == key)
+        .unwrap_or(&ICON_OPTIONS[0]);
+    let group = ICON_PALETTE_GROUPS
+        .iter()
+        .find(|candidate| candidate.callback_key == group || candidate.key == group)
+        .unwrap_or(&ICON_PALETTE_GROUPS[0]);
+    [
+        html_bold(phrase(language, "Icon picker")),
+        String::new(),
+        display_mode_description(
+            &format!(
+                "{} {}",
+                phrase(language, "Select an emoji for"),
+                icon_option_label(language, option.key, option.label)
+            ),
+            preferences.icons.icon(option.key),
+        ),
+        String::new(),
+        display_mode_description(
+            &icon_group_label(language, group.key, group.label),
+            phrase(
+                language,
+                "Use the group buttons to switch the 5-column emoji grid.",
+            ),
+        ),
+    ]
+    .join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_time_settings_result(
@@ -524,34 +493,27 @@ pub(in crate::services::telegram_control_commands) fn render_time_settings_resul
         &[
             (
                 t(language, TextKey::Time),
-                localized(
+                phrase(
                     language,
                     "chooses the time basis used in Telegram cards and lists.",
-                    "выбирает основу времени для карточек и списков Telegram.",
                 ),
             ),
             (
                 t(language, TextKey::LocalTime),
-                localized(
-                    language,
-                    "shows timestamps in the user's local time zone.",
-                    "показывает время в локальном часовом поясе пользователя.",
-                ),
+                phrase(language, "shows timestamps in the user's local time zone."),
             ),
             (
                 "UTC",
-                localized(
+                phrase(
                     language,
                     "shows exchange-neutral timestamps for audits and logs.",
-                    "показывает нейтральное UTC-время для аудита и логов.",
                 ),
             ),
             (
                 t(language, TextKey::ExchangeTime),
-                localized(
+                phrase(
                     language,
                     "uses the market/exchange time basis where available.",
-                    "использует биржевую основу времени там, где она доступна.",
                 ),
             ),
         ],
@@ -567,26 +529,23 @@ pub(in crate::services::telegram_control_commands) fn render_language_settings_r
         &[
             (
                 t(language, TextKey::Language),
-                localized(
+                phrase(
                     language,
                     "switches Telegram card text, inline buttons, and reply keyboard labels.",
-                    "переключает текст карточек, inline-кнопки и клавиатуру Telegram.",
                 ),
             ),
             (
                 t(language, TextKey::Russian),
-                localized(
+                phrase(
                     language,
                     "uses Russian wording for the Telegram control interface.",
-                    "использует русский язык для Telegram-интерфейса управления.",
                 ),
             ),
             (
                 t(language, TextKey::English),
-                localized(
+                phrase(
                     language,
                     "uses English wording for the Telegram control interface.",
-                    "использует английский язык для Telegram-интерфейса управления.",
                 ),
             ),
         ],
@@ -602,10 +561,9 @@ pub(in crate::services::telegram_control_commands) fn render_number_format_setti
         String::new(),
         display_mode_description(
             t(language, TextKey::NumberFormat),
-            localized(
+            phrase(
                 language,
                 "controls how large and small numeric values are displayed.",
-                "управляет отображением больших и малых числовых значений.",
             ),
         ),
         String::new(),
@@ -617,10 +575,9 @@ pub(in crate::services::telegram_control_commands) fn render_number_format_setti
         String::new(),
         display_mode_description(
             t(language, TextKey::Smart),
-            localized(
+            phrase(
                 language,
                 "small values stay full, large values are shortened.",
-                "малые значения показываются полностью, большие сокращаются.",
             ),
         ),
     ]
@@ -636,38 +593,28 @@ pub(in crate::services::telegram_control_commands) fn render_percent_settings_re
         String::new(),
         display_mode_description(
             t(language, TextKey::PercentFormat),
-            localized(
+            phrase(
                 language,
                 "controls percent signs, spacing, commas, and precision per metric type.",
-                "управляет знаками процентов, пробелами, запятыми и точностью по типам метрик.",
             ),
         ),
         String::new(),
         display_mode_description(
-            localized(language, "Style", "Стиль"),
-            localized(
-                language,
-                "+2.45%, 2.45 %, +2,45%, or 2.45 pct.",
-                "+2.45%, 2.45 %, +2,45% или 2.45 pct.",
-            ),
+            phrase(language, "Style"),
+            phrase(language, "+2.45%, 2.45 %, +2,45%, or 2.45 pct."),
         ),
         String::new(),
         display_mode_description(
-            localized(language, "Metric type", "Тип метрики"),
-            localized(
+            phrase(language, "Metric type"),
+            phrase(
                 language,
                 "keeps separate rules for PnL, winrate, drawdown, commission, and tiny values.",
-                "хранит отдельные правила для PnL, winrate, drawdown, комиссии и малых значений.",
             ),
         ),
         String::new(),
         display_mode_description(
-            localized(language, "Precision", "Точность"),
-            localized(
-                language,
-                "0, 1, 2, 3, or auto per percent type.",
-                "0, 1, 2, 3 или auto отдельно для каждого типа процентов.",
-            ),
+            phrase(language, "Precision"),
+            phrase(language, "0, 1, 2, 3, or auto per percent type."),
         ),
     ]
     .join("\n")
@@ -682,39 +629,27 @@ pub(in crate::services::telegram_control_commands) fn render_units_settings_resu
         String::new(),
         display_mode_description(
             t(language, TextKey::Units),
-            localized(
+            phrase(
                 language,
                 "controls suffixes used in Telegram cards and metric rows.",
-                "управляет суффиксами в карточках Telegram и строках метрик.",
             ),
         ),
         String::new(),
-        display_mode_description(
-            t(language, TextKey::Money),
-            localized(language, "USDT or $.", "USDT или $."),
-        ),
+        display_mode_description(t(language, TextKey::Money), phrase(language, "USDT or $.")),
         String::new(),
         display_mode_description(
             t(language, TextKey::TimeUnits),
-            localized(language, "min/h/d or м/ч/д.", "min/h/d или м/ч/д."),
+            phrase(language, "min/h/d or м/ч/д."),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::LargeNumbers),
-            localized(
-                language,
-                "K/M/B or тыс/млн/млрд.",
-                "K/M/B или тыс/млн/млрд.",
-            ),
+            phrase(language, "K/M/B or тыс/млн/млрд."),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::PositionUnits),
-            localized(
-                language,
-                "Lots, Contracts, or Coins.",
-                "Lots, Contracts или Coins.",
-            ),
+            phrase(language, "Lots, Contracts, or Coins."),
         ),
     ]
     .join("\n")
@@ -726,43 +661,35 @@ pub(in crate::services::telegram_control_commands) fn render_display_mode_update
     _screen: &str,
 ) -> String {
     let lines = vec![
-        html_bold(localized(
-            language,
-            "Display mode updated",
-            "Режим отображения обновлен",
-        )),
+        html_bold(phrase(language, "Display mode updated")),
         String::new(),
         display_mode_description(
             t(language, TextKey::Card),
-            localized(
+            phrase(
                 language,
                 "updates the active control card, keeping settings and dashboards tidy.",
-                "обновляет текущую карточку управления и не засоряет чат.",
             ),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::Messages),
-            localized(
+            phrase(
                 language,
                 "sends each result as a separate chat message when history matters.",
-                "отправляет каждый результат отдельным сообщением, когда важна история.",
             ),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::Smart),
-            localized(
+            phrase(
                 language,
                 "uses cards for control screens and messages for AI/history.",
-                "использует карточки для управления и сообщения для ИИ/истории.",
             ),
         ),
         String::new(),
-        localized(
+        phrase(
             language,
             "Settings screens always stay in Card mode so changes edit the same panel.",
-            "Экраны настроек всегда остаются в режиме карточки, чтобы изменения обновляли ту же панель.",
         )
         .to_string(),
     ];
@@ -782,38 +709,22 @@ pub(in crate::services::telegram_control_commands) fn render_ai_preferences_resu
         String::new(),
         display_mode_description(
             t(language, TextKey::Ai),
-            localized(
-                language,
-                "turns natural-language control and answers on or off for Telegram.",
-                "включает или выключает управление и ответы на естественном языке.",
-            ),
+            phrase(language, "turns natural-language control and answers on or off for Telegram."),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::GroupSafety),
-            localized(
-                language,
-                "keeps group chats read-only or allows guarded confirmations.",
-                "оставляет группы в режиме чтения или разрешает подтверждения.",
-            ),
+            phrase(language, "keeps group chats read-only or allows guarded confirmations."),
         ),
         String::new(),
         display_mode_description(
-            localized(language, "Modes", "Режимы"),
-            localized(
-                language,
-                "chooses which AI actions are available: routing, answers, explanations, summaries, and drafts.",
-                "выбирает доступные действия ИИ: маршрутизацию, ответы, объяснения, сводки и черновики.",
-            ),
+            phrase(language, "Modes"),
+            phrase(language, "chooses which AI actions are available: routing, answers, explanations, summaries, and drafts."),
         ),
         String::new(),
         display_mode_description(
-            localized(language, "Memory", "Память"),
-            localized(
-                language,
-                "sets how long recent Telegram context remains useful for follow-up requests.",
-                "задает, как долго контекст Telegram полезен для уточняющих запросов.",
-            ),
+            phrase(language, "Memory"),
+            phrase(language, "sets how long recent Telegram context remains useful for follow-up requests."),
         ),
     ]);
     lines.join("\n")
@@ -832,28 +743,25 @@ pub(in crate::services::telegram_control_commands) fn render_voice_settings_resu
         String::new(),
         display_mode_description(
             t(language, TextKey::Voice),
-            localized(
+            phrase(
                 language,
                 "lets voice notes control Telegram screens and actions.",
-                "позволяет голосовыми сообщениями управлять экранами и действиями.",
             ),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::AiRouting),
-            localized(
+            phrase(
                 language,
                 "passes recognized speech into the same natural command router.",
-                "передает распознанную речь в тот же роутер команд.",
             ),
         ),
         String::new(),
         display_mode_description(
             t(language, TextKey::Speech),
-            localized(
+            phrase(
                 language,
                 "shows whether the transcription engine is ready for voice messages.",
-                "показывает, готов ли движок распознавания речи.",
             ),
         ),
     ]);
@@ -873,29 +781,26 @@ pub(in crate::services::telegram_control_commands) fn render_notification_settin
     lines.extend([
         String::new(),
         display_mode_description(
-            localized(language, "Channels", "Каналы"),
-            localized(
+            phrase(language, "Channels"),
+            phrase(
                 language,
                 "choose whether alerts stay in the app, go to Telegram, or both.",
-                "выбирают, остаются ли уведомления в приложении, уходят в Telegram или в оба канала.",
             ),
         ),
         String::new(),
         display_mode_description(
-            localized(language, "Spam guard", "Защита от спама"),
-            localized(
+            phrase(language, "Spam guard"),
+            phrase(
                 language,
                 "keeps repeated Telegram alerts from flooding the chat.",
-                "не дает повторяющимся уведомлениям засорять чат.",
             ),
         ),
         String::new(),
         display_mode_description(
-            localized(language, "Groups", "Группы"),
-            localized(
+            phrase(language, "Groups"),
+            phrase(
                 language,
                 "switch broad operational alert categories on or off.",
-                "включают или выключают крупные категории операционных уведомлений.",
             ),
         ),
     ]);
@@ -949,7 +854,7 @@ fn cleanup_option_name(
         "input_values" => t(language, TextKey::InputValues),
         "files" => t(language, TextKey::Files),
         "ai_prompts" => t(language, TextKey::AiPrompts),
-        "commands" => "Команды",
+        "commands" => phrase(language, "Commands"),
         "voice" => t(language, TextKey::Voice),
         _ => fallback,
     }
@@ -957,16 +862,4 @@ fn cleanup_option_name(
 
 fn display_mode_description(label: &str, description: &str) -> String {
     format!("{} - {}", html_bold(label), html_escape(description))
-}
-
-fn localized(
-    language: TelegramLanguage,
-    english: &'static str,
-    russian: &'static str,
-) -> &'static str {
-    if language == TelegramLanguage::Russian {
-        russian
-    } else {
-        english
-    }
 }
