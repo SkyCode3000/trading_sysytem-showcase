@@ -1179,6 +1179,9 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
     params: &Value,
 ) -> String {
     let language = language_from_params(params);
+    if !settings_hints_enabled(params) {
+        return html_bold(t(language, TextKey::Settings));
+    }
     [
         html_bold(t(language, TextKey::Settings)),
         String::new(),
@@ -1232,6 +1235,9 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
     params: &Value,
 ) -> String {
     let language = language_from_params(params);
+    if !settings_hints_enabled(params) {
+        return html_bold(t(language, TextKey::TradingPairs));
+    }
     [
         html_bold(t(language, TextKey::TradingPairs)),
         String::new(),
@@ -1261,6 +1267,9 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_mark
     params: &Value,
 ) -> String {
     let language = language_from_params(params);
+    if !settings_hints_enabled(params) {
+        return html_bold(t(language, TextKey::Timeframes));
+    }
     [
         html_bold(t(language, TextKey::Timeframes)),
         String::new(),
@@ -1295,6 +1304,14 @@ fn settings_plain_line(
         html_bold(phrase(language, en_label)),
         html_escape(phrase(language, en_description))
     )
+}
+
+fn settings_hints_enabled(params: &Value) -> bool {
+    params
+        .pointer("/telegram_ui/hints_enabled")
+        .or_else(|| params.get("hints_enabled"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_explain_result(

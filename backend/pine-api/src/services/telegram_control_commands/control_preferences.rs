@@ -226,7 +226,12 @@ fn ai_preferences_preview(
         "ai_preferences",
         "telegram.ai_preferences",
         control_settings_params(response, preferences),
-        render_ai_preferences_result(response, notice.as_deref(), preferences.language),
+        render_ai_preferences_result(
+            response,
+            notice.as_deref(),
+            preferences.language,
+            preferences.hints_enabled,
+        ),
         status,
     )
 }
@@ -241,7 +246,12 @@ fn voice_settings_preview(
         "voice_settings",
         "telegram.voice_settings",
         control_settings_params(response, preferences),
-        render_voice_settings_result(response, notice.as_deref(), preferences.language),
+        render_voice_settings_result(
+            response,
+            notice.as_deref(),
+            preferences.language,
+            preferences.hints_enabled,
+        ),
         status,
     )
 }

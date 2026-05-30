@@ -40,6 +40,7 @@ pub(crate) enum TextKey {
     Full,
     Good,
     GroupSafety,
+    Hints,
     IconNavigationCheck,
     IconOptionCheck,
     IconPairCheck,

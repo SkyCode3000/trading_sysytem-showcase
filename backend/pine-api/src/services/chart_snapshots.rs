@@ -27,6 +27,10 @@ pub async fn render_sample_signal_chart_base64(sample: &Value) -> Result<String,
     render_chart_payload_base64(sample_signal_chart_payload(sample)).await
 }
 
+pub async fn render_chart_theme_preview_base64() -> Result<String, ApiError> {
+    render_chart_payload_base64(chart_theme_preview_payload()).await
+}
+
 pub async fn render_market_chart_base64(
     symbol: &str,
     timeframe: &str,
@@ -192,6 +196,40 @@ pub fn market_chart_payload_with_theme(
             "top": 0.08,
             "bottom": 0.22
         }
+    })
+}
+
+pub fn chart_theme_preview_payload() -> Value {
+    let bars = sample_signal_bars();
+    json!({
+        "backgroundColor": "#0B0E14",
+        "bars": [],
+        "result": null,
+        "scriptMetadata": null,
+        "themePreviewCards": [
+            chart_theme_preview_card("Dark", "dark-pro", &bars),
+            chart_theme_preview_card("Light", "light-pro", &bars),
+        ],
+    })
+}
+
+fn chart_theme_preview_card(title: &str, theme_id: &str, bars: &Value) -> Value {
+    let palette = chart_snapshot_palette(theme_id);
+    let (text, up, down) = match palette.theme_id {
+        "light-pro" => ("#111827", "#0F9D58", "#D93025"),
+        _ => ("#D1D4DC", "#089981", "#F23645"),
+    };
+    json!({
+        "title": title,
+        "subtitle": "BTCUSDT / 15m",
+        "themeId": palette.theme_id,
+        "backgroundTopColor": palette.background_top,
+        "backgroundBottomColor": palette.background_bottom,
+        "gridColor": palette.grid,
+        "textColor": text,
+        "upColor": up,
+        "downColor": down,
+        "bars": bars,
     })
 }
 

@@ -560,6 +560,7 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             timeframe: parts.next().map(ToOwned::to_owned),
         }),
         "mset" => Some(TelegramParsedCommand::StrategyMarketSettings),
+        "hinttog" => Some(TelegramParsedCommand::SettingsHintsToggle),
         "sg" => parts
             .next()
             .map(|group| TelegramParsedCommand::SettingsGroup {
@@ -759,6 +760,7 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
             symbol: args.first().map(|value| value.to_string()),
         }),
         "mset" => Some(TelegramParsedCommand::StrategyMarketSettings),
+        "hinttog" | "hints" => Some(TelegramParsedCommand::SettingsHintsToggle),
         "sg" => args
             .first()
             .map(|group| TelegramParsedCommand::SettingsGroup {

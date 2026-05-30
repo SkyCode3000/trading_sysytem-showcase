@@ -116,6 +116,10 @@ impl TextKey {
                 en: "Group safety",
                 ru: "Безопасность групп",
             },
+            Self::Hints => TextEntry {
+                en: "Hints",
+                ru: "\u{041F}\u{043E}\u{0434}\u{0441}\u{043A}\u{0430}\u{0437}\u{043A}\u{0438}",
+            },
             Self::IconNavigationCheck => TextEntry {
                 en: "Navigation check",
                 ru: "Галочка вкладки",

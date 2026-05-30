@@ -792,6 +792,7 @@ fn is_settings_pair_button(button: &Value) -> bool {
                 || value == "tgctl:ntest"
                 || value == "tgctl:ctheme"
                 || value.starts_with("tgctl:ctset:")
+                || value == "tgctl:hinttog"
                 || value == "tgctl:clset"
                 || value.starts_with("tgctl:cltog:")
                 || value == "tgctl:pctset"
@@ -827,9 +828,7 @@ fn is_single_column_settings_button(button: &Value) -> bool {
             value.starts_with("tgctl:tzmode:")
                 || value.starts_with("tgctl:lang:")
                 || value.starts_with("tgctl:numfmt:")
-                || value == "tgctl:pctset"
-                || value.starts_with("tgctl:pctstyle:")
-                || value.starts_with("tgctl:pctprec:")
+                || value.starts_with("tgctl:ctset:")
         })
 }
 

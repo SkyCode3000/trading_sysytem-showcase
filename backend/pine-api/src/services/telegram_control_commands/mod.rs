@@ -80,7 +80,7 @@ pub(crate) use execution_helpers::execute_ai_intent_command;
 use execution_helpers::*;
 
 use strategy_views::{
-    execute_strategy_backtest_setting_adjust_command,
+    execute_settings_hints_toggle_command, execute_strategy_backtest_setting_adjust_command,
     execute_strategy_backtest_setting_cycle_command,
     execute_strategy_backtest_setting_toggle_command, execute_strategy_backtest_settings_command,
     execute_strategy_backtest_settings_reset_command, execute_strategy_chart_market_command,
@@ -535,6 +535,9 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 message.message_id,
             )
             .await
+        }
+        TelegramParsedCommand::SettingsHintsToggle => {
+            execute_settings_hints_toggle_command(state, user_id, chat_id).await
         }
         TelegramParsedCommand::SettingsGroup { group } => {
             execute_settings_group_command(state, user_id, chat_id, &group).await

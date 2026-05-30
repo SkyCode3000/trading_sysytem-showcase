@@ -1,6 +1,7 @@
 use super::*;
 
 pub(super) fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let mut buttons = Vec::new();
     for symbol in string_array_param(params, "market_symbols")
         .into_iter()
@@ -11,16 +12,20 @@ pub(super) fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<Deliver
             format!("tgctl:msnoop:{symbol}"),
         ));
         buttons.push(callback_button(
-            "Remove",
+            phrase(language, "Remove"),
             format!("tgctl:msrm:{}", callback_symbol(&symbol)),
         ));
     }
-    buttons.push(callback_button("Add pair", "tgctl:msadd"));
-    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons.push(callback_button(phrase(language, "Add pair"), "tgctl:msadd"));
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        "tgctl:sg:market",
+    ));
     buttons
 }
 
 pub(super) fn strategy_chart_market_timeframe_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let fmt = TelegramFormatContext::from_value(params);
     let mut buttons = Vec::new();
     for timeframe in system_timeframes() {
@@ -34,7 +39,10 @@ pub(super) fn strategy_chart_market_timeframe_buttons(params: &Value) -> Vec<Del
         };
         buttons.push(callback_button(label, format!("tgctl:mtog:{timeframe}")));
     }
-    buttons.push(callback_button("Back", "tgctl:mset"));
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        "tgctl:sg:market",
+    ));
     buttons
 }
 

@@ -13,8 +13,8 @@ pub(super) fn settings_group_buttons(params: &Value) -> Vec<DeliveryButton> {
             callback_button(t(language, TextKey::Pagination), "tgctl:mnav:pgset"),
         ],
         "market" => vec![
-            callback_button(t(language, TextKey::TradingPairs), "tgctl:msym"),
-            callback_button(t(language, TextKey::Timeframes), "tgctl:mtf"),
+            callback_button(t(language, TextKey::TradingPairs), "tgctl:mnav:msym"),
+            callback_button(t(language, TextKey::Timeframes), "tgctl:mnav:mtf"),
         ],
         "formats" => vec![
             callback_button(t(language, TextKey::Numbers), "tgctl:mnav:numset"),
@@ -53,7 +53,10 @@ pub(super) fn display_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             mode,
         ));
     }
-    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        "tgctl:sg:interface",
+    ));
     buttons
 }
 
@@ -185,7 +188,10 @@ pub(super) fn pagination_settings_buttons(params: &Value) -> Vec<DeliveryButton>
             ),
         ]);
     }
-    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        "tgctl:sg:interface",
+    ));
     buttons
 }
 
@@ -214,7 +220,7 @@ pub(super) fn chart_theme_settings_buttons(params: &Value) -> Vec<DeliveryButton
             ),
             "tgctl:ctset:light",
         ),
-        callback_button(t(language, TextKey::Back), "tgctl:mset"),
+        callback_button(t(language, TextKey::Back), "tgctl:sg:interface"),
     ]
 }
 
@@ -243,7 +249,10 @@ pub(super) fn cleanup_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             format!("tgctl:cltog:{}", option.callback_key),
         ));
     }
-    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        "tgctl:sg:automation",
+    ));
     buttons
 }
 
@@ -292,7 +301,10 @@ pub(super) fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             ]);
         }
     }
-    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        "tgctl:sg:interface",
+    ));
     buttons
 }
 
@@ -315,7 +327,10 @@ pub(super) fn icon_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             callback,
         ));
     }
-    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        "tgctl:sg:interface",
+    ));
     buttons
 }
 
@@ -354,7 +369,7 @@ pub(super) fn icon_picker_buttons(params: &Value) -> Vec<DeliveryButton> {
             format!("tgctl:icset:{option_callback}:{}", item.callback_key),
         )
     }));
-    buttons.push(callback_button(t(language, TextKey::Icons), "tgctl:iset"));
+    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:iset"));
     buttons
 }
 
@@ -387,7 +402,7 @@ pub(super) fn time_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             ),
             "tgctl:tzmode:exchange",
         ),
-        callback_button(t(language, TextKey::Back), "tgctl:mset"),
+        callback_button(t(language, TextKey::Back), "tgctl:sg:interface"),
     ]
 }
 
@@ -462,7 +477,7 @@ pub(super) fn number_format_settings_buttons(params: &Value) -> Vec<DeliveryButt
             ),
             "tgctl:numfmt:smart",
         ),
-        callback_button(t(language, TextKey::Back), "tgctl:mset"),
+        callback_button(t(language, TextKey::Back), "tgctl:sg:formats"),
     ]
 }
 
@@ -499,7 +514,10 @@ pub(super) fn percent_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             format!("tgctl:pctprec:{}:{}", option.key, precision.next().as_str()),
         ));
     }
-    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        "tgctl:sg:formats",
+    ));
     buttons
 }
 
@@ -526,7 +544,10 @@ pub(super) fn units_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         UNIT_POSITION,
         t(language, TextKey::PositionUnits),
     ));
-    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        "tgctl:sg:formats",
+    ));
     buttons
 }
 
@@ -600,7 +621,7 @@ pub(super) fn ai_preferences_buttons(params: &Value) -> Vec<DeliveryButton> {
     buttons.extend([
         callback_button(t(language, TextKey::AiHistory), "tgctl:aihist:10"),
         callback_button(t(language, TextKey::Voice), "tgctl:vset"),
-        callback_button(t(language, TextKey::Back), "tgctl:mset"),
+        callback_button(t(language, TextKey::Back), "tgctl:sg:automation"),
     ]);
     buttons
 }
@@ -629,7 +650,10 @@ pub(super) fn voice_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         "tgctl:vset",
         "tgctl:vset",
     ));
-    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        "tgctl:sg:automation",
+    ));
     buttons
 }
 
@@ -732,7 +756,10 @@ pub(super) fn notification_settings_buttons(params: &Value) -> Vec<DeliveryButto
         }),
     );
     buttons.extend(notification_setting_buttons("Test", "Send", "tgctl:ntest"));
-    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:mset"));
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        "tgctl:sg:automation",
+    ));
     buttons
 }
 

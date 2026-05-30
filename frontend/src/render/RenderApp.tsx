@@ -23,8 +23,21 @@ type RenderInputBar =
       volume?: number
     }
 
+type ThemePreviewCard = {
+  title: string
+  subtitle?: string | null
+  bars: RenderInputBar[]
+  backgroundTopColor: string
+  backgroundBottomColor: string
+  gridColor: string
+  textColor: string
+  upColor: string
+  downColor: string
+}
+
 export type ChartRenderPayload = {
   themeId?: string | null
+  themePreviewCards?: ThemePreviewCard[] | null
   maskRects?: Array<{ x: number; y: number; width: number; height: number }> | null
   backgroundColor?: string | null
   backgroundTopColor?: string | null
@@ -120,6 +133,105 @@ const chartBackgroundCss = (payload?: ChartRenderPayload): string => {
   return `linear-gradient(180deg, ${top} 0%, ${bottom} 100%)`
 }
 
+const candleY = (value: number, min: number, max: number, height: number, padTop: number, padBottom: number) => {
+  const span = Math.max(max - min, 1)
+  const plotHeight = height - padTop - padBottom
+  return padTop + (1 - (value - min) / span) * plotHeight
+}
+
+function ThemePreviewCandles({ card }: { card: ThemePreviewCard }) {
+  const bars = normalizeRenderBars(card.bars).slice(-26)
+  const width = 720
+  const height = 320
+  const padTop = 28
+  const padBottom = 34
+  const padX = 34
+  const highs = bars.map((bar) => bar.high)
+  const lows = bars.map((bar) => bar.low)
+  const min = Math.min(...lows)
+  const max = Math.max(...highs)
+  const slot = bars.length > 0 ? (width - padX * 2) / bars.length : 1
+  const candleWidth = Math.max(8, Math.min(18, slot * 0.58))
+  const gridLines = [0.25, 0.5, 0.75].map((ratio) => padTop + (height - padTop - padBottom) * ratio)
+
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={card.title} style={{ width: '100%', height: '100%' }}>
+      <defs>
+        <linearGradient id={`bg-${card.title}`} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stopColor={card.backgroundTopColor} />
+          <stop offset="100%" stopColor={card.backgroundBottomColor} />
+        </linearGradient>
+      </defs>
+      <rect width={width} height={height} rx="16" fill={`url(#bg-${card.title})`} />
+      {gridLines.map((y) => (
+        <line key={y} x1={padX} x2={width - padX} y1={y} y2={y} stroke={card.gridColor} strokeWidth="1" />
+      ))}
+      {bars.map((bar, index) => {
+        const x = padX + slot * index + slot / 2
+        const yHigh = candleY(bar.high, min, max, height, padTop, padBottom)
+        const yLow = candleY(bar.low, min, max, height, padTop, padBottom)
+        const yOpen = candleY(bar.open, min, max, height, padTop, padBottom)
+        const yClose = candleY(bar.close, min, max, height, padTop, padBottom)
+        const up = bar.close >= bar.open
+        const color = up ? card.upColor : card.downColor
+        const bodyY = Math.min(yOpen, yClose)
+        const bodyHeight = Math.max(Math.abs(yClose - yOpen), 2)
+        return (
+          <g key={`${bar.time}-${index}`}>
+            <line x1={x} x2={x} y1={yHigh} y2={yLow} stroke={color} strokeWidth="3" strokeLinecap="round" />
+            <rect
+              x={x - candleWidth / 2}
+              y={bodyY}
+              width={candleWidth}
+              height={bodyHeight}
+              rx="3"
+              fill={color}
+            />
+          </g>
+        )
+      })}
+      <text x="34" y="42" fill={card.textColor} style={{ font: `700 24px ${TV_THEME_FONT_FAMILY}` }}>
+        {card.title}
+      </text>
+      <text x="34" y="70" fill={card.textColor} opacity="0.72" style={{ font: `500 16px ${TV_THEME_FONT_FAMILY}` }}>
+        {card.subtitle ?? ''}
+      </text>
+    </svg>
+  )
+}
+
+const TV_THEME_FONT_FAMILY = "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+
+function ThemePreviewRender({ payload }: { payload: ChartRenderPayload }) {
+  const cards = payload.themePreviewCards ?? []
+  useEffect(() => {
+    document.body.style.margin = '0'
+    document.body.style.background = payload.backgroundColor ?? '#0B0E14'
+    window.__PINE_RENDER_READY__ = true
+  }, [payload.backgroundColor])
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        display: 'grid',
+        gridTemplateColumns: '1fr 1fr',
+        gap: 28,
+        padding: 42,
+        boxSizing: 'border-box',
+        background: payload.backgroundColor ?? '#0B0E14',
+      }}
+    >
+      {cards.map((card) => (
+        <div key={card.title} style={{ minWidth: 0, minHeight: 0 }}>
+          <ThemePreviewCandles card={card} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 declare global {
   interface Window {
     __PINE_RENDER_PAYLOAD__?: ChartRenderPayload
@@ -165,6 +277,10 @@ export default function RenderApp() {
         Missing render payload
       </div>
     )
+  }
+
+  if (payload.themePreviewCards?.length) {
+    return <ThemePreviewRender payload={payload} />
   }
 
   return (

@@ -16,10 +16,10 @@ pub(super) use backtest_settings::{
 pub(in crate::services::telegram_control_commands) use common::load_param_context;
 pub(in crate::services::telegram_control_commands) use input_schema::load_strategy_input_schema;
 pub(super) use market_settings::{
-    execute_strategy_chart_market_command, execute_strategy_market_list_edit_command,
-    execute_strategy_market_list_reset_command, execute_strategy_market_list_set_command,
-    execute_strategy_market_settings_command, execute_strategy_market_symbol_add_command,
-    execute_strategy_market_symbol_add_prompt_command,
+    execute_settings_hints_toggle_command, execute_strategy_chart_market_command,
+    execute_strategy_market_list_edit_command, execute_strategy_market_list_reset_command,
+    execute_strategy_market_list_set_command, execute_strategy_market_settings_command,
+    execute_strategy_market_symbol_add_command, execute_strategy_market_symbol_add_prompt_command,
     execute_strategy_market_symbol_remove_command,
     execute_strategy_market_timeframe_toggle_command,
 };

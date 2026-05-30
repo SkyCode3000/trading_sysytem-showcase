@@ -32,6 +32,8 @@ const DEFAULT_CHART_SYMBOLS: &[&str] = &[
 ];
 const DEFAULT_CHART_TIMEFRAMES: &[&str] = &["5m", "15m", "1h", "4h", "1d", "1w"];
 const CHART_THEME_PREVIEW_TTL_SECS: u64 = 24 * 60 * 60;
+const CHART_THEME_COMPARISON_PREVIEW_CACHE_KEY: &str =
+    "telegram_control:chart_theme_preview:comparison";
 
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_chart_command(
     state: &AppState,
@@ -311,6 +313,51 @@ pub(super) async fn cached_chart_theme_preview_photo(
         bytes_base64,
         filename: format!("stratix-chart-theme-{}.png", theme.as_str()),
     })
+}
+
+pub(super) async fn chart_theme_settings_preview_photo(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    selected_theme: TelegramChartTheme,
+) -> Option<DeliveryPhoto> {
+    if let Some(bytes_base64) = state
+        .cache()
+        .get_json::<String>(
+            CHART_THEME_COMPARISON_PREVIEW_CACHE_KEY,
+            CHART_THEME_PREVIEW_TTL_SECS,
+        )
+        .await
+    {
+        return Some(DeliveryPhoto {
+            bytes_base64,
+            filename: "stratix-chart-themes.png".to_string(),
+        });
+    }
+
+    match chart_snapshots::render_chart_theme_preview_base64().await {
+        Ok(bytes_base64) => {
+            state
+                .cache()
+                .set_json(
+                    CHART_THEME_COMPARISON_PREVIEW_CACHE_KEY,
+                    &bytes_base64,
+                    CHART_THEME_PREVIEW_TTL_SECS,
+                )
+                .await;
+            Some(DeliveryPhoto {
+                bytes_base64,
+                filename: "stratix-chart-themes.png".to_string(),
+            })
+        }
+        Err(error) => {
+            tracing::warn!(
+                error = ?error,
+                "Failed to render Telegram chart theme comparison preview"
+            );
+            cached_chart_theme_preview_photo(state, user_id, chat_id, selected_theme).await
+        }
+    }
 }
 
 fn chart_theme_preview_cache_key(

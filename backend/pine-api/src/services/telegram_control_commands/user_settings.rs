@@ -33,7 +33,7 @@ use super::renderers::{
     render_pagination_settings_result, render_percent_settings_result,
     render_settings_group_result, render_time_settings_result, render_units_settings_result,
 };
-use super::strategy_chart::cached_chart_theme_preview_photo;
+use super::strategy_chart::chart_theme_settings_preview_photo;
 use super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
 
 pub(super) async fn execute_display_settings_command(
@@ -46,7 +46,13 @@ pub(super) async fn execute_display_settings_command(
     Ok(display_settings_preview(
         preferences,
         &ui_preferences,
-        |preferences, language| render_display_settings_result(preferences, language),
+        |preferences, ui_preferences| {
+            render_display_settings_result(
+                preferences,
+                ui_preferences.language,
+                ui_preferences.hints_enabled,
+            )
+        },
         "display_settings",
     ))
 }
@@ -64,7 +70,7 @@ pub(super) async fn execute_settings_group_command(
         "settings_group",
         "telegram.settings",
         params,
-        render_settings_group_result(group, preferences.language),
+        render_settings_group_result(group, preferences.language, preferences.hints_enabled),
     ))
 }
 
@@ -94,7 +100,14 @@ pub(super) async fn execute_display_mode_set_command(
     Ok(display_settings_preview(
         preferences,
         &ui_preferences,
-        |preferences, language| render_display_mode_updated_result(preferences, language, screen),
+        |preferences, ui_preferences| {
+            render_display_mode_updated_result(
+                preferences,
+                ui_preferences.language,
+                ui_preferences.hints_enabled,
+                screen,
+            )
+        },
         "display_settings",
     ))
 }
@@ -214,7 +227,7 @@ pub(super) async fn execute_chart_theme_settings_command(
         render_chart_theme_settings_result(&preferences),
     );
     preview.photo =
-        cached_chart_theme_preview_photo(state, user_id, chat_id, preferences.chart_theme).await;
+        chart_theme_settings_preview_photo(state, user_id, chat_id, preferences.chart_theme).await;
     Ok(preview)
 }
 
@@ -239,7 +252,7 @@ pub(super) async fn execute_chart_theme_set_command(
         render_chart_theme_settings_result(&preferences),
     );
     preview.photo =
-        cached_chart_theme_preview_photo(state, user_id, chat_id, preferences.chart_theme).await;
+        chart_theme_settings_preview_photo(state, user_id, chat_id, preferences.chart_theme).await;
     Ok(preview)
 }
 
@@ -636,7 +649,7 @@ pub(super) async fn execute_notification_settings_command(
         chat_id,
         None,
         "succeeded",
-        preferences.language,
+        &preferences,
     ))
 }
 
@@ -664,7 +677,7 @@ pub(super) async fn execute_notification_bind_chat_command(
         chat_id,
         Some("Telegram notifications now use this chat.".to_string()),
         "succeeded",
-        preferences.language,
+        &preferences,
     ))
 }
 
@@ -689,7 +702,7 @@ pub(super) async fn execute_notification_toggle_command(
         chat_id,
         Some(format!("{label} updated.")),
         "succeeded",
-        preferences.language,
+        &preferences,
     ))
 }
 
@@ -716,7 +729,7 @@ pub(super) async fn execute_notification_frequency_set_command(
         chat_id,
         Some("Notification spam guard updated.".to_string()),
         "notification_frequency",
-        preferences.language,
+        &preferences,
     ))
 }
 
@@ -736,14 +749,14 @@ pub(super) async fn execute_notification_test_command(
         chat_id,
         Some(notice),
         status,
-        preferences.language,
+        &preferences,
     ))
 }
 
 fn display_settings_preview(
     preferences: TelegramDisplayPreferences,
     ui_preferences: &TelegramUiPreferences,
-    render: impl FnOnce(&TelegramDisplayPreferences, TelegramLanguage) -> String,
+    render: impl FnOnce(&TelegramDisplayPreferences, &TelegramUiPreferences) -> String,
     command: &str,
 ) -> TelegramControlCommandPreview {
     let params = display_settings_params(&preferences, ui_preferences);
@@ -752,7 +765,7 @@ fn display_settings_preview(
         command: command.to_string(),
         status: "succeeded".to_string(),
         capability_id: None,
-        reply_text: render(&preferences, ui_preferences.language),
+        reply_text: render(&preferences, ui_preferences),
         buttons: response_buttons("display_settings", &params, &ops),
         params,
         photo: None,
@@ -828,10 +841,11 @@ fn notification_settings_preview(
     chat_id: &str,
     notice: Option<String>,
     status: &str,
-    language: TelegramLanguage,
+    preferences: &TelegramUiPreferences,
 ) -> TelegramControlCommandPreview {
     let mut params = notification_settings_params(settings, chat_id);
-    params["language"] = json!(language.as_str());
+    params["language"] = json!(preferences.language.as_str());
+    params[super::formatting::TELEGRAM_UI_KEY] = ui_preferences_payload(preferences);
     let ops = settings_ops(
         "telegram.notifications",
         json!({ "notice": notice.as_deref() }),
@@ -844,7 +858,8 @@ fn notification_settings_preview(
             settings,
             chat_id,
             notice.as_deref(),
-            language,
+            preferences.language,
+            preferences.hints_enabled,
         ),
         buttons: response_buttons("notification_settings", &params, &ops),
         params,

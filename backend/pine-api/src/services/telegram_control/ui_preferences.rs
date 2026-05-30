@@ -21,6 +21,7 @@ const NUMBER_FORMAT_KEY: &str = "number_format";
 const PERCENT_FORMATS_KEY: &str = "percent_formats";
 const UNITS_KEY: &str = "units";
 const ICONS_KEY: &str = "icons";
+const HINTS_KEY: &str = "hints_enabled";
 
 pub(crate) const PAGE_STRATEGIES: &str = "strategies";
 pub(crate) const PAGE_BOTS: &str = "bots";
@@ -797,6 +798,7 @@ pub(crate) struct TelegramUiPreferences {
     pub(crate) cleanup: TelegramCleanupPreferences,
     pub(crate) reply_keyboard: TelegramReplyKeyboardPreferences,
     pub(crate) icons: TelegramIconPreferences,
+    pub(crate) hints_enabled: bool,
     pub(crate) time_zone: TelegramTimeZoneMode,
     pub(crate) language: TelegramLanguage,
     pub(crate) number_format: TelegramNumberFormat,
@@ -816,6 +818,7 @@ impl Default for TelegramUiPreferences {
             cleanup: TelegramCleanupPreferences::default(),
             reply_keyboard: TelegramReplyKeyboardPreferences::default(),
             icons: TelegramIconPreferences::default(),
+            hints_enabled: false,
             time_zone: TelegramTimeZoneMode::Local,
             language: TelegramLanguage::English,
             number_format: TelegramNumberFormat::Smart,
@@ -887,6 +890,7 @@ pub(crate) fn ui_preferences_payload(preferences: &TelegramUiPreferences) -> Val
         "cleanup": preferences.cleanup,
         "reply_keyboard": preferences.reply_keyboard,
         "icons": Value::Object(icons),
+        "hints_enabled": preferences.hints_enabled,
         "time_zone": preferences.time_zone.as_str(),
         "time_zone_label": preferences.time_zone.label(),
         "time_zone_next": preferences.time_zone.next().as_str(),
@@ -1033,6 +1037,25 @@ pub(crate) async fn save_language(
     language: TelegramLanguage,
 ) -> Result<TelegramUiPreferences, ApiError> {
     upsert_string_preference(state, user_id, chat_id, LANGUAGE_KEY, language.as_str()).await
+}
+
+pub(crate) async fn toggle_hints_preference(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramUiPreferences, ApiError> {
+    let repo = TelegramControlUserSettingsRepository::new(state.db().pool().clone());
+    let mut settings = load_settings_with_repo(&repo, user_id, chat_id).await?;
+    let preferences = parse_ui_preferences(&settings);
+    ensure_object(&mut settings)?;
+    let Some(object) = settings.as_object_mut() else {
+        return Err(ApiError::internal("Telegram UI settings are not writable."));
+    };
+    object.insert(HINTS_KEY.to_string(), json!(!preferences.hints_enabled));
+    repo.upsert(user_id, chat_id, settings.clone())
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+    Ok(parse_ui_preferences(&settings))
 }
 
 pub(crate) async fn save_number_format(
@@ -1329,6 +1352,10 @@ fn parse_ui_preferences(settings: &Value) -> TelegramUiPreferences {
     }
     preferences.reply_keyboard = parse_reply_keyboard_preferences(settings);
     preferences.icons = parse_icon_preferences(settings);
+    preferences.hints_enabled = settings
+        .get(HINTS_KEY)
+        .and_then(Value::as_bool)
+        .unwrap_or(preferences.hints_enabled);
     if let Some(mode) = settings
         .get(TIME_ZONE_KEY)
         .and_then(Value::as_str)

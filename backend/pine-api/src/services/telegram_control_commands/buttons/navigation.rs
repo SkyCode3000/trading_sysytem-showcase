@@ -484,11 +484,23 @@ pub(super) fn strategy_chart_market_buttons(
 
 pub(super) fn strategy_chart_market_settings_root_buttons(params: &Value) -> Vec<DeliveryButton> {
     let language = language_from_params(params);
-    vec![
+    let hints_enabled = params
+        .pointer("/telegram_ui/hints_enabled")
+        .or_else(|| params.get("hints_enabled"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let mut buttons = vec![
         callback_button(t(language, TextKey::Language), "tgctl:mnav:langset"),
         callback_button(t(language, TextKey::Interface), "tgctl:sg:interface"),
         callback_button(t(language, TextKey::Market), "tgctl:sg:market"),
         callback_button(t(language, TextKey::Formats), "tgctl:sg:formats"),
         callback_button(t(language, TextKey::Automation), "tgctl:sg:automation"),
-    ]
+    ];
+    buttons.extend(setting_pair_buttons(
+        t(language, TextKey::Hints),
+        localized_on_off(language, hints_enabled),
+        "tgctl:hinttog",
+        "tgctl:hinttog",
+    ));
+    buttons
 }

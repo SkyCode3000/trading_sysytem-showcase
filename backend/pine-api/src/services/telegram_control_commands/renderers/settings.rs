@@ -15,7 +15,11 @@ use super::{html_bold, html_code, html_escape};
 pub(in crate::services::telegram_control_commands) fn render_display_settings_result(
     _preferences: &TelegramDisplayPreferences,
     language: TelegramLanguage,
+    hints_enabled: bool,
 ) -> String {
+    if !hints_enabled {
+        return html_bold(t(language, TextKey::DisplayMode));
+    }
     let lines = vec![
         html_bold(t(language, TextKey::DisplayMode)),
         String::new(),
@@ -73,6 +77,7 @@ pub(in crate::services::telegram_control_commands) fn render_display_settings_re
 pub(in crate::services::telegram_control_commands) fn render_settings_group_result(
     group: &str,
     language: TelegramLanguage,
+    hints_enabled: bool,
 ) -> String {
     let (title, items): (&str, Vec<(&str, &str)>) = match group {
         "interface" => (
@@ -167,6 +172,8 @@ pub(in crate::services::telegram_control_commands) fn render_settings_group_resu
     let mut lines = vec![html_bold(title), String::new()];
     if items.is_empty() {
         lines.push(phrase(language, "Choose a settings group.").to_string());
+    } else if !hints_enabled {
+        lines.truncate(1);
     } else {
         lines.extend(settings_description_rows(&items));
     }
@@ -231,6 +238,9 @@ pub(in crate::services::telegram_control_commands) fn render_pagination_settings
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
+    if !preferences.hints_enabled {
+        return html_bold(t(language, TextKey::Pagination));
+    }
     settings_description(
         t(language, TextKey::Pagination),
         &[
@@ -269,6 +279,9 @@ pub(in crate::services::telegram_control_commands) fn render_chart_theme_setting
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
+    if !preferences.hints_enabled {
+        return html_bold(t(language, TextKey::ChartTheme));
+    }
     settings_description(
         t(language, TextKey::ChartTheme),
         &[
@@ -308,6 +321,9 @@ pub(in crate::services::telegram_control_commands) fn render_cleanup_settings_re
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
+    if !preferences.hints_enabled {
+        return html_bold(t(language, TextKey::ChatCleanup));
+    }
     [
         html_bold(t(language, TextKey::ChatCleanup)),
         String::new(),
@@ -379,6 +395,9 @@ pub(in crate::services::telegram_control_commands) fn render_keyboard_settings_r
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
+    if !preferences.hints_enabled {
+        return html_bold(t(language, TextKey::Keyboard));
+    }
     settings_description(
         t(language, TextKey::Keyboard),
         &[
@@ -418,6 +437,9 @@ pub(in crate::services::telegram_control_commands) fn render_icon_settings_resul
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
+    if !preferences.hints_enabled {
+        return html_bold(t(language, TextKey::Icons));
+    }
     settings_description(
         t(language, TextKey::Icons),
         &[
@@ -453,6 +475,9 @@ pub(in crate::services::telegram_control_commands) fn render_icon_picker_result(
     group: &str,
 ) -> String {
     let language = preferences.language;
+    if !preferences.hints_enabled {
+        return html_bold(phrase(language, "Icon picker"));
+    }
     let option = ICON_OPTIONS
         .iter()
         .find(|option| option.callback_key == key || option.key == key)
@@ -488,6 +513,9 @@ pub(in crate::services::telegram_control_commands) fn render_time_settings_resul
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
+    if !preferences.hints_enabled {
+        return html_bold(t(language, TextKey::Time));
+    }
     settings_description(
         t(language, TextKey::Time),
         &[
@@ -524,6 +552,9 @@ pub(in crate::services::telegram_control_commands) fn render_language_settings_r
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
+    if !preferences.hints_enabled {
+        return html_bold(t(language, TextKey::Language));
+    }
     settings_description(
         t(language, TextKey::Language),
         &[
@@ -556,6 +587,9 @@ pub(in crate::services::telegram_control_commands) fn render_number_format_setti
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
+    if !preferences.hints_enabled {
+        return html_bold(t(language, TextKey::NumberFormat));
+    }
     [
         html_bold(t(language, TextKey::NumberFormat)),
         String::new(),
@@ -588,6 +622,9 @@ pub(in crate::services::telegram_control_commands) fn render_percent_settings_re
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
+    if !preferences.hints_enabled {
+        return html_bold(t(language, TextKey::PercentFormat));
+    }
     [
         html_bold(t(language, TextKey::PercentFormat)),
         String::new(),
@@ -624,6 +661,9 @@ pub(in crate::services::telegram_control_commands) fn render_units_settings_resu
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
+    if !preferences.hints_enabled {
+        return html_bold(t(language, TextKey::Units));
+    }
     [
         html_bold(t(language, TextKey::Units)),
         String::new(),
@@ -658,8 +698,12 @@ pub(in crate::services::telegram_control_commands) fn render_units_settings_resu
 pub(in crate::services::telegram_control_commands) fn render_display_mode_updated_result(
     _preferences: &TelegramDisplayPreferences,
     language: TelegramLanguage,
+    hints_enabled: bool,
     _screen: &str,
 ) -> String {
+    if !hints_enabled {
+        return html_bold(phrase(language, "Display mode updated"));
+    }
     let lines = vec![
         html_bold(phrase(language, "Display mode updated")),
         String::new(),
@@ -700,10 +744,14 @@ pub(in crate::services::telegram_control_commands) fn render_ai_preferences_resu
     _response: &TelegramControlSettingsResponse,
     notice: Option<&str>,
     language: TelegramLanguage,
+    hints_enabled: bool,
 ) -> String {
     let mut lines = vec![html_bold(t(language, TextKey::Ai))];
     if let Some(notice) = notice {
         lines.extend([String::new(), html_escape(notice)]);
+    }
+    if !hints_enabled {
+        return lines.join("\n");
     }
     lines.extend([
         String::new(),
@@ -734,10 +782,14 @@ pub(in crate::services::telegram_control_commands) fn render_voice_settings_resu
     _response: &TelegramControlSettingsResponse,
     notice: Option<&str>,
     language: TelegramLanguage,
+    hints_enabled: bool,
 ) -> String {
     let mut lines = vec![html_bold(t(language, TextKey::Voice))];
     if let Some(notice) = notice {
         lines.extend([String::new(), html_escape(notice)]);
+    }
+    if !hints_enabled {
+        return lines.join("\n");
     }
     lines.extend([
         String::new(),
@@ -773,10 +825,14 @@ pub(in crate::services::telegram_control_commands) fn render_notification_settin
     _current_chat_id: &str,
     notice: Option<&str>,
     language: TelegramLanguage,
+    hints_enabled: bool,
 ) -> String {
     let mut lines = vec![html_bold(t(language, TextKey::Notifications))];
     if let Some(notice) = notice {
         lines.extend([String::new(), html_escape(notice)]);
+    }
+    if !hints_enabled {
+        return lines.join("\n");
     }
     lines.extend([
         String::new(),

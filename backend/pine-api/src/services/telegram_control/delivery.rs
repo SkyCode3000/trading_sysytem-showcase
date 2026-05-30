@@ -182,11 +182,26 @@ pub(super) async fn send_control_reply_keyboard(
         );
         return Ok(TelegramControlDeliveryOutcome::default());
     }
+    let provider_message_id = delivery
+        .provider_message_id
+        .as_deref()
+        .and_then(|value| value.parse::<i64>().ok());
+    if let Some(message_id) = provider_message_id {
+        if let Err(error) = state
+            .notification_service()
+            .delete_telegram_message(settings, chat_id, message_id)
+            .await
+        {
+            tracing::warn!(
+                chat_id,
+                message_id,
+                error = %error.message,
+                "Failed to delete Telegram Control reply keyboard refresh message"
+            );
+        }
+    }
     Ok(TelegramControlDeliveryOutcome {
-        provider_message_id: delivery
-            .provider_message_id
-            .as_deref()
-            .and_then(|value| value.parse::<i64>().ok()),
+        provider_message_id,
     })
 }
 
