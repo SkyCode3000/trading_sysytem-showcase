@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::delivery::DeliveryButton;
+use crate::delivery::{DeliveryButton, DeliveryButtonLayoutHint};
 use crate::services::ops::OpsExecuteResponse;
 use crate::services::telegram_control::display_preferences::{
     TelegramDisplayMode, DISPLAY_SCREEN_OPTIONS,

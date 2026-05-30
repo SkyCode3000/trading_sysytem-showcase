@@ -23,9 +23,10 @@ pub(crate) use providers::telegram::{
 };
 #[allow(unused_imports)]
 pub use types::{
-    DeliveryAudit, DeliveryButton, DeliveryChannel, DeliveryDestination, DeliveryDestinationKind,
-    DeliveryEditTarget, DeliveryPayload, DeliveryPhoto, DeliveryReplyKeyboard, DeliveryRequest,
-    DeliveryResult, DeliveryStatus, DeliveryTelegramEditMode,
+    DeliveryAudit, DeliveryButton, DeliveryButtonLayoutHint, DeliveryChannel, DeliveryDestination,
+    DeliveryDestinationKind, DeliveryEditTarget, DeliveryPayload, DeliveryPhoto,
+    DeliveryReplyKeyboard, DeliveryRequest, DeliveryResult, DeliveryStatus,
+    DeliveryTelegramEditMode,
 };
 
 #[derive(Clone)]
@@ -635,8 +636,11 @@ fn telegram_reply_markup(buttons: &[DeliveryButton]) -> Option<Value> {
     let mut rows = Vec::new();
     let mut row = Vec::new();
     let mut row_layout = TelegramButtonLayout::Normal;
-    for button in buttons.iter().filter_map(telegram_inline_button) {
-        let layout = telegram_button_layout(&button);
+    for source_button in buttons {
+        let Some(button) = telegram_inline_button(source_button) else {
+            continue;
+        };
+        let layout = telegram_button_layout(source_button, &button);
         if !row.is_empty() && row_layout != layout {
             rows.push(Value::Array(std::mem::take(&mut row)));
         }
@@ -712,7 +716,32 @@ impl TelegramButtonLayout {
     }
 }
 
-fn telegram_button_layout(button: &Value) -> TelegramButtonLayout {
+impl From<DeliveryButtonLayoutHint> for TelegramButtonLayout {
+    fn from(value: DeliveryButtonLayoutHint) -> Self {
+        match value {
+            DeliveryButtonLayoutHint::Normal => Self::Normal,
+            DeliveryButtonLayoutHint::Navigation => Self::Navigation,
+            DeliveryButtonLayoutHint::Market => Self::Market,
+            DeliveryButtonLayoutHint::Param => Self::Param,
+            DeliveryButtonLayoutHint::ParamBool => Self::ParamBool,
+            DeliveryButtonLayoutHint::ParamText => Self::ParamText,
+            DeliveryButtonLayoutHint::PairManage => Self::PairManage,
+            DeliveryButtonLayoutHint::SettingsPair => Self::SettingsPair,
+            DeliveryButtonLayoutHint::SelectOption => Self::SelectOption,
+            DeliveryButtonLayoutHint::TradeView => Self::TradeView,
+            DeliveryButtonLayoutHint::IconGrid => Self::IconGrid,
+            DeliveryButtonLayoutHint::Pagination => Self::Pagination,
+            DeliveryButtonLayoutHint::Timeframe => Self::Timeframe,
+            DeliveryButtonLayoutHint::MenuNav => Self::MenuNav,
+            DeliveryButtonLayoutHint::Full => Self::Full,
+        }
+    }
+}
+
+fn telegram_button_layout(source_button: &DeliveryButton, button: &Value) -> TelegramButtonLayout {
+    if let Some(layout) = source_button.layout {
+        return layout.into();
+    }
     let Some(label) = button.get("text").and_then(Value::as_str) else {
         return TelegramButtonLayout::Normal;
     };
@@ -1639,7 +1668,7 @@ mod tests {
     }
 
     #[test]
-    fn telegram_reply_markup_stacks_picker_settings_but_keeps_voice_pairs() {
+    fn telegram_reply_markup_stacks_picker_settings_but_keeps_percent_and_voice_pairs() {
         let picker_markup = telegram_reply_markup(&[
             DeliveryButton::callback("Local time", "tgctl:tzmode:local"),
             DeliveryButton::callback("UTC", "tgctl:tzmode:utc"),
@@ -1654,13 +1683,15 @@ mod tests {
 
         assert_eq!(
             picker_markup["inline_keyboard"].as_array().unwrap().len(),
-            8
+            6
         );
-        assert!(picker_markup["inline_keyboard"]
-            .as_array()
-            .unwrap()
+        let picker_rows = picker_markup["inline_keyboard"].as_array().unwrap();
+        assert!(picker_rows[..4]
             .iter()
             .all(|row| row.as_array().is_some_and(|row| row.len() == 1)));
+        assert!(picker_rows[4..]
+            .iter()
+            .all(|row| row.as_array().is_some_and(|row| row.len() == 2)));
 
         let voice_markup = telegram_reply_markup(&[
             DeliveryButton::callback("Voice", "tgctl:vset"),

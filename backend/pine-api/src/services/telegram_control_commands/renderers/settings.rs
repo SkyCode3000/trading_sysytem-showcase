@@ -238,10 +238,8 @@ pub(in crate::services::telegram_control_commands) fn render_pagination_settings
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
-    if !preferences.hints_enabled {
-        return html_bold(t(language, TextKey::Pagination));
-    }
-    settings_description(
+    settings_description_for_preferences(
+        preferences,
         t(language, TextKey::Pagination),
         &[
             (
@@ -279,10 +277,8 @@ pub(in crate::services::telegram_control_commands) fn render_chart_theme_setting
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
-    if !preferences.hints_enabled {
-        return html_bold(t(language, TextKey::ChartTheme));
-    }
-    settings_description(
+    settings_description_for_preferences(
+        preferences,
         t(language, TextKey::ChartTheme),
         &[
             (
@@ -395,10 +391,8 @@ pub(in crate::services::telegram_control_commands) fn render_keyboard_settings_r
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
-    if !preferences.hints_enabled {
-        return html_bold(t(language, TextKey::Keyboard));
-    }
-    settings_description(
+    settings_description_for_preferences(
+        preferences,
         t(language, TextKey::Keyboard),
         &[
             (
@@ -437,10 +431,8 @@ pub(in crate::services::telegram_control_commands) fn render_icon_settings_resul
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
-    if !preferences.hints_enabled {
-        return html_bold(t(language, TextKey::Icons));
-    }
-    settings_description(
+    settings_description_for_preferences(
+        preferences,
         t(language, TextKey::Icons),
         &[
             (
@@ -513,10 +505,8 @@ pub(in crate::services::telegram_control_commands) fn render_time_settings_resul
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
-    if !preferences.hints_enabled {
-        return html_bold(t(language, TextKey::Time));
-    }
-    settings_description(
+    settings_description_for_preferences(
+        preferences,
         t(language, TextKey::Time),
         &[
             (
@@ -552,10 +542,8 @@ pub(in crate::services::telegram_control_commands) fn render_language_settings_r
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
-    if !preferences.hints_enabled {
-        return html_bold(t(language, TextKey::Language));
-    }
-    settings_description(
+    settings_description_for_preferences(
+        preferences,
         t(language, TextKey::Language),
         &[
             (
@@ -867,6 +855,17 @@ fn settings_description(title: &str, rows: &[(&str, &str)]) -> String {
     let mut lines = vec![html_bold(title), String::new()];
     lines.extend(settings_description_rows(rows));
     lines.join("\n")
+}
+
+fn settings_description_for_preferences(
+    preferences: &TelegramUiPreferences,
+    title: &str,
+    rows: &[(&str, &str)],
+) -> String {
+    if !preferences.hints_enabled {
+        return html_bold(title);
+    }
+    settings_description(title, rows)
 }
 
 fn settings_description_rows(rows: &[(&str, &str)]) -> Vec<String> {

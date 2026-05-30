@@ -92,6 +92,27 @@ pub struct DeliveryButton {
     pub url: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub callback_data: Option<String>,
+    #[serde(skip_serializing)]
+    pub layout: Option<DeliveryButtonLayoutHint>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum DeliveryButtonLayoutHint {
+    Normal,
+    Navigation,
+    Market,
+    Param,
+    ParamBool,
+    ParamText,
+    PairManage,
+    SettingsPair,
+    SelectOption,
+    TradeView,
+    IconGrid,
+    Pagination,
+    Timeframe,
+    MenuNav,
+    Full,
 }
 
 impl DeliveryButton {
@@ -100,6 +121,7 @@ impl DeliveryButton {
             label: label.into(),
             url: url.into(),
             callback_data: None,
+            layout: None,
         }
     }
 
@@ -108,7 +130,13 @@ impl DeliveryButton {
             label: label.into(),
             url: String::new(),
             callback_data: Some(callback_data.into()),
+            layout: None,
         }
+    }
+
+    pub fn with_layout(mut self, layout: DeliveryButtonLayoutHint) -> Self {
+        self.layout = Some(layout);
+        self
     }
 }
 
@@ -430,6 +458,7 @@ impl DeliveryPayload {
                                         .get("callback_data")
                                         .and_then(Value::as_str)
                                         .map(ToOwned::to_owned),
+                                    layout: None,
                                 })
                             })
                             .collect::<Vec<_>>()

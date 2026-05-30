@@ -44,8 +44,11 @@ use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_mess
 use super::i18n::{language_from_params, phrase};
 use super::settings::{ai_mode_allowed, parse_telegram_control_settings, TelegramControlSettings};
 
+#[path = "inbound/context_delivery.rs"]
+mod context_delivery;
 #[path = "inbound/decision_flow.rs"]
 mod decision_flow;
+use context_delivery::{ensure_control_reply_keyboard, record_active_delivery_message_id};
 use decision_flow::*;
 pub(crate) use decision_flow::{
     callback_message_is_stale, friendly_ai_error_reply, pending_input_expired,
@@ -1161,140 +1164,6 @@ async fn run_strategy_import_text_auto_submit(
     let delivery =
         deliver_webhook_reply(state, user_id, chat_id, update_id, &preview, &settings).await?;
     record_active_delivery_message_id(state, user_id, chat_id, &preview, delivery).await?;
-    Ok(())
-}
-
-async fn ensure_control_reply_keyboard(
-    state: &AppState,
-    user_id: Uuid,
-    chat_id: &str,
-    update_id: i64,
-    preview: &TelegramControlInboundPreviewResponse,
-    settings: &Value,
-) -> Result<(), ApiError> {
-    let Some(command) = preview.command.as_ref() else {
-        return Ok(());
-    };
-    let force_reply_keyboard_refresh = command
-        .params
-        .get("reply_keyboard_refresh")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
-    let control_keyboard_already_sent =
-        command.params.get("reply_keyboard").and_then(Value::as_str) == Some("control");
-    if command.params.get("pending_input").is_some()
-        || matches!(
-            command.status.as_str(),
-            "unsupported"
-                | "missing_params"
-                | "missing_context"
-                | "invalid_params"
-                | "invalid_confirmation"
-                | "confirmation_blocked"
-        )
-    {
-        return Ok(());
-    }
-
-    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
-    let Some(context) = repo
-        .get(user_id, chat_id)
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?
-    else {
-        return Ok(());
-    };
-    let (_, reply_keyboard_version) =
-        super::delivery::load_control_reply_keyboard(state, user_id, chat_id).await?;
-    if !force_reply_keyboard_refresh
-        && context.reply_keyboard_version.as_deref() == Some(reply_keyboard_version.as_str())
-    {
-        return Ok(());
-    }
-    if !control_keyboard_already_sent {
-        let delivery =
-            send_control_reply_keyboard(state, user_id, chat_id, update_id, settings).await?;
-        if delivery.provider_message_id.is_none() {
-            return Ok(());
-        }
-    }
-    repo.upsert(UpsertTelegramControlContextParams {
-        user_id,
-        chat_id: chat_id.to_string(),
-        last_command: context.last_command,
-        last_message_id: context.last_message_id,
-        last_strategy_id: context.last_strategy_id,
-        last_bot_id: context.last_bot_id,
-        last_ops_job_id: context.last_ops_job_id,
-        active_message_id: context.active_message_id,
-        active_route: None,
-        last_control_message_at: Some(Utc::now()),
-        reply_keyboard_version: Some(reply_keyboard_version),
-        pending_input: context.pending_input,
-        pending_input_expires_at: context.pending_input_expires_at,
-        locale: context.locale,
-        last_result_summary: context.last_result_summary,
-    })
-    .await
-    .map_err(|error| ApiError::internal(error.to_string()))?;
-    Ok(())
-}
-
-async fn record_active_delivery_message_id(
-    state: &AppState,
-    user_id: Uuid,
-    chat_id: &str,
-    preview: &TelegramControlInboundPreviewResponse,
-    delivery: TelegramControlDeliveryOutcome,
-) -> Result<(), ApiError> {
-    let Some(provider_message_id) = delivery.provider_message_id else {
-        return Ok(());
-    };
-    let Some(command) = preview.command.as_ref() else {
-        return Ok(());
-    };
-    if command.params.get("pending_input").is_some()
-        || command.params.get("reply_keyboard").is_some()
-    {
-        return Ok(());
-    }
-
-    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
-    let Some(context) = repo
-        .get(user_id, chat_id)
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?
-    else {
-        return Ok(());
-    };
-    if context.active_screen.is_none() {
-        return Ok(());
-    }
-    if context.active_message_id == Some(provider_message_id)
-        && context.last_message_id == Some(provider_message_id)
-    {
-        return Ok(());
-    }
-
-    repo.upsert(UpsertTelegramControlContextParams {
-        user_id,
-        chat_id: chat_id.to_string(),
-        last_command: context.last_command,
-        last_message_id: Some(provider_message_id),
-        last_strategy_id: context.last_strategy_id,
-        last_bot_id: context.last_bot_id,
-        last_ops_job_id: context.last_ops_job_id,
-        active_message_id: Some(provider_message_id),
-        active_route: None,
-        last_control_message_at: context.last_control_message_at,
-        reply_keyboard_version: context.reply_keyboard_version,
-        pending_input: context.pending_input,
-        pending_input_expires_at: context.pending_input_expires_at,
-        locale: context.locale,
-        last_result_summary: context.last_result_summary,
-    })
-    .await
-    .map_err(|error| ApiError::internal(error.to_string()))?;
     Ok(())
 }
 

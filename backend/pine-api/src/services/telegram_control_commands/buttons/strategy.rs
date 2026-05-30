@@ -1063,7 +1063,68 @@ pub(super) fn callback_button(
         (1..=64).contains(&callback_data.as_bytes().len()),
         "Telegram callback_data must be 1..=64 bytes"
     );
-    DeliveryButton::callback(label, callback_data)
+    let layout = layout_hint_for_callback(&callback_data);
+    let button = DeliveryButton::callback(label, callback_data);
+    match layout {
+        Some(layout) => button.with_layout(layout),
+        None => button,
+    }
+}
+
+fn layout_hint_for_callback(callback_data: &str) -> Option<DeliveryButtonLayoutHint> {
+    if callback_data.starts_with("tgctl:mnav:") || callback_data.starts_with("tgctl:sg:") {
+        return Some(DeliveryButtonLayoutHint::MenuNav);
+    }
+    if callback_data.starts_with("tgctl:tzmode:")
+        || callback_data.starts_with("tgctl:lang:")
+        || callback_data.starts_with("tgctl:numfmt:")
+        || callback_data.starts_with("tgctl:ctset:")
+    {
+        return Some(DeliveryButtonLayoutHint::Full);
+    }
+    if callback_data.starts_with("tgctl:icset:") {
+        return Some(DeliveryButtonLayoutHint::IconGrid);
+    }
+    if callback_data.starts_with("tgctl:msnoop:") || callback_data.starts_with("tgctl:msrm:") {
+        return Some(DeliveryButtonLayoutHint::PairManage);
+    }
+    if callback_data == "tgctl:msadd"
+        || callback_data == "tgctl:bcreate"
+        || callback_data.starts_with("tgctl:bstart:")
+        || callback_data.starts_with("tgctl:bstop:")
+        || callback_data == "tgctl:preset"
+        || callback_data == "tgctl:btrst"
+    {
+        return Some(DeliveryButtonLayoutHint::Full);
+    }
+    if callback_data == "tgctl:dset"
+        || callback_data.starts_with("tgctl:dmode:")
+        || callback_data == "tgctl:nset"
+        || callback_data == "tgctl:nbind"
+        || callback_data == "tgctl:ntest"
+        || callback_data == "tgctl:ctheme"
+        || callback_data == "tgctl:hinttog"
+        || callback_data == "tgctl:clset"
+        || callback_data.starts_with("tgctl:cltog:")
+        || callback_data == "tgctl:pctset"
+        || callback_data.starts_with("tgctl:pctstyle:")
+        || callback_data.starts_with("tgctl:pctprec:")
+        || callback_data == "tgctl:unitset"
+        || callback_data.starts_with("tgctl:unit:")
+        || callback_data == "tgctl:aiset"
+        || callback_data.starts_with("tgctl:aitog:")
+        || callback_data.starts_with("tgctl:aimode:")
+        || callback_data.starts_with("tgctl:cttl:")
+        || callback_data == "tgctl:vset"
+        || callback_data.starts_with("tgctl:vtog:")
+        || callback_data.starts_with("tgctl:ntog:")
+        || callback_data.starts_with("tgctl:nfreq:")
+        || callback_data == "tgctl:iset"
+        || callback_data.starts_with("tgctl:icpick:")
+    {
+        return Some(DeliveryButtonLayoutHint::SettingsPair);
+    }
+    None
 }
 
 pub(super) fn int_param(params: &Value, key: &str, default: i64) -> i64 {

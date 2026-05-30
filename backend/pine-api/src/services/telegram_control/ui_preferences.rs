@@ -5,9 +5,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::error::ApiError;
-use crate::repositories::telegram_control_user_settings_repo::{
-    empty_telegram_control_user_settings, TelegramControlUserSettingsRepository,
-};
+use crate::repositories::telegram_control_user_settings_repo::TelegramControlUserSettingsRepository;
 use crate::services::telegram_control::i18n::reply_keyboard_label;
 use crate::state::AppState;
 
@@ -56,6 +54,10 @@ pub(crate) const UNIT_POSITION: &str = "position";
 #[path = "ui_preferences/icons.rs"]
 mod icons;
 pub(crate) use icons::*;
+
+#[path = "ui_preferences/storage.rs"]
+mod storage;
+use storage::{ensure_object, load_settings, load_settings_with_repo, save_settings};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub(crate) enum TelegramChartTheme {
@@ -971,9 +973,7 @@ pub(crate) async fn adjust_page_size(
     let preferences = parse_ui_preferences(&settings);
     let next = (preferences.page_size(option.key) + delta).clamp(option.min, option.max);
     upsert_page_size(&mut settings, option.key, next)?;
-    repo.upsert(user_id, chat_id, settings.clone())
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    save_settings(&repo, user_id, chat_id, &settings).await?;
     Ok(parse_ui_preferences(&settings))
 }
 
@@ -996,9 +996,7 @@ pub(crate) async fn set_page_size(
         option.key,
         value.clamp(option.min, option.max),
     )?;
-    repo.upsert(user_id, chat_id, settings.clone())
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    save_settings(&repo, user_id, chat_id, &settings).await?;
     Ok(parse_ui_preferences(&settings))
 }
 
@@ -1015,9 +1013,7 @@ pub(crate) async fn save_chart_theme(
         return Err(ApiError::internal("Telegram UI settings are not writable."));
     };
     object.insert(CHART_THEME_KEY.to_string(), json!(theme.as_str()));
-    repo.upsert(user_id, chat_id, settings.clone())
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    save_settings(&repo, user_id, chat_id, &settings).await?;
     Ok(parse_ui_preferences(&settings))
 }
 
@@ -1052,9 +1048,7 @@ pub(crate) async fn toggle_hints_preference(
         return Err(ApiError::internal("Telegram UI settings are not writable."));
     };
     object.insert(HINTS_KEY.to_string(), json!(!preferences.hints_enabled));
-    repo.upsert(user_id, chat_id, settings.clone())
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    save_settings(&repo, user_id, chat_id, &settings).await?;
     Ok(parse_ui_preferences(&settings))
 }
 
@@ -1129,9 +1123,7 @@ pub(crate) async fn save_unit_preference(
         return Err(ApiError::internal("Telegram UI settings are not writable."));
     };
     units.insert(key.to_string(), json!(value));
-    repo.upsert(user_id, chat_id, settings.clone())
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    save_settings(&repo, user_id, chat_id, &settings).await?;
     Ok(parse_ui_preferences(&settings))
 }
 
@@ -1162,9 +1154,7 @@ pub(crate) async fn save_icon_preference(
         return Err(ApiError::internal("Telegram UI settings are not writable."));
     };
     icons.insert(option.key.to_string(), json!(item.emoji));
-    repo.upsert(user_id, chat_id, settings.clone())
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    save_settings(&repo, user_id, chat_id, &settings).await?;
     Ok(parse_ui_preferences(&settings))
 }
 
@@ -1202,9 +1192,7 @@ pub(crate) async fn toggle_cleanup_preference(
         ));
     }
 
-    repo.upsert(user_id, chat_id, settings.clone())
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    save_settings(&repo, user_id, chat_id, &settings).await?;
     Ok(parse_ui_preferences(&settings))
 }
 
@@ -1237,9 +1225,7 @@ pub(crate) async fn toggle_reply_keyboard_button(
         .count();
     let next_enabled = !currently_enabled || enabled_count > 1;
     upsert_reply_keyboard_enabled(&mut settings, option.key, next_enabled)?;
-    repo.upsert(user_id, chat_id, settings.clone())
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    save_settings(&repo, user_id, chat_id, &settings).await?;
     Ok(parse_ui_preferences(&settings))
 }
 
@@ -1269,9 +1255,7 @@ pub(crate) async fn move_reply_keyboard_button(
         order.swap(index, next_index as usize);
     }
     upsert_reply_keyboard_order(&mut settings, &order)?;
-    repo.upsert(user_id, chat_id, settings.clone())
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    save_settings(&repo, user_id, chat_id, &settings).await?;
     Ok(parse_ui_preferences(&settings))
 }
 
@@ -1382,24 +1366,6 @@ fn parse_ui_preferences(settings: &Value) -> TelegramUiPreferences {
     preferences
 }
 
-async fn load_settings(state: &AppState, user_id: Uuid, chat_id: &str) -> Result<Value, ApiError> {
-    let repo = TelegramControlUserSettingsRepository::new(state.db().pool().clone());
-    load_settings_with_repo(&repo, user_id, chat_id).await
-}
-
-async fn load_settings_with_repo(
-    repo: &TelegramControlUserSettingsRepository,
-    user_id: Uuid,
-    chat_id: &str,
-) -> Result<Value, ApiError> {
-    Ok(repo
-        .get(user_id, chat_id)
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?
-        .map(|record| record.settings)
-        .unwrap_or_else(empty_telegram_control_user_settings))
-}
-
 fn upsert_page_size(settings: &mut Value, key: &str, value: i64) -> Result<(), ApiError> {
     ensure_object(settings)?;
     let Some(object) = settings.as_object_mut() else {
@@ -1430,9 +1396,7 @@ async fn upsert_string_preference(
         return Err(ApiError::internal("Telegram UI settings are not writable."));
     };
     object.insert(key.to_string(), json!(value));
-    repo.upsert(user_id, chat_id, settings.clone())
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    save_settings(&repo, user_id, chat_id, &settings).await?;
     Ok(parse_ui_preferences(&settings))
 }
 
@@ -1469,9 +1433,7 @@ async fn upsert_percent_preference(
         return Err(ApiError::internal("Telegram UI settings are not writable."));
     };
     entity_settings.insert(field.to_string(), json!(value));
-    repo.upsert(user_id, chat_id, settings.clone())
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
+    save_settings(&repo, user_id, chat_id, &settings).await?;
     Ok(parse_ui_preferences(&settings))
 }
 
@@ -1702,19 +1664,6 @@ fn default_reply_keyboard_item(
         label: option.label.to_string(),
         enabled: option.default_enabled,
     }
-}
-
-fn ensure_object(value: &mut Value) -> Result<(), ApiError> {
-    if value.is_object() {
-        return Ok(());
-    }
-    if value.is_null() {
-        *value = json!({});
-        return Ok(());
-    }
-    Err(ApiError::internal(
-        "Telegram UI settings are not an object.",
-    ))
 }
 
 #[cfg(test)]
