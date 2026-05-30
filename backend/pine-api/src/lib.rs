@@ -20,6 +20,7 @@ pub mod events;
 pub mod exchange_adapter;
 pub mod handlers;
 pub mod logging;
+pub mod market_data_import;
 pub mod metrics;
 pub mod notification_service;
 pub mod notification_types;
