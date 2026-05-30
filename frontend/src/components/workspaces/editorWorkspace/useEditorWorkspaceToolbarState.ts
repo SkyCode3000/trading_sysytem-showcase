@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { runBacktest } from '../../../lib/backtestRunner'
+import { appPermissions, hasPermission } from '../../../lib/permissions'
 import { useAppStore } from '../../../store/appStore'
+import { useAuthStore } from '../../../store/authStore'
 import { useThemeStore } from '../../../store/themeStore'
 import type { ScriptCompileArtifactItem } from '../../scriptCompile/ScriptCompileArtifactModal'
 import useScriptCompileStatus from '../../scriptCompile/useScriptCompileStatus'
@@ -37,7 +39,10 @@ export default function useEditorWorkspaceToolbarState() {
     }),
     shallow
   )
+  const user = useAuthStore((state) => state.user)
   const { themeId } = useThemeStore((state) => ({ themeId: state.themeId }), shallow)
+  const canCompile = hasPermission(user, appPermissions.strategy.compile)
+  const canWriteStrategies = hasPermission(user, appPermissions.strategy.write)
   const [lastCompileAt, setLastCompileAt] = useState<number | null>(null)
   const [selectedArtifact, setSelectedArtifact] = useState<ScriptCompileArtifactItem | null>(null)
   const [isArtifactsMenuOpen, setIsArtifactsMenuOpen] = useState(false)
@@ -176,6 +181,8 @@ export default function useEditorWorkspaceToolbarState() {
     artifactsMenuPosition,
     artifactsMenuRef,
     compileArtifacts: compileStatus.artifacts,
+    canCompile,
+    canWriteStrategies,
     handleCompileAndRun,
     handleRunLoadedHistory,
     isArtifactsMenuOpen,

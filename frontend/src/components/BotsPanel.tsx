@@ -14,6 +14,7 @@ import type { BotResponse } from '../lib/api'
 import { api } from '../lib/api'
 import { appPermissions, hasPermission } from '../lib/permissions'
 import { loadScriptsByIds } from '../lib/scriptCatalog'
+import { useGlobalErrorBridge } from '../lib/useGlobalErrorBridge'
 import { useAppEventsStore } from '../store/appEventsStore'
 import { useAuthStore } from '../store/authStore'
 import { PanelContent } from './ui/Panel'
@@ -112,6 +113,8 @@ export default function BotsPanel({
   const menuRef = useRef<HTMLDivElement | null>(null)
   const canCreateBot = hasPermission(user, appPermissions.bot.write)
   const canControlBot = hasPermission(user, appPermissions.bot.control)
+
+  useGlobalErrorBridge(error, () => setError(null))
 
   const loadBots = useCallback(
     async () => {
@@ -275,12 +278,6 @@ export default function BotsPanel({
             netPnl={aggregate.netPnl}
             positionedBots={aggregate.withPosition}
           />
-        ) : null}
-
-        {error ? (
-          <div className="border-b border-[hsl(var(--tv-red)/0.24)] bg-[hsl(var(--tv-red)/0.1)] px-4 py-3 text-xs text-[hsl(var(--tv-red))]">
-            {error}
-          </div>
         ) : null}
 
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">

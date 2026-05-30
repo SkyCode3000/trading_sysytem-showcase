@@ -7,6 +7,7 @@ import {
 import type { ReactNode } from 'react'
 import type { UserAccessResponse, UserActionEvent } from '../../../lib/apiTypes'
 import { cn } from '../../../lib/cn'
+import { toUserFacingErrorMessage } from '../../../lib/errorMessages'
 import { formatFullDate, formatShortDate, roleLabel } from './formatters'
 import OptimizerAuditEventDetails from './OptimizerAuditEventDetails'
 
@@ -84,20 +85,28 @@ export function StatusBanner({
   onClose: () => void
   tone: 'danger' | 'success'
 }) {
+  const displayMessage = toUserFacingErrorMessage(message) ?? message
+
   return (
     <div
-      className={cn(
-        'rounded-lg border px-4 py-3 text-sm',
-        tone === 'danger'
-          ? 'border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] text-destructive'
-          : 'border-primary/20 bg-primary/10 text-primary',
-      )}
+      className="pointer-events-none fixed inset-x-3 top-[8.25rem] z-[88] flex justify-end sm:inset-x-auto sm:right-4 sm:w-[min(30rem,calc(100vw-2rem))]"
+      role={tone === 'danger' ? 'alert' : 'status'}
+      aria-live={tone === 'danger' ? 'assertive' : 'polite'}
     >
-      <div className="flex items-start justify-between gap-3">
-        <span>{message}</span>
-        <button type="button" onClick={onClose} className="text-xs underline-offset-4 hover:underline">
-          Close
-        </button>
+      <div
+        className={cn(
+          'pointer-events-auto w-full rounded-lg border px-4 py-3 text-sm shadow-[0_18px_40px_hsl(var(--shadow)/0.30)] backdrop-blur-md',
+          tone === 'danger'
+            ? 'border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--panel-bg)/0.96)] text-destructive'
+            : 'border-primary/20 bg-[hsl(var(--panel-bg)/0.96)] text-primary',
+        )}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <span>{displayMessage}</span>
+          <button type="button" onClick={onClose} className="text-xs underline-offset-4 hover:underline">
+            Close
+          </button>
+        </div>
       </div>
     </div>
   )

@@ -15,7 +15,7 @@ import {
   Terminal as TerminalIcon,
   Users,
 } from 'lucide-react'
-import { Suspense, lazy, useMemo } from 'react'
+import { Suspense, lazy, useEffect, useMemo } from 'react'
 import { shallow } from 'zustand/shallow'
 import Button from '../ui/Button'
 import AdminAccessDenied from './adminWorkspace/AdminAccessDenied'
@@ -41,12 +41,14 @@ import {
   canManageGlobalSettings,
   canManageAiSettings,
   canManageTelegramSettings,
+  canOpenAdminTab,
   canManageRoles,
   canManageUsers,
   canOpenAdminWorkspace,
   canReadAudit,
   canReadGlobalSettings,
   canReadIntegrations,
+  type AdminTab,
   type AdminViewer,
 } from './adminWorkspace/types'
 import { useAdminWorkspaceController } from './adminWorkspace/useAdminWorkspaceController'
@@ -68,11 +70,6 @@ export default function AdminWorkspace() {
     [user],
   )
   const controller = useAdminWorkspaceController(canOpenAdminWorkspace(viewer) ? viewer : null)
-
-  if (!canOpenAdminWorkspace(viewer) || !viewer) {
-    return <AdminAccessDenied />
-  }
-
   const userManagementEnabled = canManageUsers(viewer)
   const roleManagementEnabled = canManageRoles(viewer)
   const auditEnabled = canReadAudit(viewer)
@@ -81,6 +78,34 @@ export default function AdminWorkspace() {
   const telegramManageEnabled = canManageTelegramSettings(viewer)
   const settingsEnabled = canReadGlobalSettings(viewer)
   const settingsManageEnabled = canManageGlobalSettings(viewer)
+  const activeAdminTab = controller.activeTab
+  const setActiveAdminTab = controller.setActiveTab
+  const adminTabs = useMemo(
+    () =>
+      [
+        { id: 'users' as AdminTab, icon: Users, label: 'Users' },
+        { id: 'roles' as AdminTab, icon: KeyRound, label: 'Roles' },
+        { id: 'invites' as AdminTab, icon: MailPlus, label: 'Invites' },
+        { id: 'audit' as AdminTab, icon: Activity, label: 'Audit' },
+        { id: 'integrations' as AdminTab, icon: Bot, label: 'Integrations' },
+        { id: 'settings' as AdminTab, icon: Settings, label: 'Settings' },
+        { id: 'resources' as AdminTab, icon: Server, label: 'Resources' },
+        { id: 'logs' as AdminTab, icon: ScrollText, label: 'Logs' },
+        { id: 'database' as AdminTab, icon: Database, label: 'Database' },
+        { id: 'terminal' as AdminTab, icon: TerminalIcon, label: 'Terminal' },
+      ].filter((item) => canOpenAdminTab(viewer, item.id)),
+    [viewer],
+  )
+
+  useEffect(() => {
+    if (adminTabs.length === 0) return
+    if (adminTabs.some((item) => item.id === activeAdminTab)) return
+    setActiveAdminTab(adminTabs[0].id)
+  }, [activeAdminTab, adminTabs, setActiveAdminTab])
+
+  if (!canOpenAdminWorkspace(viewer) || !viewer) {
+    return <AdminAccessDenied />
+  }
 
   return (
     <main className="flex-1 overflow-y-auto px-3 pb-6 sm:px-4 [scrollbar-gutter:stable] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border/70 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-2">
@@ -89,66 +114,15 @@ export default function AdminWorkspace() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="max-w-full overflow-x-auto">
               <div className="inline-flex min-w-max flex-nowrap gap-1 rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.32)] p-1">
-                <TabButton
-                  active={controller.activeTab === 'users'}
-                  icon={Users}
-                  label="Users"
-                  onClick={() => controller.setActiveTab('users')}
-                />
-                <TabButton
-                  active={controller.activeTab === 'roles'}
-                  icon={KeyRound}
-                  label="Roles"
-                  onClick={() => controller.setActiveTab('roles')}
-                />
-                <TabButton
-                  active={controller.activeTab === 'invites'}
-                  icon={MailPlus}
-                  label="Invites"
-                  onClick={() => controller.setActiveTab('invites')}
-                />
-                <TabButton
-                  active={controller.activeTab === 'audit'}
-                  icon={Activity}
-                  label="Audit"
-                  onClick={() => controller.setActiveTab('audit')}
-                />
-                <TabButton
-                  active={controller.activeTab === 'integrations'}
-                  icon={Bot}
-                  label="Integrations"
-                  onClick={() => controller.setActiveTab('integrations')}
-                />
-                <TabButton
-                  active={controller.activeTab === 'settings'}
-                  icon={Settings}
-                  label="Settings"
-                  onClick={() => controller.setActiveTab('settings')}
-                />
-                <TabButton
-                  active={controller.activeTab === 'resources'}
-                  icon={Server}
-                  label="Resources"
-                  onClick={() => controller.setActiveTab('resources')}
-                />
-                <TabButton
-                  active={controller.activeTab === 'logs'}
-                  icon={ScrollText}
-                  label="Logs"
-                  onClick={() => controller.setActiveTab('logs')}
-                />
-                <TabButton
-                  active={controller.activeTab === 'database'}
-                  icon={Database}
-                  label="Database"
-                  onClick={() => controller.setActiveTab('database')}
-                />
-                <TabButton
-                  active={controller.activeTab === 'terminal'}
-                  icon={TerminalIcon}
-                  label="Terminal"
-                  onClick={() => controller.setActiveTab('terminal')}
-                />
+                {adminTabs.map((item) => (
+                  <TabButton
+                    key={item.id}
+                    active={controller.activeTab === item.id}
+                    icon={item.icon}
+                    label={item.label}
+                    onClick={() => controller.setActiveTab(item.id)}
+                  />
+                ))}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">

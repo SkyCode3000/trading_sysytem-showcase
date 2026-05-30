@@ -135,10 +135,36 @@ export const canManageAiSettings = (viewer: AdminViewer | null) =>
 export const canManageTelegramSettings = (viewer: AdminViewer | null) =>
   userHasPermission(viewer, telegramPermissions.manage)
 
+export const canOpenAdminTab = (viewer: AdminViewer | null, tab: AdminTab) => {
+  switch (tab) {
+    case 'users':
+      return canReadUsers(viewer) || canManageUsers(viewer)
+    case 'roles':
+      return canManageRoles(viewer)
+    case 'invites':
+      return canReadUsers(viewer) || canManageUsers(viewer)
+    case 'audit':
+      return canReadAudit(viewer)
+    case 'integrations':
+      return canReadIntegrations(viewer)
+    case 'settings':
+    case 'resources':
+    case 'logs':
+    case 'database':
+      return canReadGlobalSettings(viewer)
+    case 'terminal':
+      return canManageGlobalSettings(viewer)
+    default:
+      return false
+  }
+}
+
 export const defaultAdminTab = (viewer: AdminViewer | null): AdminTab => {
   if (canReadUsers(viewer) || canManageUsers(viewer)) return 'users'
+  if (canManageRoles(viewer)) return 'roles'
   if (canReadAudit(viewer)) return 'audit'
   if (canReadIntegrations(viewer)) return 'integrations'
   if (canReadGlobalSettings(viewer)) return 'settings'
+  if (canManageGlobalSettings(viewer)) return 'terminal'
   return 'users'
 }

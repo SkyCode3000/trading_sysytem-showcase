@@ -9,6 +9,7 @@ import {
 import { api, type StrategyControlSnapshot } from '../lib/api'
 import { useI18n } from '../i18n'
 import { cn } from '../lib/cn'
+import { useGlobalErrorBridge } from '../lib/useGlobalErrorBridge'
 import StrategyControlAutoProgress from './strategyControl/StrategyControlAutoProgress'
 import StrategyControlEmptyState from './strategyControl/StrategyControlEmptyState'
 import StrategyControlPassportPanel from './strategyControl/StrategyControlPassportPanel'
@@ -64,6 +65,9 @@ export default function StrategyControlCard({
     snapshot,
     setSnapshot,
   })
+
+  useGlobalErrorBridge(error, () => setError(null))
+  useGlobalErrorBridge(autoError)
 
   const load = useCallback(async () => {
     if (!scriptId) {
@@ -190,8 +194,8 @@ export default function StrategyControlCard({
                 {decision?.label ?? (isLoading ? t('common.loading') : t('strategyControl.noSnapshot'))}
               </span>
             </div>
-            <p className="mt-1 max-w-3xl text-xs leading-5 text-muted-foreground">
-              {autoError ?? error ?? autoNotice ?? actionNotice ?? decision?.reason ?? 'Checking strategy state.'}
+            <p className="mt-1 max-h-10 max-w-3xl overflow-hidden text-xs leading-5 text-muted-foreground">
+              {autoNotice ?? actionNotice ?? decision?.reason ?? 'Checking strategy state.'}
             </p>
           </div>
         </div>

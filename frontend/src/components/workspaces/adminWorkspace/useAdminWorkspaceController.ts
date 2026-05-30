@@ -14,6 +14,8 @@ import type {
 } from '../../../lib/apiTypes'
 import {
   canManageUsers,
+  canManageRoles,
+  canOpenAdminTab,
   canReadUsers,
   defaultAdminTab,
   emptyRoleDraft,
@@ -66,7 +68,9 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   const auditAllowed = canReadAudit(viewer)
   const usersReadAllowed = canReadUsers(viewer)
   const usersManageAllowed = canManageUsers(viewer)
-  const invitesReadAllowed = usersReadAllowed
+  const rolesManageAllowed = canManageRoles(viewer)
+  const rolesReadAllowed = usersReadAllowed || rolesManageAllowed
+  const invitesReadAllowed = usersReadAllowed || usersManageAllowed
   const [activeTab, setActiveTab] = useState<AdminTab>(() => defaultAdminTab(viewer))
   const [users, setUsers] = useState<UserAccessResponse[]>([])
   const [roles, setRoles] = useState<RoleDefinition[]>([])
@@ -153,25 +157,17 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
 
   const loadUsersAndRoles = useCallback(async () => {
     setError(null)
-    if (!usersReadAllowed) {
-      setUsers([])
-      setRoles([])
-      setPermissions([])
-      setSelectedUserId(null)
-      setSelectedRoleName(null)
-      return
-    }
     const [usersResponse, rolesResponse, permissionsResponse] = await Promise.all([
-      api.listUsers({ limit: 200 }),
-      api.listRoles(),
-      api.listPermissions(),
+      usersReadAllowed ? api.listUsers({ limit: 200 }) : Promise.resolve({ users: [] }),
+      rolesReadAllowed ? api.listRoles() : Promise.resolve({ roles: [] }),
+      rolesReadAllowed ? api.listPermissions() : Promise.resolve({ permissions: [] }),
     ])
     setUsers(usersResponse.users)
     setRoles(rolesResponse.roles)
     setPermissions(permissionsResponse.permissions)
     setSelectedUserId((current) => current ?? usersResponse.users[0]?.id ?? null)
     setSelectedRoleName((current) => current ?? rolesResponse.roles[0]?.name ?? null)
-  }, [usersReadAllowed])
+  }, [rolesReadAllowed, usersReadAllowed])
 
   const loadAudit = useCallback(async () => {
     if (!auditAllowed) {
@@ -272,13 +268,10 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   useEffect(() => {
     if (!viewer) return
     setActiveTab((current) => {
-      if ((current === 'users' || current === 'roles' || current === 'invites') && !usersReadAllowed) {
-        return defaultAdminTab(viewer)
-      }
-      if (current === 'audit' && !auditAllowed) return defaultAdminTab(viewer)
+      if (!canOpenAdminTab(viewer, current)) return defaultAdminTab(viewer)
       return current
     })
-  }, [auditAllowed, usersReadAllowed, viewer])
+  }, [viewer])
 
   useEffect(() => {
     if (!viewer) return

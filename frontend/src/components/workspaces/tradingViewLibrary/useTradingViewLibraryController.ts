@@ -391,6 +391,7 @@ export function useTradingViewLibraryController({
     searchResults,
     searching,
     setQuery,
+    setWorkspaceError,
     setScriptType,
     setSortMode,
     sortMode,

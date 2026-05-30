@@ -13,7 +13,6 @@ interface TradingViewLibrarySearchPanelProps {
   sortMode: TradingViewSortMode
   searching: boolean
   loadingMore: boolean
-  workspaceError: string | null
   onQueryChange: (query: string) => void
   onScriptTypeChange: (scriptType: TradingViewScriptType) => void
   onSortModeChange: (sortMode: TradingViewSortMode) => void
@@ -26,7 +25,6 @@ export default function TradingViewLibrarySearchPanel({
   sortMode,
   searching,
   loadingMore,
-  workspaceError,
   onQueryChange,
   onScriptTypeChange,
   onSortModeChange,
@@ -108,11 +106,6 @@ export default function TradingViewLibrarySearchPanel({
           </Button>
         </div>
 
-        {workspaceError ? (
-          <div className="rounded-lg border border-[hsl(var(--tv-red)/0.3)] bg-[hsl(var(--tv-red)/0.1)] px-4 py-3 text-sm text-destructive">
-            {workspaceError}
-          </div>
-        ) : null}
       </form>
     </section>
   )

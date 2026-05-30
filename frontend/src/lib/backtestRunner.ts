@@ -15,10 +15,13 @@ import {
   buildCompileFailureArtifacts,
   isCanceledRun,
 } from './backtestRunnerErrors'
+import { permissionDeniedMessage } from './errorMessages'
+import { appPermissions, hasPermission } from './permissions'
 import { buildStrategySettingsPayload } from './strategySettingsPayload'
 import { detectPineVersion } from './pineVersion'
 import { normalizeTimeframe } from './timeframe'
 import { useAppStore, type BacktestRunProgressStage } from '../store/appStore'
+import { useAuthStore } from '../store/authStore'
 
 let activeRunId = 0
 let activeRunController: AbortController | null = null
@@ -72,6 +75,14 @@ const scheduleQueuedBackgroundRun = () => {
 
 export const runBacktest = async (params: RunBacktestParams = {}) => {
   const state = useAppStore.getState()
+  const viewer = useAuthStore.getState().user
+  if (!hasPermission(viewer, appPermissions.strategy.compile)) {
+    const message = permissionDeniedMessage(appPermissions.strategy.compile)
+    state.setGlobalError(message)
+    state.setError(message)
+    return false
+  }
+
   const background = params.background ?? false
   if (background && (activeRunController || state.isLoading)) {
     queuedBackgroundRun = { ...params, background: true }

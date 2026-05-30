@@ -4,6 +4,7 @@ import type { BotResponse, InputSchemaItem, ScriptSummaryResponse } from '../lib
 import { useI18n } from '../i18n'
 import { api } from '../lib/api'
 import { loadSymbols, loadTimeframes, peekCachedTimeframes } from '../lib/marketMetadata'
+import { useGlobalErrorBridge } from '../lib/useGlobalErrorBridge'
 import {
   loadScript,
   loadScripts,
@@ -68,6 +69,8 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
   const seedInputsRef = useRef<Record<string, unknown>>(normalizeSeedInputs(seed))
   const seedScriptIdRef = useRef<string | null>(seed?.scriptId ?? null)
   const inputValuesScriptIdRef = useRef<string | null>(null)
+
+  useGlobalErrorBridge(error, () => setError(null))
 
   const selectedScript = useMemo(
     () => scripts.find((script) => script.id === scriptId) ?? null,
@@ -147,7 +150,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     if (!scriptId) return
@@ -210,7 +213,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
     return () => {
       cancelled = true
     }
-  }, [selectedScript])
+  }, [selectedScript, t])
 
   const updateInputValue = (id: string, value: unknown) => {
     setInputValues((previous) => ({ ...previous, [id]: value }))
@@ -295,7 +298,7 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
             </div>
 
             <BotBuilderSidePanel
-              error={error}
+              error={null}
               historyLimit={historyLimit}
               inputCount={inputSchema.length}
               isCreating={isCreating}

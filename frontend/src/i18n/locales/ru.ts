@@ -124,6 +124,13 @@ export const ru = {
   'workspace.admin.titleSecondary': 'Контроль доступа',
   'workspace.untitledScript': 'Безымянный скрипт',
   'workspace.primaryNav': 'Основные рабочие разделы',
+  'workspace.accessDenied.title': 'Нужен доступ',
+  'workspace.accessDenied.copy':
+    'Этот раздел скрыт для текущей роли. Попросите администратора обновить ваши права.',
+  'workspace.accessDenied.noWorkspacesTitle': 'Нет доступа к рабочим разделам',
+  'workspace.accessDenied.noWorkspacesCopy':
+    'Аккаунт активен, но для него пока не выданы права ни на один раздел системы.',
+  'workspace.accessDenied.openFallback': 'Открыть {workspace}',
 
   'header.notifications': 'Уведомления',
   'header.settings': 'Настройки',

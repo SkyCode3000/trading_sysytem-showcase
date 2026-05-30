@@ -52,7 +52,6 @@ export default function GridOptimizerHealthPanel({
   bots,
   isLoading,
   isSavingPolicy,
-  error,
   onRefresh,
   onSavePolicy,
   onBackToControl,
@@ -123,12 +122,6 @@ export default function GridOptimizerHealthPanel({
           </div>
         </div>
       </PanelHeader>
-
-      {error ? (
-        <div className="border-b border-[hsl(var(--tv-red)/0.25)] bg-[hsl(var(--tv-red)/0.1)] px-4 py-3 text-sm text-[hsl(var(--tv-red))]">
-          {error}
-        </div>
-      ) : null}
 
       <div className="grid grid-cols-4 gap-2 px-4 py-3">
         {gridOptimizerHealthStateOrder.map((state) => {

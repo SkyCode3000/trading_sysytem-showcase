@@ -4,6 +4,7 @@ import {
   api,
   type StrategyScoutResponse,
 } from '../../../lib/api'
+import { useGlobalErrorBridge } from '../../../lib/useGlobalErrorBridge'
 import StrategyScoutCandidateRow from './StrategyScoutCandidateRow'
 import StrategyScoutGroupGrid from './StrategyScoutGroups'
 import StrategyScoutHeader from './StrategyScoutHeader'
@@ -11,13 +12,11 @@ import StrategyScoutHeader from './StrategyScoutHeader'
 type StrategyScoutPanelProps = {
   onOpenScriptInStudio: (scriptId: string) => void
   openingId: string | null
-  workspaceError: string | null
 }
 
 export function StrategyScoutPanel({
   onOpenScriptInStudio,
   openingId,
-  workspaceError,
 }: StrategyScoutPanelProps) {
   const [result, setResult] = useState<StrategyScoutResponse | null>(null)
   const [loading, setLoading] = useState(false)
@@ -26,6 +25,8 @@ export function StrategyScoutPanel({
   const [groupLimit, setGroupLimit] = useState(24)
   const [minScore, setMinScore] = useState(45)
   const [includeDuplicates, setIncludeDuplicates] = useState(false)
+
+  useGlobalErrorBridge(error, () => setError(null))
 
   const loadScout = useCallback(async () => {
     setLoading(true)
@@ -54,8 +55,6 @@ export function StrategyScoutPanel({
       <StrategyScoutHeader
         result={result}
         loading={loading}
-        error={error}
-        workspaceError={workspaceError}
         limit={limit}
         groupLimit={groupLimit}
         minScore={minScore}

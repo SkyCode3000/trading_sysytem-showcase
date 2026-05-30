@@ -42,6 +42,7 @@ export default function EditorWorkspaceToolbar({
                 variant="secondary"
                 size="sm"
                 onClick={() => toolbar.openEditorDialog('new')}
+                disabled={!toolbar.canWriteStrategies}
                 className="min-h-[38px] min-w-[94px] justify-start rounded-xl"
                 title={t('editor.newTitle')}
               >
@@ -62,6 +63,7 @@ export default function EditorWorkspaceToolbar({
                 variant="secondary"
                 size="sm"
                 onClick={() => toolbar.openEditorDialog('save')}
+                disabled={!toolbar.canWriteStrategies}
                 className="min-h-[38px] min-w-[94px] justify-start rounded-xl"
                 title={t('editor.saveTitle')}
               >
@@ -72,6 +74,7 @@ export default function EditorWorkspaceToolbar({
                 variant="secondary"
                 size="sm"
                 onClick={() => toolbar.openEditorDialog('saveAs')}
+                disabled={!toolbar.canWriteStrategies}
                 className="min-h-[38px] min-w-[106px] justify-start rounded-xl"
                 title={t('editor.saveAsTitle')}
               >
@@ -95,7 +98,7 @@ export default function EditorWorkspaceToolbar({
             <ToolbarGroup className="flex-wrap">
               <Button
                 onClick={toolbar.handleCompileAndRun}
-                disabled={toolbar.isLoading}
+                disabled={toolbar.isLoading || !toolbar.canCompile}
                 variant="primary"
                 size="sm"
                 className="min-h-[38px] min-w-[124px] rounded-xl px-4"
@@ -110,7 +113,7 @@ export default function EditorWorkspaceToolbar({
               </Button>
               <Button
                 onClick={toolbar.handleRunLoadedHistory}
-                disabled={toolbar.isLoading}
+                disabled={toolbar.isLoading || !toolbar.canCompile}
                 variant="secondary"
                 size="sm"
                 className="min-h-[38px] rounded-xl px-4"

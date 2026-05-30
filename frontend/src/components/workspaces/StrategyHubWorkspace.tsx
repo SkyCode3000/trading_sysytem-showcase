@@ -9,6 +9,7 @@ import {
 import { shallow } from 'zustand/shallow'
 import { useI18n } from '../../i18n'
 import { api, type StrategyControlSnapshot } from '../../lib/api'
+import { useGlobalErrorBridge } from '../../lib/useGlobalErrorBridge'
 import {
   loadScripts,
   loadScriptsByIds,
@@ -107,6 +108,8 @@ export default function StrategyHubWorkspace({
   )
   const resumedSmartRunIdsRef = useRef(new Set<string>())
   const workspaceScripts = scripts
+
+  useGlobalErrorBridge(error, () => setError(null))
 
   const loadStatuses = useCallback(
     async (items: SavedScriptListItem[]) => {
@@ -424,12 +427,6 @@ export default function StrategyHubWorkspace({
             </div>
           </div>
         </section>
-
-        {error ? (
-          <div className="rounded-lg border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.10)] px-4 py-3 text-xs text-destructive">
-            {error}
-          </div>
-        ) : null}
 
         <section className="min-h-0 flex-1 overflow-y-auto">
           {isLoading && scripts.length === 0 ? (

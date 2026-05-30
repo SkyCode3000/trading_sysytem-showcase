@@ -1,8 +1,16 @@
 export const appPermissions = {
+  workspace: {
+    manage: 'workspace.manage',
+    read: 'workspace.read',
+  },
   bot: {
     control: 'bot.control',
     read: 'bot.read',
     write: 'bot.write',
+  },
+  marketData: {
+    read: 'market_data.read',
+    write: 'market_data.write',
   },
   optimizer: {
     manage: 'optimizer.manage',

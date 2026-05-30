@@ -1,4 +1,4 @@
-import { AlertTriangle, RefreshCw, Search } from 'lucide-react'
+import { RefreshCw, Search } from 'lucide-react'
 import type { StrategyScoutResponse } from '../../../lib/api'
 import Button from '../../ui/Button'
 import { CompactStat } from './Shared'
@@ -8,8 +8,6 @@ import { buildStrategyScoutStats } from './strategyScoutModel'
 interface StrategyScoutHeaderProps {
   result: StrategyScoutResponse | null
   loading: boolean
-  error: string | null
-  workspaceError: string | null
   limit: number
   groupLimit: number
   minScore: number
@@ -24,8 +22,6 @@ interface StrategyScoutHeaderProps {
 export default function StrategyScoutHeader({
   result,
   loading,
-  error,
-  workspaceError,
   limit,
   groupLimit,
   minScore,
@@ -99,12 +95,6 @@ export default function StrategyScoutHeader({
         <CompactStat label="Hidden duplicates" value={formatCount(stats.hidden)} tone="warning" />
       </div>
 
-      {error || workspaceError ? (
-        <div className="mt-3 inline-flex max-w-full items-center gap-2 rounded-lg border border-[hsl(var(--tv-red)/0.30)] bg-[hsl(var(--tv-red)/0.10)] px-3 py-2 text-xs text-destructive">
-          <AlertTriangle size={14} className="shrink-0" />
-          <span className="truncate">{error ?? workspaceError}</span>
-        </div>
-      ) : null}
     </div>
   )
 }

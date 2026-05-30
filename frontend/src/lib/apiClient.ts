@@ -1,5 +1,6 @@
 import axios, { AxiosError, type AxiosRequestConfig } from 'axios'
 import { authTokens } from './authTokens'
+import { extractMissingPermission, toUserFacingErrorMessage } from './errorMessages'
 
 const resolveApiBaseUrl = () => {
   const envUrl = import.meta.env.VITE_API_URL
@@ -51,6 +52,7 @@ export interface ApiRateLimitHeaders {
 
 export class ApiClientError extends Error {
   code?: string
+  permission?: string
   status?: number
   span?: ApiErrorPayload['span']
   trace?: string[]
@@ -255,12 +257,14 @@ const normalizeApiError = (
   }
 
   if (apiPayload) {
+    const missingPermission = extractMissingPermission(apiPayload.message)
     const formattedMessage =
       apiPayload.error === 'API_RATE_LIMIT'
         ? `API_RATE_LIMIT: ${formatRateLimitMessage(apiPayload.message, rateLimit)}`
-        : apiPayload.message
+        : toUserFacingErrorMessage(apiPayload.message) ?? apiPayload.message
     const apiError = new ApiClientError(formattedMessage)
     apiError.code = apiPayload.error
+    apiError.permission = missingPermission ?? undefined
     apiError.status = status
     apiError.span = apiPayload.span
     apiError.trace = apiPayload.trace
@@ -284,7 +288,9 @@ const normalizeApiError = (
   }
 
   if (status) {
-    const apiError = new ApiClientError(error.message || `Request failed (${status})`)
+    const apiError = new ApiClientError(
+      toUserFacingErrorMessage(error.message) || `Request failed (${status})`
+    )
     apiError.status = status
     apiError.rateLimit = rateLimit
     return apiError

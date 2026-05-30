@@ -3,6 +3,7 @@ import { Activity, HeartPulse, Sparkles } from 'lucide-react'
 import type { OptimizerSchedule } from '../../../lib/api'
 import { api } from '../../../lib/api'
 import { cn } from '../../../lib/cn'
+import { useGlobalErrorBridge } from '../../../lib/useGlobalErrorBridge'
 import { useAppEventsStore } from '../../../store/appEventsStore'
 import GridOptimizerControlPanel from '../../../features/gridOptimizer/GridOptimizerControlPanel'
 import GridOptimizerHealthPanel from '../../../features/gridOptimizer/GridOptimizerHealthPanel'
@@ -28,6 +29,8 @@ export default function LabControlPlane({ onOpenScan }: LabControlPlaneProps) {
       ? `${lastOptimizerUpdate.run_id}:${lastOptimizerUpdate.status}`
       : null
   const healthMonitor = useGridOptimizerHealthMonitor(refreshToken)
+  useGlobalErrorBridge(scheduleError, () => setScheduleError(null))
+  useGlobalErrorBridge(healthMonitor.error)
 
   const loadSchedules = useCallback(async () => {
     setIsLoadingSchedules(true)
@@ -96,7 +99,6 @@ export default function LabControlPlane({ onOpenScan }: LabControlPlaneProps) {
     onOpenScan?.()
   }, [onOpenScan])
 
-  const visibleError = scheduleError ?? healthMonitor.error
   const isLoading = isLoadingSchedules || healthMonitor.isLoading || runningScheduleId !== null
   const tabs = useMemo(
     () => [
@@ -154,7 +156,7 @@ export default function LabControlPlane({ onOpenScan }: LabControlPlaneProps) {
             actions={healthMonitor.actions}
             bots={healthMonitor.bots}
             isLoading={isLoading}
-            error={visibleError}
+            error={null}
             onRefresh={refreshAll}
             onOpenNewRun={openScan}
             onOpenNewSchedule={openScan}
@@ -171,7 +173,7 @@ export default function LabControlPlane({ onOpenScan }: LabControlPlaneProps) {
             bots={healthMonitor.bots}
             isLoading={isLoading}
             isSavingPolicy={healthMonitor.isSavingPolicy}
-            error={visibleError}
+            error={null}
             onRefresh={refreshAll}
             onSavePolicy={healthMonitor.savePolicy}
             onBackToControl={() => setActiveView('control')}

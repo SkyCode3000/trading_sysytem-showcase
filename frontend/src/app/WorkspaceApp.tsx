@@ -1,11 +1,20 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import Header from '../components/Header'
 import AppEventsController from '../components/AppEventsController'
 import NotificationsController from '../components/NotificationsController'
 import MarketDataController from '../components/MarketDataController'
 import type { SettingsTab } from '../components/SettingsModal'
+import AppGlobalErrorToast from '../components/ui/AppGlobalErrorToast'
+import WorkspaceAccessDenied from '../components/workspaces/WorkspaceAccessDenied'
+import { errorMessageFromUnknown } from '../lib/errorMessages'
+import { appPermissions, hasPermission } from '../lib/permissions'
 import { readUserSettings, type WorkspaceTab } from '../lib/userSettings'
+import {
+  canAccessWorkspace,
+  firstAccessibleWorkspace,
+  workspaceAccessDeniedMessage,
+} from '../lib/workspaceAccess'
 import {
   routeFromWorkspaceTab,
   scriptIdFromRoute,
@@ -13,6 +22,7 @@ import {
   useAppRoute,
 } from './appRoutes'
 import { useAppStore } from '../store/appStore'
+import { useAuthStore } from '../store/authStore'
 import {
   loadScript,
   toScriptListItem,
@@ -65,6 +75,11 @@ export default function WorkspaceApp() {
     initialAppUi?.activeWorkspace ?? 'strategies',
     initialUserSettings.lastOpenedScriptId ?? null,
   )
+  const user = useAuthStore((state) => state.user)
+  const viewer = useMemo(
+    () => (user ? { isAdmin: user.isAdmin, permissions: user.permissions } : null),
+    [user],
+  )
   const {
     auxPanel,
     auxPanelWidth,
@@ -82,6 +97,9 @@ export default function WorkspaceApp() {
 
   const routeScriptId = scriptIdFromRoute(route)
   const lastStudioRouteScriptIdRef = useRef<string | null>(null)
+  const activeWorkspaceAccessible = canAccessWorkspace(viewer, activeTab)
+  const fallbackWorkspace = firstAccessibleWorkspace(viewer)
+  const canLoadMarketData = hasPermission(viewer, appPermissions.marketData.read)
 
   const openSettings = (tab: SettingsTab = 'llm') => {
     setSettingsInitialTab(tab)
@@ -89,6 +107,10 @@ export default function WorkspaceApp() {
   }
 
   const navigateToWorkspace = (tab: WorkspaceTab, scriptIdOverride?: string | null) => {
+    if (!canAccessWorkspace(viewer, tab)) {
+      setGlobalError(workspaceAccessDeniedMessage(tab))
+      return
+    }
     const latestCurrentScriptId = useAppStore.getState().currentScript?.id ?? null
     navigate(
       routeFromWorkspaceTab(
@@ -103,10 +125,41 @@ export default function WorkspaceApp() {
     scriptId: string | null,
     view: 'overview' | 'studio' | 'scan' | 'bots',
   ) => {
+    const targetWorkspace = view === 'overview' ? 'strategies' : view
+    if (!canAccessWorkspace(viewer, targetWorkspace)) {
+      setGlobalError(workspaceAccessDeniedMessage(targetWorkspace))
+      return
+    }
     navigate(strategyRoute(scriptId, view))
   }
 
   useEffect(() => {
+    if (activeWorkspaceAccessible) return
+    if (!fallbackWorkspace) return
+
+    setGlobalError(workspaceAccessDeniedMessage(activeTab))
+    const latestCurrentScriptId = useAppStore.getState().currentScript?.id ?? null
+    navigate(
+      routeFromWorkspaceTab(
+        fallbackWorkspace,
+        route,
+        routeScriptId ?? latestCurrentScriptId ?? currentScript?.id ?? null,
+      ),
+      { replace: true },
+    )
+  }, [
+    activeTab,
+    activeWorkspaceAccessible,
+    currentScript?.id,
+    fallbackWorkspace,
+    navigate,
+    route,
+    routeScriptId,
+    setGlobalError,
+  ])
+
+  useEffect(() => {
+    if (!activeWorkspaceAccessible) return
     if (route.kind !== 'strategy' || route.view !== 'studio' || !route.scriptId) return
     if (lastStudioRouteScriptIdRef.current !== route.scriptId) {
       lastStudioRouteScriptIdRef.current = route.scriptId
@@ -132,7 +185,7 @@ export default function WorkspaceApp() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setGlobalError(err instanceof Error ? err.message : 'Failed to open strategy')
+          setGlobalError(errorMessageFromUnknown(err, 'Failed to open strategy'))
         }
       })
 
@@ -140,6 +193,7 @@ export default function WorkspaceApp() {
       cancelled = true
     }
   }, [
+    activeWorkspaceAccessible,
     currentScript?.code,
     currentScript?.id,
     route,
@@ -167,22 +221,12 @@ export default function WorkspaceApp() {
         onToggleMonitorPanel={() => toggleAuxPanel('monitor')}
         onOpenSettings={() => openSettings('llm')}
       />
-      {globalError && (
-        <div
-          className="mx-4 mt-1 flex items-center justify-between rounded-2xl border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-xs text-destructive shadow-[0_12px_30px_hsl(var(--shadow)/0.18)]"
-          role="alert"
-        >
-          <span>{globalError}</span>
-          <button
-            type="button"
-            onClick={() => setGlobalError(null)}
-            className="rounded-full border border-[hsl(var(--tv-red)/0.35)] px-3 py-1 text-[11px] font-medium text-destructive transition hover:bg-[hsl(var(--tv-red)/0.18)]"
-          >
-            Close
-          </button>
-        </div>
-      )}
-      {activeTab !== 'bots' && activeTab !== 'telegram' && activeTab !== 'admin' && (
+      <AppGlobalErrorToast message={globalError} onClose={() => setGlobalError(null)} />
+      {activeWorkspaceAccessible &&
+        canLoadMarketData &&
+        activeTab !== 'bots' &&
+        activeTab !== 'telegram' &&
+        activeTab !== 'admin' && (
         <MarketDataController />
       )}
       <NotificationsController />
@@ -190,14 +234,22 @@ export default function WorkspaceApp() {
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <WorkspaceRouter
-            activeTab={activeTab}
-            route={route}
-            routeScriptId={routeScriptId}
-            navigate={navigate}
-            navigateToStrategy={navigateToStrategy}
-            navigateToWorkspace={navigateToWorkspace}
-          />
+          {activeWorkspaceAccessible ? (
+            <WorkspaceRouter
+              activeTab={activeTab}
+              route={route}
+              routeScriptId={routeScriptId}
+              navigate={navigate}
+              navigateToStrategy={navigateToStrategy}
+              navigateToWorkspace={navigateToWorkspace}
+            />
+          ) : (
+            <WorkspaceAccessDenied
+              activeTab={activeTab}
+              fallbackTab={fallbackWorkspace}
+              onOpenFallback={navigateToWorkspace}
+            />
+          )}
         </div>
         {auxPanel && (
           <AuxPanelHost

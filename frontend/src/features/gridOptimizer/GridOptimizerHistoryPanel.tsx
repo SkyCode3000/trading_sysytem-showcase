@@ -61,8 +61,6 @@ export default function GridOptimizerHistoryPanel({
   formatPresetCount,
   formatDurationMs,
   formatSignedMetric,
-  error,
-  runError,
 }: GridOptimizerHistoryPanelProps) {
   const { t } = useI18n()
   const { menuRunId, menuRef, toggleMenuRunId, closeMenu } = useRunActionsMenu()
@@ -86,12 +84,6 @@ export default function GridOptimizerHistoryPanel({
           </div>
         </div>
       </PanelHeader>
-
-      {(error || runError) && (
-        <div className="border-b border-[hsl(var(--tv-red)/0.25)] bg-[hsl(var(--tv-red)/0.1)] px-4 py-3 text-sm text-[hsl(var(--tv-red))]">
-          {error ?? runError}
-        </div>
-      )}
 
       {runHistory.length === 0 ? (
         <PanelContent className="flex min-h-[220px] items-center justify-center text-center">

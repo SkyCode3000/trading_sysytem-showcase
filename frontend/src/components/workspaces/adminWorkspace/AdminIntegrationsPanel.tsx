@@ -5,7 +5,7 @@ import Button from '../../ui/Button'
 import Input from '../../ui/Input'
 import OpenRouterModelSelect from '../../settings/OpenRouterModelSelect'
 import { DEFAULT_MODEL_ID, type OrModel } from '../../settings/settingsModalConfig'
-import { Field, InfoBlock, LoadingBlock, SectionTitle } from './AdminPrimitives'
+import { Field, InfoBlock, LoadingBlock, SectionTitle, StatusBanner } from './AdminPrimitives'
 
 export default function AdminIntegrationsPanel({
   canManageAi,
@@ -178,15 +178,9 @@ export default function AdminIntegrationsPanel({
 
   return (
     <div className="space-y-4">
-      {error ? (
-        <div className="rounded-lg border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {error}
-        </div>
-      ) : null}
+      {error ? <StatusBanner tone="danger" message={error} onClose={() => setError(null)} /> : null}
       {message ? (
-        <div className="rounded-lg border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-primary">
-          {message}
-        </div>
+        <StatusBanner tone="success" message={message} onClose={() => setMessage(null)} />
       ) : null}
 
       <section className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)] p-4">

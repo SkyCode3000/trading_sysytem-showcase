@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react'
 import { TV_COLLECTOR_API_BASE_URL } from '../../lib/api'
+import { useGlobalErrorBridge } from '../../lib/useGlobalErrorBridge'
 import { CollectorPanel } from './imports/CollectorPanel'
 import { CorpusTable } from './imports/CorpusTable'
 import { DebugRunPanel } from './imports/DebugRunPanel'
@@ -157,6 +158,8 @@ export default function ImportedScriptsWorkspace({
     setWorkspaceError,
   })
 
+  useGlobalErrorBridge(workspaceError, () => setWorkspaceError(null))
+
   const openNextIssue = useCallback(() => {
     if (!nextIssue) return
     void openScriptInStudio(nextIssue.script_id)
@@ -218,7 +221,6 @@ export default function ImportedScriptsWorkspace({
           <StrategyScoutPanel
             onOpenScriptInStudio={(scriptId) => void openScriptInStudio(scriptId)}
             openingId={openingId}
-            workspaceError={workspaceError}
           />
         ) : null}
 
@@ -260,7 +262,7 @@ export default function ImportedScriptsWorkspace({
             setFocusFilter={setFocusFilter}
             query={query}
             setQuery={setQuery}
-            workspaceError={workspaceError}
+            workspaceError={null}
             listViewportRef={listViewportRef}
             openingId={openingId}
             openingArtifactKey={openingArtifactKey}

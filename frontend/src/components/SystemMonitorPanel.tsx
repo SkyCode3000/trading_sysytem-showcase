@@ -5,6 +5,7 @@ import {
   updateUserSettings,
   type SystemMonitorTab,
 } from '../lib/userSettings'
+import { useGlobalErrorBridge } from '../lib/useGlobalErrorBridge'
 import { useI18n } from '../i18n'
 import PerformanceTab from './systemMonitor/PerformanceTab'
 import SystemTab from './systemMonitor/SystemTab'
@@ -29,6 +30,8 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
   )
   const [now, setNow] = useState(() => Date.now())
   const { connected, error, snapshot, latest, history } = useSystemMonitorFeed()
+
+  useGlobalErrorBridge(error)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -101,12 +104,6 @@ export default function SystemMonitorPanel({ onClose }: SystemMonitorPanelProps)
       </div>
 
       <div data-testid="system-monitor-scroll" className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        {error ? (
-          <div className="rounded-[16px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-sm text-destructive">
-            {error}
-          </div>
-        ) : null}
-
         {!snapshot && !latest ? (
           <div className="flex h-full min-h-[220px] items-center justify-center">
             <div className="rounded-[18px] border border-border/50 bg-[hsl(var(--surface-soft)/0.24)] px-5 py-5 text-center">

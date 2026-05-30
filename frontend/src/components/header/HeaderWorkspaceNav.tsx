@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
 import type { WorkspaceTab } from '../../lib/userSettings'
-import { canOpenAdminWorkspace } from '../workspaces/adminWorkspace/types'
+import { canAccessWorkspace } from '../../lib/workspaceAccess'
 import { useAuthStore } from '../../store/authStore'
 import {
   ADMIN_WORKSPACE,
@@ -37,15 +37,19 @@ export default function HeaderWorkspaceNav({
     return window.localStorage.getItem('pine_grid_optimizer_showcase') === '1'
   })
   const user = useAuthStore((state) => state.user)
-  const showAdmin = canOpenAdminWorkspace(
-    user ? { id: user.id, isAdmin: user.isAdmin, permissions: user.permissions } : null,
-  )
+  const viewer = user ? { isAdmin: user.isAdmin, permissions: user.permissions } : null
+  const showAdmin = canAccessWorkspace(viewer, ADMIN_WORKSPACE.id)
+  const showImport = canAccessWorkspace(viewer, IMPORT_WORKSPACE.id)
   const importActive = activeTab === IMPORT_WORKSPACE.id
-  const debugActive = DEBUG_WORKSPACES.some((item) => item.id === activeTab)
+  const visibleDebugWorkspaces = DEBUG_WORKSPACES.filter((item) =>
+    canAccessWorkspace(viewer, item.id),
+  )
+  const debugActive = visibleDebugWorkspaces.some((item) => item.id === activeTab)
   const adminActive = activeTab === ADMIN_WORKSPACE.id
-  const visibleMainTabs = showcaseMode
+  const mainTabs = showcaseMode
     ? MAIN_WORKSPACE_TABS.filter((tab) => tab.id !== 'strategies' && tab.id !== 'bots')
     : MAIN_WORKSPACE_TABS
+  const visibleMainTabs = mainTabs.filter((tab) => canAccessWorkspace(viewer, tab.id))
   const AdminIcon = ADMIN_WORKSPACE.icon
 
   const handleWorkspaceChange = (tab: WorkspaceTab) => {
@@ -121,50 +125,54 @@ export default function HeaderWorkspaceNav({
         </button>
       ) : null}
 
-      <div className="relative">
-        <button
-          type="button"
-          onClick={() => setOpenNavMenu((current) => (current === 'import' ? null : 'import'))}
-          aria-expanded={openNavMenu === 'import'}
-          className={cn(navControlClassName, navControlStateClassName(importActive))}
-          title={t(IMPORT_WORKSPACE.descriptionKey)}
-        >
-          <Globe2
-            size={14}
-            className={importActive ? 'text-[hsl(var(--primary)/0.9)]' : undefined}
-          />
-          <span>
-            {IMPORT_WORKSPACE.shortLabelKey
-              ? t(IMPORT_WORKSPACE.shortLabelKey)
-              : IMPORT_WORKSPACE.shortLabel}
-          </span>
-          <ChevronDown
-            size={13}
-            className={cn('transition-transform', openNavMenu === 'import' && 'rotate-180')}
-          />
-        </button>
-        {openNavMenu === 'import' ? (
-          <div className="absolute left-0 top-[calc(100%+0.5rem)] z-50 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border/85 bg-[hsl(var(--panel-bg))] p-1.5 shadow-[0_14px_30px_hsl(var(--shadow)/0.26)]">
-            <button
-              type="button"
-              onClick={() => handleWorkspaceChange(IMPORT_WORKSPACE.id)}
-              className={dropdownButtonClassName}
-            >
-              <Globe2 size={16} className="mt-0.5 shrink-0 text-[hsl(var(--primary)/0.92)]" />
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-foreground">
-                  {t(IMPORT_WORKSPACE.labelKey)}
+      {showImport ? (
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setOpenNavMenu((current) => (current === 'import' ? null : 'import'))}
+            aria-expanded={openNavMenu === 'import'}
+            className={cn(navControlClassName, navControlStateClassName(importActive))}
+            title={t(IMPORT_WORKSPACE.descriptionKey)}
+          >
+            <Globe2
+              size={14}
+              className={importActive ? 'text-[hsl(var(--primary)/0.9)]' : undefined}
+            />
+            <span>
+              {IMPORT_WORKSPACE.shortLabelKey
+                ? t(IMPORT_WORKSPACE.shortLabelKey)
+                : IMPORT_WORKSPACE.shortLabel}
+            </span>
+            <ChevronDown
+              size={13}
+              className={cn('transition-transform', openNavMenu === 'import' && 'rotate-180')}
+            />
+          </button>
+          {openNavMenu === 'import' ? (
+            <div className="absolute left-0 top-[calc(100%+0.5rem)] z-50 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border/85 bg-[hsl(var(--panel-bg))] p-1.5 shadow-[0_14px_30px_hsl(var(--shadow)/0.26)]">
+              <button
+                type="button"
+                onClick={() => handleWorkspaceChange(IMPORT_WORKSPACE.id)}
+                className={dropdownButtonClassName}
+              >
+                <Globe2 size={16} className="mt-0.5 shrink-0 text-[hsl(var(--primary)/0.92)]" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-foreground">
+                    {t(IMPORT_WORKSPACE.labelKey)}
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+                    {t(IMPORT_WORKSPACE.descriptionKey)}
+                  </span>
                 </span>
-                <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
-                  {t(IMPORT_WORKSPACE.descriptionKey)}
-                </span>
-              </span>
-            </button>
-          </div>
-        ) : null}
-      </div>
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
-      {(!showcaseMode || debugActive) && (debugMenuEnabled || debugActive) ? (
+      {visibleDebugWorkspaces.length > 0 &&
+      (!showcaseMode || debugActive) &&
+      (debugMenuEnabled || debugActive) ? (
         <div className="relative">
           <button
             type="button"
@@ -193,7 +201,7 @@ export default function HeaderWorkspaceNav({
               <div className="px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 {t('header.internalTools')}
               </div>
-              {DEBUG_WORKSPACES.map((item) => {
+              {visibleDebugWorkspaces.map((item) => {
                 const Icon = item.icon
                 return (
                   <button

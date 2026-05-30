@@ -122,6 +122,13 @@ export const en = {
   'workspace.admin.titleSecondary': 'Access Control',
   'workspace.untitledScript': 'Untitled Script',
   'workspace.primaryNav': 'Primary workspace',
+  'workspace.accessDenied.title': 'Access required',
+  'workspace.accessDenied.copy':
+    'This workspace is hidden for your current role. Ask an administrator to update your permissions.',
+  'workspace.accessDenied.noWorkspacesTitle': 'No workspace access',
+  'workspace.accessDenied.noWorkspacesCopy':
+    'Your account is active, but it does not have permissions for any workspace section yet.',
+  'workspace.accessDenied.openFallback': 'Open {workspace}',
 
   'header.notifications': 'Notifications',
   'header.settings': 'Settings',

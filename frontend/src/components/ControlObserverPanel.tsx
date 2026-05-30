@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Activity, Bot, Play, RefreshCw, ShieldCheck, type LucideIcon } from 'lucide-react'
 import { api, type StrategyControlObserverStatus } from '../lib/api'
 import { cn } from '../lib/cn'
+import { useGlobalErrorBridge } from '../lib/useGlobalErrorBridge'
 import Button from './ui/Button'
 
 const suggestedActionLabel = (action: string) => {
@@ -36,6 +37,7 @@ export default function ControlObserverPanel() {
   const [isChecking, setIsChecking] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  useGlobalErrorBridge(error, () => setError(null))
 
   const load = useCallback(async () => {
     setIsLoading(true)
@@ -117,8 +119,7 @@ export default function ControlObserverPanel() {
               </span>
             </div>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              {error ??
-                notice ??
+              {notice ??
                 `${status?.candidates_count ?? 0} candidates / ${status?.cooldown_minutes ?? 0}m cooldown / checks every ${status?.interval_secs ?? 0}s`}
             </p>
           </div>

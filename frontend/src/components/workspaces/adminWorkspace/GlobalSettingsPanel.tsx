@@ -6,7 +6,7 @@ import { cn } from '../../../lib/cn'
 import Button from '../../ui/Button'
 import Input from '../../ui/Input'
 import Select from '../../ui/Select'
-import { EmptyBlock, LoadingBlock, RiskPill } from './AdminPrimitives'
+import { EmptyBlock, LoadingBlock, RiskPill, StatusBanner } from './AdminPrimitives'
 
 type DraftState = Record<string, { note: string; value: string }>
 
@@ -145,11 +145,9 @@ export default function GlobalSettingsPanel({ canManage }: { canManage: boolean 
         </Button>
       </div>
 
-      {error ? (
-        <div className="border-b border-border/60 px-4 py-3 text-sm text-destructive">{error}</div>
-      ) : null}
+      {error ? <StatusBanner tone="danger" message={error} onClose={() => setError(null)} /> : null}
       {feedback ? (
-        <div className="border-b border-border/60 px-4 py-3 text-sm text-primary">{feedback}</div>
+        <StatusBanner tone="success" message={feedback} onClose={() => setFeedback(null)} />
       ) : null}
 
       <div className="border-b border-border/60 p-4">

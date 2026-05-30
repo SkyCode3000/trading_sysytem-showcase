@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { toUserFacingErrorMessage } from '../lib/errorMessages'
 import { mergeSyminfo } from '../lib/syminfo'
 import { normalizeTimeframe } from '../lib/timeframe'
 import { updateUserSettings } from '../lib/userSettings'
@@ -193,9 +194,9 @@ export const useAppStore = create<AppState>((set) => ({
   setScriptMetadata: (scriptMetadata) => set({ scriptMetadata }),
   
   error: null,
-  setError: (error) => set({ error }),
+  setError: (error) => set({ error: toUserFacingErrorMessage(error) }),
   globalError: null,
-  setGlobalError: (globalError) => set({ globalError }),
+  setGlobalError: (globalError) => set({ globalError: toUserFacingErrorMessage(globalError) }),
 
   engineNotice: null,
   setEngineNotice: (engineNotice) => set({ engineNotice }),

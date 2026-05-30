@@ -2,6 +2,7 @@ import { FileSearch, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { useResponsiveLayout } from '../../lib/responsiveLayout'
 import { cn } from '../../lib/cn'
+import { useGlobalErrorBridge } from '../../lib/useGlobalErrorBridge'
 import AdaptivePaneTabs, { type AdaptivePaneTabItem } from '../ui/AdaptivePaneTabs'
 import TradingViewLibraryPreviewLightbox from './tradingViewLibrary/TradingViewLibraryPreviewLightbox'
 import TradingViewLibraryResultsPanel from './tradingViewLibrary/TradingViewLibraryResultsPanel'
@@ -33,6 +34,7 @@ export default function TradingViewLibraryWorkspace({
     searchResults,
     searching,
     setQuery,
+    setWorkspaceError,
     setScriptType,
     setSortMode,
     sortMode,
@@ -48,6 +50,8 @@ export default function TradingViewLibraryWorkspace({
     { id: 'filters', label: 'Filters', icon: <SlidersHorizontal size={14} /> },
   ]
 
+  useGlobalErrorBridge(workspaceError, () => setWorkspaceError(null))
+
   const searchPanel = (
     <TradingViewLibrarySearchPanel
       query={query}
@@ -55,7 +59,6 @@ export default function TradingViewLibraryWorkspace({
       sortMode={sortMode}
       searching={searching}
       loadingMore={loadingMore}
-      workspaceError={workspaceError}
       onQueryChange={setQuery}
       onScriptTypeChange={setScriptType}
       onSortModeChange={setSortMode}

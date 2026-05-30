@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import type { SettingsTab } from './SettingsModal'
 import { useI18n } from '../i18n'
+import { useGlobalErrorBridge } from '../lib/useGlobalErrorBridge'
 import { useNotificationsStore } from '../store/notificationsStore'
 import NotificationsDeliveryPanel from './notifications/NotificationsDeliveryPanel'
 import NotificationsInbox from './notifications/NotificationsInbox'
@@ -49,6 +50,8 @@ export default function NotificationsPanel({
   const [feedback, setFeedback] = useState<string | null>(null)
   const notificationItems = notifications ?? []
   const safeUnreadCount = unreadCount ?? 0
+
+  useGlobalErrorBridge(error, clearError)
 
   useEffect(() => {
     setDraft(defaultDraft(settings))
@@ -127,21 +130,6 @@ export default function NotificationsPanel({
       </div>
 
       <div data-testid="notifications-panel-scroll" className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        {error ? (
-          <div className="mb-3 rounded-[16px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.12)] px-4 py-3 text-sm text-destructive">
-            <div className="flex items-start justify-between gap-3">
-              <span>{error}</span>
-              <button
-                type="button"
-                onClick={clearError}
-                className="rounded-full border border-[hsl(var(--tv-red)/0.35)] px-2.5 py-1 text-[11px] text-destructive transition hover:bg-[hsl(var(--tv-red)/0.18)]"
-              >
-                {t('common.close')}
-              </button>
-            </div>
-          </div>
-        ) : null}
-
         {feedback ? (
           <div className="mb-3 rounded-[16px] border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-primary">
             {feedback}
