@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod aggregation;
 mod binance;
 mod cache_fallback;
 mod data_vision;
@@ -183,6 +184,31 @@ impl DataProvider {
                 record_cache_error("ohlcv", "db");
                 warn!("DB OHLCV cache read failed: {}", err);
             }
+        }
+
+        if let Some(bars) = self
+            .try_load_ohlcv_from_canonical_one_minute(
+                symbol.as_str(),
+                &binance_interval,
+                start_time,
+                end_time,
+                effective_limit,
+            )
+            .await
+        {
+            record_cache_result("ohlcv", "1m_derived", true);
+            if cache_ttl > 0 {
+                let cached: Vec<CachedBar> = bars.iter().map(CachedBar::from).collect();
+                self.inner
+                    .cache_store
+                    .set_json(&cache_key, &cached, cache_ttl)
+                    .await;
+            }
+            if historical && use_cache {
+                let mut cache = self.inner.cache.write().await;
+                cache.insert(cache_key.clone(), bars.clone());
+            }
+            return Ok(bars);
         }
 
         if self

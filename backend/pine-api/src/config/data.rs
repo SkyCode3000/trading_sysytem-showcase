@@ -6,7 +6,7 @@ pub struct DataConfig {
     pub binance_api_url: String,
     /// Additional Binance-compatible public API base URLs for failover
     pub binance_api_fallback_urls: Vec<String>,
-    /// Enable automatic historical backfill from Binance Data Vision monthly archives
+    /// Enable automatic historical backfill from Binance Data Vision archives
     pub binance_data_vision_backfill_enabled: bool,
     /// Binance Data Vision base URL
     pub binance_data_vision_url: String,
@@ -14,6 +14,8 @@ pub struct DataConfig {
     pub binance_data_vision_max_auto_months: u32,
     /// Reject Data Vision archives with detected kline gaps instead of importing them
     pub binance_data_vision_strict_gaps: bool,
+    /// Derive non-1m intraday timeframes from canonical 1m archives instead of importing each timeframe
+    pub binance_data_vision_derive_intraday_from_1m: bool,
     /// Request timeout in seconds
     pub timeout_secs: u64,
     /// Connect timeout in seconds
@@ -35,6 +37,7 @@ impl Default for DataConfig {
             binance_data_vision_url: "https://data.binance.vision".to_string(),
             binance_data_vision_max_auto_months: 240,
             binance_data_vision_strict_gaps: false,
+            binance_data_vision_derive_intraday_from_1m: true,
             timeout_secs: 30,
             connect_timeout_secs: 10,
             max_retries: 3,
@@ -66,6 +69,8 @@ impl DataConfig {
             .and_then(|value| value.parse().ok())
             .unwrap_or(240);
         let binance_data_vision_strict_gaps = env_bool("BINANCE_DATA_VISION_STRICT_GAPS", false);
+        let binance_data_vision_derive_intraday_from_1m =
+            env_bool("BINANCE_DATA_VISION_DERIVE_INTRADAY_FROM_1M", true);
         let timeout_secs = env::var("DATA_TIMEOUT_SECS")
             .ok()
             .and_then(|t| t.parse().ok())
@@ -94,6 +99,7 @@ impl DataConfig {
             binance_data_vision_url,
             binance_data_vision_max_auto_months,
             binance_data_vision_strict_gaps,
+            binance_data_vision_derive_intraday_from_1m,
             timeout_secs,
             connect_timeout_secs,
             max_retries,

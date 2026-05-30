@@ -49,6 +49,8 @@ impl DataProvider {
                 binance_data_vision_url: config.binance_data_vision_url.clone(),
                 binance_data_vision_max_auto_months: config.binance_data_vision_max_auto_months,
                 binance_data_vision_strict_gaps: config.binance_data_vision_strict_gaps,
+                binance_data_vision_derive_intraday_from_1m: config
+                    .binance_data_vision_derive_intraday_from_1m,
             }),
         }
     }

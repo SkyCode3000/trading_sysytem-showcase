@@ -117,4 +117,6 @@ struct DataProviderInner {
     binance_data_vision_max_auto_months: u32,
     /// Whether automatic archive imports should reject detected kline gaps.
     binance_data_vision_strict_gaps: bool,
+    /// Whether intraday OHLCV requests should prefer canonical 1m archive data.
+    binance_data_vision_derive_intraday_from_1m: bool,
 }
