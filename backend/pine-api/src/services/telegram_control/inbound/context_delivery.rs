@@ -63,10 +63,15 @@ pub(super) async fn ensure_control_reply_keyboard(
     {
         return Ok(());
     }
-    if !control_keyboard_already_sent && refresh_would_only_update_keyboard_editor_card {
+    if !force_reply_keyboard_refresh
+        && !control_keyboard_already_sent
+        && refresh_would_only_update_keyboard_editor_card
+    {
         return Ok(());
     }
-    if !control_keyboard_already_sent && !refresh_would_only_update_keyboard_editor_card {
+    if !control_keyboard_already_sent
+        && (!refresh_would_only_update_keyboard_editor_card || force_reply_keyboard_refresh)
+    {
         let delivery =
             send_control_reply_keyboard(state, user_id, chat_id, update_id, settings).await?;
         if delivery.provider_message_id.is_none() {

@@ -330,6 +330,7 @@ pub(super) async fn execute_keyboard_settings_command(
     let preferences = load_ui_preferences(state, user_id, chat_id).await?;
     let mut params = ui_settings_params(&preferences);
     params["keyboard_selected"] = json!([]);
+    params["reply_keyboard_refresh"] = json!(true);
     Ok(ui_settings_preview(
         "keyboard_settings",
         "telegram.keyboard_settings",
@@ -372,6 +373,7 @@ pub(super) async fn execute_keyboard_button_move_command(
     let preferences = move_reply_keyboard_button(state, user_id, chat_id, key, delta).await?;
     let mut params = ui_settings_params(&preferences);
     params["keyboard_selected"] = json!(selected);
+    params["reply_keyboard_refresh"] = json!(true);
     Ok(ui_settings_preview(
         "keyboard_settings",
         "telegram.keyboard_settings",
@@ -389,6 +391,7 @@ pub(super) async fn execute_keyboard_button_delete_selected_command(
     let preferences = delete_reply_keyboard_buttons(state, user_id, chat_id, &selected).await?;
     let mut params = ui_settings_params(&preferences);
     params["keyboard_selected"] = json!([]);
+    params["reply_keyboard_refresh"] = json!(true);
     Ok(ui_settings_preview(
         "keyboard_settings",
         "telegram.keyboard_settings",
@@ -439,7 +442,9 @@ pub(super) async fn execute_keyboard_button_rename_submit_command(
     value: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let preferences = rename_reply_keyboard_button(state, user_id, chat_id, key, value).await?;
-    keyboard_button_edit_preview_from_preferences(preferences, key, false)
+    let mut preview = keyboard_button_edit_preview_from_preferences(preferences, key, false)?;
+    preview.params["reply_keyboard_refresh"] = json!(true);
+    Ok(preview)
 }
 
 pub(super) async fn execute_keyboard_button_source_picker_command(
@@ -469,6 +474,7 @@ pub(super) async fn execute_keyboard_button_source_set_command(
         replace_reply_keyboard_button_source(state, user_id, chat_id, key, source).await?;
     let mut params = ui_settings_params(&preferences);
     params["keyboard_selected"] = json!([]);
+    params["reply_keyboard_refresh"] = json!(true);
     Ok(ui_settings_preview(
         "keyboard_settings",
         "telegram.keyboard_settings",
@@ -785,6 +791,7 @@ pub(super) async fn execute_keyboard_add_selected_command(
     let preferences = add_reply_keyboard_buttons(state, user_id, chat_id, &selected).await?;
     let mut params = ui_settings_params(&preferences);
     params["keyboard_selected"] = json!([]);
+    params["reply_keyboard_refresh"] = json!(true);
     Ok(ui_settings_preview(
         "keyboard_settings",
         "telegram.keyboard_settings",
@@ -1047,6 +1054,7 @@ fn keyboard_settings_preview_from_preferences(
 ) -> TelegramControlCommandPreview {
     let mut params = ui_settings_params(&preferences);
     params["keyboard_selected"] = json!([]);
+    params["reply_keyboard_refresh"] = json!(true);
     ui_settings_preview(
         "keyboard_settings",
         "telegram.keyboard_settings",
