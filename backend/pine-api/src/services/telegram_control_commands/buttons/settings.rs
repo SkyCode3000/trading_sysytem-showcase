@@ -334,12 +334,22 @@ pub(super) fn keyboard_button_edit_buttons(params: &Value) -> Vec<DeliveryButton
         .unwrap_or(false)
     {
         let mut buttons = Vec::new();
-        for option in REPLY_KEYBOARD_OPTIONS {
-            buttons.push(callback_button(
-                reply_keyboard_label(language, option.key, option.label),
-                format!("tgctl:ksset:{key}:{}", option.callback_key),
-            ));
-        }
+        buttons.push(full_callback_button(
+            phrase(language, "Base"),
+            format!("tgctl:ksbase:edit:{key}"),
+        ));
+        buttons.push(full_callback_button(
+            phrase(language, "Strategy"),
+            format!("tgctl:ksstr:edit:{key}"),
+        ));
+        buttons.push(full_callback_button(
+            phrase(language, "Bot"),
+            format!("tgctl:ksbot:edit:{key}"),
+        ));
+        buttons.push(full_callback_button(
+            phrase(language, "Chart"),
+            format!("tgctl:kschart:edit:{key}"),
+        ));
         buttons.push(callback_button(
             t(language, TextKey::Back),
             format!("tgctl:kedit:{key}"),
@@ -358,23 +368,229 @@ pub(super) fn keyboard_button_edit_buttons(params: &Value) -> Vec<DeliveryButton
 
 pub(super) fn keyboard_add_source_buttons(params: &Value) -> Vec<DeliveryButton> {
     let language = language_from_params(params);
+    vec![
+        full_callback_button(phrase(language, "Base"), "tgctl:ksbase:add:-"),
+        full_callback_button(phrase(language, "Strategy"), "tgctl:ksstr:add:-"),
+        full_callback_button(phrase(language, "Bot"), "tgctl:ksbot:add:-"),
+        full_callback_button(phrase(language, "Chart"), "tgctl:kschart:add:-"),
+        callback_button(t(language, TextKey::Back), "tgctl:kset"),
+    ]
+}
+
+pub(super) fn keyboard_source_category_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
+    let (mode, key) = keyboard_flow_mode_key(params);
+    vec![
+        full_callback_button(
+            phrase(language, "Base"),
+            format!("tgctl:ksbase:{mode}:{key}"),
+        ),
+        full_callback_button(
+            phrase(language, "Strategy"),
+            format!("tgctl:ksstr:{mode}:{key}"),
+        ),
+        full_callback_button(phrase(language, "Bot"), format!("tgctl:ksbot:{mode}:{key}")),
+        full_callback_button(
+            phrase(language, "Chart"),
+            format!("tgctl:kschart:{mode}:{key}"),
+        ),
+        callback_button(t(language, TextKey::Back), "tgctl:kset"),
+    ]
+}
+
+pub(super) fn keyboard_source_base_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
     let fmt = TelegramFormatContext::from_value(params);
-    let selected = string_array_param(params, "keyboard_add_selected");
+    let current_key = str_value(params.pointer("/keyboard_source_flow/key")).unwrap_or("");
+    let current_source = str_value(params.pointer("/keyboard_source_flow/source")).unwrap_or("");
+    let enabled_keys = params
+        .pointer("/reply_keyboard/items")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .filter(|item| item.get("enabled").and_then(Value::as_bool).unwrap_or(true))
+        .filter_map(|item| {
+            Some((
+                str_value(item.get("key"))?.to_string(),
+                str_value(item.get("callback_key"))?.to_string(),
+            ))
+        })
+        .collect::<Vec<_>>();
     let mut buttons = Vec::new();
     for option in REPLY_KEYBOARD_OPTIONS {
-        let is_selected = selected.iter().any(|value| value == option.callback_key);
-        buttons.push(callback_button(
+        let exists = enabled_keys
+            .iter()
+            .any(|(key, callback)| key == option.key || callback == option.callback_key);
+        let is_current = current_source == option.label || current_key == option.callback_key;
+        let disabled = exists && !is_current;
+        let callback = if disabled || is_current {
+            let (mode, key) = keyboard_flow_mode_key(params);
+            format!("tgctl:ksbase:{mode}:{key}")
+        } else {
+            format!("tgctl:kbbase:{}", option.callback_key)
+        };
+        buttons.push(full_callback_button(
             current_page_label_with_icon(
                 &fmt,
                 &reply_keyboard_label(language, option.key, option.label),
-                is_selected,
+                exists || is_current,
             ),
-            format!("tgctl:kaddsel:{}", option.callback_key),
+            callback,
         ));
     }
-    buttons.push(callback_button(phrase(language, "Add"), "tgctl:kaddok"));
-    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:kset"));
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        source_categories_callback(params),
+    ));
     buttons
+}
+
+pub(super) fn keyboard_source_strategy_buttons(
+    params: &Value,
+    response: &OpsExecuteResponse,
+) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
+    let page_size = response
+        .result
+        .get("page_size")
+        .and_then(Value::as_u64)
+        .unwrap_or(10)
+        .clamp(1, 25) as usize;
+    let offset = response
+        .result
+        .get("offset")
+        .and_then(Value::as_i64)
+        .unwrap_or(0)
+        .max(0);
+    let mut buttons = response
+        .result
+        .get("strategies")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .take(page_size)
+        .enumerate()
+        .filter_map(|(index, strategy)| {
+            let id = str_value(strategy.get("id")).filter(|id| is_uuid(id))?;
+            let name = str_value(strategy.get("name")).unwrap_or("Strategy");
+            Some(full_callback_button(
+                truncate_button_label(&format!("{}. {}", offset + index as i64 + 1, name), 40),
+                format!("tgctl:kbstr:{id}"),
+            ))
+        })
+        .collect::<Vec<_>>();
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        source_categories_callback(params),
+    ));
+    buttons
+}
+
+pub(super) fn keyboard_source_bot_buttons(
+    params: &Value,
+    response: &OpsExecuteResponse,
+) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
+    let mut buttons = response
+        .result
+        .get("bots")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .take(20)
+        .enumerate()
+        .filter_map(|(index, bot)| {
+            let id = str_value(bot.get("id")).filter(|id| is_uuid(id))?;
+            Some(full_callback_button(
+                bot_open_label(index + 1, bot),
+                format!("tgctl:kbbot:{id}"),
+            ))
+        })
+        .collect::<Vec<_>>();
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        source_categories_callback(params),
+    ));
+    buttons
+}
+
+pub(super) fn keyboard_source_pair_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
+    let symbols = string_array_param(params, "market_symbols");
+    let mut buttons = symbols
+        .into_iter()
+        .take(20)
+        .map(|symbol| full_callback_button(&symbol, format!("tgctl:kbpair:{symbol}")))
+        .collect::<Vec<_>>();
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        source_categories_callback(params),
+    ));
+    buttons
+}
+
+pub(super) fn keyboard_source_timeframe_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
+    let timeframes = string_array_param(params, "market_timeframes");
+    let mut buttons = timeframes
+        .into_iter()
+        .take(20)
+        .map(|timeframe| full_callback_button(&timeframe, format!("tgctl:kbtf:{timeframe}")))
+        .collect::<Vec<_>>();
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        source_categories_callback(params),
+    ));
+    buttons
+}
+
+pub(super) fn keyboard_source_tab_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
+    let kind = str_value(params.pointer("/keyboard_source_flow/kind")).unwrap_or("chart");
+    let tabs = match kind {
+        "strategy" => ["Chart", "Details", "Trades", "Params", "Test"].as_slice(),
+        "bot" => ["Details", "Chart", "Trades", "Params"].as_slice(),
+        _ => ["Chart", "Price", "Quote", "24h"].as_slice(),
+    };
+    let mut buttons = tabs
+        .iter()
+        .map(|tab| {
+            full_callback_button(
+                phrase(language, tab),
+                format!("tgctl:kbtab:{}", tab.to_lowercase()),
+            )
+        })
+        .collect::<Vec<_>>();
+    buttons.push(callback_button(
+        t(language, TextKey::Back),
+        source_categories_callback(params),
+    ));
+    buttons
+}
+
+fn keyboard_flow_mode_key(params: &Value) -> (String, String) {
+    let mode = str_value(params.pointer("/keyboard_source_flow/mode"))
+        .unwrap_or("add")
+        .to_string();
+    let key = str_value(params.pointer("/keyboard_source_flow/key"))
+        .unwrap_or("-")
+        .to_string();
+    (mode, key)
+}
+
+fn source_categories_callback(params: &Value) -> String {
+    let (mode, key) = keyboard_flow_mode_key(params);
+    format!("tgctl:kscats:{mode}:{key}")
+}
+
+fn full_callback_button(
+    label: impl Into<String>,
+    callback_data: impl Into<String>,
+) -> DeliveryButton {
+    callback_button(label, callback_data).with_layout(DeliveryButtonLayoutHint::Full)
 }
 
 pub(super) fn icon_settings_buttons(params: &Value) -> Vec<DeliveryButton> {

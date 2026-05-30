@@ -158,6 +158,9 @@ impl AppState {
             if config.telegram.control_polling_enabled {
                 crate::services::telegram_control::start_telegram_control_polling(state.clone());
             }
+            crate::services::telegram_control_commands::warm_chart_theme_preview_cache(
+                state.clone(),
+            );
         } else {
             drop(telegram_control_rx);
         }

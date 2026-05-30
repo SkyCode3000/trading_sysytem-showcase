@@ -2,19 +2,31 @@ use super::*;
 
 pub(super) fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
     let language = language_from_params(params);
+    let fmt = TelegramFormatContext::from_value(params);
+    let selected = string_array_param(params, "market_symbols_selected");
     let mut buttons = Vec::new();
     for symbol in string_array_param(params, "market_symbols")
         .into_iter()
         .take(12)
     {
+        let symbol_key = callback_symbol(&symbol);
+        let is_selected = selected.iter().any(|value| value == &symbol);
+        let label = current_page_label_with_icon(&fmt, &symbol, is_selected);
         buttons.push(callback_button(
-            truncate_button_label(&symbol, 18),
-            format!("tgctl:msnoop:{symbol}"),
+            truncate_button_label(&label, 18),
+            format!("tgctl:msel:{symbol_key}"),
         ));
         buttons.push(callback_button(
-            phrase(language, "Remove"),
-            format!("tgctl:msrm:{}", callback_symbol(&symbol)),
+            "\u{2191}",
+            format!("tgctl:msup:{symbol_key}"),
         ));
+        buttons.push(callback_button(
+            "\u{2193}",
+            format!("tgctl:msdown:{symbol_key}"),
+        ));
+    }
+    if !selected.is_empty() {
+        buttons.push(callback_button(phrase(language, "Delete"), "tgctl:msdel"));
     }
     buttons.push(callback_button(phrase(language, "Add pair"), "tgctl:msadd"));
     buttons.push(callback_button(
@@ -1085,10 +1097,16 @@ fn layout_hint_for_callback(callback_data: &str) -> Option<DeliveryButtonLayoutH
     if callback_data.starts_with("tgctl:icset:") {
         return Some(DeliveryButtonLayoutHint::IconGrid);
     }
-    if callback_data.starts_with("tgctl:msnoop:") || callback_data.starts_with("tgctl:msrm:") {
+    if callback_data.starts_with("tgctl:msnoop:")
+        || callback_data.starts_with("tgctl:msrm:")
+        || callback_data.starts_with("tgctl:msel:")
+        || callback_data.starts_with("tgctl:msup:")
+        || callback_data.starts_with("tgctl:msdown:")
+    {
         return Some(DeliveryButtonLayoutHint::PairManage);
     }
     if callback_data == "tgctl:msadd"
+        || callback_data == "tgctl:msdel"
         || callback_data == "tgctl:bcreate"
         || callback_data.starts_with("tgctl:bstart:")
         || callback_data.starts_with("tgctl:bstop:")

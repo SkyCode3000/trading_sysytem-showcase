@@ -681,9 +681,16 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "voice_settings" => Some("voice_settings"),
         "notification_settings" => Some("notification_settings"),
         "cleanup_settings" => Some("cleanup_settings"),
-        "keyboard_settings" | "keyboard_button_edit" | "keyboard_add_sources" => {
-            Some("keyboard_settings")
-        }
+        "keyboard_settings"
+        | "keyboard_button_edit"
+        | "keyboard_add_sources"
+        | "keyboard_source_categories"
+        | "keyboard_source_base"
+        | "keyboard_source_strategy"
+        | "keyboard_source_bot"
+        | "keyboard_source_pair"
+        | "keyboard_source_timeframe"
+        | "keyboard_source_tab" => Some("keyboard_settings"),
         "icon_settings" => Some("icon_settings"),
         "icon_picker" => Some("icon_picker"),
         "time_settings" => Some("time_settings"),
@@ -749,6 +756,13 @@ fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
         | "keyboard_settings"
         | "keyboard_button_edit"
         | "keyboard_add_sources"
+        | "keyboard_source_categories"
+        | "keyboard_source_base"
+        | "keyboard_source_strategy"
+        | "keyboard_source_bot"
+        | "keyboard_source_pair"
+        | "keyboard_source_timeframe"
+        | "keyboard_source_tab"
         | "icon_settings"
         | "icon_picker"
         | "time_settings"

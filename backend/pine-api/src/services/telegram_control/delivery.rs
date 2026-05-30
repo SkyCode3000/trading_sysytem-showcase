@@ -160,7 +160,7 @@ pub(super) async fn send_control_reply_keyboard(
             "chat",
             chat_id,
             DeliveryPayload::text_with_reply_keyboard(
-                phrase(preferences.language, "Control keyboard ready."),
+                phrase(preferences.language, "Keyboard updated."),
                 reply_keyboard,
             ),
             DeliveryAuditContext {

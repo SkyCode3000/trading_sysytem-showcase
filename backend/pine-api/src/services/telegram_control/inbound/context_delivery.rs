@@ -23,7 +23,16 @@ pub(super) async fn ensure_control_reply_keyboard(
         matches!(preview.kind, TelegramControlInboundKind::Callback)
             && matches!(
                 command.command.as_str(),
-                "keyboard_settings" | "keyboard_button_edit" | "keyboard_add_sources"
+                "keyboard_settings"
+                    | "keyboard_button_edit"
+                    | "keyboard_add_sources"
+                    | "keyboard_source_categories"
+                    | "keyboard_source_base"
+                    | "keyboard_source_strategy"
+                    | "keyboard_source_bot"
+                    | "keyboard_source_pair"
+                    | "keyboard_source_timeframe"
+                    | "keyboard_source_tab"
             );
     if command.params.get("pending_input").is_some()
         || matches!(

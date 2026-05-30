@@ -4,6 +4,7 @@ use uuid::Uuid;
 
 use crate::data::normalize_binance_symbol;
 use crate::error::ApiError;
+use crate::repositories::telegram_control_context_repo::TelegramControlContextRepository;
 use crate::runtime_provider::supported_timeframes_list;
 use crate::services::telegram_control::ui_preferences::{
     load_ui_preferences, toggle_hints_preference, ui_preferences_payload,
@@ -22,7 +23,7 @@ use super::super::renderers::{
     render_strategy_chart_market_settings_result,
     render_strategy_chart_market_timeframes_settings_result,
 };
-use super::super::types::TelegramControlCommandPreview;
+use super::super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
 use super::common::{
     load_strategy_status, missing_strategy_command, script_id_from_ops, select_symbol,
     select_timeframe, strategy_view_preview, valid_script_id,
@@ -211,6 +212,94 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
         .filter(|candidate| candidate != &symbol)
         .collect::<Vec<_>>();
     preview.params["market_symbols"] = json!(symbols);
+    save_market_settings(state, user_id, chat_id, &preview.params).await?;
+    render_market_list(&mut preview, "symbols");
+    Ok(preview)
+}
+
+pub(in crate::services::telegram_control_commands) async fn execute_strategy_market_symbol_select_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+    symbol: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let mut preview =
+        execute_strategy_market_settings_command(state, user_id, update_id, chat_id, message_id)
+            .await?;
+    let symbol = normalize_binance_symbol(symbol);
+    let symbols = string_array_from_params(&preview.params, "market_symbols");
+    let mut selected =
+        market_context_array(state, user_id, chat_id, "market_symbols_selected").await?;
+    if symbols.iter().any(|candidate| candidate == &symbol) {
+        toggle_context_value(&mut selected, &symbol);
+    }
+    selected.retain(|value| symbols.iter().any(|symbol| symbol == value));
+    preview.params["market_symbols_selected"] = json!(selected);
+    render_market_list(&mut preview, "symbols");
+    Ok(preview)
+}
+
+pub(in crate::services::telegram_control_commands) async fn execute_strategy_market_symbol_move_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+    symbol: &str,
+    direction: ParamAdjustDirection,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let mut preview =
+        execute_strategy_market_settings_command(state, user_id, update_id, chat_id, message_id)
+            .await?;
+    let symbol = normalize_binance_symbol(symbol);
+    let mut symbols = string_array_from_params(&preview.params, "market_symbols");
+    if let Some(index) = symbols.iter().position(|candidate| candidate == &symbol) {
+        match direction {
+            ParamAdjustDirection::Decrease if index > 0 => symbols.swap(index, index - 1),
+            ParamAdjustDirection::Increase if index + 1 < symbols.len() => {
+                symbols.swap(index, index + 1)
+            }
+            _ => {}
+        }
+    }
+    preview.params["market_symbols"] = json!(symbols);
+    preview.params["market_symbols_selected"] =
+        json!(market_context_array(state, user_id, chat_id, "market_symbols_selected").await?);
+    save_market_settings(state, user_id, chat_id, &preview.params).await?;
+    render_market_list(&mut preview, "symbols");
+    Ok(preview)
+}
+
+pub(in crate::services::telegram_control_commands) async fn execute_strategy_market_symbol_delete_selected_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let mut preview =
+        execute_strategy_market_settings_command(state, user_id, update_id, chat_id, message_id)
+            .await?;
+    let selected = market_context_array(state, user_id, chat_id, "market_symbols_selected").await?;
+    if selected.is_empty() {
+        render_market_list(&mut preview, "symbols");
+        return Ok(preview);
+    }
+    let original = string_array_from_params(&preview.params, "market_symbols");
+    let mut symbols = original
+        .iter()
+        .filter(|candidate| !selected.iter().any(|value| value == *candidate))
+        .cloned()
+        .collect::<Vec<_>>();
+    if symbols.is_empty() {
+        if let Some(first) = original.first() {
+            symbols.push(first.clone());
+        }
+    }
+    preview.params["market_symbols"] = json!(symbols);
+    preview.params["market_symbols_selected"] = json!([]);
     save_market_settings(state, user_id, chat_id, &preview.params).await?;
     render_market_list(&mut preview, "symbols");
     Ok(preview)
@@ -429,6 +518,40 @@ fn string_array_from_params(params: &Value, key: &str) -> Vec<String> {
         .filter(|value| !value.is_empty())
         .map(ToOwned::to_owned)
         .collect()
+}
+
+async fn market_context_array(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+) -> Result<Vec<String>, ApiError> {
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    let Some(context) = repo
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Ok(Vec::new());
+    };
+    Ok(context
+        .last_result_summary
+        .pointer(&format!("/params/{key}"))
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(Value::as_str)
+        .map(ToOwned::to_owned)
+        .collect())
+}
+
+fn toggle_context_value(values: &mut Vec<String>, value: &str) {
+    if let Some(index) = values.iter().position(|item| item == value) {
+        values.remove(index);
+    } else if !value.trim().is_empty() {
+        values.push(value.to_string());
+    }
 }
 
 fn settings_ops() -> crate::services::ops::OpsExecuteResponse {

@@ -717,6 +717,8 @@ pub(crate) struct TelegramReplyKeyboardItemPreference {
     pub(crate) callback_key: String,
     pub(crate) label: String,
     pub(crate) enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) binding: Option<Value>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1204,21 +1206,26 @@ pub(crate) async fn move_reply_keyboard_button(
     callback_key: &str,
     delta: i64,
 ) -> Result<TelegramUiPreferences, ApiError> {
-    let Some(option) = reply_keyboard_option_by_callback(callback_key) else {
+    let repo = TelegramControlUserSettingsRepository::new(state.db().pool().clone());
+    let mut settings = load_settings_with_repo(&repo, user_id, chat_id).await?;
+    let preferences = parse_ui_preferences(&settings);
+    let Some(item) = preferences
+        .reply_keyboard
+        .items
+        .iter()
+        .find(|item| item.callback_key == callback_key)
+    else {
         return Err(ApiError::invalid_request(
             "Unknown Telegram keyboard button.",
         ));
     };
-    let repo = TelegramControlUserSettingsRepository::new(state.db().pool().clone());
-    let mut settings = load_settings_with_repo(&repo, user_id, chat_id).await?;
-    let preferences = parse_ui_preferences(&settings);
     let mut order = preferences
         .reply_keyboard
         .items
         .iter()
         .map(|item| item.key.clone())
         .collect::<Vec<_>>();
-    if let Some(index) = order.iter().position(|key| key == option.key) {
+    if let Some(index) = order.iter().position(|key| key == &item.key) {
         let next_index = (index as i64 + delta).clamp(0, order.len().saturating_sub(1) as i64);
         order.swap(index, next_index as usize);
     }
@@ -1258,6 +1265,58 @@ pub(crate) async fn delete_reply_keyboard_buttons(
     }
     for key in keys_to_delete {
         upsert_reply_keyboard_enabled(&mut settings, &key, false)?;
+    }
+    save_settings(&repo, user_id, chat_id, &settings).await?;
+    Ok(parse_ui_preferences(&settings))
+}
+
+pub(crate) async fn add_reply_keyboard_custom_button(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    label: &str,
+    binding: Value,
+) -> Result<TelegramUiPreferences, ApiError> {
+    let repo = TelegramControlUserSettingsRepository::new(state.db().pool().clone());
+    let mut settings = load_settings_with_repo(&repo, user_id, chat_id).await?;
+    let preferences = parse_ui_preferences(&settings);
+    let label = unique_reply_keyboard_label(&preferences, label);
+    let key = next_custom_reply_keyboard_key(&preferences);
+    append_custom_reply_keyboard_item(&mut settings, &key, &label, binding)?;
+    append_reply_keyboard_order_key(&mut settings, &key)?;
+    save_settings(&repo, user_id, chat_id, &settings).await?;
+    Ok(parse_ui_preferences(&settings))
+}
+
+pub(crate) async fn replace_reply_keyboard_button_custom_binding(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    current_callback_key: &str,
+    label: &str,
+    binding: Value,
+) -> Result<TelegramUiPreferences, ApiError> {
+    let repo = TelegramControlUserSettingsRepository::new(state.db().pool().clone());
+    let mut settings = load_settings_with_repo(&repo, user_id, chat_id).await?;
+    let preferences = parse_ui_preferences(&settings);
+    let Some(current_item) = preferences
+        .reply_keyboard
+        .items
+        .iter()
+        .find(|item| item.callback_key == current_callback_key)
+    else {
+        return Err(ApiError::invalid_request(
+            "Unknown Telegram keyboard button.",
+        ));
+    };
+    let label = unique_reply_keyboard_label_except(&preferences, label, &current_item.key);
+    if current_item.binding.is_some() {
+        upsert_custom_reply_keyboard_item(&mut settings, &current_item.key, &label, binding, true)?;
+    } else {
+        let key = next_custom_reply_keyboard_key(&preferences);
+        append_custom_reply_keyboard_item(&mut settings, &key, &label, binding)?;
+        replace_reply_keyboard_order_key(&mut settings, &current_item.key, &key)?;
+        upsert_reply_keyboard_enabled(&mut settings, &current_item.key, false)?;
     }
     save_settings(&repo, user_id, chat_id, &settings).await?;
     Ok(parse_ui_preferences(&settings))
@@ -1547,6 +1606,9 @@ fn upsert_reply_keyboard_enabled(
     key: &str,
     enabled: bool,
 ) -> Result<(), ApiError> {
+    if upsert_custom_reply_keyboard_enabled(settings, key, enabled)? {
+        return Ok(());
+    }
     let keyboard = ensure_reply_keyboard_object(settings)?;
     let enabled_map = keyboard.entry("enabled").or_insert_with(|| json!({}));
     if !enabled_map.is_object() {
@@ -1561,6 +1623,31 @@ fn upsert_reply_keyboard_enabled(
 
 fn upsert_reply_keyboard_order(settings: &mut Value, order: &[String]) -> Result<(), ApiError> {
     let keyboard = ensure_reply_keyboard_object(settings)?;
+    keyboard.insert("order".to_string(), json!(order));
+    Ok(())
+}
+
+fn append_reply_keyboard_order_key(settings: &mut Value, key: &str) -> Result<(), ApiError> {
+    let keyboard = ensure_reply_keyboard_object(settings)?;
+    let mut order = keyboard
+        .get("order")
+        .and_then(Value::as_array)
+        .map(|values| {
+            values
+                .iter()
+                .filter_map(Value::as_str)
+                .map(ToOwned::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_else(|| {
+            REPLY_KEYBOARD_OPTIONS
+                .iter()
+                .map(|option| option.key.to_string())
+                .collect()
+        });
+    if !order.iter().any(|candidate| candidate == key) {
+        order.push(key.to_string());
+    }
     keyboard.insert("order".to_string(), json!(order));
     Ok(())
 }
@@ -1606,6 +1693,9 @@ fn upsert_reply_keyboard_label(
     key: &str,
     label: &str,
 ) -> Result<(), ApiError> {
+    if upsert_custom_reply_keyboard_label(settings, key, label)? {
+        return Ok(());
+    }
     let keyboard = ensure_reply_keyboard_object(settings)?;
     let labels = keyboard.entry("labels").or_insert_with(|| json!({}));
     if !labels.is_object() {
@@ -1616,6 +1706,89 @@ fn upsert_reply_keyboard_label(
     };
     labels.insert(key.to_string(), json!(label));
     Ok(())
+}
+
+fn append_custom_reply_keyboard_item(
+    settings: &mut Value,
+    key: &str,
+    label: &str,
+    binding: Value,
+) -> Result<(), ApiError> {
+    upsert_custom_reply_keyboard_item(settings, key, label, binding, true)
+}
+
+fn upsert_custom_reply_keyboard_item(
+    settings: &mut Value,
+    key: &str,
+    label: &str,
+    binding: Value,
+    enabled: bool,
+) -> Result<(), ApiError> {
+    let keyboard = ensure_reply_keyboard_object(settings)?;
+    let custom = keyboard.entry("custom").or_insert_with(|| json!([]));
+    if !custom.is_array() {
+        *custom = json!([]);
+    }
+    let Some(custom) = custom.as_array_mut() else {
+        return Err(ApiError::internal("Telegram UI settings are not writable."));
+    };
+    if let Some(existing) = custom.iter_mut().find(|item| {
+        item.get("key")
+            .and_then(Value::as_str)
+            .is_some_and(|candidate| candidate == key)
+    }) {
+        existing["label"] = json!(label);
+        existing["binding"] = binding;
+        existing["enabled"] = json!(enabled);
+        return Ok(());
+    }
+    custom.push(json!({
+        "key": key,
+        "label": label,
+        "enabled": enabled,
+        "binding": binding,
+    }));
+    Ok(())
+}
+
+fn upsert_custom_reply_keyboard_enabled(
+    settings: &mut Value,
+    key: &str,
+    enabled: bool,
+) -> Result<bool, ApiError> {
+    let keyboard = ensure_reply_keyboard_object(settings)?;
+    let Some(custom) = keyboard.get_mut("custom").and_then(Value::as_array_mut) else {
+        return Ok(false);
+    };
+    if let Some(existing) = custom.iter_mut().find(|item| {
+        item.get("key")
+            .and_then(Value::as_str)
+            .is_some_and(|candidate| candidate == key)
+    }) {
+        existing["enabled"] = json!(enabled);
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+fn upsert_custom_reply_keyboard_label(
+    settings: &mut Value,
+    key: &str,
+    label: &str,
+) -> Result<bool, ApiError> {
+    let keyboard = ensure_reply_keyboard_object(settings)?;
+    let Some(custom) = keyboard.get_mut("custom").and_then(Value::as_array_mut) else {
+        return Ok(false);
+    };
+    if let Some(existing) = custom.iter_mut().find(|item| {
+        item.get("key")
+            .and_then(Value::as_str)
+            .is_some_and(|candidate| candidate == key)
+    }) {
+        existing["label"] = json!(label);
+        return Ok(true);
+    }
+    Ok(false)
 }
 
 fn ensure_reply_keyboard_object(
@@ -1638,6 +1811,14 @@ fn ensure_reply_keyboard_object(
 
 fn parse_reply_keyboard_preferences(settings: &Value) -> TelegramReplyKeyboardPreferences {
     let keyboard = settings.get(REPLY_KEYBOARD_KEY).and_then(Value::as_object);
+    let custom_items = keyboard
+        .and_then(|value| value.get("custom"))
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(parse_custom_reply_keyboard_item)
+        .collect::<Vec<_>>();
     let enabled = keyboard
         .and_then(|value| value.get("enabled"))
         .and_then(Value::as_object);
@@ -1651,7 +1832,10 @@ fn parse_reply_keyboard_preferences(settings: &Value) -> TelegramReplyKeyboardPr
             values
                 .iter()
                 .filter_map(Value::as_str)
-                .filter(|key| reply_keyboard_option_by_key(key).is_some())
+                .filter(|key| {
+                    reply_keyboard_option_by_key(key).is_some()
+                        || custom_items.iter().any(|item| item.key == *key)
+                })
                 .map(ToOwned::to_owned)
                 .collect::<Vec<_>>()
         })
@@ -1668,11 +1852,19 @@ fn parse_reply_keyboard_preferences(settings: &Value) -> TelegramReplyKeyboardPr
             ordered_keys.push(option.key.to_string());
         }
     }
+    for item in &custom_items {
+        if !ordered_keys.iter().any(|key| key == &item.key) {
+            ordered_keys.push(item.key.clone());
+        }
+    }
 
     TelegramReplyKeyboardPreferences {
         items: ordered_keys
             .into_iter()
             .filter_map(|key| {
+                if let Some(item) = custom_items.iter().find(|item| item.key == key) {
+                    return Some(item.clone());
+                }
                 let option = reply_keyboard_option_by_key(&key)?;
                 let mut item = default_reply_keyboard_item(option);
                 item.label = labels
@@ -1688,6 +1880,34 @@ fn parse_reply_keyboard_preferences(settings: &Value) -> TelegramReplyKeyboardPr
             })
             .collect(),
     }
+}
+
+fn parse_custom_reply_keyboard_item(value: &Value) -> Option<TelegramReplyKeyboardItemPreference> {
+    let key = value
+        .get("key")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())?
+        .to_string();
+    let label = value
+        .get("label")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())?
+        .to_string();
+    Some(TelegramReplyKeyboardItemPreference {
+        callback_key: key.clone(),
+        key,
+        label,
+        enabled: value
+            .get("enabled")
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
+        binding: value
+            .get("binding")
+            .filter(|value| value.is_object())
+            .cloned(),
+    })
 }
 
 fn parse_percent_preferences(
@@ -1827,6 +2047,45 @@ fn normalize_keyboard_label(label: &str) -> String {
     label.trim().to_lowercase()
 }
 
+fn next_custom_reply_keyboard_key(preferences: &TelegramUiPreferences) -> String {
+    for index in 1..=9999 {
+        let key = format!("custom_{index}");
+        if !preferences
+            .reply_keyboard
+            .items
+            .iter()
+            .any(|item| item.key == key)
+        {
+            return key;
+        }
+    }
+    format!("custom_{}", uuid::Uuid::new_v4().simple())
+}
+
+fn unique_reply_keyboard_label(preferences: &TelegramUiPreferences, label: &str) -> String {
+    unique_reply_keyboard_label_except(preferences, label, "")
+}
+
+fn unique_reply_keyboard_label_except(
+    preferences: &TelegramUiPreferences,
+    label: &str,
+    except_key: &str,
+) -> String {
+    let base = label.trim();
+    let base = if base.is_empty() { "Button" } else { base };
+    let mut candidate = base.to_string();
+    let mut suffix = 2;
+    while preferences.reply_keyboard.items.iter().any(|item| {
+        item.enabled
+            && item.key != except_key
+            && normalize_keyboard_label(&item.label) == normalize_keyboard_label(&candidate)
+    }) {
+        candidate = format!("{base} {suffix}");
+        suffix += 1;
+    }
+    candidate
+}
+
 fn default_reply_keyboard_item(
     option: &TelegramReplyKeyboardOption,
 ) -> TelegramReplyKeyboardItemPreference {
@@ -1835,6 +2094,7 @@ fn default_reply_keyboard_item(
         callback_key: option.callback_key.to_string(),
         label: option.label.to_string(),
         enabled: option.default_enabled,
+        binding: None,
     }
 }
 

@@ -73,6 +73,7 @@ use renderers::{
     strategy_trade_page_count, telegram_help_commands, telegram_session_params,
 };
 use strategy_chart::execute_strategy_chart_command;
+pub(crate) use strategy_chart::warm_chart_theme_preview_cache;
 
 #[path = "mod/execution_helpers.rs"]
 mod execution_helpers;
@@ -90,7 +91,9 @@ use strategy_views::{
     execute_strategy_market_list_edit_command, execute_strategy_market_list_reset_command,
     execute_strategy_market_list_set_command, execute_strategy_market_settings_command,
     execute_strategy_market_symbol_add_command, execute_strategy_market_symbol_add_prompt_command,
-    execute_strategy_market_symbol_remove_command,
+    execute_strategy_market_symbol_delete_selected_command,
+    execute_strategy_market_symbol_move_command, execute_strategy_market_symbol_remove_command,
+    execute_strategy_market_symbol_select_command,
     execute_strategy_market_timeframe_toggle_command, execute_strategy_optimizer_command,
     execute_strategy_param_adjust_command, execute_strategy_param_edit_command,
     execute_strategy_param_options_command, execute_strategy_param_reset_command,
@@ -112,17 +115,22 @@ use user_settings::{
     execute_keyboard_button_move_command, execute_keyboard_button_rename_prompt_command,
     execute_keyboard_button_rename_submit_command, execute_keyboard_button_select_command,
     execute_keyboard_button_source_picker_command, execute_keyboard_button_source_set_command,
-    execute_keyboard_settings_command, execute_language_set_command,
-    execute_language_settings_command, execute_notification_bind_chat_command,
-    execute_notification_frequency_set_command, execute_notification_settings_command,
-    execute_notification_test_command, execute_notification_toggle_command,
-    execute_number_format_set_command, execute_number_format_settings_command,
-    execute_pagination_page_size_adjust_command, execute_pagination_page_size_edit_command,
-    execute_pagination_page_size_set_exact_command, execute_pagination_settings_command,
-    execute_percent_precision_set_command, execute_percent_settings_command,
-    execute_percent_style_set_command, execute_settings_about_command,
-    execute_settings_group_command, execute_time_settings_command, execute_time_zone_set_command,
-    execute_unit_format_set_command, execute_units_settings_command,
+    execute_keyboard_settings_command, execute_keyboard_source_base_command,
+    execute_keyboard_source_base_set_command, execute_keyboard_source_bot_list_command,
+    execute_keyboard_source_bot_select_command, execute_keyboard_source_categories_command,
+    execute_keyboard_source_chart_start_command, execute_keyboard_source_pair_select_command,
+    execute_keyboard_source_strategy_list_command, execute_keyboard_source_strategy_select_command,
+    execute_keyboard_source_tab_select_command, execute_keyboard_source_timeframe_select_command,
+    execute_language_set_command, execute_language_settings_command,
+    execute_notification_bind_chat_command, execute_notification_frequency_set_command,
+    execute_notification_settings_command, execute_notification_test_command,
+    execute_notification_toggle_command, execute_number_format_set_command,
+    execute_number_format_settings_command, execute_pagination_page_size_adjust_command,
+    execute_pagination_page_size_edit_command, execute_pagination_page_size_set_exact_command,
+    execute_pagination_settings_command, execute_percent_precision_set_command,
+    execute_percent_settings_command, execute_percent_style_set_command,
+    execute_settings_about_command, execute_settings_group_command, execute_time_settings_command,
+    execute_time_zone_set_command, execute_unit_format_set_command, execute_units_settings_command,
 };
 
 const TELEGRAM_MENU_IMAGE_BYTES: &[u8] =
@@ -619,6 +627,48 @@ pub(crate) async fn execute_telegram_command_from_origin(
         TelegramParsedCommand::KeyboardAddSelected => {
             execute_keyboard_add_selected_command(state, user_id, chat_id).await
         }
+        TelegramParsedCommand::KeyboardSourceCategories { mode, key } => {
+            execute_keyboard_source_categories_command(state, user_id, chat_id, &mode, key).await
+        }
+        TelegramParsedCommand::KeyboardSourceBase { mode, key } => {
+            execute_keyboard_source_base_command(state, user_id, chat_id, &mode, key).await
+        }
+        TelegramParsedCommand::KeyboardSourceBaseSet { source } => {
+            execute_keyboard_source_base_set_command(state, user_id, chat_id, &source).await
+        }
+        TelegramParsedCommand::KeyboardSourceStrategyList { mode, key } => {
+            execute_keyboard_source_strategy_list_command(state, user_id, chat_id, &mode, key).await
+        }
+        TelegramParsedCommand::KeyboardSourceStrategySelect { script_id } => {
+            execute_keyboard_source_strategy_select_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                &script_id,
+            )
+            .await
+        }
+        TelegramParsedCommand::KeyboardSourceBotList { mode, key } => {
+            execute_keyboard_source_bot_list_command(state, user_id, chat_id, &mode, key).await
+        }
+        TelegramParsedCommand::KeyboardSourceBotSelect { bot_id } => {
+            execute_keyboard_source_bot_select_command(state, user_id, chat_id, &bot_id).await
+        }
+        TelegramParsedCommand::KeyboardSourceChartStart { mode, key } => {
+            execute_keyboard_source_chart_start_command(state, user_id, chat_id, &mode, key).await
+        }
+        TelegramParsedCommand::KeyboardSourcePairSelect { symbol } => {
+            execute_keyboard_source_pair_select_command(state, user_id, chat_id, &symbol).await
+        }
+        TelegramParsedCommand::KeyboardSourceTimeframeSelect { timeframe } => {
+            execute_keyboard_source_timeframe_select_command(state, user_id, chat_id, &timeframe)
+                .await
+        }
+        TelegramParsedCommand::KeyboardSourceTabSelect { tab } => {
+            execute_keyboard_source_tab_select_command(state, user_id, chat_id, &tab).await
+        }
         TelegramParsedCommand::IconSettings => {
             execute_icon_settings_command(state, user_id, chat_id).await
         }
@@ -724,6 +774,39 @@ pub(crate) async fn execute_telegram_command_from_origin(
                 chat_id,
                 message.message_id,
                 &symbol,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyMarketSymbolSelect { symbol } => {
+            execute_strategy_market_symbol_select_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                &symbol,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyMarketSymbolMove { symbol, direction } => {
+            execute_strategy_market_symbol_move_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
+                &symbol,
+                direction,
+            )
+            .await
+        }
+        TelegramParsedCommand::StrategyMarketSymbolDeleteSelected => {
+            execute_strategy_market_symbol_delete_selected_command(
+                state,
+                user_id,
+                update_id,
+                chat_id,
+                message.message_id,
             )
             .await
         }

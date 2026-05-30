@@ -20,7 +20,9 @@ pub(super) use market_settings::{
     execute_strategy_market_list_edit_command, execute_strategy_market_list_reset_command,
     execute_strategy_market_list_set_command, execute_strategy_market_settings_command,
     execute_strategy_market_symbol_add_command, execute_strategy_market_symbol_add_prompt_command,
-    execute_strategy_market_symbol_remove_command,
+    execute_strategy_market_symbol_delete_selected_command,
+    execute_strategy_market_symbol_move_command, execute_strategy_market_symbol_remove_command,
+    execute_strategy_market_symbol_select_command,
     execute_strategy_market_timeframe_toggle_command,
 };
 pub(super) use overview::{execute_strategy_explain_command, execute_strategy_optimizer_command};

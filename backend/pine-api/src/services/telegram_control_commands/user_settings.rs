@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::data::normalize_binance_symbol;
 use crate::error::ApiError;
 use crate::notification_types::NotificationSettingsResponse;
 use crate::repositories::telegram_control_context_repo::TelegramControlContextRepository;
@@ -14,21 +15,26 @@ use crate::services::telegram_control::display_preferences::{
     load_display_preferences, normalize_display_screen, save_display_mode, TelegramDisplayMode,
     TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS,
 };
+use crate::services::telegram_control::i18n::phrase;
 use crate::services::telegram_control::ui_preferences::{
-    add_reply_keyboard_buttons, adjust_page_size, delete_reply_keyboard_buttons,
-    icon_option_by_callback, icon_palette_group_by_callback, icon_palette_group_for_item_callback,
-    load_ui_preferences, move_reply_keyboard_button, pagination_option_by_callback,
-    rename_reply_keyboard_button, replace_reply_keyboard_button_source,
+    add_reply_keyboard_buttons, add_reply_keyboard_custom_button, adjust_page_size,
+    delete_reply_keyboard_buttons, icon_option_by_callback, icon_palette_group_by_callback,
+    icon_palette_group_for_item_callback, load_ui_preferences, move_reply_keyboard_button,
+    pagination_option_by_callback, rename_reply_keyboard_button,
+    replace_reply_keyboard_button_custom_binding, replace_reply_keyboard_button_source,
     reply_keyboard_option_by_callback, save_chart_theme, save_icon_preference, save_language,
     save_number_format, save_percent_precision, save_percent_style, save_time_zone_mode,
     save_unit_preference, set_page_size, toggle_cleanup_preference, ui_preferences_payload,
     TelegramChartTheme, TelegramLanguage, TelegramNumberFormat, TelegramPercentPrecision,
-    TelegramPercentStyle, TelegramTimeZoneMode, TelegramUiPreferences,
+    TelegramPercentStyle, TelegramReplyKeyboardItemPreference, TelegramTimeZoneMode,
+    TelegramUiPreferences,
 };
 use crate::state::AppState;
 
 use super::buttons::response_buttons;
 use super::execution_helpers::telegram_menu_photo;
+use super::helpers::{command_request_id, str_value, truncate_text};
+use super::market_preferences::load_market_settings_params;
 use super::renderers::{
     render_ai_history_result, render_chart_theme_settings_result, render_cleanup_settings_result,
     render_display_mode_updated_result, render_display_settings_result, render_icon_picker_result,
@@ -37,10 +43,11 @@ use super::renderers::{
     render_language_settings_result, render_notification_settings_result,
     render_number_format_settings_result, render_pagination_settings_result,
     render_percent_settings_result, render_settings_about_result, render_settings_group_result,
-    render_time_settings_result, render_units_settings_result,
+    render_time_settings_result, render_units_settings_result, strategy_list_params,
 };
 use super::strategy_chart::chart_theme_settings_preview_photo;
 use super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
+use crate::services::ops::{self as ops_service, OpsExecuteRequest};
 
 pub(super) async fn execute_display_settings_command(
     state: &AppState,
@@ -439,7 +446,14 @@ pub(super) async fn execute_keyboard_button_source_picker_command(
     chat_id: &str,
     key: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
-    keyboard_button_edit_preview(state, user_id, chat_id, key, true).await
+    execute_keyboard_source_categories_command(
+        state,
+        user_id,
+        chat_id,
+        "edit",
+        Some(key.to_string()),
+    )
+    .await
 }
 
 pub(super) async fn execute_keyboard_button_source_set_command(
@@ -466,15 +480,278 @@ pub(super) async fn execute_keyboard_add_sources_command(
     user_id: Uuid,
     chat_id: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
+    execute_keyboard_source_categories_command(state, user_id, chat_id, "add", None).await
+}
+
+pub(super) async fn execute_keyboard_source_categories_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    mode: &str,
+    key: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
     let preferences = load_ui_preferences(state, user_id, chat_id).await?;
     let mut params = ui_settings_params(&preferences);
-    params["keyboard_add_selected"] = json!([]);
+    params["keyboard_source_flow"] = json!({
+        "mode": keyboard_source_mode(mode),
+        "key": key,
+    });
     Ok(ui_settings_preview(
-        "keyboard_add_sources",
+        "keyboard_source_categories",
         "telegram.keyboard_settings",
         params,
-        render_keyboard_add_sources_result(preferences.language),
+        phrase(preferences.language, "Source category").to_string(),
     ))
+}
+
+pub(super) async fn execute_keyboard_source_base_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    mode: &str,
+    key: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let mut params = ui_settings_params(&preferences);
+    let source = key
+        .as_deref()
+        .and_then(|key| {
+            preferences
+                .reply_keyboard
+                .items
+                .iter()
+                .find(|item| item.callback_key == key)
+                .map(|item| item.label.clone())
+        })
+        .unwrap_or_default();
+    params["keyboard_source_flow"] = json!({
+        "mode": keyboard_source_mode(mode),
+        "key": key,
+        "source": source,
+    });
+    Ok(ui_settings_preview(
+        "keyboard_source_base",
+        "telegram.keyboard_settings",
+        params,
+        phrase(preferences.language, "Base screens").to_string(),
+    ))
+}
+
+pub(super) async fn execute_keyboard_source_base_set_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    source: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let flow = keyboard_context_value(state, user_id, chat_id, "keyboard_source_flow").await?;
+    let mode = flow.get("mode").and_then(Value::as_str).unwrap_or("add");
+    let key = flow.get("key").and_then(Value::as_str);
+    let preferences = if mode == "edit" {
+        replace_reply_keyboard_button_source(
+            state,
+            user_id,
+            chat_id,
+            key.unwrap_or_default(),
+            source,
+        )
+        .await?
+    } else {
+        add_reply_keyboard_buttons(state, user_id, chat_id, &[source.to_string()]).await?
+    };
+    Ok(keyboard_settings_preview_from_preferences(preferences))
+}
+
+pub(super) async fn execute_keyboard_source_strategy_list_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    mode: &str,
+    key: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let params = strategy_list_params(10, 0, None);
+    let ops = ops_service::execute(
+        state,
+        user_id,
+        OpsExecuteRequest {
+            capability_id: "strategy.list".to_string(),
+            surface: Some("telegram".to_string()),
+            request_id: Some(format!("telegram-keyboard-strategy-{user_id}")),
+            confirmation_token: None,
+            confirmation_chat_id: Some(chat_id.to_string()),
+            params,
+        },
+    )
+    .await?;
+    let mut preview_params = ui_settings_params(&preferences);
+    preview_params["keyboard_source_flow"] = json!({
+        "mode": keyboard_source_mode(mode),
+        "key": key,
+        "kind": "strategy",
+    });
+    Ok(ui_settings_preview_with_ops(
+        "keyboard_source_strategy",
+        "telegram.keyboard_settings",
+        preview_params,
+        phrase(preferences.language, "Choose strategy").to_string(),
+        ops,
+    ))
+}
+
+pub(super) async fn execute_keyboard_source_strategy_select_command(
+    state: &AppState,
+    user_id: Uuid,
+    update_id: i64,
+    chat_id: &str,
+    message_id: i64,
+    script_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let mut flow = keyboard_context_value(state, user_id, chat_id, "keyboard_source_flow").await?;
+    flow["kind"] = json!("strategy");
+    flow["script_id"] = json!(script_id);
+    let ops = ops_service::execute(
+        state,
+        user_id,
+        OpsExecuteRequest {
+            capability_id: "strategy.status".to_string(),
+            surface: Some("telegram".to_string()),
+            request_id: Some(command_request_id(
+                update_id,
+                message_id,
+                "keyboard_strategy",
+            )),
+            confirmation_token: None,
+            confirmation_chat_id: Some(chat_id.to_string()),
+            params: json!({ "script_id": script_id }),
+        },
+    )
+    .await?;
+    if let Some(name) = ops.result.pointer("/script/name").and_then(Value::as_str) {
+        flow["strategy_name"] = json!(name);
+    }
+    keyboard_source_market_step(state, user_id, chat_id, flow, "keyboard_source_pair").await
+}
+
+pub(super) async fn execute_keyboard_source_bot_list_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    mode: &str,
+    key: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let ops = ops_service::execute(
+        state,
+        user_id,
+        OpsExecuteRequest {
+            capability_id: "bot.list".to_string(),
+            surface: Some("telegram".to_string()),
+            request_id: Some(format!("telegram-keyboard-bot-{user_id}")),
+            confirmation_token: None,
+            confirmation_chat_id: Some(chat_id.to_string()),
+            params: json!({ "limit": 20 }),
+        },
+    )
+    .await?;
+    let mut params = ui_settings_params(&preferences);
+    params["keyboard_source_flow"] = json!({
+        "mode": keyboard_source_mode(mode),
+        "key": key,
+        "kind": "bot",
+    });
+    Ok(ui_settings_preview_with_ops(
+        "keyboard_source_bot",
+        "telegram.keyboard_settings",
+        params,
+        phrase(preferences.language, "Choose bot").to_string(),
+        ops,
+    ))
+}
+
+pub(super) async fn execute_keyboard_source_bot_select_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    bot_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let mut flow = keyboard_context_value(state, user_id, chat_id, "keyboard_source_flow").await?;
+    let ops = ops_service::execute(
+        state,
+        user_id,
+        OpsExecuteRequest {
+            capability_id: "bot.status".to_string(),
+            surface: Some("telegram".to_string()),
+            request_id: Some(format!("telegram-keyboard-bot-status-{user_id}")),
+            confirmation_token: None,
+            confirmation_chat_id: Some(chat_id.to_string()),
+            params: json!({ "bot_id": bot_id }),
+        },
+    )
+    .await?;
+    flow["kind"] = json!("bot");
+    flow["bot_id"] = json!(bot_id);
+    flow["bot_label"] = json!(bot_source_label(
+        ops.result.get("bot").unwrap_or(&Value::Null)
+    ));
+    keyboard_source_tab_step(state, user_id, chat_id, flow).await
+}
+
+pub(super) async fn execute_keyboard_source_chart_start_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    mode: &str,
+    key: Option<String>,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let mut flow = json!({
+        "mode": keyboard_source_mode(mode),
+        "key": key,
+        "kind": "chart",
+    });
+    keyboard_source_market_step(state, user_id, chat_id, flow.take(), "keyboard_source_pair").await
+}
+
+pub(super) async fn execute_keyboard_source_pair_select_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    symbol: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let mut flow = keyboard_context_value(state, user_id, chat_id, "keyboard_source_flow").await?;
+    flow["symbol"] = json!(normalize_binance_symbol(symbol));
+    keyboard_source_market_step(state, user_id, chat_id, flow, "keyboard_source_timeframe").await
+}
+
+pub(super) async fn execute_keyboard_source_timeframe_select_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    timeframe: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let mut flow = keyboard_context_value(state, user_id, chat_id, "keyboard_source_flow").await?;
+    flow["timeframe"] = json!(timeframe);
+    keyboard_source_tab_step(state, user_id, chat_id, flow).await
+}
+
+pub(super) async fn execute_keyboard_source_tab_select_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    tab: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let mut flow = keyboard_context_value(state, user_id, chat_id, "keyboard_source_flow").await?;
+    flow["tab"] = json!(tab);
+    let binding = keyboard_binding_from_flow(&flow);
+    let label = keyboard_binding_label(&flow);
+    let mode = flow.get("mode").and_then(Value::as_str).unwrap_or("add");
+    let preferences = if mode == "edit" {
+        let key = flow.get("key").and_then(Value::as_str).unwrap_or_default();
+        replace_reply_keyboard_button_custom_binding(state, user_id, chat_id, key, &label, binding)
+            .await?
+    } else {
+        add_reply_keyboard_custom_button(state, user_id, chat_id, &label, binding).await?
+    };
+    Ok(keyboard_settings_preview_from_preferences(preferences))
 }
 
 pub(super) async fn execute_keyboard_add_source_toggle_command(
@@ -542,11 +819,248 @@ async fn keyboard_context_array(
         .unwrap_or_default())
 }
 
+async fn keyboard_context_value(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+) -> Result<Value, ApiError> {
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    let Some(context) = repo
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Ok(json!({}));
+    };
+    Ok(context
+        .last_result_summary
+        .pointer(&format!("/params/{key}"))
+        .cloned()
+        .unwrap_or_else(|| json!({})))
+}
+
 fn toggle_context_value(values: &mut Vec<String>, value: &str) {
     if let Some(index) = values.iter().position(|item| item == value) {
         values.remove(index);
     } else if !value.trim().is_empty() {
         values.push(value.to_string());
+    }
+}
+
+fn keyboard_source_mode(mode: &str) -> &'static str {
+    if mode.eq_ignore_ascii_case("edit") {
+        "edit"
+    } else {
+        "add"
+    }
+}
+
+async fn keyboard_source_market_step(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    flow: Value,
+    command: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let market = load_market_settings_params(state, user_id, chat_id).await?;
+    let mut params = ui_settings_params(&preferences);
+    params["keyboard_source_flow"] = flow;
+    params["market_symbols"] = json!(settings_string_array(
+        &market,
+        "market_symbols",
+        &["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT"],
+    ));
+    params["market_timeframes"] = json!(settings_string_array(
+        &market,
+        "market_timeframes",
+        &["1m", "5m", "15m", "1h", "4h", "1d"],
+    ));
+    let reply_text = if command == "keyboard_source_timeframe" {
+        phrase(preferences.language, "Choose timeframe")
+    } else {
+        phrase(preferences.language, "Choose pair")
+    };
+    Ok(ui_settings_preview(
+        command,
+        "telegram.keyboard_settings",
+        params,
+        reply_text.to_string(),
+    ))
+}
+
+async fn keyboard_source_tab_step(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    flow: Value,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let mut params = ui_settings_params(&preferences);
+    params["keyboard_source_flow"] = flow;
+    Ok(ui_settings_preview(
+        "keyboard_source_tab",
+        "telegram.keyboard_settings",
+        params,
+        phrase(preferences.language, "Choose start tab").to_string(),
+    ))
+}
+
+fn settings_string_array(params: &Value, key: &str, fallback: &[&str]) -> Vec<String> {
+    let values = params
+        .get(key)
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+        .collect::<Vec<_>>();
+    if values.is_empty() {
+        fallback.iter().map(|value| value.to_string()).collect()
+    } else {
+        values
+    }
+}
+
+fn keyboard_binding_from_flow(flow: &Value) -> Value {
+    json!({
+        "kind": flow.get("kind").and_then(Value::as_str).unwrap_or("chart"),
+        "script_id": flow.get("script_id").cloned().unwrap_or(Value::Null),
+        "strategy_name": flow.get("strategy_name").cloned().unwrap_or(Value::Null),
+        "bot_id": flow.get("bot_id").cloned().unwrap_or(Value::Null),
+        "bot_label": flow.get("bot_label").cloned().unwrap_or(Value::Null),
+        "symbol": flow.get("symbol").cloned().unwrap_or(Value::Null),
+        "timeframe": flow.get("timeframe").cloned().unwrap_or(Value::Null),
+        "tab": flow.get("tab").and_then(Value::as_str).unwrap_or("chart"),
+    })
+}
+
+fn keyboard_binding_label(flow: &Value) -> String {
+    let kind = flow.get("kind").and_then(Value::as_str).unwrap_or("chart");
+    let tab = title_case_tab(flow.get("tab").and_then(Value::as_str).unwrap_or("chart"));
+    let label = match kind {
+        "strategy" => {
+            let name = flow
+                .get("strategy_name")
+                .and_then(Value::as_str)
+                .unwrap_or("Strategy");
+            let symbol = flow.get("symbol").and_then(Value::as_str).unwrap_or("-");
+            let timeframe = flow.get("timeframe").and_then(Value::as_str).unwrap_or("-");
+            format!("{name} - {symbol} {timeframe} - {tab}")
+        }
+        "bot" => {
+            let label = flow
+                .get("bot_label")
+                .and_then(Value::as_str)
+                .unwrap_or("Bot");
+            format!("{label} - {tab}")
+        }
+        _ => {
+            let symbol = flow
+                .get("symbol")
+                .and_then(Value::as_str)
+                .unwrap_or("BTCUSDT");
+            let timeframe = flow
+                .get("timeframe")
+                .and_then(Value::as_str)
+                .unwrap_or("1m");
+            format!("Chart - {symbol} {timeframe} - {tab}")
+        }
+    };
+    truncate_text(&label, 48)
+}
+
+fn bot_source_label(bot: &Value) -> String {
+    let symbol = str_value(bot.get("symbol")).unwrap_or("-");
+    let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
+    let strategy = str_value(bot.get("strategy_name"))
+        .or_else(|| str_value(bot.pointer("/config/script_name")))
+        .unwrap_or("Bot");
+    truncate_text(&format!("{symbol} {timeframe} - {strategy}"), 40)
+}
+
+fn keyboard_item_binding_source(item: &TelegramReplyKeyboardItemPreference) -> Option<String> {
+    let binding = item.binding.as_ref()?;
+    let kind = binding.get("kind").and_then(Value::as_str)?;
+    let tab = title_case_tab(binding.get("tab").and_then(Value::as_str).unwrap_or("chart"));
+    match kind {
+        "strategy" => {
+            let name = binding
+                .get("strategy_name")
+                .and_then(Value::as_str)
+                .unwrap_or("Strategy");
+            let symbol = binding.get("symbol").and_then(Value::as_str).unwrap_or("-");
+            let timeframe = binding.get("timeframe").and_then(Value::as_str).unwrap_or("-");
+            Some(format!("Strategy: {name} - {symbol} {timeframe} - {tab}"))
+        }
+        "bot" => {
+            let label = binding
+                .get("bot_label")
+                .and_then(Value::as_str)
+                .unwrap_or("Bot");
+            Some(format!("Bot: {label} - {tab}"))
+        }
+        "chart" => {
+            let symbol = binding
+                .get("symbol")
+                .and_then(Value::as_str)
+                .unwrap_or("BTCUSDT");
+            let timeframe = binding
+                .get("timeframe")
+                .and_then(Value::as_str)
+                .unwrap_or("1m");
+            Some(format!("Chart: {symbol} {timeframe} - {tab}"))
+        }
+        _ => None,
+    }
+}
+
+fn title_case_tab(tab: &str) -> &'static str {
+    match tab {
+        "details" => "Details",
+        "trades" => "Trades",
+        "params" => "Params",
+        "test" | "backtest" => "Test",
+        "price" => "Price",
+        "quote" => "Quote",
+        "24h" | "ticker" => "24h",
+        _ => "Chart",
+    }
+}
+
+fn keyboard_settings_preview_from_preferences(
+    preferences: TelegramUiPreferences,
+) -> TelegramControlCommandPreview {
+    let mut params = ui_settings_params(&preferences);
+    params["keyboard_selected"] = json!([]);
+    ui_settings_preview(
+        "keyboard_settings",
+        "telegram.keyboard_settings",
+        params,
+        render_keyboard_settings_result(&preferences),
+    )
+}
+
+fn ui_settings_preview_with_ops(
+    command: &str,
+    capability_id: &str,
+    params: Value,
+    reply_text: String,
+    ops: OpsExecuteResponse,
+) -> TelegramControlCommandPreview {
+    TelegramControlCommandPreview {
+        command: command.to_string(),
+        status: ops.status.clone(),
+        capability_id: Some(capability_id.to_string()),
+        reply_text,
+        buttons: response_buttons(command, &params, &ops),
+        params,
+        photo: None,
+        ops: Some(ops),
     }
 }
 
@@ -579,8 +1093,9 @@ fn keyboard_button_edit_preview_from_preferences(
         ));
     };
     let source = reply_keyboard_option_by_callback(&item.callback_key)
-        .map(|option| option.label)
-        .unwrap_or(item.label.as_str());
+        .map(|option| option.label.to_string())
+        .or_else(|| keyboard_item_binding_source(item))
+        .unwrap_or_else(|| item.label.clone());
     let mut params = ui_settings_params(&preferences);
     params["keyboard_edit_key"] = json!(item.callback_key);
     params["keyboard_edit_label"] = json!(item.label.clone());
@@ -593,7 +1108,7 @@ fn keyboard_button_edit_preview_from_preferences(
         render_keyboard_button_edit_result(
             preferences.language,
             &item.label,
-            source,
+            &source,
             source_picker,
         ),
     ))

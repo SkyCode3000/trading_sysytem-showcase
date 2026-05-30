@@ -171,6 +171,46 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             key: parts.next().unwrap_or_default().to_string(),
             source: parts.next().unwrap_or_default().to_string(),
         }),
+        "kscats" => Some(TelegramParsedCommand::KeyboardSourceCategories {
+            mode: parts.next().unwrap_or("add").to_string(),
+            key: callback_key_part(parts.next()),
+        }),
+        "kscat" => parse_keyboard_source_category(parts.next(), parts.next(), parts.next()),
+        "ksbase" => Some(TelegramParsedCommand::KeyboardSourceBase {
+            mode: parts.next().unwrap_or("add").to_string(),
+            key: callback_key_part(parts.next()),
+        }),
+        "kbbase" => Some(TelegramParsedCommand::KeyboardSourceBaseSet {
+            source: parts.next().unwrap_or_default().to_string(),
+        }),
+        "ksstr" => Some(TelegramParsedCommand::KeyboardSourceStrategyList {
+            mode: parts.next().unwrap_or("add").to_string(),
+            key: callback_key_part(parts.next()),
+        }),
+        "kbstr" => Some(TelegramParsedCommand::KeyboardSourceStrategySelect {
+            script_id: parts.next().unwrap_or_default().to_string(),
+        }),
+        "ksbot" => Some(TelegramParsedCommand::KeyboardSourceBotList {
+            mode: parts.next().unwrap_or("add").to_string(),
+            key: callback_key_part(parts.next()),
+        }),
+        "kbbot" => Some(TelegramParsedCommand::KeyboardSourceBotSelect {
+            bot_id: parts.next().unwrap_or_default().to_string(),
+        }),
+        "kschart" => Some(TelegramParsedCommand::KeyboardSourceChartStart {
+            mode: parts.next().unwrap_or("add").to_string(),
+            key: callback_key_part(parts.next()),
+        }),
+        "kbpair" => Some(TelegramParsedCommand::KeyboardSourcePairSelect {
+            symbol: parts.next().unwrap_or_default().to_string(),
+        }),
+        "kbtf" => Some(TelegramParsedCommand::KeyboardSourceTimeframeSelect {
+            timeframe: parts.next().unwrap_or_default().to_string(),
+        }),
+        "kbtab" => Some(TelegramParsedCommand::KeyboardSourceTabSelect {
+            tab: parts.next().unwrap_or("chart").to_string(),
+        }),
+        "ksnoop" => Some(TelegramParsedCommand::KeyboardSettings),
         "kadd" => Some(TelegramParsedCommand::KeyboardAddSources),
         "kaddsel" => Some(TelegramParsedCommand::KeyboardAddSourceToggle {
             source: parts.next().unwrap_or_default().to_string(),
@@ -238,6 +278,18 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         "aihist" => Some(TelegramParsedCommand::AiHistory {
             limit: parse_limit(parts.next(), 10, 30),
         }),
+        "msel" => Some(TelegramParsedCommand::StrategyMarketSymbolSelect {
+            symbol: parts.next().unwrap_or_default().to_string(),
+        }),
+        "msup" => Some(TelegramParsedCommand::StrategyMarketSymbolMove {
+            symbol: parts.next().unwrap_or_default().to_string(),
+            direction: ParamAdjustDirection::Decrease,
+        }),
+        "msdown" => Some(TelegramParsedCommand::StrategyMarketSymbolMove {
+            symbol: parts.next().unwrap_or_default().to_string(),
+            direction: ParamAdjustDirection::Increase,
+        }),
+        "msdel" => Some(TelegramParsedCommand::StrategyMarketSymbolDeleteSelected),
         "msnoop" => Some(TelegramParsedCommand::StrategyMarketListEdit {
             list: "symbols".to_string(),
         }),
@@ -449,6 +501,29 @@ fn parse_keyboard_button_move(
         key: key.to_string(),
         direction,
     })
+}
+
+fn callback_key_part(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && *value != "-")
+        .map(ToOwned::to_owned)
+}
+
+fn parse_keyboard_source_category(
+    mode: Option<&str>,
+    key: Option<&str>,
+    category: Option<&str>,
+) -> Option<TelegramParsedCommand> {
+    let mode = mode.unwrap_or("add").to_string();
+    let key = callback_key_part(key);
+    match category.unwrap_or("base") {
+        "base" => Some(TelegramParsedCommand::KeyboardSourceBase { mode, key }),
+        "strategy" => Some(TelegramParsedCommand::KeyboardSourceStrategyList { mode, key }),
+        "bot" => Some(TelegramParsedCommand::KeyboardSourceBotList { mode, key }),
+        "chart" => Some(TelegramParsedCommand::KeyboardSourceChartStart { mode, key }),
+        _ => Some(TelegramParsedCommand::KeyboardSourceCategories { mode, key }),
+    }
 }
 
 fn parse_param_index(index: Option<&str>) -> Option<usize> {

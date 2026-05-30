@@ -805,6 +805,17 @@ pub(super) fn capability_for_parsed_command(
         | TelegramParsedCommand::KeyboardButtonRenameSubmit { .. }
         | TelegramParsedCommand::KeyboardButtonSourcePicker { .. }
         | TelegramParsedCommand::KeyboardButtonSourceSet { .. }
+        | TelegramParsedCommand::KeyboardSourceCategories { .. }
+        | TelegramParsedCommand::KeyboardSourceBase { .. }
+        | TelegramParsedCommand::KeyboardSourceBaseSet { .. }
+        | TelegramParsedCommand::KeyboardSourceStrategyList { .. }
+        | TelegramParsedCommand::KeyboardSourceStrategySelect { .. }
+        | TelegramParsedCommand::KeyboardSourceBotList { .. }
+        | TelegramParsedCommand::KeyboardSourceBotSelect { .. }
+        | TelegramParsedCommand::KeyboardSourceChartStart { .. }
+        | TelegramParsedCommand::KeyboardSourcePairSelect { .. }
+        | TelegramParsedCommand::KeyboardSourceTimeframeSelect { .. }
+        | TelegramParsedCommand::KeyboardSourceTabSelect { .. }
         | TelegramParsedCommand::KeyboardAddSources
         | TelegramParsedCommand::KeyboardAddSourceToggle { .. }
         | TelegramParsedCommand::KeyboardAddSelected
@@ -836,6 +847,9 @@ pub(super) fn capability_for_parsed_command(
         TelegramParsedCommand::StrategyMarketSymbolAddPrompt => None,
         TelegramParsedCommand::StrategyMarketSymbolAdd { .. } => None,
         TelegramParsedCommand::StrategyMarketSymbolRemove { .. } => None,
+        TelegramParsedCommand::StrategyMarketSymbolSelect { .. } => None,
+        TelegramParsedCommand::StrategyMarketSymbolMove { .. } => None,
+        TelegramParsedCommand::StrategyMarketSymbolDeleteSelected => None,
         TelegramParsedCommand::StrategyMarketTimeframeToggle { .. } => None,
         TelegramParsedCommand::StrategyMarketListEdit { .. } => None,
         TelegramParsedCommand::StrategyMarketListSet { .. } => None,

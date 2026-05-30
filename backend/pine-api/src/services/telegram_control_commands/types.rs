@@ -207,6 +207,44 @@ pub(crate) enum TelegramParsedCommand {
         key: String,
         source: String,
     },
+    KeyboardSourceCategories {
+        mode: String,
+        key: Option<String>,
+    },
+    KeyboardSourceBase {
+        mode: String,
+        key: Option<String>,
+    },
+    KeyboardSourceBaseSet {
+        source: String,
+    },
+    KeyboardSourceStrategyList {
+        mode: String,
+        key: Option<String>,
+    },
+    KeyboardSourceStrategySelect {
+        script_id: String,
+    },
+    KeyboardSourceBotList {
+        mode: String,
+        key: Option<String>,
+    },
+    KeyboardSourceBotSelect {
+        bot_id: String,
+    },
+    KeyboardSourceChartStart {
+        mode: String,
+        key: Option<String>,
+    },
+    KeyboardSourcePairSelect {
+        symbol: String,
+    },
+    KeyboardSourceTimeframeSelect {
+        timeframe: String,
+    },
+    KeyboardSourceTabSelect {
+        tab: String,
+    },
     KeyboardAddSources,
     KeyboardAddSourceToggle {
         source: String,
@@ -277,6 +315,14 @@ pub(crate) enum TelegramParsedCommand {
     StrategyMarketSymbolRemove {
         symbol: String,
     },
+    StrategyMarketSymbolSelect {
+        symbol: String,
+    },
+    StrategyMarketSymbolMove {
+        symbol: String,
+        direction: ParamAdjustDirection,
+    },
+    StrategyMarketSymbolDeleteSelected,
     StrategyMarketTimeframeToggle {
         timeframe: String,
     },

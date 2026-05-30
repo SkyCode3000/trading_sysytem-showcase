@@ -210,22 +210,99 @@ async fn reply_keyboard_text_command(
                 .to_lowercase()
                 == normalized
         });
-    Ok(matched.and_then(|item| match item.key.as_str() {
-        "strategies" => Some(TelegramParsedCommand::Strategies {
-            limit: 10,
-            offset: 0,
-            query: None,
-        }),
-        "bots" => Some(TelegramParsedCommand::Bots { limit: 10 }),
-        "market" => Some(TelegramParsedCommand::MarketChart {
-            symbol: None,
-            timeframe: None,
-        }),
-        "stats" => Some(TelegramParsedCommand::Stats),
-        "settings" => Some(TelegramParsedCommand::StrategyMarketSettings),
-        "new_card" => Some(TelegramParsedCommand::RefreshContext),
-        _ => None,
+    Ok(matched.and_then(|item| {
+        item.binding
+            .as_ref()
+            .and_then(reply_keyboard_binding_command)
+            .or_else(|| match item.key.as_str() {
+                "strategies" => Some(TelegramParsedCommand::Strategies {
+                    limit: 10,
+                    offset: 0,
+                    query: None,
+                }),
+                "bots" => Some(TelegramParsedCommand::Bots { limit: 10 }),
+                "market" => Some(TelegramParsedCommand::MarketChart {
+                    symbol: None,
+                    timeframe: None,
+                }),
+                "stats" => Some(TelegramParsedCommand::Stats),
+                "settings" => Some(TelegramParsedCommand::StrategyMarketSettings),
+                "new_card" => Some(TelegramParsedCommand::RefreshContext),
+                _ => None,
+            })
     }))
+}
+
+fn reply_keyboard_binding_command(binding: &Value) -> Option<TelegramParsedCommand> {
+    let kind = binding.get("kind").and_then(Value::as_str)?;
+    let tab = binding
+        .get("tab")
+        .and_then(Value::as_str)
+        .unwrap_or("chart");
+    let symbol = binding
+        .get("symbol")
+        .and_then(Value::as_str)
+        .map(ToOwned::to_owned);
+    let timeframe = binding
+        .get("timeframe")
+        .and_then(Value::as_str)
+        .map(ToOwned::to_owned);
+    match kind {
+        "strategy" => {
+            let script_id = binding
+                .get("script_id")
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned);
+            match tab {
+                "details" => Some(TelegramParsedCommand::StrategyStatus {
+                    script_id,
+                    symbol,
+                    timeframe,
+                }),
+                "trades" => Some(TelegramParsedCommand::StrategyTrades {
+                    script_id,
+                    symbol,
+                    timeframe,
+                    page: 0,
+                    view: "recent".to_string(),
+                }),
+                "params" => Some(TelegramParsedCommand::StrategyParams {
+                    script_id,
+                    symbol,
+                    timeframe,
+                }),
+                "test" => Some(TelegramParsedCommand::StrategyBacktestSettings {
+                    script_id,
+                    symbol,
+                    timeframe,
+                }),
+                _ => Some(TelegramParsedCommand::StrategyChart {
+                    script_id,
+                    symbol,
+                    timeframe,
+                }),
+            }
+        }
+        "bot" => {
+            let bot_id = binding
+                .get("bot_id")
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned);
+            match tab {
+                "chart" => Some(TelegramParsedCommand::BotChart { bot_id }),
+                "trades" => Some(TelegramParsedCommand::BotTrades { bot_id, page: 0 }),
+                "params" => Some(TelegramParsedCommand::BotParams { bot_id }),
+                _ => Some(TelegramParsedCommand::BotDetails { bot_id }),
+            }
+        }
+        "chart" => match tab {
+            "price" => Some(TelegramParsedCommand::Price { symbol }),
+            "quote" => Some(TelegramParsedCommand::Quote { symbol }),
+            "24h" => Some(TelegramParsedCommand::Ticker24h { symbol }),
+            _ => Some(TelegramParsedCommand::MarketChart { symbol, timeframe }),
+        },
+        _ => None,
+    }
 }
 
 pub async fn handle_webhook_update(
