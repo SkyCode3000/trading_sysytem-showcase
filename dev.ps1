@@ -27,6 +27,48 @@ function Write-Step {
     Write-Host "  -> $Text" -ForegroundColor Gray
 }
 
+function Import-LocalEnvFile {
+    param([string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path)) {
+        return
+    }
+
+    Get-Content -LiteralPath $Path | ForEach-Object {
+        $line = $_.Trim()
+        if (-not $line -or $line.StartsWith("#")) {
+            return
+        }
+        if ($line.StartsWith("export ")) {
+            $line = $line.Substring(7).Trim()
+        }
+
+        $separator = $line.IndexOf("=")
+        if ($separator -le 0) {
+            return
+        }
+
+        $key = $line.Substring(0, $separator).Trim()
+        if ($key -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') {
+            return
+        }
+
+        $value = $line.Substring($separator + 1).Trim()
+        if (
+            ($value.StartsWith('"') -and $value.EndsWith('"')) -or
+            ($value.StartsWith("'") -and $value.EndsWith("'"))
+        ) {
+            $value = $value.Substring(1, $value.Length - 2)
+        }
+
+        if (-not [Environment]::GetEnvironmentVariable($key, "Process")) {
+            [Environment]::SetEnvironmentVariable($key, $value, "Process")
+        }
+    }
+
+    Write-Step "Loaded local env from $Path"
+}
+
 function Check-Command {
     param([string]$Name)
     return [bool](Get-Command $Name -ErrorAction SilentlyContinue)
@@ -418,17 +460,24 @@ function Build-Project {
 
 function Run-Dev {
     Write-Header "Starting Development Servers"
+    Import-LocalEnvFile "$ROOT_DIR\.env.local"
     Enable-LocalInlinePineRuntime
     
     # Start backend in background
     $backendJob = Start-Job -ScriptBlock {
-        param($RootDir, $AllowRealtime, $AllowBots)
+        param($RootDir, $AllowRealtime, $AllowBots, $BootstrapToken, $BootstrapEmail)
         $env:PINE_ALLOW_INLINE_REALTIME = $AllowRealtime
         $env:PINE_ALLOW_INLINE_BOTS = $AllowBots
         $env:PINE_BOT_ISOLATE = "0"
+        if ($BootstrapToken) {
+            $env:PINE_BOOTSTRAP_ADMIN_TOKEN = $BootstrapToken
+        }
+        if ($BootstrapEmail) {
+            $env:PINE_BOOTSTRAP_ADMIN_EMAIL = $BootstrapEmail
+        }
         Set-Location "$RootDir\backend"
         cargo run -p pine-api --bin pine-api
-    } -ArgumentList $ROOT_DIR, $env:PINE_ALLOW_INLINE_REALTIME, $env:PINE_ALLOW_INLINE_BOTS
+    } -ArgumentList $ROOT_DIR, $env:PINE_ALLOW_INLINE_REALTIME, $env:PINE_ALLOW_INLINE_BOTS, $env:PINE_BOOTSTRAP_ADMIN_TOKEN, $env:PINE_BOOTSTRAP_ADMIN_EMAIL
     Write-Host "Backend starting on http://localhost:508" -ForegroundColor Yellow
     
     # Wait for backend to start
