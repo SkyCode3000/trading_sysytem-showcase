@@ -221,9 +221,9 @@ fn encode_png_base64(bytes: Vec<u8>) -> Result<String, ApiError> {
 }
 
 pub fn chart_theme_preview_payload_with_theme(theme_id: &str) -> Value {
-    let bars = sample_signal_bars();
+    let bars = theme_preview_bars();
     let len = bars.as_array().map(Vec::len).unwrap_or(0);
-    let from_index = len.saturating_sub(20);
+    let from_index = len.saturating_sub(96);
     let to_index = len.saturating_sub(1);
     let palette = chart_snapshot_palette(theme_id);
     json!({
@@ -244,13 +244,68 @@ pub fn chart_theme_preview_payload_with_theme(theme_id: &str) -> Value {
             "fromIndex": from_index,
             "toIndex": to_index,
             "rightOffset": 2,
-            "barSpacing": 18
+            "barSpacing": 7
         },
         "priceScaleMargins": {
             "top": 0.08,
             "bottom": 0.22
         }
     })
+}
+
+fn theme_preview_bars() -> Value {
+    let mut bars = Vec::with_capacity(96);
+    let mut price = 73_640.0_f64;
+    let base_time = 1_710_000_000_000_i64;
+
+    for index in 0..96 {
+        let index_f = index as f64;
+        let wave = (index_f * 0.39).sin() * 96.0 + (index_f * 0.17).cos() * 54.0;
+        let drift = match index {
+            0..=18 => -10.0,
+            19..=42 => 18.0,
+            43..=61 => -14.0,
+            62..=77 => 21.0,
+            _ => 6.0,
+        };
+        let shock = match index {
+            6 => -430.0,
+            7 => -240.0,
+            24 => 260.0,
+            38 => -280.0,
+            57 => -360.0,
+            63 => 520.0,
+            64 => -390.0,
+            82 => 230.0,
+            _ => 0.0,
+        };
+        let open = round_preview_price(price);
+        let close =
+            round_preview_price((open + drift + wave * 0.24 + shock).clamp(72_100.0, 74_720.0));
+        let high_noise = 70.0 + ((index * 37) % 11) as f64 * 12.0 + wave.abs() * 0.20;
+        let low_noise = 70.0 + ((index * 29) % 9) as f64 * 14.0 + wave.abs() * 0.16;
+        let high = round_preview_price(open.max(close) + high_noise);
+        let low = round_preview_price(open.min(close) - low_noise);
+        let volume = round_preview_price(
+            22.0 + ((index * 17) % 13) as f64 * 5.0 + shock.abs() * 0.08 + wave.abs() * 0.04,
+        );
+
+        bars.push(json!({
+            "time": base_time + index as i64 * 900_000,
+            "open": open,
+            "high": high,
+            "low": low,
+            "close": close,
+            "volume": volume,
+        }));
+        price = round_preview_price(close + ((index % 5) as f64 - 2.0) * 11.0);
+    }
+
+    Value::Array(bars)
+}
+
+fn round_preview_price(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
 }
 
 pub fn strategy_chart_payload(
@@ -520,7 +575,19 @@ mod tests {
         assert!(payload["themePreviewCards"].is_null());
         assert!(payload["bars"]
             .as_array()
-            .is_some_and(|bars| !bars.is_empty()));
+            .is_some_and(|bars| bars.len() == 96));
+        assert!(payload["result"].is_null());
+        assert_eq!(payload["viewRange"]["fromIndex"], 0);
         assert_eq!(payload["backgroundTopColor"], "#FFFFFF");
+    }
+
+    #[test]
+    fn chart_theme_preview_themes_share_the_same_bars() {
+        let dark = chart_theme_preview_payload_with_theme("dark-pro");
+        let light = chart_theme_preview_payload_with_theme("light-pro");
+
+        assert_eq!(dark["bars"], light["bars"]);
+        assert_ne!(dark["backgroundTopColor"], light["backgroundTopColor"]);
+        assert_ne!(dark["themeId"], light["themeId"]);
     }
 }

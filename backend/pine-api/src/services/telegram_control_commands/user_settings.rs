@@ -79,12 +79,14 @@ pub(super) async fn execute_settings_group_command(
     let preferences = load_ui_preferences(state, user_id, chat_id).await?;
     let mut params = ui_settings_params(&preferences);
     params["settings_group"] = json!(group);
-    Ok(ui_settings_preview(
+    let mut preview = ui_settings_preview(
         "settings_group",
         "telegram.settings",
         params,
         render_settings_group_result(group, preferences.language, preferences.hints_enabled),
-    ))
+    );
+    preview.photo = Some(telegram_menu_photo());
+    Ok(preview)
 }
 
 pub(super) async fn execute_settings_about_command(

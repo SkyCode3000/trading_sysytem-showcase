@@ -33,6 +33,7 @@ const DEFAULT_CHART_SYMBOLS: &[&str] = &[
 const DEFAULT_CHART_TIMEFRAMES: &[&str] = &["5m", "15m", "1h", "4h", "1d", "1w"];
 const CHART_THEME_PREVIEW_TTL_SECS: u64 = 24 * 60 * 60;
 const CHART_THEME_PREVIEW_CACHE_VERSION: &str = "v2";
+const CHART_THEME_SETTINGS_PREVIEW_CACHE_VERSION: &str = "v1";
 
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_chart_command(
     state: &AppState,
@@ -320,7 +321,7 @@ pub(super) async fn chart_theme_settings_preview_photo(
     _chat_id: &str,
     selected_theme: TelegramChartTheme,
 ) -> Option<DeliveryPhoto> {
-    let cache_key = chart_theme_preview_cache_key(None, selected_theme);
+    let cache_key = chart_theme_settings_preview_cache_key(selected_theme);
     if let Some(bytes_base64) = state
         .cache()
         .get_json::<String>(&cache_key, CHART_THEME_PREVIEW_TTL_SECS)
@@ -360,7 +361,7 @@ pub(super) async fn chart_theme_settings_preview_photo(
 pub(crate) fn warm_chart_theme_preview_cache(state: AppState) {
     tokio::spawn(async move {
         for theme in [TelegramChartTheme::Dark, TelegramChartTheme::Light] {
-            let cache_key = chart_theme_preview_cache_key(None, theme);
+            let cache_key = chart_theme_settings_preview_cache_key(theme);
             if state
                 .cache()
                 .get_json::<String>(&cache_key, CHART_THEME_PREVIEW_TTL_SECS)
@@ -393,6 +394,13 @@ pub(crate) fn warm_chart_theme_preview_cache(state: AppState) {
             }
         }
     });
+}
+
+fn chart_theme_settings_preview_cache_key(theme: TelegramChartTheme) -> String {
+    format!(
+        "telegram_control:chart_theme_settings_preview:{CHART_THEME_SETTINGS_PREVIEW_CACHE_VERSION}:{}",
+        theme.as_str()
+    )
 }
 
 fn chart_theme_preview_cache_key(
