@@ -17,6 +17,7 @@ pub(crate) enum TextKey {
     AiHistory,
     AiPrompts,
     AiRouting,
+    About,
     Back,
     BotList,
     BotTrades,

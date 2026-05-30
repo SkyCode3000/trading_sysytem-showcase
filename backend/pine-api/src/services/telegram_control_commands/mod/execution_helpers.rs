@@ -784,7 +784,8 @@ pub(super) fn capability_for_parsed_command(
         TelegramParsedCommand::StrategyChartMarket { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyTrades { .. } => Some("strategy.status"),
         TelegramParsedCommand::StrategyMarketSettings
-        | TelegramParsedCommand::SettingsHintsToggle => None,
+        | TelegramParsedCommand::SettingsHintsToggle
+        | TelegramParsedCommand::SettingsAbout => None,
         TelegramParsedCommand::DisplaySettings
         | TelegramParsedCommand::DisplayModeSet { .. }
         | TelegramParsedCommand::PaginationSettings

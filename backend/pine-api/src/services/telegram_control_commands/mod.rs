@@ -116,8 +116,8 @@ use user_settings::{
     execute_pagination_page_size_edit_command, execute_pagination_page_size_set_exact_command,
     execute_pagination_settings_command, execute_percent_precision_set_command,
     execute_percent_settings_command, execute_percent_style_set_command,
-    execute_settings_group_command, execute_time_settings_command, execute_time_zone_set_command,
-    execute_unit_format_set_command, execute_units_settings_command,
+    execute_settings_about_command, execute_settings_group_command, execute_time_settings_command,
+    execute_time_zone_set_command, execute_unit_format_set_command, execute_units_settings_command,
 };
 
 const TELEGRAM_MENU_IMAGE_BYTES: &[u8] =
@@ -541,6 +541,9 @@ pub(crate) async fn execute_telegram_command_from_origin(
         }
         TelegramParsedCommand::SettingsGroup { group } => {
             execute_settings_group_command(state, user_id, chat_id, &group).await
+        }
+        TelegramParsedCommand::SettingsAbout => {
+            execute_settings_about_command(state, user_id, chat_id).await
         }
         TelegramParsedCommand::DisplaySettings => {
             execute_display_settings_command(state, user_id, chat_id).await

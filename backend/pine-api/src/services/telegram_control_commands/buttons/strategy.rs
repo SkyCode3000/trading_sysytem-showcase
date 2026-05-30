@@ -1092,6 +1092,7 @@ fn layout_hint_for_callback(callback_data: &str) -> Option<DeliveryButtonLayoutH
         || callback_data == "tgctl:bcreate"
         || callback_data.starts_with("tgctl:bstart:")
         || callback_data.starts_with("tgctl:bstop:")
+        || callback_data == "tgctl:hinttog"
         || callback_data == "tgctl:preset"
         || callback_data == "tgctl:btrst"
     {
@@ -1103,7 +1104,6 @@ fn layout_hint_for_callback(callback_data: &str) -> Option<DeliveryButtonLayoutH
         || callback_data == "tgctl:nbind"
         || callback_data == "tgctl:ntest"
         || callback_data == "tgctl:ctheme"
-        || callback_data == "tgctl:hinttog"
         || callback_data == "tgctl:clset"
         || callback_data.starts_with("tgctl:cltog:")
         || callback_data == "tgctl:pctset"

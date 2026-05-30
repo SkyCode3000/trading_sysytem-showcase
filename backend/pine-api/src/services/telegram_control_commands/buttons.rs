@@ -82,6 +82,10 @@ pub(super) fn response_buttons(
         "market_chart" => market_chart_buttons(params, response),
         "chart_market" => strategy_chart_market_buttons(params, response),
         "chart_market_settings" => strategy_chart_market_settings_root_buttons(params),
+        "settings_about" => vec![callback_button(
+            t(language_from_params(params), TextKey::Back),
+            "tgctl:mset",
+        )],
         "settings_group" => settings_group_buttons(params),
         "chart_market_pairs" | "chart_market_edit" => strategy_chart_market_pairs_buttons(params),
         "chart_market_timeframes" => strategy_chart_market_timeframe_buttons(params),

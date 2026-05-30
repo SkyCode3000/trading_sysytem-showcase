@@ -217,6 +217,7 @@ pub(crate) fn display_screen_for_command(command: Option<&str>) -> &'static str 
         | "bot_create" => "bot",
         "market_chart" | "price" | "quote" | "ticker" | "symbol_search" => "market",
         "chart_market_settings"
+        | "settings_about"
         | "chart_market_pairs"
         | "chart_market_edit"
         | "chart_market_timeframes"

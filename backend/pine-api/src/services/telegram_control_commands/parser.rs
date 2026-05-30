@@ -102,6 +102,9 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
     ) {
         return Some(TelegramParsedCommand::KeyboardSettings);
     }
+    if matches!(normalized.as_str(), "about" | "about project") {
+        return Some(TelegramParsedCommand::SettingsAbout);
+    }
     if matches!(
         normalized.as_str(),
         "icons" | "icon settings" | "emoji" | "emoji settings" | "иконки" | "эмодзи"
@@ -351,6 +354,7 @@ pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand
         "notifications" | "notification_settings" | "alerts" | "alert_settings" => {
             Some(TelegramParsedCommand::NotificationSettings)
         }
+        "about" => Some(TelegramParsedCommand::SettingsAbout),
         "settings" | "preferences" => Some(TelegramParsedCommand::StrategyMarketSettings),
         "strategies" | "strategy_list" => {
             let (limit, query) = parse_list_limit_and_query(&args, 10, 25);

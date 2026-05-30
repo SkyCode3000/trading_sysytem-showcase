@@ -19,6 +19,10 @@ pub(super) async fn ensure_control_reply_keyboard(
         .unwrap_or(false);
     let control_keyboard_already_sent =
         command.params.get("reply_keyboard").and_then(Value::as_str) == Some("control");
+    let refresh_would_only_update_keyboard_settings_card = matches!(
+        preview.kind,
+        TelegramControlInboundKind::Callback
+    ) && command.command == "keyboard_settings";
     if command.params.get("pending_input").is_some()
         || matches!(
             command.status.as_str(),
@@ -48,7 +52,7 @@ pub(super) async fn ensure_control_reply_keyboard(
     {
         return Ok(());
     }
-    if !control_keyboard_already_sent {
+    if !control_keyboard_already_sent && !refresh_would_only_update_keyboard_settings_card {
         let delivery =
             send_control_reply_keyboard(state, user_id, chat_id, update_id, settings).await?;
         if delivery.provider_message_id.is_none() {

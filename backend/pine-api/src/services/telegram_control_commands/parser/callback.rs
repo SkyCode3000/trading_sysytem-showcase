@@ -124,6 +124,7 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
         }),
         "mset" => Some(TelegramParsedCommand::StrategyMarketSettings),
         "hinttog" => Some(TelegramParsedCommand::SettingsHintsToggle),
+        "about" => Some(TelegramParsedCommand::SettingsAbout),
         "sg" => parts
             .next()
             .map(|group| TelegramParsedCommand::SettingsGroup {
@@ -324,6 +325,7 @@ fn parse_menu_navigation(action: Option<&str>, args: Vec<&str>) -> Option<Telegr
         }),
         "mset" => Some(TelegramParsedCommand::StrategyMarketSettings),
         "hinttog" | "hints" => Some(TelegramParsedCommand::SettingsHintsToggle),
+        "about" => Some(TelegramParsedCommand::SettingsAbout),
         "sg" => args
             .first()
             .map(|group| TelegramParsedCommand::SettingsGroup {

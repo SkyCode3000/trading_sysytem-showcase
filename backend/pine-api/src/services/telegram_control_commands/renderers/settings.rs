@@ -427,6 +427,31 @@ pub(in crate::services::telegram_control_commands) fn render_keyboard_settings_r
     )
 }
 
+pub(in crate::services::telegram_control_commands) fn render_settings_about_result(
+    language: TelegramLanguage,
+) -> String {
+    [
+        html_bold(t(language, TextKey::About)),
+        String::new(),
+        format!(
+            "{} {}",
+            html_bold(phrase(language, "Developer")),
+            html_escape("@sky_fx")
+        ),
+        format!(
+            "{} {}",
+            html_bold(phrase(language, "Telegram")),
+            html_escape("https://t.me/sky_fx")
+        ),
+        String::new(),
+        html_escape(phrase(
+            language,
+            "Pine Control is developed for fast strategy research, bot supervision, chart review and Telegram operations.",
+        )),
+    ]
+    .join("\n")
+}
+
 pub(in crate::services::telegram_control_commands) fn render_icon_settings_result(
     preferences: &TelegramUiPreferences,
 ) -> String {

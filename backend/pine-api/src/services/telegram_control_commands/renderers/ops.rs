@@ -8,6 +8,9 @@ use super::super::helpers::{
     format_score, render_stats_summary, short_text, short_value, str_value, truncate_text,
 };
 
+const SECTION_DOT: &str = "\u{25CF}";
+const DOT: &str = "\u{00B7}";
+
 pub(in crate::services::telegram_control_commands) fn render_bots_result(
     response: &OpsExecuteResponse,
 ) -> String {
@@ -195,19 +198,18 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
         .and_then(Value::as_i64)
         .unwrap_or(0);
     let mut lines = vec![
-        html_bold("Stats"),
+        html_bold("Statistics"),
         String::new(),
-        html_bold("Workspace"),
-        format!("Your strategies: {}", html_code(&fmt.integer(strategies))),
+        format!("{} {}", SECTION_DOT, html_bold("Workspace")),
+        format!("{} {} {}", html_bold("Strategies"), DOT, fmt.integer(strategies)),
         format!(
-            "Trading bots: {}",
-            html_code(&format!(
-                "{}/{} running",
-                fmt.integer(bots_running),
-                fmt.integer(bots_total)
-            ))
+            "{} {} {} / {} running",
+            html_bold("Bots"),
+            DOT,
+            fmt.integer(bots_running),
+            fmt.integer(bots_total)
         ),
-        format!("Ops 24h: {}", html_code(&fmt.integer(recent_ops))),
+        format!("{} {} {}", html_bold("Ops 24h"), DOT, fmt.integer(recent_ops)),
     ];
     if let Some(recent_strategies) = value.get("recent_strategies").and_then(Value::as_array) {
         if !recent_strategies.is_empty() {
@@ -228,11 +230,12 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
             .map(|_| value)
     }) {
         lines.push(String::new());
-        lines.extend(render_ai_usage_lines(&fmt, ai_usage));
-    }
-    if let Some(telegram_control) = value.get("telegram_control") {
+        let telegram_control = value.get("telegram_control");
         lines.push(String::new());
-        lines.extend(render_telegram_control_lines(telegram_control));
+        lines.extend(render_system_24h_lines(&fmt, ai_usage, telegram_control));
+    } else if let Some(telegram_control) = value.get("telegram_control") {
+        lines.push(String::new());
+        lines.extend(render_system_24h_lines(&fmt, &Value::Null, Some(telegram_control)));
     }
     lines.join("\n")
 }
@@ -263,7 +266,7 @@ fn render_recent_strategies_lines(
     fmt: &TelegramFormatContext,
     strategies: &[Value],
 ) -> Vec<String> {
-    let mut lines = vec![html_bold("Recent strategies")];
+    let mut lines = vec![format!("{} {}", SECTION_DOT, html_bold("Latest strategies"))];
     for (index, strategy) in strategies.iter().take(3).enumerate() {
         let name = str_value(strategy.get("name")).unwrap_or("Untitled strategy");
         let updated = strategy
@@ -271,32 +274,43 @@ fn render_recent_strategies_lines(
             .and_then(Value::as_i64)
             .map(|value| fmt.timestamp_ms(value))
             .unwrap_or_else(|| "-".to_string());
+        let source = str_value(strategy.get("kind"))
+            .or_else(|| str_value(strategy.get("source")))
+            .unwrap_or("exchange");
+        lines.push(String::new());
         lines.push(format!(
-            "{}. {} {}",
+            "{}. {}",
             index + 1,
-            html_escape(&truncate_text(name, 42)),
-            html_code(&updated)
+            html_escape(&truncate_text(name, 42))
+        ));
+        lines.push(format!(
+            "{} {} {}",
+            html_escape(&updated),
+            DOT,
+            html_escape(source)
         ));
     }
     lines
 }
 
 fn render_recent_bots_lines(bots: &[Value]) -> Vec<String> {
-    let mut lines = vec![html_bold("Recent bots")];
-    for (index, bot) in bots.iter().take(3).enumerate() {
+    let mut lines = vec![format!("{} {}", SECTION_DOT, html_bold("Recent bots"))];
+    for bot in bots.iter().take(3) {
         let status = str_value(bot.get("status")).unwrap_or("unknown");
         let symbol = str_value(bot.get("symbol")).unwrap_or("-");
         let timeframe = str_value(bot.get("timeframe")).unwrap_or("-");
         let strategy = str_value(bot.get("strategy_name"))
             .or_else(|| str_value(bot.pointer("/config/script_name")))
             .unwrap_or("Strategy");
+        lines.push(String::new());
         lines.push(format!(
-            "{}. {} {} / {} {}",
-            index + 1,
+            "{} {} {} {} {} {}",
             status_dot(status),
             html_escape(symbol),
+            DOT,
             html_escape(timeframe),
-            html_code(status)
+            DOT,
+            html_escape(status)
         ));
         lines.push(html_escape(&truncate_text(strategy, 46)));
     }
@@ -310,6 +324,72 @@ fn status_dot(status: &str) -> &'static str {
         "error" | "failed" => "\u{1F534}",
         _ => "\u{26AA}",
     }
+}
+
+fn render_system_24h_lines(
+    fmt: &TelegramFormatContext,
+    ai_usage: &Value,
+    telegram_control: Option<&Value>,
+) -> Vec<String> {
+    let hours = ai_usage
+        .get("lookback_hours")
+        .or_else(|| telegram_control.and_then(|value| value.get("lookback_hours")))
+        .and_then(Value::as_i64)
+        .unwrap_or(24);
+    let ai_total = ai_usage
+        .get("total_runs")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let ai_ok = ai_usage
+        .get("succeeded_runs")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let ai_failed = ai_usage
+        .get("failed_runs")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let tg_events = telegram_control
+        .and_then(|value| value.get("total_events"))
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let tg_failed = telegram_control
+        .and_then(|value| value.get("failed_events"))
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let latency = ai_usage
+        .get("avg_latency_ms")
+        .and_then(Value::as_f64)
+        .or_else(|| {
+            telegram_control
+                .and_then(|value| value.get("avg_voice_total_ms"))
+                .and_then(Value::as_f64)
+        })
+        .map(|value| format!("{} ms avg", fmt.number(value)))
+        .unwrap_or_else(|| "-".to_string());
+    let latest = telegram_control
+        .map(|value| latest_processed_label(value.get("latest_processed_at")))
+        .unwrap_or_else(|| "-".to_string());
+
+    vec![
+        format!("{} {} {} {}h", SECTION_DOT, html_bold("System"), DOT, hours),
+        format!(
+            "{} {} {} req / {} ok / {} failed",
+            html_bold("AI"),
+            DOT,
+            fmt.integer(ai_total),
+            fmt.integer(ai_ok),
+            fmt.integer(ai_failed)
+        ),
+        format!(
+            "{} {} {} events / {} failed",
+            html_bold("TG"),
+            DOT,
+            fmt.integer(tg_events),
+            fmt.integer(tg_failed)
+        ),
+        format!("{} {} {}", html_bold("Latency"), DOT, html_escape(&latency)),
+        format!("{} {} {}", html_bold("Last"), DOT, html_escape(&latest)),
+    ]
 }
 
 fn render_ai_usage_lines(fmt: &TelegramFormatContext, value: &Value) -> Vec<String> {

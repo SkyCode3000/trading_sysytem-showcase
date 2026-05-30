@@ -12,6 +12,10 @@ impl TextKey {
             Self::Ai => TextEntry {
                 en: "AI", ru: "ИИ"
             },
+            Self::About => TextEntry {
+                en: "About",
+                ru: "О проекте",
+            },
             Self::AiHistory => TextEntry {
                 en: "AI history",
                 ru: "История ИИ",

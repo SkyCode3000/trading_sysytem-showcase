@@ -1893,4 +1893,16 @@ pub(in crate::services::telegram_control::i18n) const RU_PHRASES: &[PhraseEntry]
         en: "applies to chart screens, not to a specific strategy.",
         ru: "применяется к экранам графиков, а не к конкретной стратегии.",
     },
+    PhraseEntry {
+        en: "Developer",
+        ru: "Разработчик",
+    },
+    PhraseEntry {
+        en: "Telegram",
+        ru: "Telegram",
+    },
+    PhraseEntry {
+        en: "Pine Control is developed for fast strategy research, bot supervision, chart review and Telegram operations.",
+        ru: "Проект создан для быстрой работы со стратегиями, ботами, графиками и Telegram.",
+    },
 ];

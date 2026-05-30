@@ -19,6 +19,7 @@ pub(super) struct TelegramControlDeliveryOutcome {
 
 pub(super) const CONTROL_REPLY_KEYBOARD_VERSION: &str = "control-v4";
 pub(super) const CANCEL_REPLY_KEYBOARD_VERSION: &str = "cancel-v1";
+const REPLY_KEYBOARD_REFRESH_TEXT: &str = "\u{2063}";
 
 pub(super) async fn deliver_webhook_reply(
     state: &AppState,
@@ -146,7 +147,6 @@ pub(super) async fn send_control_reply_keyboard(
     settings: &Value,
 ) -> Result<TelegramControlDeliveryOutcome, ApiError> {
     let preferences = load_ui_preferences(state, user_id, chat_id).await?;
-    let language = preferences.language;
     let reply_keyboard_version = control_reply_keyboard_version(&preferences);
     let reply_keyboard =
         DeliveryReplyKeyboard::control_with_rows(preferences.reply_keyboard_rows());
@@ -161,7 +161,7 @@ pub(super) async fn send_control_reply_keyboard(
             "chat",
             chat_id,
             DeliveryPayload::text_with_reply_keyboard(
-                translate_text(language, "Keyboard updated."),
+                REPLY_KEYBOARD_REFRESH_TEXT,
                 reply_keyboard,
             ),
             DeliveryAuditContext {
@@ -186,20 +186,6 @@ pub(super) async fn send_control_reply_keyboard(
         .provider_message_id
         .as_deref()
         .and_then(|value| value.parse::<i64>().ok());
-    if let Some(message_id) = provider_message_id {
-        if let Err(error) = state
-            .notification_service()
-            .delete_telegram_message(settings, chat_id, message_id)
-            .await
-        {
-            tracing::warn!(
-                chat_id,
-                message_id,
-                error = %error.message,
-                "Failed to delete Telegram Control reply keyboard refresh message"
-            );
-        }
-    }
     Ok(TelegramControlDeliveryOutcome {
         provider_message_id,
     })

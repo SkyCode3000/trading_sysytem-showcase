@@ -495,12 +495,13 @@ pub(super) fn strategy_chart_market_settings_root_buttons(params: &Value) -> Vec
         callback_button(t(language, TextKey::Market), "tgctl:sg:market"),
         callback_button(t(language, TextKey::Formats), "tgctl:sg:formats"),
         callback_button(t(language, TextKey::Automation), "tgctl:sg:automation"),
+        callback_button(t(language, TextKey::About), "tgctl:mnav:about"),
     ];
-    buttons.extend(setting_pair_buttons(
-        t(language, TextKey::Hints),
-        localized_on_off(language, hints_enabled),
-        "tgctl:hinttog",
-        "tgctl:hinttog",
-    ));
+    let hints_label = if hints_enabled {
+        format!("\u{2713} {}", t(language, TextKey::Hints))
+    } else {
+        t(language, TextKey::Hints).to_string()
+    };
+    buttons.push(callback_button(hints_label, "tgctl:hinttog"));
     buttons
 }

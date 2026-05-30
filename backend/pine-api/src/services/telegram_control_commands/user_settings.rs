@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::delivery::DeliveryPhoto;
 use crate::error::ApiError;
 use crate::notification_types::NotificationSettingsResponse;
 use crate::services::notifications::{
@@ -30,11 +31,14 @@ use super::renderers::{
     render_display_mode_updated_result, render_display_settings_result, render_icon_picker_result,
     render_icon_settings_result, render_keyboard_settings_result, render_language_settings_result,
     render_notification_settings_result, render_number_format_settings_result,
-    render_pagination_settings_result, render_percent_settings_result,
+    render_pagination_settings_result, render_percent_settings_result, render_settings_about_result,
     render_settings_group_result, render_time_settings_result, render_units_settings_result,
 };
 use super::strategy_chart::chart_theme_settings_preview_photo;
 use super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
+
+const ABOUT_PHOTO_BASE64: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=";
 
 pub(super) async fn execute_display_settings_command(
     state: &AppState,
@@ -72,6 +76,31 @@ pub(super) async fn execute_settings_group_command(
         params,
         render_settings_group_result(group, preferences.language, preferences.hints_enabled),
     ))
+}
+
+pub(super) async fn execute_settings_about_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    Ok(TelegramControlCommandPreview {
+        command: "settings_about".to_string(),
+        status: "succeeded".to_string(),
+        capability_id: None,
+        params: ui_settings_params(&preferences),
+        reply_text: render_settings_about_result(preferences.language),
+        buttons: response_buttons(
+            "settings_about",
+            &ui_settings_params(&preferences),
+            &settings_ops("telegram.settings", json!({})),
+        ),
+        photo: Some(DeliveryPhoto {
+            bytes_base64: ABOUT_PHOTO_BASE64.to_string(),
+            filename: "pine-control-about.png".to_string(),
+        }),
+        ops: None,
+    })
 }
 
 pub(super) async fn execute_display_mode_set_command(

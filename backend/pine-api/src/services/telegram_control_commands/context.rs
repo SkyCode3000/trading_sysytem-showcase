@@ -389,6 +389,7 @@ fn active_route_command_from_context(
                 .clone()
                 .unwrap_or_else(|| "interface".to_string()),
         }),
+        "settings_about" => Some(TelegramParsedCommand::SettingsAbout),
         "settings_pairs" => Some(TelegramParsedCommand::StrategyMarketListEdit {
             list: "symbols".to_string(),
         }),
@@ -502,6 +503,7 @@ fn last_command_from_context(context: &TelegramControlContextRecord) -> Telegram
         Some("risk") => TelegramParsedCommand::PortfolioRisk,
         Some("stats") => TelegramParsedCommand::StatsOverview,
         Some("stats_root") => TelegramParsedCommand::Stats,
+        Some("settings_about") => TelegramParsedCommand::SettingsAbout,
         Some("ai_history") => TelegramParsedCommand::AiHistory { limit: 10 },
         Some("market_chart") => TelegramParsedCommand::MarketChart {
             symbol: context.active_symbol.clone(),
@@ -665,6 +667,7 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "chart_market" => Some("strategy_chart_market"),
         "chart_market_settings" => Some("settings"),
         "settings_group" => Some("settings_group"),
+        "settings_about" => Some("settings_about"),
         "chart_market_pairs" | "chart_market_edit" => Some("settings_pairs"),
         "chart_market_timeframes" => Some("settings_timeframes"),
         "display_settings" => Some("settings_display"),
@@ -726,6 +729,7 @@ fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
         "risk" => Some("portfolio"),
         "chart_market_settings"
         | "settings_group"
+        | "settings_about"
         | "chart_market_pairs"
         | "chart_market_edit"
         | "chart_market_timeframes"

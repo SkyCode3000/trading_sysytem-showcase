@@ -14,6 +14,8 @@ use super::super::metric_cards::{
 };
 use super::{html_bold, html_code, html_escape, html_line, strategy_name, string_array_label};
 
+const DOT: &str = "\u{00B7}";
+
 pub(in crate::services::telegram_control_commands) fn render_strategy_list_result(
     response: &OpsExecuteResponse,
 ) -> String {
@@ -343,23 +345,22 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
             .unwrap_or_else(|| "-".to_string());
         lines.push(String::new());
         lines.push(format!(
-            "{pnl_circle} {}",
-            html_bold(&format!("#{number} {direction} • PnL {pnl}"))
+            "{} {}",
+            html_bold(&format!("#{number}")),
+            html_bold(&format!("{pnl_circle} {direction}  {pnl}"))
         ));
+        lines.push(format!("{} {} {}", html_bold("Open"), DOT, html_escape(&entry_time)));
+        lines.push(format!("{} {} {}", html_bold("Close"), DOT, html_escape(&exit_time)));
+        lines.push(format!("{} {} {}", html_bold("Entry"), DOT, html_escape(&entry)));
+        lines.push(format!("{} {} {}", html_bold("Close"), DOT, html_escape(&exit)));
         lines.push(format!(
-            "Open  {}  @ {}",
-            html_escape(&entry_time),
-            html_escape(&entry)
-        ));
-        lines.push(format!(
-            "Close {}  @ {}",
-            html_escape(&exit_time),
-            html_escape(&exit)
-        ));
-        lines.push(format!(
-            "RU {} • DD {} • {} bars",
+            "{} {} {} {} {} {} {} bars",
+            html_bold("RU"),
             html_escape(&runup),
+            DOT,
+            html_bold("DD"),
             html_escape(&drawdown),
+            DOT,
             html_escape(&bars)
         ));
         if let Some(comment) = str_value(trade.get("exit_comment"))

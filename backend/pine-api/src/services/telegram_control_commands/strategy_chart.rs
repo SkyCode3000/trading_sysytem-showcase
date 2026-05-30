@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
+use std::time::Duration;
 use uuid::Uuid;
 
 use crate::data::normalize_binance_symbol;
@@ -317,9 +318,9 @@ pub(super) async fn cached_chart_theme_preview_photo(
 
 pub(super) async fn chart_theme_settings_preview_photo(
     state: &AppState,
-    user_id: Uuid,
-    chat_id: &str,
-    selected_theme: TelegramChartTheme,
+    _user_id: Uuid,
+    _chat_id: &str,
+    _selected_theme: TelegramChartTheme,
 ) -> Option<DeliveryPhoto> {
     if let Some(bytes_base64) = state
         .cache()
@@ -335,8 +336,13 @@ pub(super) async fn chart_theme_settings_preview_photo(
         });
     }
 
-    match chart_snapshots::render_chart_theme_preview_base64().await {
-        Ok(bytes_base64) => {
+    match tokio::time::timeout(
+        Duration::from_millis(1_500),
+        chart_snapshots::render_chart_theme_preview_base64(),
+    )
+    .await
+    {
+        Ok(Ok(bytes_base64)) => {
             state
                 .cache()
                 .set_json(
@@ -350,12 +356,29 @@ pub(super) async fn chart_theme_settings_preview_photo(
                 filename: "stratix-chart-themes.png".to_string(),
             })
         }
-        Err(error) => {
+        Ok(Err(error)) => {
             tracing::warn!(
                 error = ?error,
                 "Failed to render Telegram chart theme comparison preview"
             );
-            cached_chart_theme_preview_photo(state, user_id, chat_id, selected_theme).await
+            None
+        }
+        Err(_) => {
+            let state = state.clone();
+            tokio::spawn(async move {
+                if let Ok(bytes_base64) = chart_snapshots::render_chart_theme_preview_base64().await
+                {
+                    state
+                        .cache()
+                        .set_json(
+                            CHART_THEME_COMPARISON_PREVIEW_CACHE_KEY,
+                            &bytes_base64,
+                            CHART_THEME_PREVIEW_TTL_SECS,
+                        )
+                        .await;
+                }
+            });
+            None
         }
     }
 }
