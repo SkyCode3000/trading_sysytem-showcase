@@ -32,8 +32,7 @@ const DEFAULT_CHART_SYMBOLS: &[&str] = &[
 ];
 const DEFAULT_CHART_TIMEFRAMES: &[&str] = &["5m", "15m", "1h", "4h", "1d", "1w"];
 const CHART_THEME_PREVIEW_TTL_SECS: u64 = 24 * 60 * 60;
-pub(crate) const CHART_THEME_COMPARISON_PREVIEW_CACHE_KEY: &str =
-    "telegram_control:chart_theme_preview:comparison:v3";
+const CHART_THEME_PREVIEW_CACHE_VERSION: &str = "v2";
 
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_chart_command(
     state: &AppState,
@@ -319,50 +318,78 @@ pub(super) async fn chart_theme_settings_preview_photo(
     state: &AppState,
     _user_id: Uuid,
     _chat_id: &str,
-    _selected_theme: TelegramChartTheme,
+    selected_theme: TelegramChartTheme,
 ) -> Option<DeliveryPhoto> {
+    let cache_key = chart_theme_preview_cache_key(None, selected_theme);
+    if let Some(bytes_base64) = state
+        .cache()
+        .get_json::<String>(&cache_key, CHART_THEME_PREVIEW_TTL_SECS)
+        .await
+        .filter(|value| !value.trim().is_empty())
+    {
+        return Some(DeliveryPhoto {
+            bytes_base64,
+            filename: format!("stratix-chart-theme-{}.png", selected_theme.as_str()),
+        });
+    }
+
+    let bytes_base64 =
+        match chart_snapshots::render_chart_theme_preview_base64(selected_theme.render_theme_id())
+            .await
+        {
+            Ok(bytes_base64) if !bytes_base64.trim().is_empty() => bytes_base64,
+            Ok(_) => {
+                tracing::warn!("Chart theme preview renderer returned an empty image");
+                return None;
+            }
+            Err(error) => {
+                tracing::warn!(?error, "Failed to render chart theme settings preview");
+                return None;
+            }
+        };
     state
         .cache()
-        .get_json::<String>(
-            CHART_THEME_COMPARISON_PREVIEW_CACHE_KEY,
-            CHART_THEME_PREVIEW_TTL_SECS,
-        )
-        .await
-        .map(|bytes_base64| DeliveryPhoto {
-            bytes_base64,
-            filename: "stratix-chart-themes.png".to_string(),
-        })
+        .set_json(&cache_key, &bytes_base64, CHART_THEME_PREVIEW_TTL_SECS)
+        .await;
+    Some(DeliveryPhoto {
+        bytes_base64,
+        filename: format!("stratix-chart-theme-{}.png", selected_theme.as_str()),
+    })
 }
 
 pub(crate) fn warm_chart_theme_preview_cache(state: AppState) {
     tokio::spawn(async move {
-        if state
-            .cache()
-            .get_json::<String>(
-                CHART_THEME_COMPARISON_PREVIEW_CACHE_KEY,
-                CHART_THEME_PREVIEW_TTL_SECS,
-            )
-            .await
-            .is_some()
-        {
-            return;
-        }
-        match chart_snapshots::render_chart_theme_preview_base64().await {
-            Ok(bytes_base64) if !bytes_base64.trim().is_empty() => {
-                state
-                    .cache()
-                    .set_json(
-                        CHART_THEME_COMPARISON_PREVIEW_CACHE_KEY,
-                        &bytes_base64,
-                        CHART_THEME_PREVIEW_TTL_SECS,
-                    )
-                    .await;
+        for theme in [TelegramChartTheme::Dark, TelegramChartTheme::Light] {
+            let cache_key = chart_theme_preview_cache_key(None, theme);
+            if state
+                .cache()
+                .get_json::<String>(&cache_key, CHART_THEME_PREVIEW_TTL_SECS)
+                .await
+                .is_some_and(|value| !value.trim().is_empty())
+            {
+                continue;
             }
-            Ok(_) => {
-                tracing::warn!("Chart theme preview renderer returned an empty image");
-            }
-            Err(error) => {
-                tracing::warn!(?error, "Failed to warm chart theme preview cache");
+            match chart_snapshots::render_chart_theme_preview_base64(theme.render_theme_id()).await
+            {
+                Ok(bytes_base64) if !bytes_base64.trim().is_empty() => {
+                    state
+                        .cache()
+                        .set_json(&cache_key, &bytes_base64, CHART_THEME_PREVIEW_TTL_SECS)
+                        .await;
+                }
+                Ok(_) => {
+                    tracing::warn!(
+                        theme = theme.as_str(),
+                        "Chart theme preview renderer returned an empty image"
+                    );
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        ?error,
+                        theme = theme.as_str(),
+                        "Failed to warm chart theme preview cache"
+                    );
+                }
             }
         }
     });
@@ -375,12 +402,12 @@ fn chart_theme_preview_cache_key(
     match target {
         Some((user_id, chat_id)) => {
             format!(
-                "telegram_control:chart_theme_preview:{user_id}:{chat_id}:{}",
+                "telegram_control:chart_theme_preview:{CHART_THEME_PREVIEW_CACHE_VERSION}:{user_id}:{chat_id}:{}",
                 theme.as_str()
             )
         }
         None => format!(
-            "telegram_control:chart_theme_preview:global:{}",
+            "telegram_control:chart_theme_preview:{CHART_THEME_PREVIEW_CACHE_VERSION}:global:{}",
             theme.as_str()
         ),
     }

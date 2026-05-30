@@ -971,7 +971,7 @@ fn keyboard_binding_label(flow: &Value) -> String {
             format!("Chart - {symbol} {timeframe} - {tab}")
         }
     };
-    truncate_text(&label, 48)
+    truncate_text(&label, 36)
 }
 
 fn bot_source_label(bot: &Value) -> String {
@@ -986,7 +986,12 @@ fn bot_source_label(bot: &Value) -> String {
 fn keyboard_item_binding_source(item: &TelegramReplyKeyboardItemPreference) -> Option<String> {
     let binding = item.binding.as_ref()?;
     let kind = binding.get("kind").and_then(Value::as_str)?;
-    let tab = title_case_tab(binding.get("tab").and_then(Value::as_str).unwrap_or("chart"));
+    let tab = title_case_tab(
+        binding
+            .get("tab")
+            .and_then(Value::as_str)
+            .unwrap_or("chart"),
+    );
     match kind {
         "strategy" => {
             let name = binding
@@ -994,7 +999,10 @@ fn keyboard_item_binding_source(item: &TelegramReplyKeyboardItemPreference) -> O
                 .and_then(Value::as_str)
                 .unwrap_or("Strategy");
             let symbol = binding.get("symbol").and_then(Value::as_str).unwrap_or("-");
-            let timeframe = binding.get("timeframe").and_then(Value::as_str).unwrap_or("-");
+            let timeframe = binding
+                .get("timeframe")
+                .and_then(Value::as_str)
+                .unwrap_or("-");
             Some(format!("Strategy: {name} - {symbol} {timeframe} - {tab}"))
         }
         "bot" => {

@@ -133,7 +133,8 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
             .await?;
     preview.command = "chart_market_edit".to_string();
     preview.params["pending_input"] = pending_input("strategy_market_symbol_add");
-    preview.reply_text = "Send one pair to add, for example: BTCUSDT".to_string();
+    preview.reply_text =
+        "Send one or more pairs separated by commas, for example: BTCUSDT, ETHUSDT".to_string();
     preview.buttons.clear();
     preview.photo = None;
     Ok(preview)
@@ -150,12 +151,13 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
     let mut preview =
         execute_strategy_market_settings_command(state, user_id, update_id, chat_id, message_id)
             .await?;
-    let symbol = normalize_binance_symbol(value);
-    if symbol.is_empty() {
+    let requested = parse_market_list("symbols", value);
+    if requested.is_empty() {
         preview.command = "chart_market_edit".to_string();
         preview.status = "invalid_params".to_string();
         preview.params["pending_input"] = pending_input("strategy_market_symbol_add");
-        preview.reply_text = "Send a non-empty pair, for example: BTCUSDT".to_string();
+        preview.reply_text =
+            "Send at least one non-empty pair, for example: BTCUSDT, ETHUSDT".to_string();
         return Ok(preview);
     }
     let available = state
@@ -163,24 +165,36 @@ pub(in crate::services::telegram_control_commands) async fn execute_strategy_mar
         .get_symbols()
         .await
         .map_err(ApiError::from)?;
-    if !available.iter().any(|candidate| candidate == &symbol) {
+    let missing = requested
+        .iter()
+        .filter(|symbol| !available.iter().any(|candidate| candidate == *symbol))
+        .cloned()
+        .collect::<Vec<_>>();
+    if !missing.is_empty() {
         preview.command = "chart_market_edit".to_string();
         preview.status = "invalid_params".to_string();
         preview.params["pending_input"] = pending_input("strategy_market_symbol_add");
-        let candidates = symbol_candidates(&available, &symbol, 5);
+        let first_missing = missing.first().map(String::as_str).unwrap_or("");
+        let candidates = symbol_candidates(&available, first_missing, 5);
         preview.reply_text = if candidates.is_empty() {
-            format!("Pair {symbol} was not found. Send another pair.")
+            format!(
+                "Pair(s) {} were not found. Send another list.",
+                missing.join(", ")
+            )
         } else {
             format!(
-                "Pair {symbol} was not found.\nClosest: {}\n\nSend another pair.",
+                "Pair(s) {} were not found.\nClosest for {first_missing}: {}\n\nSend another list.",
+                missing.join(", "),
                 candidates.join(", ")
             )
         };
         return Ok(preview);
     }
     let mut symbols = string_array_from_params(&preview.params, "market_symbols");
-    if !symbols.iter().any(|candidate| candidate == &symbol) {
-        symbols.push(symbol);
+    for symbol in requested {
+        if !symbols.iter().any(|candidate| candidate == &symbol) {
+            symbols.push(symbol);
+        }
     }
     preview.params["market_symbols"] = json!(symbols);
     save_market_settings(state, user_id, chat_id, &preview.params).await?;

@@ -702,7 +702,7 @@ impl TelegramButtonLayout {
             Self::Param => 4,
             Self::ParamBool => 2,
             Self::ParamText => 2,
-            Self::PairManage => 2,
+            Self::PairManage => 3,
             Self::SettingsPair => 2,
             Self::SelectOption => 3,
             Self::TradeView => 3,
@@ -1414,10 +1414,12 @@ mod tests {
     fn telegram_reply_markup_keeps_market_settings_rows_readable() {
         let markup = telegram_reply_markup(&[
             DeliveryButton::callback("Add pair", "tgctl:msadd"),
-            DeliveryButton::callback("BTCUSDT", "tgctl:msnoop:BTCUSDT"),
-            DeliveryButton::callback("Remove", "tgctl:msrm:BTCUSDT"),
-            DeliveryButton::callback("ETHUSDT", "tgctl:msnoop:ETHUSDT"),
-            DeliveryButton::callback("Remove", "tgctl:msrm:ETHUSDT"),
+            DeliveryButton::callback("BTCUSDT", "tgctl:msel:BTCUSDT"),
+            DeliveryButton::callback("\u{2191}", "tgctl:msup:BTCUSDT"),
+            DeliveryButton::callback("\u{2193}", "tgctl:msdown:BTCUSDT"),
+            DeliveryButton::callback("ETHUSDT", "tgctl:msel:ETHUSDT"),
+            DeliveryButton::callback("\u{2191}", "tgctl:msup:ETHUSDT"),
+            DeliveryButton::callback("\u{2193}", "tgctl:msdown:ETHUSDT"),
             DeliveryButton::callback("Reset pairs", "tgctl:mclr:symbols"),
             DeliveryButton::callback("✅ 1m", "tgctl:mtog:1m"),
             DeliveryButton::callback("⬜ 3m", "tgctl:mtog:3m"),
@@ -1434,17 +1436,23 @@ mod tests {
                 }],
                 [{
                     "text": "BTCUSDT",
-                    "callback_data": "tgctl:msnoop:BTCUSDT"
+                    "callback_data": "tgctl:msel:BTCUSDT"
                 }, {
-                    "text": "Remove",
-                    "callback_data": "tgctl:msrm:BTCUSDT"
+                    "text": "\u{2191}",
+                    "callback_data": "tgctl:msup:BTCUSDT"
+                }, {
+                    "text": "\u{2193}",
+                    "callback_data": "tgctl:msdown:BTCUSDT"
                 }],
                 [{
                     "text": "ETHUSDT",
-                    "callback_data": "tgctl:msnoop:ETHUSDT"
+                    "callback_data": "tgctl:msel:ETHUSDT"
                 }, {
-                    "text": "Remove",
-                    "callback_data": "tgctl:msrm:ETHUSDT"
+                    "text": "\u{2191}",
+                    "callback_data": "tgctl:msup:ETHUSDT"
+                }, {
+                    "text": "\u{2193}",
+                    "callback_data": "tgctl:msdown:ETHUSDT"
                 }],
                 [{
                     "text": "Reset pairs",

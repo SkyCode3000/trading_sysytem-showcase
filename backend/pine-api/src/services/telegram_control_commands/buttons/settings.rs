@@ -276,13 +276,10 @@ pub(super) fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
             let label = str_value(item.get("label")).unwrap_or("Button");
             let key = str_value(item.get("key")).unwrap_or(label);
             let is_selected = selected.iter().any(|value| value == callback_key);
+            let label = truncate_button_label(&reply_keyboard_label(language, key, label), 19);
             buttons.extend([
                 callback_button(
-                    current_page_label_with_icon(
-                        &fmt,
-                        &reply_keyboard_label(language, key, label),
-                        is_selected,
-                    ),
+                    current_page_label_with_icon(&fmt, &label, is_selected),
                     format!("tgctl:ksel:{callback_key}"),
                 ),
                 callback_button("\u{2191}", format!("tgctl:kup:{callback_key}")),
@@ -292,13 +289,13 @@ pub(super) fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     } else {
         for option in REPLY_KEYBOARD_OPTIONS {
             let is_selected = selected.iter().any(|value| value == option.callback_key);
+            let label = truncate_button_label(
+                &reply_keyboard_label(language, option.key, option.label),
+                19,
+            );
             buttons.extend([
                 callback_button(
-                    current_page_label_with_icon(
-                        &fmt,
-                        &reply_keyboard_label(language, option.key, option.label),
-                        is_selected,
-                    ),
+                    current_page_label_with_icon(&fmt, &label, is_selected),
                     format!("tgctl:ksel:{}", option.callback_key),
                 ),
                 callback_button("\u{2191}", format!("tgctl:kup:{}", option.callback_key)),

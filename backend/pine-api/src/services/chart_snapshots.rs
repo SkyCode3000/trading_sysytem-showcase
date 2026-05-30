@@ -9,6 +9,9 @@ const DEFAULT_WIDTH: u32 = 1600;
 const DEFAULT_HEIGHT: u32 = 900;
 const DEFAULT_DEVICE_SCALE: f64 = 2.0;
 const DEFAULT_WAIT_MS: u64 = 120;
+const THEME_PREVIEW_WIDTH: u32 = 900;
+const THEME_PREVIEW_HEIGHT: u32 = 506;
+const THEME_PREVIEW_DEVICE_SCALE: f64 = 1.0;
 
 pub async fn render_chart_payload_base64(payload: Value) -> Result<String, ApiError> {
     let bytes = render_chart_to_bytes(&RenderChartRequest {
@@ -20,15 +23,24 @@ pub async fn render_chart_payload_base64(payload: Value) -> Result<String, ApiEr
         wait_ms: Some(DEFAULT_WAIT_MS),
     })
     .await?;
-    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
+    encode_png_base64(bytes)
 }
 
 pub async fn render_sample_signal_chart_base64(sample: &Value) -> Result<String, ApiError> {
     render_chart_payload_base64(sample_signal_chart_payload(sample)).await
 }
 
-pub async fn render_chart_theme_preview_base64() -> Result<String, ApiError> {
-    render_chart_payload_base64(chart_theme_preview_payload()).await
+pub async fn render_chart_theme_preview_base64(theme_id: &str) -> Result<String, ApiError> {
+    let bytes = render_chart_to_bytes(&RenderChartRequest {
+        payload: chart_theme_preview_payload_with_theme(theme_id),
+        width: Some(THEME_PREVIEW_WIDTH),
+        height: Some(THEME_PREVIEW_HEIGHT),
+        device_scale: Some(THEME_PREVIEW_DEVICE_SCALE),
+        timeout_ms: Some(20_000),
+        wait_ms: Some(DEFAULT_WAIT_MS),
+    })
+    .await?;
+    encode_png_base64(bytes)
 }
 
 pub async fn render_market_chart_base64(
@@ -199,37 +211,45 @@ pub fn market_chart_payload_with_theme(
     })
 }
 
-pub fn chart_theme_preview_payload() -> Value {
-    let bars = sample_signal_bars();
-    json!({
-        "backgroundColor": "#0B0E14",
-        "bars": [],
-        "result": null,
-        "scriptMetadata": null,
-        "themePreviewCards": [
-            chart_theme_preview_card("Dark", "dark-pro", &bars),
-            chart_theme_preview_card("Light", "light-pro", &bars),
-        ],
-    })
+fn encode_png_base64(bytes: Vec<u8>) -> Result<String, ApiError> {
+    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Err(ApiError::internal(
+            "Chart renderer did not produce a valid PNG image",
+        ));
+    }
+    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
-fn chart_theme_preview_card(title: &str, theme_id: &str, bars: &Value) -> Value {
+pub fn chart_theme_preview_payload_with_theme(theme_id: &str) -> Value {
+    let bars = sample_signal_bars();
+    let len = bars.as_array().map(Vec::len).unwrap_or(0);
+    let from_index = len.saturating_sub(20);
+    let to_index = len.saturating_sub(1);
     let palette = chart_snapshot_palette(theme_id);
-    let (text, up, down) = match palette.theme_id {
-        "light-pro" => ("#111827", "#0F9D58", "#D93025"),
-        _ => ("#D1D4DC", "#089981", "#F23645"),
-    };
     json!({
-        "title": title,
-        "subtitle": "BTCUSDT / 15m",
         "themeId": palette.theme_id,
+        "symbol": "BTCUSDT",
+        "timeframe": "15m",
+        "showVolume": true,
+        "hideLabels": false,
         "backgroundTopColor": palette.background_top,
         "backgroundBottomColor": palette.background_bottom,
         "gridColor": palette.grid,
-        "textColor": text,
-        "upColor": up,
-        "downColor": down,
         "bars": bars,
+        "result": null,
+        "scriptMetadata": {
+            "overlay": true
+        },
+        "viewRange": {
+            "fromIndex": from_index,
+            "toIndex": to_index,
+            "rightOffset": 2,
+            "barSpacing": 18
+        },
+        "priceScaleMargins": {
+            "top": 0.08,
+            "bottom": 0.22
+        }
     })
 }
 
@@ -488,5 +508,19 @@ mod tests {
         assert_eq!(payload["themeId"], "light-pro");
         assert_eq!(payload["backgroundTopColor"], "#FFFFFF");
         assert_eq!(payload["gridColor"], "#E5E7EB");
+    }
+
+    #[test]
+    fn chart_theme_preview_payload_uses_regular_chart_shape() {
+        let payload = chart_theme_preview_payload_with_theme("light-pro");
+
+        assert_eq!(payload["themeId"], "light-pro");
+        assert_eq!(payload["symbol"], "BTCUSDT");
+        assert_eq!(payload["timeframe"], "15m");
+        assert!(payload["themePreviewCards"].is_null());
+        assert!(payload["bars"]
+            .as_array()
+            .is_some_and(|bars| !bars.is_empty()));
+        assert_eq!(payload["backgroundTopColor"], "#FFFFFF");
     }
 }

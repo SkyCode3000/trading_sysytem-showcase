@@ -349,10 +349,30 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
             html_bold(&format!("#{number}")),
             html_bold(&format!("{pnl_circle} {direction}  {pnl}"))
         ));
-        lines.push(format!("{} {} {}", html_bold("Open"), DOT, html_escape(&entry_time)));
-        lines.push(format!("{} {} {}", html_bold("Close"), DOT, html_escape(&exit_time)));
-        lines.push(format!("{} {} {}", html_bold("Entry"), DOT, html_escape(&entry)));
-        lines.push(format!("{} {} {}", html_bold("Close"), DOT, html_escape(&exit)));
+        lines.push(format!(
+            "{} {} {}",
+            html_bold("Open"),
+            DOT,
+            html_escape(&entry_time)
+        ));
+        lines.push(format!(
+            "{} {} {}",
+            html_bold("Close"),
+            DOT,
+            html_escape(&exit_time)
+        ));
+        lines.push(format!(
+            "{} {} {}",
+            html_bold("Entry"),
+            DOT,
+            html_escape(&entry)
+        ));
+        lines.push(format!(
+            "{} {} {}",
+            html_bold("Close"),
+            DOT,
+            html_escape(&exit)
+        ));
         lines.push(format!(
             "{} {} {} {} {} {} {} bars",
             html_bold("RU"),
@@ -587,7 +607,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_resu
     timeframe: Option<&str>,
     range_label: Option<&str>,
     backtest_summary: Option<&Value>,
-    current_market: Option<&Value>,
+    _current_market: Option<&Value>,
     render_error: Option<&str>,
 ) -> String {
     let fmt = TelegramFormatContext::from_values(&response.result, backtest_summary);
@@ -601,10 +621,6 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_resu
         html_bold(name),
         chart_caption_row("Market", &format!("{symbol} / {timeframe}")),
     ];
-    if let Some(market_lines) = render_current_market_lines(current_market, &fmt) {
-        lines.push(String::new());
-        lines.extend(market_lines);
-    }
     if let Some(range_label) = range_label {
         lines.push(String::new());
         lines.extend(render_chart_period_lines(range_label));
@@ -622,58 +638,6 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_chart_resu
         ));
     }
     lines.join("\n")
-}
-
-fn render_current_market_lines(
-    current_market: Option<&Value>,
-    fmt: &TelegramFormatContext,
-) -> Option<Vec<String>> {
-    let market = current_market?;
-    let price = market.get("price").and_then(Value::as_f64)?;
-    let change = market.get("change_percent_24h").and_then(Value::as_f64);
-    let circle = fmt.signed_icon(change);
-    let change_label = change
-        .map(|value| fmt.percent("pnl", value))
-        .unwrap_or_else(|| "-".to_string());
-    let mut lines = vec![html_bold("Current market")];
-    lines.push(format!(
-        "{circle} {}",
-        chart_caption_row(
-            "Price",
-            &format!("{} ({change_label} 24h)", fmt.price(price))
-        )
-    ));
-    if let (Some(bid), Some(ask)) = (
-        market.get("bid").and_then(Value::as_f64),
-        market.get("ask").and_then(Value::as_f64),
-    ) {
-        let spread = market
-            .get("spread_percent")
-            .and_then(Value::as_f64)
-            .map(|value| fmt.metric_percent("tiny", value))
-            .unwrap_or_else(|| "-".to_string());
-        lines.push(chart_caption_row(
-            "Bid/Ask",
-            &format!(
-                "{} / {} \u{2022} Spread {spread}",
-                fmt.price(bid),
-                fmt.price(ask)
-            ),
-        ));
-    }
-    if let (Some(low), Some(high)) = (
-        market.get("low_24h").and_then(Value::as_f64),
-        market.get("high_24h").and_then(Value::as_f64),
-    ) {
-        lines.push(chart_caption_row(
-            "24h range",
-            &format!("{} / {}", fmt.price(low), fmt.price(high)),
-        ));
-    }
-    if let Some(volume) = market.get("quote_volume_24h").and_then(Value::as_f64) {
-        lines.push(chart_caption_row("24h volume", &fmt.volume(volume)));
-    }
-    Some(lines)
 }
 
 pub(in crate::services::telegram_control_commands) fn render_strategy_params_result(
