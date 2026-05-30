@@ -29,6 +29,7 @@ type AuthMode =
 type AuthScreenProps = {
   initialMode?: AuthMode
   onBack?: () => void
+  onAuthSuccess?: () => void
   onModeChange?: (mode: AuthMode) => void
 }
 
@@ -68,6 +69,7 @@ const authInputClass =
 export default function AuthScreen({
   initialMode = 'login',
   onBack,
+  onAuthSuccess,
   onModeChange,
 }: AuthScreenProps) {
   const { t } = useI18n()
@@ -141,12 +143,16 @@ export default function AuthScreen({
     try {
       if (mode === 'login') {
         await login(email, password)
+        onAuthSuccess?.()
       } else if (mode === 'register') {
         await register(email, password, displayName.trim() || undefined)
+        onAuthSuccess?.()
       } else if (mode === 'bootstrap') {
         await bootstrapSuperAdmin(email, password, token, displayName.trim() || undefined)
+        onAuthSuccess?.()
       } else if (mode === 'acceptInvite') {
         await acceptInvite(token, password, displayName.trim() || undefined)
+        onAuthSuccess?.()
       } else if (mode === 'forgotPassword') {
         await requestPasswordReset(email)
         setSuccessMessage('If the account exists, a reset instruction has been issued.')

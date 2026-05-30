@@ -36,6 +36,7 @@ function App() {
   const { route, navigateToPath } = useRootRoute()
   const params = new URLSearchParams(window.location.search)
   const isVisualTestMode = params.get('visualtest') === '1'
+  const isBootstrapRoute = route.kind === 'auth' && route.mode === 'bootstrap'
 
   useEffect(() => {
     initialize()
@@ -48,10 +49,10 @@ function App() {
   }, [user, initializeTheme])
 
   useEffect(() => {
-    if (isReady && user && route.kind === 'auth') {
+    if (isReady && user && route.kind === 'auth' && !isBootstrapRoute) {
       navigateToPath(workspaceHomePath, { replace: true })
     }
-  }, [isReady, navigateToPath, route.kind, user])
+  }, [isBootstrapRoute, isReady, navigateToPath, route.kind, user])
 
   if (isVisualTestMode) {
     return <VisualTestApp />
@@ -74,7 +75,7 @@ function App() {
   }
 
   if (route.kind === 'auth') {
-    if (user) {
+    if (user && !isBootstrapRoute) {
       return (
         <AppBootScreen
           eyebrow={t('boot.openingEyebrow')}
@@ -89,6 +90,7 @@ function App() {
         <AuthScreen
           initialMode={route.mode}
           onBack={() => navigateToPath(publicSitePath)}
+          onAuthSuccess={() => navigateToPath(workspaceHomePath, { replace: true })}
           onModeChange={(mode) =>
             navigateToPath(mode === 'register' ? registerPath : loginPath, { replace: true })
           }
@@ -100,7 +102,11 @@ function App() {
   if (!user) {
     return (
       <Suspense fallback={<WorkspaceFallback />}>
-        <AuthScreen initialMode="login" onBack={() => navigateToPath(publicSitePath)} />
+        <AuthScreen
+          initialMode="login"
+          onBack={() => navigateToPath(publicSitePath)}
+          onAuthSuccess={() => navigateToPath(workspaceHomePath, { replace: true })}
+        />
       </Suspense>
     )
   }
