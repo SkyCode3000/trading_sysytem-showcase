@@ -109,4 +109,12 @@ struct DataProviderInner {
     binance_api_urls: Vec<String>,
     /// Last successful Binance-compatible endpoint index
     binance_api_url_cursor: AtomicUsize,
+    /// Whether missing historical OHLCV ranges may be backfilled from Binance Data Vision.
+    binance_data_vision_backfill_enabled: bool,
+    /// Binance Data Vision base URL for monthly archive imports.
+    binance_data_vision_url: String,
+    /// Safety cap for automatic monthly archive imports per request.
+    binance_data_vision_max_auto_months: u32,
+    /// Whether automatic archive imports should reject detected kline gaps.
+    binance_data_vision_strict_gaps: bool,
 }

@@ -189,7 +189,7 @@ pub(super) fn normalize_symbol(raw: &str) -> Result<String, MarketDataImportErro
 
 pub(super) fn normalize_timeframe(raw: &str) -> Result<String, MarketDataImportError> {
     let trimmed = raw.trim();
-    if trimmed.eq_ignore_ascii_case("1M") || trimmed.eq_ignore_ascii_case("1mo") {
+    if trimmed == "1M" || trimmed.eq_ignore_ascii_case("1mo") {
         return Ok("1mo".to_string());
     }
     let lower = trimmed.to_ascii_lowercase();
@@ -262,6 +262,13 @@ mod tests {
             parse_checksum_sha256(text).unwrap(),
             "8b00f533068a7c226fcfeaf6b4f4b6a52a12ad8ed2f2fa21fe774e0dd47f9908"
         );
+    }
+
+    #[test]
+    fn keeps_minute_and_month_timeframes_distinct() {
+        assert_eq!(normalize_timeframe("1m").unwrap(), "1m");
+        assert_eq!(normalize_timeframe("1M").unwrap(), "1mo");
+        assert_eq!(normalize_timeframe("1mo").unwrap(), "1mo");
     }
 
     #[test]

@@ -6,6 +6,14 @@ pub struct DataConfig {
     pub binance_api_url: String,
     /// Additional Binance-compatible public API base URLs for failover
     pub binance_api_fallback_urls: Vec<String>,
+    /// Enable automatic historical backfill from Binance Data Vision monthly archives
+    pub binance_data_vision_backfill_enabled: bool,
+    /// Binance Data Vision base URL
+    pub binance_data_vision_url: String,
+    /// Maximum monthly archives one automatic request may import
+    pub binance_data_vision_max_auto_months: u32,
+    /// Reject Data Vision archives with detected kline gaps instead of importing them
+    pub binance_data_vision_strict_gaps: bool,
     /// Request timeout in seconds
     pub timeout_secs: u64,
     /// Connect timeout in seconds
@@ -23,6 +31,10 @@ impl Default for DataConfig {
         Self {
             binance_api_url: "https://api.binance.com".to_string(),
             binance_api_fallback_urls: default_binance_api_fallback_urls(),
+            binance_data_vision_backfill_enabled: true,
+            binance_data_vision_url: "https://data.binance.vision".to_string(),
+            binance_data_vision_max_auto_months: 240,
+            binance_data_vision_strict_gaps: false,
             timeout_secs: 30,
             connect_timeout_secs: 10,
             max_retries: 3,
@@ -42,6 +54,18 @@ impl DataConfig {
             .map(|value| parse_api_urls(&value))
             .filter(|urls| !urls.is_empty())
             .unwrap_or_else(default_binance_api_fallback_urls);
+        let binance_data_vision_backfill_enabled =
+            env_bool("BINANCE_DATA_VISION_BACKFILL_ENABLED", true);
+        let binance_data_vision_url = env::var("BINANCE_DATA_VISION_URL")
+            .unwrap_or_else(|_| "https://data.binance.vision".to_string())
+            .trim()
+            .trim_end_matches('/')
+            .to_string();
+        let binance_data_vision_max_auto_months = env::var("BINANCE_DATA_VISION_MAX_AUTO_MONTHS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(240);
+        let binance_data_vision_strict_gaps = env_bool("BINANCE_DATA_VISION_STRICT_GAPS", false);
         let timeout_secs = env::var("DATA_TIMEOUT_SECS")
             .ok()
             .and_then(|t| t.parse().ok())
@@ -66,6 +90,10 @@ impl DataConfig {
         Self {
             binance_api_url,
             binance_api_fallback_urls,
+            binance_data_vision_backfill_enabled,
+            binance_data_vision_url,
+            binance_data_vision_max_auto_months,
+            binance_data_vision_strict_gaps,
             timeout_secs,
             connect_timeout_secs,
             max_retries,
@@ -73,6 +101,18 @@ impl DataConfig {
             circuit_breaker_cooldown_secs,
         }
     }
+}
+
+fn env_bool(name: &str, default: bool) -> bool {
+    env::var(name)
+        .ok()
+        .map(|value| {
+            matches!(
+                value.trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes" | "on"
+            )
+        })
+        .unwrap_or(default)
 }
 
 fn default_binance_api_fallback_urls() -> Vec<String> {

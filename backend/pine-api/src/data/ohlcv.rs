@@ -4,6 +4,7 @@ use super::*;
 
 mod binance;
 mod cache_fallback;
+mod data_vision;
 mod db;
 mod market_ticks;
 mod ticks;
@@ -181,6 +182,62 @@ impl DataProvider {
             Err(err) => {
                 record_cache_error("ohlcv", "db");
                 warn!("DB OHLCV cache read failed: {}", err);
+            }
+        }
+
+        if self
+            .maybe_backfill_ohlcv_from_data_vision(
+                symbol.as_str(),
+                &binance_interval,
+                start_time,
+                end_time,
+                effective_limit,
+            )
+            .await
+        {
+            match self
+                .load_ohlcv_from_db(
+                    symbol.as_str(),
+                    &binance_interval,
+                    start_time,
+                    end_time,
+                    effective_limit,
+                )
+                .await
+            {
+                Ok(Some(bars))
+                    if bars_cover_request(
+                        &bars,
+                        &binance_interval,
+                        start_time,
+                        end_time,
+                        effective_limit,
+                    ) =>
+                {
+                    record_cache_result("ohlcv", "data_vision", true);
+                    if cache_ttl > 0 {
+                        let cached: Vec<CachedBar> = bars.iter().map(CachedBar::from).collect();
+                        self.inner
+                            .cache_store
+                            .set_json(&cache_key, &cached, cache_ttl)
+                            .await;
+                    }
+                    if historical && use_cache {
+                        let mut cache = self.inner.cache.write().await;
+                        cache.insert(cache_key.clone(), bars.clone());
+                    }
+                    return Ok(bars);
+                }
+                Ok(Some(_)) | Ok(None) => {
+                    record_cache_result("ohlcv", "data_vision", false);
+                }
+                Err(err) => {
+                    record_cache_error("ohlcv", "data_vision");
+                    warn!(
+                        "DB OHLCV cache read after Data Vision backfill failed: {}",
+                        err
+                    );
+                }
             }
         }
 

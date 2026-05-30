@@ -23,6 +23,7 @@ mod events;
 mod exchange_adapter;
 mod handlers;
 mod logging;
+mod market_data_import;
 mod metrics;
 mod notification_service;
 mod notification_types;

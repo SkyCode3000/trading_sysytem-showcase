@@ -45,6 +45,10 @@ impl DataProvider {
                 client,
                 binance_api_urls,
                 binance_api_url_cursor: AtomicUsize::new(0),
+                binance_data_vision_backfill_enabled: config.binance_data_vision_backfill_enabled,
+                binance_data_vision_url: config.binance_data_vision_url.clone(),
+                binance_data_vision_max_auto_months: config.binance_data_vision_max_auto_months,
+                binance_data_vision_strict_gaps: config.binance_data_vision_strict_gaps,
             }),
         }
     }

@@ -2,7 +2,8 @@
 
 mod binance;
 
+#[allow(unused_imports)]
 pub use binance::{
-    BinanceKlineImportRequest, BinanceKlineImporter, GapSample, ImportStats, ImportSummary,
-    MarketDataImportError,
+    BinanceKlineArchivePeriod, BinanceKlineImportRequest, BinanceKlineImporter, GapSample,
+    ImportStats, ImportSummary, MarketDataImportError,
 };

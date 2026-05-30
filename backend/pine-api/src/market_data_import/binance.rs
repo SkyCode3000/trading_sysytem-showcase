@@ -1,4 +1,4 @@
-use chrono::{Datelike, NaiveDate};
+use chrono::{Datelike, Duration, NaiveDate};
 use reqwest::Client;
 use sqlx::postgres::PgPool;
 use sqlx::Row;
@@ -17,12 +17,29 @@ const MARKET_TYPE: &str = "spot";
 const DATA_KIND: &str = "klines";
 const DEFAULT_BASE_URL: &str = "https://data.binance.vision";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BinanceKlineArchivePeriod {
+    Monthly,
+    Daily,
+}
+
+impl BinanceKlineArchivePeriod {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Monthly => "monthly",
+            Self::Daily => "daily",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct BinanceKlineImportRequest {
     pub symbol: String,
     pub timeframe: String,
     pub year: i32,
     pub month: u32,
+    pub day: Option<u32>,
+    pub period: BinanceKlineArchivePeriod,
     pub force: bool,
     pub strict_gaps: bool,
 }
@@ -39,6 +56,27 @@ impl BinanceKlineImportRequest {
             timeframe: timeframe.into(),
             year,
             month,
+            day: None,
+            period: BinanceKlineArchivePeriod::Monthly,
+            force: false,
+            strict_gaps: true,
+        }
+    }
+
+    pub fn daily(
+        symbol: impl Into<String>,
+        timeframe: impl Into<String>,
+        year: i32,
+        month: u32,
+        day: u32,
+    ) -> Self {
+        Self {
+            symbol: symbol.into(),
+            timeframe: timeframe.into(),
+            year,
+            month,
+            day: Some(day),
+            period: BinanceKlineArchivePeriod::Daily,
             force: false,
             strict_gaps: true,
         }
@@ -76,6 +114,7 @@ pub struct ImportSummary {
     pub import_id: Option<Uuid>,
     pub symbol: String,
     pub timeframe: String,
+    pub period_kind: String,
     pub period_start: NaiveDate,
     pub period_end: NaiveDate,
     pub url: String,
@@ -94,6 +133,8 @@ pub enum MarketDataImportError {
     InvalidTimeframe(String),
     #[error("invalid import month: {year:04}-{month:02}")]
     InvalidMonth { year: i32, month: u32 },
+    #[error("invalid import day: {year:04}-{month:02}-{day:02}")]
+    InvalidDay { year: i32, month: u32, day: u32 },
     #[error("download failed for {url}: {source}")]
     Download {
         url: String,
@@ -143,8 +184,10 @@ pub enum MarketDataImportError {
 struct ArchiveLocation {
     symbol: String,
     timeframe: String,
+    period: BinanceKlineArchivePeriod,
     year: i32,
     month: u32,
+    day: Option<u32>,
     period_start: NaiveDate,
     period_end: NaiveDate,
     partition_start_ms: i64,
@@ -258,7 +301,7 @@ impl BinanceKlineImporter {
                     &downloaded_sha256,
                     zip_bytes.len() as i64,
                     "failed",
-                    Some("gaps detected in Binance monthly kline archive"),
+                    Some("gaps detected in Binance kline archive"),
                     &parsed.stats,
                     &parsed.gap_samples,
                 )
@@ -304,35 +347,61 @@ impl BinanceKlineImporter {
     ) -> Result<ArchiveLocation, MarketDataImportError> {
         let symbol = normalize_symbol(&request.symbol)?;
         let timeframe = normalize_timeframe(&request.timeframe)?;
-        let period_start = NaiveDate::from_ymd_opt(request.year, request.month, 1).ok_or(
+        let partition_start = NaiveDate::from_ymd_opt(request.year, request.month, 1).ok_or(
             MarketDataImportError::InvalidMonth {
                 year: request.year,
                 month: request.month,
             },
         )?;
-        let period_end = next_month(period_start)?;
-        let partition_start_ms = period_start
+        let partition_end = next_month(partition_start)?;
+        let (period_start, period_end, file_name, path_scope) = match request.period {
+            BinanceKlineArchivePeriod::Monthly => {
+                let file_name = format!(
+                    "{}-{}-{:04}-{:02}.zip",
+                    symbol, timeframe, request.year, request.month
+                );
+                (partition_start, partition_end, file_name, "monthly")
+            }
+            BinanceKlineArchivePeriod::Daily => {
+                let day = request.day.ok_or(MarketDataImportError::InvalidDay {
+                    year: request.year,
+                    month: request.month,
+                    day: 0,
+                })?;
+                let day_start = NaiveDate::from_ymd_opt(request.year, request.month, day).ok_or(
+                    MarketDataImportError::InvalidDay {
+                        year: request.year,
+                        month: request.month,
+                        day,
+                    },
+                )?;
+                let file_name = format!(
+                    "{}-{}-{:04}-{:02}-{:02}.zip",
+                    symbol, timeframe, request.year, request.month, day
+                );
+                (day_start, next_day(day_start)?, file_name, "daily")
+            }
+        };
+        let partition_start_ms = partition_start
             .and_hms_opt(0, 0, 0)
             .expect("valid midnight")
             .and_utc()
             .timestamp_millis();
-        let partition_end_ms = period_end
+        let partition_end_ms = partition_end
             .and_hms_opt(0, 0, 0)
             .expect("valid midnight")
             .and_utc()
             .timestamp_millis();
-        let file_name = format!(
-            "{}-{}-{:04}-{:02}.zip",
-            symbol, timeframe, request.year, request.month
-        );
-        let path = format!("data/spot/monthly/klines/{symbol}/{timeframe}/{file_name}");
+        let path = format!("data/spot/{path_scope}/klines/{symbol}/{timeframe}/{file_name}");
         let url = format!("{}/{}", self.base_url, path);
         let checksum_url = format!("{url}.CHECKSUM");
         Ok(ArchiveLocation {
             symbol,
             timeframe,
+            period: request.period,
             year: request.year,
             month: request.month,
+            day: request.day,
             period_start,
             period_end,
             partition_start_ms,
@@ -402,10 +471,11 @@ impl BinanceKlineImporter {
             WHERE source = $1
               AND market_type = $2
               AND data_kind = $3
-              AND symbol = $4
-              AND timeframe = $5
-              AND period_start = $6
-              AND checksum_sha256 = $7
+              AND period_kind = $4
+              AND symbol = $5
+              AND timeframe = $6
+              AND period_start = $7
+              AND checksum_sha256 = $8
               AND status = 'completed'
             LIMIT 1
             "#,
@@ -413,6 +483,7 @@ impl BinanceKlineImporter {
         .bind(SOURCE)
         .bind(MARKET_TYPE)
         .bind(DATA_KIND)
+        .bind(location.period.as_str())
         .bind(&location.symbol)
         .bind(&location.timeframe)
         .bind(location.period_start)
@@ -424,6 +495,7 @@ impl BinanceKlineImporter {
             import_id: row.get("id"),
             symbol: location.symbol.clone(),
             timeframe: location.timeframe.clone(),
+            period_kind: location.period.as_str().to_string(),
             period_start: location.period_start,
             period_end: location.period_end,
             url: location.url.clone(),
@@ -492,8 +564,15 @@ impl BinanceKlineImporter {
         parsed: ParsedArchive,
     ) -> Result<ImportSummary, MarketDataImportError> {
         let lock_key = format!(
-            "{}:{}:{}:{}:{:04}-{:02}",
-            SOURCE, MARKET_TYPE, DATA_KIND, location.symbol, location.year, location.month
+            "{}:{}:{}:{}:{}:{:04}-{:02}-{:02}",
+            SOURCE,
+            MARKET_TYPE,
+            DATA_KIND,
+            location.period.as_str(),
+            location.symbol,
+            location.year,
+            location.month,
+            location.day.unwrap_or(0)
         );
         sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
             .bind(lock_key)
@@ -602,6 +681,7 @@ impl BinanceKlineImporter {
             import_id: Some(import_id),
             symbol: location.symbol.clone(),
             timeframe: location.timeframe.clone(),
+            period_kind: location.period.as_str().to_string(),
             period_start: location.period_start,
             period_end: location.period_end,
             url: location.url.clone(),
@@ -721,6 +801,7 @@ async fn persist_import_record_on_connection(
             source,
             market_type,
             data_kind,
+            period_kind,
             symbol,
             timeframe,
             period_start,
@@ -746,9 +827,9 @@ async fn persist_import_record_on_connection(
         VALUES (
             $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
             $11, $12, $13, $14, $15, $16, $17, $18,
-            $19, $20, $21, $22, $23, now(), now()
+            $19, $20, $21, $22, $23, $24, now(), now()
         )
-        ON CONFLICT (source, market_type, data_kind, symbol, timeframe, period_start)
+        ON CONFLICT (source, market_type, data_kind, period_kind, symbol, timeframe, period_start)
         DO UPDATE SET
             period_end = EXCLUDED.period_end,
             url = EXCLUDED.url,
@@ -775,6 +856,7 @@ async fn persist_import_record_on_connection(
     .bind(SOURCE)
     .bind(MARKET_TYPE)
     .bind(DATA_KIND)
+    .bind(location.period.as_str())
     .bind(&location.symbol)
     .bind(&location.timeframe)
     .bind(location.period_start)
@@ -856,6 +938,15 @@ fn next_month(date: NaiveDate) -> Result<NaiveDate, MarketDataImportError> {
         .ok_or(MarketDataImportError::InvalidMonth { year, month })
 }
 
+fn next_day(date: NaiveDate) -> Result<NaiveDate, MarketDataImportError> {
+    date.checked_add_signed(Duration::days(1))
+        .ok_or(MarketDataImportError::InvalidDay {
+            year: date.year(),
+            month: date.month(),
+            day: date.day(),
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -874,6 +965,31 @@ mod tests {
         assert_eq!(
             location.url,
             "https://data.binance.vision/data/spot/monthly/klines/BTCUSDT/1mo/BTCUSDT-1mo-2026-05.zip"
+        );
+    }
+
+    #[tokio::test]
+    async fn builds_daily_archive_location() {
+        let importer = BinanceKlineImporter::with_base_url(
+            PgPool::connect_lazy("postgres://postgres:postgres@localhost/pine").unwrap(),
+            "https://data.binance.vision/",
+        );
+        let request = BinanceKlineImportRequest::daily("btcusdt", "1m", 2026, 5, 29);
+        let location = importer.build_location(&request).unwrap();
+
+        assert_eq!(location.symbol, "BTCUSDT");
+        assert_eq!(location.period, BinanceKlineArchivePeriod::Daily);
+        assert_eq!(
+            location.period_start,
+            NaiveDate::from_ymd_opt(2026, 5, 29).unwrap()
+        );
+        assert_eq!(
+            location.period_end,
+            NaiveDate::from_ymd_opt(2026, 5, 30).unwrap()
+        );
+        assert_eq!(
+            location.url,
+            "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1m/BTCUSDT-1m-2026-05-29.zip"
         );
     }
 }
