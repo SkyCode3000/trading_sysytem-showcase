@@ -19,6 +19,12 @@ interface AuthState {
   initialize: () => Promise<void>
   login: (email: string, password: string) => Promise<void>
   register: (email: string, password: string, displayName?: string) => Promise<void>
+  bootstrapSuperAdmin: (
+    email: string,
+    password: string,
+    bootstrapToken: string,
+    displayName?: string,
+  ) => Promise<void>
   acceptInvite: (token: string, password: string, displayName?: string) => Promise<void>
   requestPasswordReset: (email: string) => Promise<void>
   completePasswordReset: (token: string, password: string) => Promise<void>
@@ -95,6 +101,27 @@ export const useAuthStore = create<AuthState>((set) => ({
     } catch (err) {
       authTokens.clear()
       set({ user: null, error: err instanceof Error ? err.message : 'Registration failed' })
+      throw err
+    } finally {
+      set({ isLoading: false })
+    }
+  },
+
+  bootstrapSuperAdmin: async (email, password, bootstrapToken, displayName) => {
+    set({ isLoading: true, error: null })
+    try {
+      const res = await api.bootstrapSuperAdmin({
+        email,
+        password,
+        display_name: displayName?.trim() || null,
+        bootstrap_token: bootstrapToken,
+      })
+      authTokens.setTokens(res.access_token, res.refresh_token)
+      const me = await api.me()
+      set({ user: mapUser(me) })
+    } catch (err) {
+      authTokens.clear()
+      set({ user: null, error: err instanceof Error ? err.message : 'Bootstrap failed' })
       throw err
     } finally {
       set({ isLoading: false })

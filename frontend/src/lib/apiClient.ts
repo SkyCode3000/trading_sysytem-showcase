@@ -118,7 +118,12 @@ let refreshPromise: Promise<string | null> | null = null
 
 const shouldSkipRefresh = (url?: string) => {
   if (!url) return false
-  return url.includes('/v1/auth/login') || url.includes('/v1/auth/register') || url.includes('/v1/auth/refresh')
+  return (
+    url.includes('/v1/auth/login') ||
+    url.includes('/v1/auth/register') ||
+    url.includes('/v1/auth/refresh') ||
+    url.includes('/v1/auth/bootstrap/')
+  )
 }
 
 const getTokenExpiry = (token: string): number | null => {

@@ -7,6 +7,20 @@ export interface MeResponse {
   is_admin: boolean
 }
 
+export interface BootstrapStatusResponse {
+  super_admin_exists: boolean
+  bootstrap_available: boolean
+  token_configured: boolean
+  owner_email_restricted: boolean
+}
+
+export interface BootstrapSuperAdminRequest {
+  email: string
+  password: string
+  display_name?: string | null
+  bootstrap_token: string
+}
+
 export interface ProfileResponse {
   id: string
   email: string

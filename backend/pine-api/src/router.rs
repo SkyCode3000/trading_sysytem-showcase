@@ -66,6 +66,11 @@ fn system_routes() -> Router<AppState> {
 fn auth_routes() -> Router<AppState> {
     Router::new()
         .route("/v1/auth/register", post(handlers::register))
+        .route("/v1/auth/bootstrap/status", get(handlers::bootstrap_status))
+        .route(
+            "/v1/auth/bootstrap/super-admin",
+            post(handlers::bootstrap_super_admin),
+        )
         .route("/v1/auth/login", post(handlers::login))
         .route("/v1/auth/refresh", post(handlers::refresh))
         .route("/v1/auth/me", get(handlers::me))

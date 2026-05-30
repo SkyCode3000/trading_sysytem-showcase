@@ -8,6 +8,10 @@ pub struct AuthConfig {
     pub access_ttl_minutes: i64,
     /// Refresh token TTL in days
     pub refresh_ttl_days: i64,
+    /// One-time bootstrap token for creating the first workspace owner.
+    pub bootstrap_admin_token: Option<String>,
+    /// Optional email allow-list for the one-time workspace owner bootstrap flow.
+    pub bootstrap_admin_email: Option<String>,
 }
 
 impl Default for AuthConfig {
@@ -16,6 +20,8 @@ impl Default for AuthConfig {
             jwt_secret: "dev-secret-change-me".to_string(),
             access_ttl_minutes: 15,
             refresh_ttl_days: 30,
+            bootstrap_admin_token: None,
+            bootstrap_admin_email: None,
         }
     }
 }
@@ -36,6 +42,18 @@ impl AuthConfig {
         if let Ok(value) = env::var("AUTH_REFRESH_TTL_DAYS") {
             if let Ok(parsed) = value.parse::<i64>() {
                 config.refresh_ttl_days = parsed.max(1);
+            }
+        }
+        if let Ok(value) = env::var("PINE_BOOTSTRAP_ADMIN_TOKEN") {
+            let value = value.trim();
+            if !value.is_empty() {
+                config.bootstrap_admin_token = Some(value.to_string());
+            }
+        }
+        if let Ok(value) = env::var("PINE_BOOTSTRAP_ADMIN_EMAIL") {
+            let value = value.trim().to_lowercase();
+            if !value.is_empty() {
+                config.bootstrap_admin_email = Some(value);
             }
         }
         config

@@ -210,6 +210,8 @@ export type {
 } from './apiTypes/runtimeTypes'
 export type {
   AcceptInviteRequest,
+  BootstrapStatusResponse,
+  BootstrapSuperAdminRequest,
   CompletePasswordResetRequest,
   CreateRoleRequest,
   CreateInviteRequest,

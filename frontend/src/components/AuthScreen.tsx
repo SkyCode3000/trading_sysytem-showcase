@@ -13,12 +13,14 @@ import {
   UserRound,
 } from 'lucide-react'
 import { useI18n, type TranslationKey } from '../i18n'
+import { api, type BootstrapStatusResponse } from '../lib/api'
 import Input from './ui/Input'
 import { useAuthStore } from '../store/authStore'
 
 type AuthMode =
   | 'login'
   | 'register'
+  | 'bootstrap'
   | 'acceptInvite'
   | 'forgotPassword'
   | 'resetPassword'
@@ -71,6 +73,7 @@ export default function AuthScreen({
   const { t } = useI18n()
   const {
     acceptInvite,
+    bootstrapSuperAdmin,
     completePasswordReset,
     login,
     register,
@@ -81,6 +84,7 @@ export default function AuthScreen({
   } = useAuthStore(
     (state) => ({
       acceptInvite: state.acceptInvite,
+      bootstrapSuperAdmin: state.bootstrapSuperAdmin,
       completePasswordReset: state.completePasswordReset,
       login: state.login,
       register: state.register,
@@ -96,11 +100,33 @@ export default function AuthScreen({
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [token, setToken] = useState(() => new URLSearchParams(window.location.search).get('token') ?? '')
+  const [bootstrapStatus, setBootstrapStatus] = useState<BootstrapStatusResponse | null>(null)
+  const [bootstrapStatusError, setBootstrapStatusError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   useEffect(() => {
     setMode(initialMode)
   }, [initialMode])
+
+  useEffect(() => {
+    if (mode !== 'bootstrap') return
+    let cancelled = false
+    setBootstrapStatusError(null)
+    api
+      .bootstrapStatus()
+      .then((status) => {
+        if (!cancelled) setBootstrapStatus(status)
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setBootstrapStatus(null)
+          setBootstrapStatusError(err instanceof Error ? err.message : 'Bootstrap status failed')
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [mode])
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode)
@@ -117,6 +143,8 @@ export default function AuthScreen({
         await login(email, password)
       } else if (mode === 'register') {
         await register(email, password, displayName.trim() || undefined)
+      } else if (mode === 'bootstrap') {
+        await bootstrapSuperAdmin(email, password, token, displayName.trim() || undefined)
       } else if (mode === 'acceptInvite') {
         await acceptInvite(token, password, displayName.trim() || undefined)
       } else if (mode === 'forgotPassword') {
@@ -137,13 +165,18 @@ export default function AuthScreen({
   }
 
   const isRegister = mode === 'register'
+  const isBootstrap = mode === 'bootstrap'
   const isInvite = mode === 'acceptInvite'
   const isForgot = mode === 'forgotPassword'
   const isReset = mode === 'resetPassword'
   const isVerify = mode === 'verifyEmail'
   const showAuthTabs = mode === 'login' || mode === 'register'
+  const bootstrapSubmitDisabled =
+    isBootstrap && (!bootstrapStatus?.bootstrap_available || Boolean(bootstrapStatusError))
   const title =
-    mode === 'acceptInvite'
+    mode === 'bootstrap'
+      ? t('auth.bootstrap.title')
+      : mode === 'acceptInvite'
       ? 'Accept invitation'
       : mode === 'forgotPassword'
         ? 'Reset access'
@@ -155,7 +188,9 @@ export default function AuthScreen({
               ? t('auth.createAccountTitle')
               : t('auth.welcomeTitle')
   const copy =
-    mode === 'acceptInvite'
+    mode === 'bootstrap'
+      ? t('auth.bootstrap.copy')
+      : mode === 'acceptInvite'
       ? 'Create your password and join the workspace.'
       : mode === 'forgotPassword'
         ? 'Enter your email and we will prepare a reset flow.'
@@ -263,7 +298,7 @@ export default function AuthScreen({
             </div>
 
             <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-              {(isRegister || isInvite) && (
+              {(isRegister || isBootstrap || isInvite) && (
                 <label className="block">
                   <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
                     <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
@@ -301,23 +336,31 @@ export default function AuthScreen({
                 </label>
               ) : null}
 
-              {(isInvite || isReset || isVerify) && (
+              {(isBootstrap || isInvite || isReset || isVerify) && (
                 <label className="block">
                   <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
                     <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    Token
+                    {isBootstrap ? t('auth.bootstrap.token') : 'Token'}
                   </span>
                   <Input
                     required
                     value={token}
                     onChange={(event) => setToken(event.target.value)}
                     className={authInputClass}
-                    placeholder="Security token"
+                    placeholder={isBootstrap ? 'PINE_BOOTSTRAP_ADMIN_TOKEN' : 'Security token'}
                     name="token"
                     autoComplete="one-time-code"
                     variant="surface"
                   />
                 </label>
+              )}
+
+              {isBootstrap && (
+                <BootstrapStatusNotice
+                  status={bootstrapStatus}
+                  error={bootstrapStatusError}
+                  t={t}
+                />
               )}
 
               {!isForgot && !isVerify ? (
@@ -335,7 +378,7 @@ export default function AuthScreen({
                     className={authInputClass}
                     placeholder="********"
                     name="password"
-                    autoComplete={isRegister || isInvite || isReset ? 'new-password' : 'current-password'}
+                    autoComplete={isRegister || isBootstrap || isInvite || isReset ? 'new-password' : 'current-password'}
                     variant="surface"
                   />
                 </label>
@@ -361,13 +404,15 @@ export default function AuthScreen({
 
               <button
                 type="submit"
-                disabled={isLoading}
+                disabled={isLoading || bootstrapSubmitDisabled}
                 className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-emerald-200/36 bg-[linear-gradient(135deg,rgba(72,224,178,0.96),rgba(64,145,245,0.92))] px-5 text-sm font-semibold text-[#03100d] shadow-[0_18px_44px_rgba(38,210,166,0.22)] transition hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-55"
               >
                 {isLoading
                   ? t('auth.pleaseWait')
                   : isRegister
                     ? t('auth.createAccount')
+                    : isBootstrap
+                      ? t('auth.bootstrap.create')
                     : isInvite
                       ? 'Accept invite'
                       : isForgot
@@ -407,5 +452,51 @@ export default function AuthScreen({
         </section>
       </div>
     </main>
+  )
+}
+
+function BootstrapStatusNotice({
+  error,
+  status,
+  t,
+}: {
+  error: string | null
+  status: BootstrapStatusResponse | null
+  t: (key: TranslationKey) => string
+}) {
+  if (error) {
+    return (
+      <div className="rounded-lg border border-[hsl(var(--tv-red)/0.34)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-sm text-[hsl(var(--tv-red))]">
+        {error}
+      </div>
+    )
+  }
+  if (!status) {
+    return (
+      <div className="rounded-lg border border-white/10 bg-white/[0.055] px-3 py-2 text-sm text-white/58">
+        {t('auth.bootstrap.checking')}
+      </div>
+    )
+  }
+  if (status.super_admin_exists) {
+    return (
+      <div className="rounded-lg border border-emerald-200/24 bg-emerald-300/10 px-3 py-2 text-sm leading-6 text-emerald-100">
+        {t('auth.bootstrap.completed')}
+      </div>
+    )
+  }
+  if (!status.token_configured) {
+    return (
+      <div className="rounded-lg border border-[hsl(var(--tv-amber)/0.34)] bg-[hsl(var(--tv-amber)/0.12)] px-3 py-2 text-sm leading-6 text-[hsl(var(--tv-amber))]">
+        {t('auth.bootstrap.tokenMissing')}
+      </div>
+    )
+  }
+  return (
+    <div className="rounded-lg border border-emerald-200/18 bg-emerald-300/8 px-3 py-2 text-sm leading-6 text-white/64">
+      {status.owner_email_restricted
+        ? t('auth.bootstrap.emailRestricted')
+        : t('auth.bootstrap.ready')}
+    </div>
   )
 }

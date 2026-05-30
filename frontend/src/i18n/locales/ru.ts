@@ -54,6 +54,18 @@ export const ru = {
   'auth.signIn': 'Войти',
   'auth.register': 'Регистрация',
   'auth.createAccountTitle': 'Создать исследовательский аккаунт',
+  'auth.bootstrap.title': 'Создать Super Admin',
+  'auth.bootstrap.copy':
+    'Используй одноразовый серверный bootstrap-токен, чтобы создать первого владельца workspace. После появления Super Admin этот сценарий автоматически закрывается.',
+  'auth.bootstrap.token': 'Bootstrap-токен',
+  'auth.bootstrap.create': 'Создать Super Admin',
+  'auth.bootstrap.checking': 'Проверяем bootstrap-состояние сервера...',
+  'auth.bootstrap.completed': 'Первичная настройка уже завершена. Войди через существующий admin-аккаунт.',
+  'auth.bootstrap.tokenMissing':
+    'Bootstrap ждёт PINE_BOOTSTRAP_ADMIN_TOKEN на сервере. Задай его в env и перезапусти API.',
+  'auth.bootstrap.emailRestricted':
+    'Bootstrap активен и ограничен email владельца, который задан на сервере.',
+  'auth.bootstrap.ready': 'Bootstrap активен. Используй серверный токен, чтобы создать первого владельца.',
   'auth.welcomeTitle': 'С возвращением',
   'auth.createAccountCopy': 'Настройте доступ к workspace полного жизненного цикла стратегии.',
   'auth.welcomeCopy':

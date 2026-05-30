@@ -9,6 +9,14 @@ pub struct RegisterRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct BootstrapSuperAdminRequest {
+    pub email: String,
+    pub password: String,
+    pub display_name: Option<String>,
+    pub bootstrap_token: String,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct LoginRequest {
     pub email: String,
     pub password: String,
@@ -52,6 +60,14 @@ pub struct AuthResponse {
     pub access_token: String,
     pub refresh_token: String,
     pub expires_in: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct BootstrapStatusResponse {
+    pub super_admin_exists: bool,
+    pub bootstrap_available: bool,
+    pub token_configured: bool,
+    pub owner_email_restricted: bool,
 }
 
 #[derive(Debug, Serialize)]

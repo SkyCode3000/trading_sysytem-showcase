@@ -52,6 +52,18 @@ export const en = {
   'auth.signIn': 'Sign in',
   'auth.register': 'Register',
   'auth.createAccountTitle': 'Create research account',
+  'auth.bootstrap.title': 'Create Super Admin',
+  'auth.bootstrap.copy':
+    'Use the one-time server bootstrap token to create the first workspace owner. This flow closes automatically after a Super Admin exists.',
+  'auth.bootstrap.token': 'Bootstrap token',
+  'auth.bootstrap.create': 'Create Super Admin',
+  'auth.bootstrap.checking': 'Checking server bootstrap state...',
+  'auth.bootstrap.completed': 'Setup is already complete. Sign in with an existing admin account.',
+  'auth.bootstrap.tokenMissing':
+    'Bootstrap is waiting for PINE_BOOTSTRAP_ADMIN_TOKEN on the server. Set it in env and restart the API.',
+  'auth.bootstrap.emailRestricted':
+    'Bootstrap is active and restricted to the owner email configured on the server.',
+  'auth.bootstrap.ready': 'Bootstrap is active. Use the server token to create the first owner account.',
   'auth.welcomeTitle': 'Welcome back',
   'auth.createAccountCopy': 'Set up access to the Stratix strategy lifecycle workspace.',
   'auth.welcomeCopy':

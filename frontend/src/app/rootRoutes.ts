@@ -6,7 +6,14 @@ export type RootRoute =
     }
   | {
       kind: 'auth'
-      mode: 'login' | 'register' | 'acceptInvite' | 'forgotPassword' | 'resetPassword' | 'verifyEmail'
+      mode:
+        | 'login'
+        | 'register'
+        | 'bootstrap'
+        | 'acceptInvite'
+        | 'forgotPassword'
+        | 'resetPassword'
+        | 'verifyEmail'
     }
   | {
       kind: 'workspace'
@@ -28,6 +35,7 @@ const firstPathSegment = (pathname: string) =>
 export const publicSitePath = '/'
 export const loginPath = '/login'
 export const registerPath = '/register'
+export const setupPath = '/setup'
 export const workspaceHomePath = '/strategies'
 
 export const parseRootRoute = (pathname: string): RootRoute => {
@@ -39,6 +47,10 @@ export const parseRootRoute = (pathname: string): RootRoute => {
 
   if (root === 'register') {
     return { kind: 'auth', mode: 'register' }
+  }
+
+  if (root === 'setup' || root === 'bootstrap') {
+    return { kind: 'auth', mode: 'bootstrap' }
   }
 
   if (root === 'accept-invite') {

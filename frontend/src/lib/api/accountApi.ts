@@ -1,6 +1,8 @@
 import { client, type AuthResponse } from '../apiClient'
 import type {
   AcceptInviteRequest,
+  BootstrapStatusResponse,
+  BootstrapSuperAdminRequest,
   CompletePasswordResetRequest,
   CreateInviteRequest,
   CreateUserRequest,
@@ -40,6 +42,16 @@ export const accountApi = {
 
   async login(email: string, password: string): Promise<AuthResponse> {
     const res = await client.post<AuthResponse>('/v1/auth/login', { email, password })
+    return res.data
+  },
+
+  async bootstrapStatus(): Promise<BootstrapStatusResponse> {
+    const res = await client.get<BootstrapStatusResponse>('/v1/auth/bootstrap/status')
+    return res.data
+  },
+
+  async bootstrapSuperAdmin(payload: BootstrapSuperAdminRequest): Promise<AuthResponse> {
+    const res = await client.post<AuthResponse>('/v1/auth/bootstrap/super-admin', payload)
     return res.data
   },
 

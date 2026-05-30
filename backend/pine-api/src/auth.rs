@@ -26,6 +26,8 @@ pub struct AuthService {
     decoding: DecodingKey,
     access_ttl: Duration,
     refresh_ttl: Duration,
+    bootstrap_admin_token_hash: Option<[u8; 32]>,
+    bootstrap_admin_email: Option<String>,
 }
 
 impl AuthService {
@@ -35,6 +37,11 @@ impl AuthService {
             decoding: DecodingKey::from_secret(config.jwt_secret.as_bytes()),
             access_ttl: Duration::minutes(config.access_ttl_minutes),
             refresh_ttl: Duration::days(config.refresh_ttl_days),
+            bootstrap_admin_token_hash: config
+                .bootstrap_admin_token
+                .as_deref()
+                .map(hash_secret_bytes),
+            bootstrap_admin_email: config.bootstrap_admin_email.clone(),
         }
     }
 
@@ -76,6 +83,35 @@ impl AuthService {
         hasher.update(token.as_bytes());
         hex::encode(hasher.finalize())
     }
+
+    pub fn bootstrap_admin_token_configured(&self) -> bool {
+        self.bootstrap_admin_token_hash.is_some()
+    }
+
+    pub fn bootstrap_admin_email(&self) -> Option<&str> {
+        self.bootstrap_admin_email.as_deref()
+    }
+
+    pub fn verify_bootstrap_admin_token(&self, token: &str) -> bool {
+        let Some(expected) = self.bootstrap_admin_token_hash else {
+            return false;
+        };
+        constant_time_eq(&expected, &hash_secret_bytes(token.trim()))
+    }
+}
+
+fn hash_secret_bytes(value: &str) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    hasher.update(value.as_bytes());
+    hasher.finalize().into()
+}
+
+fn constant_time_eq(left: &[u8; 32], right: &[u8; 32]) -> bool {
+    let mut diff = 0u8;
+    for index in 0..left.len() {
+        diff |= left[index] ^ right[index];
+    }
+    diff == 0
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -222,5 +258,40 @@ impl FromRequestParts<AppState> for OptionalAuthUser {
             Err(AuthError::Forbidden) => Err(AuthError::Forbidden),
             Err(AuthError::Internal) => Err(AuthError::Internal),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn auth_config_with_bootstrap_token(token: Option<&str>) -> AuthConfig {
+        AuthConfig {
+            jwt_secret: "test-secret".to_string(),
+            access_ttl_minutes: 15,
+            refresh_ttl_days: 30,
+            bootstrap_admin_token: token.map(str::to_string),
+            bootstrap_admin_email: Some("owner@example.com".to_string()),
+        }
+    }
+
+    #[test]
+    fn bootstrap_token_verification_requires_configured_token() {
+        let service = AuthService::new(&auth_config_with_bootstrap_token(None));
+
+        assert!(!service.bootstrap_admin_token_configured());
+        assert!(!service.verify_bootstrap_admin_token("anything"));
+    }
+
+    #[test]
+    fn bootstrap_token_verification_accepts_only_matching_token() {
+        let service = AuthService::new(&auth_config_with_bootstrap_token(Some(
+            "server-generated-bootstrap-token",
+        )));
+
+        assert!(service.bootstrap_admin_token_configured());
+        assert!(service.verify_bootstrap_admin_token("server-generated-bootstrap-token"));
+        assert!(!service.verify_bootstrap_admin_token("wrong-token"));
+        assert_eq!(service.bootstrap_admin_email(), Some("owner@example.com"));
     }
 }

@@ -10,12 +10,15 @@ use crate::repositories::user_action_log_repo::UserActionLogParams;
 use crate::repositories::user_repo::UserRepository;
 use crate::state::AppState;
 
+mod bootstrap;
 mod types;
 
+pub use bootstrap::{bootstrap_status, bootstrap_super_admin};
 pub use types::{
-    AcceptInviteRequest, AuthRequestContext, AuthResponse, CompletePasswordResetRequest,
-    GenericSecurityResponse, LoginRequest, MeResponse, OAuthCallbackQuery, OAuthStartResponse,
-    PasswordResetRequest, RefreshRequest, RegisterRequest, VerifyEmailRequest,
+    AcceptInviteRequest, AuthRequestContext, AuthResponse, BootstrapStatusResponse,
+    BootstrapSuperAdminRequest, CompletePasswordResetRequest, GenericSecurityResponse,
+    LoginRequest, MeResponse, OAuthCallbackQuery, OAuthStartResponse, PasswordResetRequest,
+    RefreshRequest, RegisterRequest, VerifyEmailRequest,
 };
 pub(crate) use types::{OAuthStateEntry, SessionCacheEntry};
 
