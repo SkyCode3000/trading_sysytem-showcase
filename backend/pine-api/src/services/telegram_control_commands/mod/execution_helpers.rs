@@ -1067,7 +1067,10 @@ pub(super) fn render_menu_command(command: &str) -> TelegramControlCommandPrevie
         command,
         "rendered",
         None,
-        json!({ "screen": "menu" }),
+        json!({
+            "screen": "menu",
+            "reply_keyboard_refresh": true
+        }),
         render_telegram_menu_text(),
     );
     preview.buttons = response_buttons(
