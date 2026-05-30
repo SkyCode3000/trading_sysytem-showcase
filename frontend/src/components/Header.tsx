@@ -1,7 +1,9 @@
 import { shallow } from 'zustand/shallow'
 import type { AuxPanel, WorkspaceTab } from '../lib/userSettings'
+import { canChangeTheme, canOpenAuxPanel } from '../lib/uiAccess'
 import { useI18n } from '../i18n'
 import { useAppStore } from '../store/appStore'
+import { useAuthStore } from '../store/authStore'
 import { useNotificationsStore } from '../store/notificationsStore'
 import { useThemeStore } from '../store/themeStore'
 import HeaderActions from './header/HeaderActions'
@@ -29,6 +31,8 @@ export default function Header({
   onOpenSettings,
 }: HeaderProps) {
   const { t } = useI18n()
+  const user = useAuthStore((state) => state.user)
+  const viewer = user ? { isAdmin: user.isAdmin, permissions: user.permissions } : null
   const {
     symbol,
     timeframe,
@@ -131,6 +135,10 @@ export default function Header({
               onToggleMonitorPanel={onToggleMonitorPanel}
               onOpenSettings={onOpenSettings}
               onSetTheme={(nextThemeId) => void setTheme(nextThemeId)}
+              showAi={canOpenAuxPanel(viewer, 'ai')}
+              showMonitor={canOpenAuxPanel(viewer, 'monitor')}
+              showNotifications={canOpenAuxPanel(viewer, 'notifications')}
+              showTheme={canChangeTheme(viewer)}
             />
           </div>
         </div>

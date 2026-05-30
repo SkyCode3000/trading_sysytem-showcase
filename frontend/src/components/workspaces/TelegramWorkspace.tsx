@@ -1,9 +1,17 @@
-import { Activity, Bell, Bot, Layers3, Route, Send, ShieldCheck } from 'lucide-react'
+import { Activity, Bell, Bot, Layers3, Route, Send, ShieldCheck, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
+import { appPermissions, hasPermission } from '../../lib/permissions'
+import {
+  canManageNotifications,
+  canManageTelegramAutomation,
+  canReadDelivery,
+  canReadNotifications,
+} from '../../lib/uiAccess'
 import { useGlobalErrorBridge } from '../../lib/useGlobalErrorBridge'
+import { useAuthStore } from '../../store/authStore'
 import { useNotificationsStore } from '../../store/notificationsStore'
 import DeliveryMonitorPanel from '../notifications/DeliveryMonitorPanel'
 import NotificationDeliveryFooter from '../notifications/NotificationDeliveryFooter'
@@ -20,6 +28,11 @@ type TelegramWorkspaceTab = 'overview' | 'routing' | 'automation' | 'monitor'
 
 export default function TelegramWorkspace() {
   const { t } = useI18n()
+  const user = useAuthStore((state) => state.user)
+  const viewer = useMemo(
+    () => (user ? { isAdmin: user.isAdmin, permissions: user.permissions } : null),
+    [user],
+  )
   const {
     settings,
     isSavingSettings,
@@ -43,8 +56,40 @@ export default function TelegramWorkspace() {
   const [draft, setDraft] = useState<SettingsDraft>(() => defaultDraft(settings))
   const [feedback, setFeedback] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<TelegramWorkspaceTab>('overview')
+  const canEditTelegramSettings = hasPermission(viewer, appPermissions.telegram.manage)
+  const canControlTelegram = hasPermission(viewer, appPermissions.telegram.control)
+  const canSendTemplateTests = hasPermission(viewer, appPermissions.delivery.send)
+  const canEditNotificationSettings = canManageNotifications(viewer)
+  const canOpenAutomation = canManageTelegramAutomation(viewer)
+  const canOpenDeliveryMonitor = canReadDelivery(viewer)
+  const canOpenRouting = canReadNotifications(viewer)
+  const availableTabs = useMemo(
+    () =>
+      [
+        { id: 'overview' as const, label: t('workspace.telegram.tabs.overview'), icon: ShieldCheck },
+        canOpenRouting
+          ? { id: 'routing' as const, label: t('workspace.telegram.tabs.routing'), icon: Route }
+          : null,
+        canOpenAutomation
+          ? { id: 'automation' as const, label: t('workspace.telegram.tabs.automation'), icon: Bot }
+          : null,
+        canOpenDeliveryMonitor
+          ? { id: 'monitor' as const, label: t('workspace.telegram.tabs.monitor'), icon: Activity }
+          : null,
+      ].filter((tab): tab is {
+        id: TelegramWorkspaceTab
+        label: string
+        icon: LucideIcon
+      } => Boolean(tab)),
+    [canOpenAutomation, canOpenDeliveryMonitor, canOpenRouting, t],
+  )
 
   useGlobalErrorBridge(error, clearError)
+
+  useEffect(() => {
+    if (availableTabs.some((tab) => tab.id === activeTab)) return
+    setActiveTab(availableTabs[0]?.id ?? 'overview')
+  }, [activeTab, availableTabs])
 
   useEffect(() => {
     setDraft(defaultDraft(settings))
@@ -83,12 +128,7 @@ export default function TelegramWorkspace() {
       <div className="w-full space-y-4">
         <div className="sticky top-0 z-10 overflow-x-auto border-b border-border/50 bg-background/94 py-3 backdrop-blur">
           <div className="inline-flex min-w-max flex-nowrap gap-1 rounded-xl border border-border/70 bg-[hsl(var(--surface-soft)/0.32)] p-1">
-            {[
-              { id: 'overview' as const, label: t('workspace.telegram.tabs.overview'), icon: ShieldCheck },
-              { id: 'routing' as const, label: t('workspace.telegram.tabs.routing'), icon: Route },
-              { id: 'automation' as const, label: t('workspace.telegram.tabs.automation'), icon: Bot },
-              { id: 'monitor' as const, label: t('workspace.telegram.tabs.monitor'), icon: Activity },
-            ].map((tab) => {
+            {availableTabs.map((tab) => {
               const Icon = tab.icon
               const active = activeTab === tab.id
               return (
@@ -117,9 +157,15 @@ export default function TelegramWorkspace() {
           </div>
         ) : null}
 
-        {activeTab === 'overview' ? <TelegramSettingsTab showTemplates={false} showControl={false} /> : null}
+        {activeTab === 'overview' ? (
+          <TelegramSettingsTab
+            canManageTelegram={canEditTelegramSettings}
+            showTemplates={false}
+            showControl={false}
+          />
+        ) : null}
 
-        {activeTab === 'routing' ? (
+        {activeTab === 'routing' && canOpenRouting ? (
           <div className="space-y-4">
             <div className="shell-panel rounded-lg p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -151,12 +197,14 @@ export default function TelegramWorkspace() {
                 </div>
                 <Switch
                   checked={draft.channels.telegram_enabled}
-                  onChange={(checked) =>
+                  disabled={!canEditNotificationSettings}
+                  onChange={(checked) => {
+                    if (!canEditNotificationSettings) return
                     setDraft((current) => ({
                       ...current,
                       channels: { ...current.channels, telegram_enabled: checked },
                     }))
-                  }
+                  }}
                 />
               </div>
             </section>
@@ -189,7 +237,7 @@ export default function TelegramWorkspace() {
                       }))
                     }
                     placeholder="e.g. 123456789"
-                    disabled={!settings?.channels?.telegram_available}
+                    disabled={!settings?.channels?.telegram_available || !canEditNotificationSettings}
                   />
                   <div className="mt-2 text-xs leading-5 text-muted-foreground">
                     {t('notifications.chatIdHelp')}
@@ -202,25 +250,29 @@ export default function TelegramWorkspace() {
                   </div>
                 ) : null}
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="secondary" size="sm" onClick={() => void handleSendTest()} disabled={!telegramReady || isTestingTelegram}>
-                    <Send size={14} />
-                    {isTestingTelegram ? t('notifications.sending') : t('notifications.sendTest')}
-                  </Button>
-                </div>
+                {canEditNotificationSettings ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="secondary" size="sm" onClick={() => void handleSendTest()} disabled={!telegramReady || isTestingTelegram}>
+                      <Send size={14} />
+                      {isTestingTelegram ? t('notifications.sending') : t('notifications.sendTest')}
+                    </Button>
+                  </div>
+                ) : null}
               </div>
             </section>
 
-            <NotificationDeliveryFooter
-              enabledEventCount={enabledEventCount}
-              enabledGroupCount={enabledGroupCount}
-              isSavingSettings={isSavingSettings}
-              onSave={() => void handleSave()}
-            />
+            {canEditNotificationSettings ? (
+              <NotificationDeliveryFooter
+                enabledEventCount={enabledEventCount}
+                enabledGroupCount={enabledGroupCount}
+                isSavingSettings={isSavingSettings}
+                onSave={() => void handleSave()}
+              />
+            ) : null}
           </div>
         ) : null}
 
-        {activeTab === 'automation' ? (
+        {activeTab === 'automation' && canOpenAutomation ? (
           <div className="space-y-4">
             <div className="shell-panel rounded-lg p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -235,12 +287,14 @@ export default function TelegramWorkspace() {
                 </div>
               </div>
             </div>
-            <TelegramControlSurface />
-            <TelegramTemplateStudio />
+            {canControlTelegram ? <TelegramControlSurface /> : null}
+            {canEditTelegramSettings ? (
+              <TelegramTemplateStudio canSendTest={canSendTemplateTests} />
+            ) : null}
           </div>
         ) : null}
 
-        {activeTab === 'monitor' ? <DeliveryMonitorPanel /> : null}
+        {activeTab === 'monitor' && canOpenDeliveryMonitor ? <DeliveryMonitorPanel /> : null}
       </div>
     </main>
   )

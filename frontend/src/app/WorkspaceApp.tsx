@@ -7,9 +7,14 @@ import MarketDataController from '../components/MarketDataController'
 import type { SettingsTab } from '../components/SettingsModal'
 import AppGlobalErrorToast from '../components/ui/AppGlobalErrorToast'
 import WorkspaceAccessDenied from '../components/workspaces/WorkspaceAccessDenied'
-import { errorMessageFromUnknown } from '../lib/errorMessages'
+import { errorMessageFromUnknown, permissionDeniedMessage } from '../lib/errorMessages'
 import { appPermissions, hasPermission } from '../lib/permissions'
-import { readUserSettings, type WorkspaceTab } from '../lib/userSettings'
+import { readUserSettings, type AuxPanel, type WorkspaceTab } from '../lib/userSettings'
+import {
+  canOpenAuxPanel,
+  requiredPermissionForAuxPanel,
+  resolveSettingsTab,
+} from '../lib/uiAccess'
 import {
   canAccessWorkspace,
   firstAccessibleWorkspace,
@@ -92,7 +97,9 @@ export default function WorkspaceApp() {
   })
   const responsiveLayout = useResponsiveLayout()
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('llm')
+  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>(() =>
+    resolveSettingsTab(viewer, 'llm'),
+  )
   const [settingsKey, setSettingsKey] = useState(0)
 
   const routeScriptId = scriptIdFromRoute(route)
@@ -100,10 +107,20 @@ export default function WorkspaceApp() {
   const activeWorkspaceAccessible = canAccessWorkspace(viewer, activeTab)
   const fallbackWorkspace = firstAccessibleWorkspace(viewer)
   const canLoadMarketData = hasPermission(viewer, appPermissions.marketData.read)
+  const visibleAuxPanel = auxPanel && canOpenAuxPanel(viewer, auxPanel) ? auxPanel : null
 
   const openSettings = (tab: SettingsTab = 'llm') => {
-    setSettingsInitialTab(tab)
+    setSettingsInitialTab(resolveSettingsTab(viewer, tab))
     setSettingsOpen(true)
+  }
+
+  const toggleAllowedAuxPanel = (panel: NonNullable<AuxPanel>) => {
+    if (!canOpenAuxPanel(viewer, panel)) {
+      closeAuxPanel()
+      setGlobalError(permissionDeniedMessage(requiredPermissionForAuxPanel(panel)))
+      return
+    }
+    toggleAuxPanel(panel)
   }
 
   const navigateToWorkspace = (tab: WorkspaceTab, scriptIdOverride?: string | null) => {
@@ -206,19 +223,25 @@ export default function WorkspaceApp() {
     setScripts,
   ])
 
+  useEffect(() => {
+    if (!auxPanel) return
+    if (canOpenAuxPanel(viewer, auxPanel)) return
+    closeAuxPanel()
+  }, [auxPanel, closeAuxPanel, viewer])
+
   return (
     <div
       className="app-shell flex h-[100dvh] min-h-[100dvh] flex-col text-foreground"
-      data-aux-panel-open={auxPanel ? 'true' : 'false'}
+      data-aux-panel-open={visibleAuxPanel ? 'true' : 'false'}
       data-responsive-mode={responsiveLayout.mode}
     >
       <Header
         activeTab={activeTab}
         onTabChange={navigateToWorkspace}
-        auxPanel={auxPanel}
-        onToggleNotificationsPanel={() => toggleAuxPanel('notifications')}
-        onToggleAiPanel={() => toggleAuxPanel('ai')}
-        onToggleMonitorPanel={() => toggleAuxPanel('monitor')}
+        auxPanel={visibleAuxPanel}
+        onToggleNotificationsPanel={() => toggleAllowedAuxPanel('notifications')}
+        onToggleAiPanel={() => toggleAllowedAuxPanel('ai')}
+        onToggleMonitorPanel={() => toggleAllowedAuxPanel('monitor')}
         onOpenSettings={() => openSettings('llm')}
       />
       <AppGlobalErrorToast message={globalError} onClose={() => setGlobalError(null)} />
@@ -251,9 +274,9 @@ export default function WorkspaceApp() {
             />
           )}
         </div>
-        {auxPanel && (
+        {visibleAuxPanel && (
           <AuxPanelHost
-            auxPanel={auxPanel}
+            auxPanel={visibleAuxPanel}
             mode={responsiveLayout.shouldUseOverlayPanels ? 'overlay' : 'docked'}
             panelWidth={auxPanelWidth}
             settingsRevision={settingsKey}

@@ -18,6 +18,7 @@ type ScriptSearchModalProps = {
   onSelect: (scriptId: string, script?: ScriptOption, meta?: ScriptSelectMeta) => void
   onClose: () => void
   onOpenLibrary?: () => void
+  allowLibrary?: boolean
   title?: string
   allowedKinds?: readonly ScriptSelectableKind[]
   defaultKindFilter?: ScriptKindFilter
@@ -30,6 +31,7 @@ export default function ScriptSearchModal({
   onSelect,
   onClose,
   onOpenLibrary,
+  allowLibrary = true,
   title,
   allowedKinds,
   defaultKindFilter = 'all',
@@ -43,6 +45,7 @@ export default function ScriptSearchModal({
     onSelect,
     onClose,
     onOpenLibrary,
+    allowLibrary,
     allowedKinds,
     defaultKindFilter,
   })

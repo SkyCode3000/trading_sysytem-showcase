@@ -47,6 +47,10 @@ export const useAuxPanelLayout = ({
     setAuxPanel((current) => (current === panel ? null : panel))
   }, [])
 
+  const closeAuxPanel = useCallback(() => {
+    setAuxPanel(null)
+  }, [])
+
   const setActivePanelWidth = useCallback((width: number, panel: NonNullable<AuxPanel>) => {
     if (panel === 'monitor') {
       setMonitorPanelWidth(width)
@@ -125,7 +129,7 @@ export const useAuxPanelLayout = ({
     auxPanel,
     auxPanelWidth,
     beginAuxPanelResize,
-    closeAuxPanel: () => setAuxPanel(null),
+    closeAuxPanel,
     toggleAuxPanel,
   }
 }

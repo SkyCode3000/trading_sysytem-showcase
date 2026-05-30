@@ -82,33 +82,35 @@ export default function HeaderWorkspaceNav({
       ref={navMenusRef}
       className="flex w-full flex-wrap items-center gap-2 min-[1400px]:w-auto min-[1400px]:flex-nowrap"
     >
-      <div
-        className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border/80 bg-[hsl(var(--surface-soft)/0.66)] p-1"
-        role="tablist"
-        aria-label={t('workspace.primaryNav')}
-      >
-        {visibleMainTabs.map((tab) => {
-          const isActive = activeTab === tab.id
-          const Icon = tab.icon
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => handleWorkspaceChange(tab.id)}
-              title={t(tab.descriptionKey)}
-              className={cn(navControlClassName, 'shrink-0', navControlStateClassName(isActive))}
-            >
-              <Icon
-                size={14}
-                className={isActive ? 'text-[hsl(var(--primary)/0.9)]' : undefined}
-              />
-              <span>{t(tab.labelKey)}</span>
-            </button>
-          )
-        })}
-      </div>
+      {visibleMainTabs.length > 0 ? (
+        <div
+          className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border/80 bg-[hsl(var(--surface-soft)/0.66)] p-1"
+          role="tablist"
+          aria-label={t('workspace.primaryNav')}
+        >
+          {visibleMainTabs.map((tab) => {
+            const isActive = activeTab === tab.id
+            const Icon = tab.icon
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => handleWorkspaceChange(tab.id)}
+                title={t(tab.descriptionKey)}
+                className={cn(navControlClassName, 'shrink-0', navControlStateClassName(isActive))}
+              >
+                <Icon
+                  size={14}
+                  className={isActive ? 'text-[hsl(var(--primary)/0.9)]' : undefined}
+                />
+                <span>{t(tab.labelKey)}</span>
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
 
       {showAdmin ? (
         <button

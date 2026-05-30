@@ -1,8 +1,11 @@
 import { ChevronRight, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../i18n'
 import { cn } from '../lib/cn'
+import { appPermissions, hasPermission } from '../lib/permissions'
 import { useResponsiveLayout } from '../lib/responsiveLayout'
+import { canOpenSettingsTab, resolveSettingsTab } from '../lib/uiAccess'
+import { useAuthStore } from '../store/authStore'
 import Modal from './ui/Modal'
 import {
   TABS,
@@ -26,13 +29,32 @@ export default function SettingsModal({
 }) {
   const { t } = useI18n()
   const layout = useResponsiveLayout()
-  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab)
+  const user = useAuthStore((state) => state.user)
+  const viewer = useMemo(
+    () => (user ? { isAdmin: user.isAdmin, permissions: user.permissions } : null),
+    [user],
+  )
+  const availableTabs = useMemo(
+    () => TABS.filter((tab) => canOpenSettingsTab(viewer, tab.id)),
+    [viewer],
+  )
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
+    resolveSettingsTab(viewer, initialTab),
+  )
 
   useEffect(() => {
-    setActiveTab(initialTab)
-  }, [initialTab])
+    setActiveTab(resolveSettingsTab(viewer, initialTab))
+  }, [initialTab, viewer])
 
-  const activeTabMeta = TABS.find((tab) => tab.id === activeTab)
+  useEffect(() => {
+    if (availableTabs.some((tab) => tab.id === activeTab)) return
+    setActiveTab(resolveSettingsTab(viewer, activeTab))
+  }, [activeTab, availableTabs, viewer])
+
+  const activeTabMeta =
+    availableTabs.find((tab) => tab.id === activeTab) ?? availableTabs[0] ?? null
+  const canManageAiSettings = hasPermission(viewer, appPermissions.ai.manage)
+  const canUpdateProfile = hasPermission(viewer, appPermissions.profile.update)
 
   return (
     <Modal
@@ -79,7 +101,7 @@ export default function SettingsModal({
                 : 'flex flex-1 flex-col gap-3',
             )}
           >
-            {TABS.map((tab) => {
+            {availableTabs.map((tab) => {
               const Icon = tab.icon
               const isActive = activeTab === tab.id
               return (
@@ -153,9 +175,11 @@ export default function SettingsModal({
             data-testid="settings-modal-content"
           >
             {activeTab === 'account' ? <AccountSettingsTab /> : null}
-            {activeTab === 'llm' ? <LlmSettingsTab /> : null}
+            {activeTab === 'llm' ? <LlmSettingsTab canManage={canManageAiSettings} /> : null}
             {activeTab === 'about' ? <AboutSettingsTab /> : null}
-            {activeTab === 'appearance' ? <AppearanceSettingsTab /> : null}
+            {activeTab === 'appearance' ? (
+              <AppearanceSettingsTab canChangeTheme={canUpdateProfile} />
+            ) : null}
           </div>
         </div>
       </div>

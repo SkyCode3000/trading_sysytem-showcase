@@ -33,6 +33,7 @@ type UseScriptSearchCatalogParams = {
   open: boolean
   scripts: ScriptOption[]
   activeScriptId: string | null
+  allowLibrary: boolean
   allowedKinds?: readonly ScriptSelectableKind[]
   defaultKindFilter: ScriptKindFilter
 }
@@ -41,6 +42,7 @@ export default function useScriptSearchCatalog({
   open,
   scripts,
   activeScriptId,
+  allowLibrary,
   allowedKinds,
   defaultKindFilter,
 }: UseScriptSearchCatalogParams) {
@@ -104,6 +106,12 @@ export default function useScriptSearchCatalog({
     setRecentScriptIds(readRecentScriptIds())
     setViewMode(readSelectorViewMode())
   }, [defaultResolvedKindFilter, open])
+
+  useEffect(() => {
+    if (allowLibrary || catalogScope !== 'library') return
+    setCatalogScope('my')
+    setSelectedLibraryFamilyKey(null)
+  }, [allowLibrary, catalogScope])
 
   useEffect(() => {
     if (!open) return
@@ -296,6 +304,7 @@ export default function useScriptSearchCatalog({
   }
 
   const handleCatalogScopeChange = (nextScope: ScriptCatalogScope) => {
+    if (nextScope === 'library' && !allowLibrary) return
     setCatalogScope(nextScope)
     setQuery('')
     setKindFilter(defaultResolvedKindFilter)

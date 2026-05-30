@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
+import { canReadNotifications } from '../lib/uiAccess'
 import { shallow } from 'zustand/shallow'
 import { useAuthStore } from '../store/authStore'
 import { useNotificationsStore } from '../store/notificationsStore'
@@ -12,14 +13,18 @@ export default function NotificationsController() {
     }),
     shallow
   )
+  const viewer = useMemo(
+    () => (user ? { isAdmin: user.isAdmin, permissions: user.permissions } : null),
+    [user],
+  )
 
   useEffect(() => {
-    if (!user) {
+    if (!canReadNotifications(viewer)) {
       reset()
       return
     }
     void initialize()
-  }, [user, initialize, reset])
+  }, [initialize, reset, viewer])
 
   return null
 }

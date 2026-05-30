@@ -9,7 +9,10 @@ import {
 import { shallow } from 'zustand/shallow'
 import { useI18n } from '../../i18n'
 import { api, type StrategyControlSnapshot } from '../../lib/api'
+import { permissionDeniedMessage } from '../../lib/errorMessages'
+import { appPermissions, hasPermission } from '../../lib/permissions'
 import { useGlobalErrorBridge } from '../../lib/useGlobalErrorBridge'
+import { canAccessWorkspace } from '../../lib/workspaceAccess'
 import {
   loadScripts,
   loadScriptsByIds,
@@ -44,6 +47,7 @@ import {
   persistWorkspaceSmartRuns,
   readWorkspaceSmartRuns,
 } from './strategyHub/strategyWorkspaceSettings'
+import { useAuthStore } from '../../store/authStore'
 
 const STRATEGY_MODAL_KINDS = ['strategy'] as const
 type SmartRunState = {
@@ -88,6 +92,11 @@ export default function StrategyHubWorkspace({
     }),
     shallow,
   )
+  const user = useAuthStore((state) => state.user)
+  const viewer = useMemo(
+    () => (user ? { isAdmin: user.isAdmin, permissions: user.permissions } : null),
+    [user],
+  )
   const [scripts, setLocalScripts] = useState<SavedScriptListItem[]>(() =>
     cachedScripts
       .filter((script) => script.kind === 'strategy')
@@ -108,6 +117,12 @@ export default function StrategyHubWorkspace({
   )
   const resumedSmartRunIdsRef = useRef(new Set<string>())
   const workspaceScripts = scripts
+  const canOpenStudio = canAccessWorkspace(viewer, 'studio')
+  const canOpenScan = canAccessWorkspace(viewer, 'scan')
+  const canCreateBot = canAccessWorkspace(viewer, 'bots') && hasPermission(viewer, appPermissions.bot.write)
+  const canDeleteStrategy = hasPermission(viewer, appPermissions.strategy.delete)
+  const canOpenLibraryWorkspace = canAccessWorkspace(viewer, 'library')
+  const canRunSmartCheck = hasPermission(viewer, appPermissions.strategy.certify)
 
   useGlobalErrorBridge(error, () => setError(null))
 
@@ -210,6 +225,10 @@ export default function StrategyHubWorkspace({
         marketFitAttempted?: boolean
       } = {},
     ) => {
+      if (!canRunSmartCheck) {
+        setError(permissionDeniedMessage(appPermissions.strategy.certify))
+        return
+      }
       const depth = options.depth ?? 'deep'
       resumedSmartRunIdsRef.current.add(scriptId)
       const writeSmartRun = (patch: Partial<SmartRunState>) => {
@@ -303,11 +322,12 @@ export default function StrategyHubWorkspace({
         })
       }
     },
-    [],
+    [canRunSmartCheck],
   )
 
   useEffect(() => {
     for (const script of workspaceScripts) {
+      if (!canRunSmartCheck) continue
       const state = smartRuns[script.id]
       if (state?.status !== 'running') continue
       if (resumedSmartRunIdsRef.current.has(script.id)) continue
@@ -318,10 +338,14 @@ export default function StrategyHubWorkspace({
         resume: true,
       })
     }
-  }, [handleSmartRun, smartRuns, workspaceScripts])
+  }, [canRunSmartCheck, handleSmartRun, smartRuns, workspaceScripts])
 
   const deleteFromWorkspace = useCallback(
     async (script: SavedScriptListItem) => {
+      if (!canDeleteStrategy) {
+        setError(permissionDeniedMessage(appPermissions.strategy.delete))
+        return
+      }
       const confirmed = window.confirm(
         t('strategyHub.deleteConfirm', { name: script.name }),
       )
@@ -368,7 +392,15 @@ export default function StrategyHubWorkspace({
         setPassportArtifactScript(null)
       }
     },
-    [onDeletedActiveStrategy, passportArtifactScript?.id, scripts, selectedScriptId, setScripts, t],
+    [
+      canDeleteStrategy,
+      onDeletedActiveStrategy,
+      passportArtifactScript?.id,
+      scripts,
+      selectedScriptId,
+      setScripts,
+      t,
+    ],
   )
 
   return (
@@ -400,7 +432,9 @@ export default function StrategyHubWorkspace({
               </Button>
               <Button size="sm" variant="primary" onClick={() => setIsOpenStrategyModalOpen(true)}>
                 <Globe2 size={14} />
-                {t('strategyHub.importStrategy')}
+                {canOpenLibraryWorkspace
+                  ? t('strategyHub.importStrategy')
+                  : t('strategyHub.openStrategy')}
               </Button>
             </div>
           </div>
@@ -453,7 +487,9 @@ export default function StrategyHubWorkspace({
                     onClick={() => setIsOpenStrategyModalOpen(true)}
                   >
                     <Globe2 size={15} />
-                    {t('strategyHub.openStrategy')}
+                    {canOpenLibraryWorkspace
+                      ? t('strategyHub.importStrategy')
+                      : t('strategyHub.openStrategy')}
                   </Button>
                 </div>
               </div>
@@ -481,6 +517,11 @@ export default function StrategyHubWorkspace({
                       marketFitAttempted: smartRuns[script.id]?.marketFitAttempted ?? false,
                     })
                   }
+                  canCreateBot={canCreateBot}
+                  canDelete={canDeleteStrategy}
+                  canOpenScan={canOpenScan}
+                  canOpenStudio={canOpenStudio}
+                  canRunSmartCheck={canRunSmartCheck}
                   isRemovingFromWorkspace={deletingScriptIds.has(script.id)}
                   script={script}
                   smartRun={
@@ -518,7 +559,8 @@ export default function StrategyHubWorkspace({
           }
         }}
         onClose={() => setIsOpenStrategyModalOpen(false)}
-        onOpenLibrary={onOpenLibrary}
+        onOpenLibrary={canOpenLibraryWorkspace ? onOpenLibrary : undefined}
+        allowLibrary={canOpenLibraryWorkspace}
         title={t('strategyHub.openStrategy')}
         allowedKinds={STRATEGY_MODAL_KINDS}
         defaultKindFilter="strategy"

@@ -20,6 +20,7 @@ type UseScriptSearchControllerParams = {
   onSelect: (scriptId: string, script?: ScriptOption, meta?: ScriptSelectMeta) => void
   onClose: () => void
   onOpenLibrary?: () => void
+  allowLibrary: boolean
   allowedKinds?: readonly ScriptSelectableKind[]
   defaultKindFilter: ScriptKindFilter
 }
@@ -31,6 +32,7 @@ export default function useScriptSearchController({
   onSelect,
   onClose,
   onOpenLibrary,
+  allowLibrary,
   allowedKinds,
   defaultKindFilter,
 }: UseScriptSearchControllerParams) {
@@ -38,6 +40,7 @@ export default function useScriptSearchController({
     open,
     scripts,
     activeScriptId,
+    allowLibrary,
     allowedKinds,
     defaultKindFilter,
   })
@@ -64,6 +67,7 @@ export default function useScriptSearchController({
 
   const handleSelect = async (script: ScriptOption) => {
     if (catalog.catalogScope === 'library') {
+      if (!allowLibrary) return
       setImportingScriptId(script.id)
       setImportError(null)
       try {
@@ -92,6 +96,7 @@ export default function useScriptSearchController({
   }
 
   const handleCatalogScopeChange = (nextScope: ScriptCatalogScope) => {
+    if (nextScope === 'library' && !allowLibrary) return
     catalog.handleCatalogScopeChange(nextScope)
     setImportError(null)
   }
@@ -120,6 +125,7 @@ export default function useScriptSearchController({
       kindFilterOptions: catalog.kindFilterOptions,
       qualityFilter: catalog.qualityFilter,
       qualityFilterOptions: catalog.qualityFilterOptions,
+      allowLibrary,
       libraryGroups: catalog.libraryGroups,
       libraryGroupsError: catalog.libraryGroupsError,
       libraryGroupsLoading: catalog.libraryGroupsLoading,

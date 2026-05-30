@@ -28,9 +28,11 @@ import TelegramTemplateStudio from './TelegramTemplateStudio'
 import { useTelegramSettingsController } from './telegramSettingsController'
 
 export function TelegramSettingsTab({
+  canManageTelegram = true,
   showTemplates = true,
   showControl = true,
 }: {
+  canManageTelegram?: boolean
   showTemplates?: boolean
   showControl?: boolean
 }) {
@@ -130,26 +132,32 @@ export function TelegramSettingsTab({
         </div>
 
         <div className="space-y-4 px-4 py-4">
-          <div className="grid gap-3 md:grid-cols-2">
-            <BotModeCard
-              active={selectedBotMode === 'workspace_default'}
-              icon={Bot}
-              title={t('settings.telegram.workspaceModeTitle')}
-              status={fallbackReady ? t('settings.telegram.ready') : t('settings.telegram.adminTokenRequired')}
-              copy={t('settings.telegram.workspaceModeCopy')}
-              onClick={() => setBotMode('workspace_default')}
-            />
-            <BotModeCard
-              active={selectedBotMode === 'personal_bot'}
-              icon={KeyRound}
-              title={t('settings.telegram.personalModeTitle')}
-              status={personalReady ? t('settings.telegram.configured') : t('settings.telegram.tokenRequired')}
-              copy={t('settings.telegram.personalModeCopy')}
-              onClick={() => setBotMode('personal_bot')}
-            />
-          </div>
+          {canManageTelegram ? (
+            <div className="grid gap-3 md:grid-cols-2">
+              <BotModeCard
+                active={selectedBotMode === 'workspace_default'}
+                icon={Bot}
+                title={t('settings.telegram.workspaceModeTitle')}
+                status={fallbackReady ? t('settings.telegram.ready') : t('settings.telegram.adminTokenRequired')}
+                copy={t('settings.telegram.workspaceModeCopy')}
+                onClick={() => setBotMode('workspace_default')}
+              />
+              <BotModeCard
+                active={selectedBotMode === 'personal_bot'}
+                icon={KeyRound}
+                title={t('settings.telegram.personalModeTitle')}
+                status={personalReady ? t('settings.telegram.configured') : t('settings.telegram.tokenRequired')}
+                copy={t('settings.telegram.personalModeCopy')}
+                onClick={() => setBotMode('personal_bot')}
+              />
+            </div>
+          ) : (
+            <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.2)] px-3 py-2 text-xs leading-5 text-muted-foreground">
+              Telegram bot source is managed by an administrator for this account.
+            </div>
+          )}
 
-          {selectedBotMode === 'personal_bot' ? (
+          {selectedBotMode === 'personal_bot' && canManageTelegram ? (
             <Field label={t('settings.telegram.tokenField')}>
               <div className="relative">
                 <Send
@@ -177,11 +185,22 @@ export function TelegramSettingsTab({
                 {t('settings.telegram.tokenHelp')}
               </div>
             </Field>
-          ) : (
+          ) : canManageTelegram ? (
             <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.2)] px-3 py-2 text-xs leading-5 text-muted-foreground">
               {t('settings.telegram.workspaceModeSelected')}
             </div>
-          )}
+          ) : null}
+
+          {!canManageTelegram ? (
+            <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.14)] px-3 py-2 text-xs leading-5 text-muted-foreground">
+              Current source:{' '}
+              {effectiveBotSource === 'personal_bot'
+                ? t('settings.telegram.personalBot')
+                : effectiveBotSource === 'workspace_default'
+                  ? t('settings.telegram.workspaceFallback')
+                  : t('settings.telegram.unavailable')}
+            </div>
+          ) : null}
 
           {error ? (
             <p className="rounded-[14px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
@@ -210,49 +229,51 @@ export function TelegramSettingsTab({
           ) : null}
         </div>
 
-        <SettingsActionBar note={t('settings.telegram.note')} className="m-4 mt-0">
-          <Button
-            type="button"
-            onClick={() => void handlePrepareBotLink()}
-            disabled={linkingBot || saving || !canTestBot}
-            variant="secondary"
-            size="md"
-            className="min-w-[128px] justify-center"
-          >
-            {linkingBot ? t('settings.telegram.preparing') : t('settings.telegram.connectBot')}
-          </Button>
-          <Button
-            type="button"
-            onClick={() => void handleCompleteBotLink()}
-            disabled={linkingBot || saving || !canTestBot}
-            variant="secondary"
-            size="md"
-            className="min-w-[112px] justify-center"
-          >
-            {linkingBot ? t('settings.telegram.linking') : t('settings.telegram.linkChat')}
-          </Button>
-          <Button
-            type="button"
-            onClick={() => void handleTestBot()}
-            disabled={testingBot || saving || !canTestBot}
-            variant="secondary"
-            size="md"
-            className="min-w-[124px] justify-center"
-          >
-            <Send size={14} />
-            {testingBot ? t('settings.telegram.testing') : t('settings.telegram.testBot')}
-          </Button>
-          <Button
-            type="button"
-            onClick={() => void handleSave()}
-            disabled={saving}
-            variant="primary"
-            size="md"
-            className="min-w-[144px] justify-center"
-          >
-            {saving ? t('common.saving') : saved ? t('common.saved') : t('common.saveToken')}
-          </Button>
-        </SettingsActionBar>
+        {canManageTelegram ? (
+          <SettingsActionBar note={t('settings.telegram.note')} className="m-4 mt-0">
+            <Button
+              type="button"
+              onClick={() => void handlePrepareBotLink()}
+              disabled={linkingBot || saving || !canTestBot}
+              variant="secondary"
+              size="md"
+              className="min-w-[128px] justify-center"
+            >
+              {linkingBot ? t('settings.telegram.preparing') : t('settings.telegram.connectBot')}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void handleCompleteBotLink()}
+              disabled={linkingBot || saving || !canTestBot}
+              variant="secondary"
+              size="md"
+              className="min-w-[112px] justify-center"
+            >
+              {linkingBot ? t('settings.telegram.linking') : t('settings.telegram.linkChat')}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void handleTestBot()}
+              disabled={testingBot || saving || !canTestBot}
+              variant="secondary"
+              size="md"
+              className="min-w-[124px] justify-center"
+            >
+              <Send size={14} />
+              {testingBot ? t('settings.telegram.testing') : t('settings.telegram.testBot')}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void handleSave()}
+              disabled={saving}
+              variant="primary"
+              size="md"
+              className="min-w-[144px] justify-center"
+            >
+              {saving ? t('common.saving') : saved ? t('common.saved') : t('common.saveToken')}
+            </Button>
+          </SettingsActionBar>
+        ) : null}
       </SettingsCard>
 
       {showControl ? <TelegramControlPanel controller={controller} /> : null}

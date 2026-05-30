@@ -66,7 +66,7 @@ const emptyDraft = (): Draft => ({
   isBuiltin: false,
 })
 
-export default function TelegramTemplateStudio() {
+export default function TelegramTemplateStudio({ canSendTest = true }: { canSendTest?: boolean }) {
   const { t } = useI18n()
   const layout = useResponsiveLayout()
   const storeTelegramChatId = useNotificationsStore((state) => state.settings?.channels.telegram_chat_id ?? null)
@@ -720,22 +720,24 @@ export default function TelegramTemplateStudio() {
             chartLoading={chartPreviewLoading || previewRunLoading}
             sourceLabel={workspacePreview.label}
           />
-          <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0 text-xs leading-5 text-muted-foreground">
-                {telegramChatId ? `Will send to chat ${telegramChatId}.` : 'Link a Telegram chat before sending tests.'}
+          {canSendTest ? (
+            <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 text-xs leading-5 text-muted-foreground">
+                  {telegramChatId ? `Will send to chat ${telegramChatId}.` : 'Link a Telegram chat before sending tests.'}
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => void handleSendTestPreview()}
+                  disabled={sendingTest || !telegramChatId || !previewRunReady}
+                >
+                  <Send size={14} />
+                  {sendingTest ? 'Sending...' : 'Send to Telegram'}
+                </Button>
               </div>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => void handleSendTestPreview()}
-                disabled={sendingTest || !telegramChatId || !previewRunReady}
-              >
-                <Send size={14} />
-                {sendingTest ? 'Sending...' : 'Send to Telegram'}
-              </Button>
             </div>
-          </div>
+          ) : null}
         </aside>
       </div>
     </SettingsCard>

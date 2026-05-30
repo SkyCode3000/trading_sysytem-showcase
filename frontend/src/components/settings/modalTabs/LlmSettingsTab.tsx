@@ -13,7 +13,7 @@ import {
 } from '../SettingsModalLayout'
 import { useLlmSettingsController } from './llmSettingsController'
 
-export function LlmSettingsTab() {
+export function LlmSettingsTab({ canManage }: { canManage: boolean }) {
   const { t } = useI18n()
   const {
     token,
@@ -63,6 +63,11 @@ export function LlmSettingsTab() {
             AI is managed by the workspace gateway. Your requests use the project OpenRouter token,
             so personal token and model settings are hidden for this account.
           </div>
+        ) : !canManage ? (
+          <div className="mt-4 rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.24)] px-4 py-3 text-sm leading-6 text-muted-foreground">
+            AI is available for this account, but OpenRouter token and default model changes are
+            managed by an administrator.
+          </div>
         ) : (
         <div className="space-y-4">
           <Field label={t('settings.llm.apiKey')}>
@@ -108,7 +113,7 @@ export function LlmSettingsTab() {
         </div>
         )}
 
-        {!usingProjectGateway ? (
+        {!usingProjectGateway && canManage ? (
           <SettingsActionBar
             note={
               saved

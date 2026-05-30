@@ -1,46 +1,23 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { unstable_batchedUpdates } from 'react-dom'
 import { authTokens } from '../lib/authTokens'
 import type { AppEvent } from '../lib/appEventsSocket'
+import { coalesceAppEvents } from '../lib/appEventCoalescing'
 import { applyBacktestProgressEvent } from '../lib/backtestProgressEvents'
+import { canReadNotifications } from '../lib/uiAccess'
 import { gatewaySocket } from '../lib/wsGatewaySocket'
 import { useAuthStore } from '../store/authStore'
 import { useAppEventsStore } from '../store/appEventsStore'
 import { useNotificationsStore } from '../store/notificationsStore'
 import { shallow } from 'zustand/shallow'
 
-const coalescedEventKey = (event: AppEvent): string | null => {
-  if (event.type === 'bot_update') return `${event.type}:${event.bot_id}`
-  if (event.type === 'backtest_progress') return `${event.type}:${event.run_id}`
-  if (event.type === 'optimizer_update') return `${event.type}:${event.run_id}`
-  if (event.type === 'script_compile_update') return `${event.type}:${event.script_id}`
-  if (event.type === 'tradingview_collector_update') return event.type
-  if (event.type === 'tradingview_run_update') return event.type
-  return null
-}
-
-export const coalesceAppEvents = (events: AppEvent[]): AppEvent[] => {
-  const result: AppEvent[] = []
-  const indexByKey = new Map<string, number>()
-  events.forEach((event) => {
-    const key = coalescedEventKey(event)
-    if (!key) {
-      result.push(event)
-      return
-    }
-    const existingIndex = indexByKey.get(key)
-    if (existingIndex === undefined) {
-      indexByKey.set(key, result.length)
-      result.push(event)
-      return
-    }
-    result[existingIndex] = event
-  })
-  return result
-}
-
 export default function AppEventsController() {
   const { user } = useAuthStore((state) => ({ user: state.user }), shallow)
+  const viewer = useMemo(
+    () => (user ? { isAdmin: user.isAdmin, permissions: user.permissions } : null),
+    [user],
+  )
+  const canApplyNotifications = canReadNotifications(viewer)
   const {
     applyScriptCompileUpdate,
     applyOptimizerUpdate,
@@ -88,6 +65,7 @@ export default function AppEventsController() {
       return
     }
     if (event.type === 'notification_created') {
+      if (!canApplyNotifications) return
       applyIncomingNotification(event.notification)
       return
     }
@@ -114,6 +92,7 @@ export default function AppEventsController() {
     }
   }, [
     applyBotUpdate,
+    canApplyNotifications,
     applyIncomingNotification,
     applyOptimizerUpdate,
     applyScriptCompileUpdate,

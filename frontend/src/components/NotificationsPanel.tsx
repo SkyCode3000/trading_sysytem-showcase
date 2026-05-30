@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import type { SettingsTab } from './SettingsModal'
 import { useI18n } from '../i18n'
+import { canManageNotifications } from '../lib/uiAccess'
 import { useGlobalErrorBridge } from '../lib/useGlobalErrorBridge'
+import { useAuthStore } from '../store/authStore'
 import { useNotificationsStore } from '../store/notificationsStore'
 import NotificationsDeliveryPanel from './notifications/NotificationsDeliveryPanel'
 import NotificationsInbox from './notifications/NotificationsInbox'
@@ -19,6 +21,12 @@ export default function NotificationsPanel({
   onClose,
 }: NotificationsPanelProps) {
   const { t } = useI18n()
+  const user = useAuthStore((state) => state.user)
+  const viewer = useMemo(
+    () => (user ? { isAdmin: user.isAdmin, permissions: user.permissions } : null),
+    [user],
+  )
+  const canEditDeliverySettings = canManageNotifications(viewer)
   const [activeTab, setActiveTab] = useState<TabId>('inbox')
   const {
     notifications,
@@ -56,6 +64,11 @@ export default function NotificationsPanel({
   useEffect(() => {
     setDraft(defaultDraft(settings))
   }, [settings])
+
+  useEffect(() => {
+    if (canEditDeliverySettings || activeTab === 'inbox') return
+    setActiveTab('inbox')
+  }, [activeTab, canEditDeliverySettings])
 
   const hasUnread = safeUnreadCount > 0
   const enabledEventCount = useMemo(() => Object.values(draft.events).filter(Boolean).length, [draft.events])
@@ -107,7 +120,7 @@ export default function NotificationsPanel({
 
       <div className="flex flex-shrink-0 items-center gap-2 border-b border-border/40 px-3 py-2">
         <div className="flex flex-1 items-center gap-1 rounded-[11px] border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] p-0.5">
-          {TABS.map((tab) => {
+          {TABS.filter((tab) => tab.id === 'inbox' || canEditDeliverySettings).map((tab) => {
             const Icon = tab.icon
             const isActive = activeTab === tab.id
             return (
@@ -136,7 +149,7 @@ export default function NotificationsPanel({
           </div>
         ) : null}
 
-        {activeTab === 'inbox' ? (
+        {activeTab === 'inbox' || !canEditDeliverySettings ? (
           <NotificationsInbox
             notifications={notificationItems}
             isLoading={isLoading}

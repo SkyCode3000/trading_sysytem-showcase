@@ -25,6 +25,7 @@ type ScriptSearchFiltersProps = {
   kindFilterOptions: KindFilterOption[]
   qualityFilter: ScriptQualityFilter
   qualityFilterOptions: Array<{ id: ScriptQualityFilter; label: string }>
+  allowLibrary: boolean
   libraryGroups: StrategyScoutGroup[]
   libraryGroupsError: string | null
   libraryGroupsLoading: boolean
@@ -47,6 +48,7 @@ export default function ScriptSearchFilters({
   kindFilterOptions,
   qualityFilter,
   qualityFilterOptions,
+  allowLibrary,
   libraryGroups,
   libraryGroupsError,
   libraryGroupsLoading,
@@ -77,10 +79,16 @@ export default function ScriptSearchFilters({
 
   return (
     <div className="space-y-3 border-b border-border/50 px-5 py-4">
-      <div className="grid gap-2 sm:grid-cols-2" role="tablist" aria-label={t('scriptSearch.catalogAria')}>
+      <div
+        className={cn('grid gap-2', allowLibrary ? 'sm:grid-cols-2' : 'sm:grid-cols-1')}
+        role="tablist"
+        aria-label={t('scriptSearch.catalogAria')}
+      >
         {[
           { id: 'my' as const, label: t('scriptSearch.myScripts'), icon: UserRound },
-          { id: 'library' as const, label: t('scriptSearch.sharedLibrary'), icon: BookOpen },
+          ...(allowLibrary
+            ? [{ id: 'library' as const, label: t('scriptSearch.sharedLibrary'), icon: BookOpen }]
+            : []),
         ].map((item) => {
           const Icon = item.icon
           const isActive = item.id === catalogScope

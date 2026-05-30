@@ -3,6 +3,10 @@ export const appPermissions = {
     manage: 'workspace.manage',
     read: 'workspace.read',
   },
+  profile: {
+    read: 'profile.read',
+    update: 'profile.update',
+  },
   bot: {
     control: 'bot.control',
     read: 'bot.read',
@@ -20,10 +24,25 @@ export const appPermissions = {
   strategy: {
     certify: 'strategy.certify',
     compile: 'strategy.compile',
+    control: 'strategy.control',
     delete: 'strategy.delete',
     import: 'strategy.import',
     read: 'strategy.read',
     write: 'strategy.write',
+  },
+  paperTrade: {
+    manage: 'paper_trade.manage',
+    read: 'paper_trade.read',
+    trade: 'paper_trade.trade',
+  },
+  delivery: {
+    manage: 'delivery.manage',
+    read: 'delivery.read',
+    send: 'delivery.send',
+  },
+  notifications: {
+    manage: 'notifications.manage',
+    read: 'notifications.read',
   },
   users: {
     audit: 'users.audit',
@@ -44,6 +63,14 @@ export const appPermissions = {
   system: {
     maintain: 'system.maintain',
     read: 'system.read',
+  },
+  ops: {
+    confirm: 'ops.confirm',
+    execute: 'ops.execute',
+    read: 'ops.read',
+  },
+  sandbox: {
+    use: 'sandbox.use',
   },
 } as const
 

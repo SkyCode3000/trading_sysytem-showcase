@@ -33,6 +33,14 @@ import {
   progressDetailParts,
 } from './strategySmartProgress'
 
+type StrategyCardActionConfig = {
+  key: string
+  icon: ReactNode
+  label: string
+  onClick: () => void
+  primary?: boolean
+}
+
 export function HubStat({
   label,
   value,
@@ -62,6 +70,11 @@ export function PassportListCard({
   onOpenPassport,
   onRemoveFromWorkspace,
   onSmartRun,
+  canCreateBot,
+  canDelete,
+  canOpenScan,
+  canOpenStudio,
+  canRunSmartCheck,
   isRemovingFromWorkspace,
   script,
   smartRun,
@@ -76,6 +89,11 @@ export function PassportListCard({
   onOpenPassport: () => void
   onRemoveFromWorkspace: () => void
   onSmartRun: () => void
+  canCreateBot: boolean
+  canDelete: boolean
+  canOpenScan: boolean
+  canOpenStudio: boolean
+  canRunSmartCheck: boolean
   isRemovingFromWorkspace?: boolean
   script: SavedScriptListItem
   smartRun?: {
@@ -211,6 +229,36 @@ export function PassportListCard({
   ].slice(0, 2)
   const radarTone = radar ? radarToneForStatus(radar.status) : 'neutral'
   const radarTiming = formatRadarTiming(radar?.status === 'running' ? null : radar?.next_run_at)
+  const secondaryActions: StrategyCardActionConfig[] = []
+  if (canOpenStudio) {
+    secondaryActions.push({
+      key: 'edit',
+      icon: <Code2 size={12} />,
+      label: 'Edit',
+      onClick: onOpenStudio,
+    })
+  }
+  if (canOpenScan) {
+    secondaryActions.push({
+      key: 'scan',
+      icon: <Gauge size={12} />,
+      label: 'Scan',
+      onClick: onOpenScan,
+    })
+  }
+  if (canCreateBot) {
+    secondaryActions.push({
+      key: 'bot',
+      icon: <Bot size={12} />,
+      label: 'Create bot',
+      onClick: onOpenBots,
+      primary: true,
+    })
+  }
+  const desktopActions: StrategyCardActionConfig[] = [
+    { key: 'passport', icon: <FileText size={12} />, label: 'Passport', onClick: onOpenPassport },
+    ...secondaryActions,
+  ]
 
   return (
     <article
@@ -268,20 +316,22 @@ export function PassportListCard({
               Trust
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onRemoveFromWorkspace}
-            disabled={isRemovingFromWorkspace}
-            aria-label="Delete from workspace"
-            title="Delete from workspace"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition hover:border-[hsl(var(--tv-red)/0.30)] hover:bg-[hsl(var(--tv-red)/0.10)] hover:text-destructive disabled:pointer-events-none disabled:opacity-60"
-          >
-            {isRemovingFromWorkspace ? (
-              <Loader2 size={13} className="animate-spin" />
-            ) : (
-              <Trash2 size={13} />
-            )}
-          </button>
+          {canDelete ? (
+            <button
+              type="button"
+              onClick={onRemoveFromWorkspace}
+              disabled={isRemovingFromWorkspace}
+              aria-label="Delete from workspace"
+              title="Delete from workspace"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition hover:border-[hsl(var(--tv-red)/0.30)] hover:bg-[hsl(var(--tv-red)/0.10)] hover:text-destructive disabled:pointer-events-none disabled:opacity-60"
+            >
+              {isRemovingFromWorkspace ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Trash2 size={13} />
+              )}
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -435,31 +485,38 @@ export function PassportListCard({
       ) : null}
 
       <div className="border-t border-border/45 px-4 py-3">
-        <button
-          type="button"
-          onClick={onSmartRun}
-          disabled={smartRun?.isRunning}
-          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--primary)/0.11)] px-3 text-xs font-semibold text-[hsl(var(--primary)/0.95)] transition hover:bg-[hsl(var(--primary)/0.17)] disabled:pointer-events-none disabled:opacity-60"
-        >
-          {smartRun?.isRunning ? (
-            <Loader2 size={13} className="animate-spin" />
-          ) : (
-            <CheckCircle2 size={13} />
-          )}
-          {smartRun?.isRunning
-            ? 'Checking...'
-            : smartRun?.status === 'error'
-              ? 'Retry check'
-              : effectiveSmartRunStatus === 'running'
-                ? 'Continue check'
-              : effectiveSmartRunStatus === 'done'
-                ? 'Check again'
-              : effectiveSmartRunStatus === 'paused'
-                ? followupButtonLabel
-                : 'Check strategy'}
-        </button>
+        {canRunSmartCheck ? (
+          <button
+            type="button"
+            onClick={onSmartRun}
+            disabled={smartRun?.isRunning}
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--primary)/0.11)] px-3 text-xs font-semibold text-[hsl(var(--primary)/0.95)] transition hover:bg-[hsl(var(--primary)/0.17)] disabled:pointer-events-none disabled:opacity-60"
+          >
+            {smartRun?.isRunning ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <CheckCircle2 size={13} />
+            )}
+            {smartRun?.isRunning
+              ? 'Checking...'
+              : smartRun?.status === 'error'
+                ? 'Retry check'
+                : effectiveSmartRunStatus === 'running'
+                  ? 'Continue check'
+                : effectiveSmartRunStatus === 'done'
+                  ? 'Check again'
+                : effectiveSmartRunStatus === 'paused'
+                  ? followupButtonLabel
+                  : 'Check strategy'}
+          </button>
+        ) : null}
         {progressMessage ? (
-          <div className="mt-2 rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 py-2">
+          <div
+            className={cn(
+              'rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.14)] px-2.5 py-2',
+              canRunSmartCheck && 'mt-2',
+            )}
+          >
             <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
               <span className="truncate">{progressLabel}</span>
               {smartRunProgress !== undefined ? (
@@ -565,25 +622,46 @@ export function PassportListCard({
       </div>
 
       <div className="border-t border-border/45 px-4 py-3">
-        <div className="grid grid-cols-2 gap-2 min-[520px]:hidden">
+        <div
+          className={cn(
+            'grid gap-2 min-[520px]:hidden',
+            secondaryActions.length > 0 ? 'grid-cols-2' : 'grid-cols-1',
+          )}
+        >
           <StrategyCardAction icon={<FileText size={12} />} label="Passport" onClick={onOpenPassport} />
-          <details className="group">
-            <summary className="inline-flex min-h-9 w-full cursor-pointer list-none items-center justify-center gap-1.5 rounded-lg border border-border/65 bg-[hsl(var(--surface-soft)/0.20)] px-2 text-xs font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.28)] hover:bg-[hsl(var(--surface-soft)/0.42)] [&::-webkit-details-marker]:hidden">
-              <MoreHorizontal size={12} />
-              More
-            </summary>
-            <div className="mt-2 grid gap-2 rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] p-2">
-              <StrategyCardAction icon={<Code2 size={12} />} label="Edit" onClick={onOpenStudio} />
-              <StrategyCardAction icon={<Gauge size={12} />} label="Scan" onClick={onOpenScan} />
-              <StrategyCardAction icon={<Bot size={12} />} label="Create bot" primary onClick={onOpenBots} />
-            </div>
-          </details>
+          {secondaryActions.length > 0 ? (
+            <details className="group">
+              <summary className="inline-flex min-h-9 w-full cursor-pointer list-none items-center justify-center gap-1.5 rounded-lg border border-border/65 bg-[hsl(var(--surface-soft)/0.20)] px-2 text-xs font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.28)] hover:bg-[hsl(var(--surface-soft)/0.42)] [&::-webkit-details-marker]:hidden">
+                <MoreHorizontal size={12} />
+                More
+              </summary>
+              <div className="mt-2 grid gap-2 rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] p-2">
+                {secondaryActions.map((action) => (
+                  <StrategyCardAction
+                    key={action.key}
+                    icon={action.icon}
+                    label={action.label}
+                    onClick={action.onClick}
+                    primary={action.primary}
+                  />
+                ))}
+              </div>
+            </details>
+          ) : null}
         </div>
-        <div className="hidden grid-cols-4 gap-2 min-[520px]:grid">
-          <StrategyCardAction icon={<FileText size={12} />} label="Passport" onClick={onOpenPassport} />
-          <StrategyCardAction icon={<Code2 size={12} />} label="Edit" onClick={onOpenStudio} />
-          <StrategyCardAction icon={<Gauge size={12} />} label="Scan" onClick={onOpenScan} />
-          <StrategyCardAction icon={<Bot size={12} />} label="Create bot" primary onClick={onOpenBots} />
+        <div
+          className="hidden gap-2 min-[520px]:grid"
+          style={{ gridTemplateColumns: `repeat(${desktopActions.length}, minmax(0, 1fr))` }}
+        >
+          {desktopActions.map((action) => (
+            <StrategyCardAction
+              key={action.key}
+              icon={action.icon}
+              label={action.label}
+              onClick={action.onClick}
+              primary={action.primary}
+            />
+          ))}
         </div>
       </div>
     </article>
