@@ -29,6 +29,7 @@ pub(super) use settings::{
     render_ai_history_result, render_ai_preferences_result, render_chart_theme_settings_result,
     render_cleanup_settings_result, render_display_mode_updated_result,
     render_display_settings_result, render_icon_picker_result, render_icon_settings_result,
+    render_keyboard_add_sources_result, render_keyboard_button_edit_result,
     render_keyboard_settings_result, render_language_settings_result,
     render_notification_settings_result, render_number_format_settings_result,
     render_pagination_settings_result, render_percent_settings_result,

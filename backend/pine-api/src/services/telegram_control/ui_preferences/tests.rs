@@ -68,7 +68,7 @@ fn parses_ui_preferences_with_clamped_page_sizes() {
     assert!(preferences
         .reply_keyboard
         .version_signature()
-        .starts_with("new1.settings0.strat1"));
+        .starts_with("new:New Card1.settings:Settings0.strat:Strategies1"));
     assert_eq!(preferences.time_zone, TelegramTimeZoneMode::Utc);
     assert_eq!(preferences.language, TelegramLanguage::Russian);
     assert_eq!(preferences.number_format, TelegramNumberFormat::CompactRu);

@@ -152,12 +152,12 @@ pub(crate) fn reply_keyboard_label(
     fallback: &str,
 ) -> String {
     match key {
-        "strategies" => t(language, TextKey::Strategies).to_string(),
-        "bots" => t(language, TextKey::Bots).to_string(),
-        "market" => t(language, TextKey::Chart).to_string(),
-        "stats" => t(language, TextKey::Stats).to_string(),
-        "settings" => t(language, TextKey::Settings).to_string(),
-        "new_card" => t(language, TextKey::NewCard).to_string(),
+        "strategies" if fallback == "Strategies" => t(language, TextKey::Strategies).to_string(),
+        "bots" if fallback == "Bots" => t(language, TextKey::Bots).to_string(),
+        "market" if fallback == "Market" => t(language, TextKey::Chart).to_string(),
+        "stats" if fallback == "Stats" => t(language, TextKey::Stats).to_string(),
+        "settings" if fallback == "Settings" => t(language, TextKey::Settings).to_string(),
+        "new_card" if fallback == "New Card" => t(language, TextKey::NewCard).to_string(),
         _ => fallback.to_string(),
     }
 }

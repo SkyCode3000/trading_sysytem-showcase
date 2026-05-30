@@ -1,9 +1,9 @@
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::delivery::DeliveryPhoto;
 use crate::error::ApiError;
 use crate::notification_types::NotificationSettingsResponse;
+use crate::repositories::telegram_control_context_repo::TelegramControlContextRepository;
 use crate::services::notifications::{
     self as notification_service, UpdateNotificationChannelsRequest,
     UpdateNotificationEventsRequest, UpdateNotificationFrequencyRequest,
@@ -15,30 +15,32 @@ use crate::services::telegram_control::display_preferences::{
     TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS,
 };
 use crate::services::telegram_control::ui_preferences::{
-    adjust_page_size, icon_option_by_callback, icon_palette_group_by_callback,
-    icon_palette_group_for_item_callback, load_ui_preferences, move_reply_keyboard_button,
-    pagination_option_by_callback, save_chart_theme, save_icon_preference, save_language,
+    add_reply_keyboard_buttons, adjust_page_size, delete_reply_keyboard_buttons,
+    icon_option_by_callback, icon_palette_group_by_callback, icon_palette_group_for_item_callback,
+    load_ui_preferences, move_reply_keyboard_button, pagination_option_by_callback,
+    rename_reply_keyboard_button, replace_reply_keyboard_button_source,
+    reply_keyboard_option_by_callback, save_chart_theme, save_icon_preference, save_language,
     save_number_format, save_percent_precision, save_percent_style, save_time_zone_mode,
-    save_unit_preference, set_page_size, toggle_cleanup_preference, toggle_reply_keyboard_button,
-    ui_preferences_payload, TelegramChartTheme, TelegramLanguage, TelegramNumberFormat,
-    TelegramPercentPrecision, TelegramPercentStyle, TelegramTimeZoneMode, TelegramUiPreferences,
+    save_unit_preference, set_page_size, toggle_cleanup_preference, ui_preferences_payload,
+    TelegramChartTheme, TelegramLanguage, TelegramNumberFormat, TelegramPercentPrecision,
+    TelegramPercentStyle, TelegramTimeZoneMode, TelegramUiPreferences,
 };
 use crate::state::AppState;
 
 use super::buttons::response_buttons;
+use super::execution_helpers::telegram_menu_photo;
 use super::renderers::{
     render_ai_history_result, render_chart_theme_settings_result, render_cleanup_settings_result,
     render_display_mode_updated_result, render_display_settings_result, render_icon_picker_result,
-    render_icon_settings_result, render_keyboard_settings_result, render_language_settings_result,
-    render_notification_settings_result, render_number_format_settings_result,
-    render_pagination_settings_result, render_percent_settings_result, render_settings_about_result,
-    render_settings_group_result, render_time_settings_result, render_units_settings_result,
+    render_icon_settings_result, render_keyboard_add_sources_result,
+    render_keyboard_button_edit_result, render_keyboard_settings_result,
+    render_language_settings_result, render_notification_settings_result,
+    render_number_format_settings_result, render_pagination_settings_result,
+    render_percent_settings_result, render_settings_about_result, render_settings_group_result,
+    render_time_settings_result, render_units_settings_result,
 };
 use super::strategy_chart::chart_theme_settings_preview_photo;
 use super::types::{ParamAdjustDirection, TelegramControlCommandPreview};
-
-const ABOUT_PHOTO_BASE64: &str =
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=";
 
 pub(super) async fn execute_display_settings_command(
     state: &AppState,
@@ -95,10 +97,7 @@ pub(super) async fn execute_settings_about_command(
             &ui_settings_params(&preferences),
             &settings_ops("telegram.settings", json!({})),
         ),
-        photo: Some(DeliveryPhoto {
-            bytes_base64: ABOUT_PHOTO_BASE64.to_string(),
-            filename: "pine-control-about.png".to_string(),
-        }),
+        photo: Some(telegram_menu_photo()),
         ops: None,
     })
 }
@@ -320,25 +319,31 @@ pub(super) async fn execute_keyboard_settings_command(
     chat_id: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
     let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let mut params = ui_settings_params(&preferences);
+    params["keyboard_selected"] = json!([]);
     Ok(ui_settings_preview(
         "keyboard_settings",
         "telegram.keyboard_settings",
-        ui_settings_params(&preferences),
+        params,
         render_keyboard_settings_result(&preferences),
     ))
 }
 
-pub(super) async fn execute_keyboard_button_toggle_command(
+pub(super) async fn execute_keyboard_button_select_command(
     state: &AppState,
     user_id: Uuid,
     chat_id: &str,
     key: &str,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
-    let preferences = toggle_reply_keyboard_button(state, user_id, chat_id, key).await?;
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let mut selected = keyboard_context_array(state, user_id, chat_id, "keyboard_selected").await?;
+    toggle_context_value(&mut selected, key);
+    let mut params = ui_settings_params(&preferences);
+    params["keyboard_selected"] = json!(selected);
     Ok(ui_settings_preview(
         "keyboard_settings",
         "telegram.keyboard_settings",
-        ui_settings_params(&preferences),
+        params,
         render_keyboard_settings_result(&preferences),
     ))
 }
@@ -354,12 +359,243 @@ pub(super) async fn execute_keyboard_button_move_command(
         ParamAdjustDirection::Decrease => -1,
         ParamAdjustDirection::Increase => 1,
     };
+    let selected = keyboard_context_array(state, user_id, chat_id, "keyboard_selected").await?;
     let preferences = move_reply_keyboard_button(state, user_id, chat_id, key, delta).await?;
+    let mut params = ui_settings_params(&preferences);
+    params["keyboard_selected"] = json!(selected);
     Ok(ui_settings_preview(
         "keyboard_settings",
         "telegram.keyboard_settings",
-        ui_settings_params(&preferences),
+        params,
         render_keyboard_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_keyboard_button_delete_selected_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let selected = keyboard_context_array(state, user_id, chat_id, "keyboard_selected").await?;
+    let preferences = delete_reply_keyboard_buttons(state, user_id, chat_id, &selected).await?;
+    let mut params = ui_settings_params(&preferences);
+    params["keyboard_selected"] = json!([]);
+    Ok(ui_settings_preview(
+        "keyboard_settings",
+        "telegram.keyboard_settings",
+        params,
+        render_keyboard_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_keyboard_button_edit_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    keyboard_button_edit_preview(state, user_id, chat_id, key, false).await
+}
+
+pub(super) async fn execute_keyboard_button_rename_prompt_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let mut params = ui_settings_params(&preferences);
+    params["pending_input"] = json!({
+        "kind": "keyboard_button_label",
+        "key": key,
+        "expires_at": (chrono::Utc::now() + chrono::Duration::minutes(5)).to_rfc3339(),
+    });
+    Ok(TelegramControlCommandPreview {
+        command: "keyboard_button_edit".to_string(),
+        status: "succeeded".to_string(),
+        capability_id: Some("telegram.keyboard_settings".to_string()),
+        reply_text: "Send a new unique button name.".to_string(),
+        buttons: Vec::new(),
+        params,
+        photo: None,
+        ops: None,
+    })
+}
+
+pub(super) async fn execute_keyboard_button_rename_submit_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+    value: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = rename_reply_keyboard_button(state, user_id, chat_id, key, value).await?;
+    keyboard_button_edit_preview_from_preferences(preferences, key, false)
+}
+
+pub(super) async fn execute_keyboard_button_source_picker_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    keyboard_button_edit_preview(state, user_id, chat_id, key, true).await
+}
+
+pub(super) async fn execute_keyboard_button_source_set_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+    source: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences =
+        replace_reply_keyboard_button_source(state, user_id, chat_id, key, source).await?;
+    let mut params = ui_settings_params(&preferences);
+    params["keyboard_selected"] = json!([]);
+    Ok(ui_settings_preview(
+        "keyboard_settings",
+        "telegram.keyboard_settings",
+        params,
+        render_keyboard_settings_result(&preferences),
+    ))
+}
+
+pub(super) async fn execute_keyboard_add_sources_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let mut params = ui_settings_params(&preferences);
+    params["keyboard_add_selected"] = json!([]);
+    Ok(ui_settings_preview(
+        "keyboard_add_sources",
+        "telegram.keyboard_settings",
+        params,
+        render_keyboard_add_sources_result(preferences.language),
+    ))
+}
+
+pub(super) async fn execute_keyboard_add_source_toggle_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    source: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let mut selected =
+        keyboard_context_array(state, user_id, chat_id, "keyboard_add_selected").await?;
+    toggle_context_value(&mut selected, source);
+    let mut params = ui_settings_params(&preferences);
+    params["keyboard_add_selected"] = json!(selected);
+    Ok(ui_settings_preview(
+        "keyboard_add_sources",
+        "telegram.keyboard_settings",
+        params,
+        render_keyboard_add_sources_result(preferences.language),
+    ))
+}
+
+pub(super) async fn execute_keyboard_add_selected_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let selected = keyboard_context_array(state, user_id, chat_id, "keyboard_add_selected").await?;
+    let preferences = add_reply_keyboard_buttons(state, user_id, chat_id, &selected).await?;
+    let mut params = ui_settings_params(&preferences);
+    params["keyboard_selected"] = json!([]);
+    Ok(ui_settings_preview(
+        "keyboard_settings",
+        "telegram.keyboard_settings",
+        params,
+        render_keyboard_settings_result(&preferences),
+    ))
+}
+
+async fn keyboard_context_array(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+) -> Result<Vec<String>, ApiError> {
+    let repo = TelegramControlContextRepository::new(state.db().pool().clone());
+    let Some(context) = repo
+        .get(user_id, chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Ok(Vec::new());
+    };
+    Ok(context
+        .last_result_summary
+        .pointer(&format!("/params/{key}"))
+        .and_then(Value::as_array)
+        .map(|values| {
+            values
+                .iter()
+                .filter_map(Value::as_str)
+                .map(ToOwned::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default())
+}
+
+fn toggle_context_value(values: &mut Vec<String>, value: &str) {
+    if let Some(index) = values.iter().position(|item| item == value) {
+        values.remove(index);
+    } else if !value.trim().is_empty() {
+        values.push(value.to_string());
+    }
+}
+
+async fn keyboard_button_edit_preview(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    key: &str,
+    source_picker: bool,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    keyboard_button_edit_preview_from_preferences(preferences, key, source_picker)
+}
+
+fn keyboard_button_edit_preview_from_preferences(
+    preferences: TelegramUiPreferences,
+    key: &str,
+    source_picker: bool,
+) -> Result<TelegramControlCommandPreview, ApiError> {
+    let Some(item) = preferences
+        .reply_keyboard
+        .items
+        .iter()
+        .find(|item| item.callback_key == key)
+    else {
+        return Ok(static_settings_preview(
+            "keyboard_button_edit",
+            "invalid_params",
+            "Unknown keyboard button.",
+        ));
+    };
+    let source = reply_keyboard_option_by_callback(&item.callback_key)
+        .map(|option| option.label)
+        .unwrap_or(item.label.as_str());
+    let mut params = ui_settings_params(&preferences);
+    params["keyboard_edit_key"] = json!(item.callback_key);
+    params["keyboard_edit_label"] = json!(item.label.clone());
+    params["keyboard_edit_source"] = json!(source);
+    params["keyboard_source_picker"] = json!(source_picker);
+    Ok(ui_settings_preview(
+        "keyboard_button_edit",
+        "telegram.keyboard_settings",
+        params,
+        render_keyboard_button_edit_result(
+            preferences.language,
+            &item.label,
+            source,
+            source_picker,
+        ),
     ))
 }
 

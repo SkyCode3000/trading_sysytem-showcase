@@ -95,6 +95,15 @@ pub(super) async fn pending_exact_param_command(
                 value: value.to_string(),
             }
         }
+        Some("keyboard_button_label") => {
+            let Some(key) = pending.get("key").and_then(Value::as_str) else {
+                return Ok(None);
+            };
+            TelegramParsedCommand::KeyboardButtonRenameSubmit {
+                key: key.to_string(),
+                value: value.to_string(),
+            }
+        }
         Some("strategy_import_text") => TelegramParsedCommand::StrategyImportTextAppend {
             value: value.to_string(),
         },

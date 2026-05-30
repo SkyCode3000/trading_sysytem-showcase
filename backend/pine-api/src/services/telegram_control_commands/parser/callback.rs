@@ -152,11 +152,30 @@ fn parse_tgctl_callback(data: &str) -> Option<TelegramParsedCommand> {
             key: parts.next().unwrap_or("enabled").to_string(),
         }),
         "kset" => Some(TelegramParsedCommand::KeyboardSettings),
-        "ktog" => Some(TelegramParsedCommand::KeyboardButtonToggle {
+        "ktog" | "ksel" => Some(TelegramParsedCommand::KeyboardButtonSelect {
             key: parts.next().unwrap_or_default().to_string(),
         }),
         "kup" => parse_keyboard_button_move(parts.next(), ParamAdjustDirection::Decrease),
         "kdown" => parse_keyboard_button_move(parts.next(), ParamAdjustDirection::Increase),
+        "kdel" => Some(TelegramParsedCommand::KeyboardButtonDeleteSelected),
+        "kedit" => Some(TelegramParsedCommand::KeyboardButtonEdit {
+            key: parts.next().unwrap_or_default().to_string(),
+        }),
+        "krename" => Some(TelegramParsedCommand::KeyboardButtonRenamePrompt {
+            key: parts.next().unwrap_or_default().to_string(),
+        }),
+        "ksource" => Some(TelegramParsedCommand::KeyboardButtonSourcePicker {
+            key: parts.next().unwrap_or_default().to_string(),
+        }),
+        "ksset" => Some(TelegramParsedCommand::KeyboardButtonSourceSet {
+            key: parts.next().unwrap_or_default().to_string(),
+            source: parts.next().unwrap_or_default().to_string(),
+        }),
+        "kadd" => Some(TelegramParsedCommand::KeyboardAddSources),
+        "kaddsel" => Some(TelegramParsedCommand::KeyboardAddSourceToggle {
+            source: parts.next().unwrap_or_default().to_string(),
+        }),
+        "kaddok" => Some(TelegramParsedCommand::KeyboardAddSelected),
         "iset" => Some(TelegramParsedCommand::IconSettings),
         "icpick" => Some(TelegramParsedCommand::IconPicker {
             key: parts.next().unwrap_or("pair").to_string(),

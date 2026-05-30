@@ -41,7 +41,7 @@ use super::delivery::{
     CANCEL_REPLY_KEYBOARD_VERSION,
 };
 use super::helpers::{chat_id_for_update, normalize_chat_id, source_refs_for_message};
-use super::i18n::{language_from_params, phrase};
+use super::i18n::{language_from_params, phrase, reply_keyboard_label};
 use super::settings::{ai_mode_allowed, parse_telegram_control_settings, TelegramControlSettings};
 
 #[path = "inbound/context_delivery.rs"]
@@ -186,6 +186,46 @@ pub async fn preview_inbound_update(
         ai: None,
         voice: None,
     })
+}
+
+async fn reply_keyboard_text_command(
+    state: &AppState,
+    user_id: Uuid,
+    chat_id: &str,
+    text: &str,
+) -> Result<Option<TelegramParsedCommand>, ApiError> {
+    let normalized = text.trim().to_lowercase();
+    if normalized.is_empty() {
+        return Ok(None);
+    }
+    let preferences = load_ui_preferences(state, user_id, chat_id).await?;
+    let matched = preferences
+        .reply_keyboard
+        .items
+        .iter()
+        .filter(|item| item.enabled)
+        .find(|item| {
+            reply_keyboard_label(preferences.language, &item.key, &item.label)
+                .trim()
+                .to_lowercase()
+                == normalized
+        });
+    Ok(matched.and_then(|item| match item.key.as_str() {
+        "strategies" => Some(TelegramParsedCommand::Strategies {
+            limit: 10,
+            offset: 0,
+            query: None,
+        }),
+        "bots" => Some(TelegramParsedCommand::Bots { limit: 10 }),
+        "market" => Some(TelegramParsedCommand::MarketChart {
+            symbol: None,
+            timeframe: None,
+        }),
+        "stats" => Some(TelegramParsedCommand::Stats),
+        "settings" => Some(TelegramParsedCommand::StrategyMarketSettings),
+        "new_card" => Some(TelegramParsedCommand::RefreshContext),
+        _ => None,
+    }))
 }
 
 pub async fn handle_webhook_update(
@@ -612,6 +652,30 @@ async fn preview_inbound_message(
                     voice: None,
                 });
             }
+        }
+        if let Some(command) = reply_keyboard_text_command(state, user_id, &chat_id, text).await? {
+            let command = execute_telegram_command_from_origin(
+                state,
+                user_id,
+                update_id,
+                &chat_id,
+                &message,
+                TelegramCommandOrigin::Text,
+                command,
+            )
+            .await?;
+            let reply_text = command.reply_text.clone();
+            return Ok(TelegramControlInboundPreviewResponse {
+                update_id,
+                chat_id: Some(chat_id),
+                message_id: Some(message.message_id),
+                kind: TelegramControlInboundKind::Text,
+                text: Some(text.to_string()),
+                reply_text: Some(reply_text),
+                command: Some(command),
+                ai: None,
+                voice: None,
+            });
         }
         let decision = resolve_control_input(
             telegram_text_control_request(update_id, &chat_id, &message, text),

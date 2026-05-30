@@ -94,6 +94,8 @@ pub(super) fn response_buttons(
         "chart_theme_settings" => chart_theme_settings_buttons(params),
         "cleanup_settings" => cleanup_settings_buttons(params),
         "keyboard_settings" => keyboard_settings_buttons(params),
+        "keyboard_button_edit" => keyboard_button_edit_buttons(params),
+        "keyboard_add_sources" => keyboard_add_source_buttons(params),
         "icon_settings" => icon_settings_buttons(params),
         "icon_picker" => icon_picker_buttons(params),
         "time_settings" => time_settings_buttons(params),

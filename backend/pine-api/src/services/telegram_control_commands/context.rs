@@ -403,7 +403,9 @@ fn active_route_command_from_context(
         "voice_settings" => Some(TelegramParsedCommand::VoiceSettings),
         "notification_settings" => Some(TelegramParsedCommand::NotificationSettings),
         "cleanup_settings" => Some(TelegramParsedCommand::CleanupSettings),
-        "keyboard_settings" => Some(TelegramParsedCommand::KeyboardSettings),
+        "keyboard_settings" | "keyboard_button_edit" | "keyboard_add_sources" => {
+            Some(TelegramParsedCommand::KeyboardSettings)
+        }
         "icon_settings" => Some(TelegramParsedCommand::IconSettings),
         "icon_picker" => Some(TelegramParsedCommand::IconPicker {
             key: context
@@ -515,7 +517,9 @@ fn last_command_from_context(context: &TelegramControlContextRecord) -> Telegram
         Some("voice_settings") => TelegramParsedCommand::VoiceSettings,
         Some("notification_settings") => TelegramParsedCommand::NotificationSettings,
         Some("cleanup_settings") => TelegramParsedCommand::CleanupSettings,
-        Some("keyboard_settings") => TelegramParsedCommand::KeyboardSettings,
+        Some("keyboard_settings") | Some("keyboard_button_edit") | Some("keyboard_add_sources") => {
+            TelegramParsedCommand::KeyboardSettings
+        }
         Some("icon_settings") => TelegramParsedCommand::IconSettings,
         Some("icon_picker") => TelegramParsedCommand::IconSettings,
         Some("time_settings") => TelegramParsedCommand::TimeSettings,
@@ -677,7 +681,9 @@ fn active_screen_for_command(command: &str) -> Option<&'static str> {
         "voice_settings" => Some("voice_settings"),
         "notification_settings" => Some("notification_settings"),
         "cleanup_settings" => Some("cleanup_settings"),
-        "keyboard_settings" => Some("keyboard_settings"),
+        "keyboard_settings" | "keyboard_button_edit" | "keyboard_add_sources" => {
+            Some("keyboard_settings")
+        }
         "icon_settings" => Some("icon_settings"),
         "icon_picker" => Some("icon_picker"),
         "time_settings" => Some("time_settings"),
@@ -741,6 +747,8 @@ fn active_entity_type_for_command(command: &str) -> Option<&'static str> {
         | "notification_settings"
         | "cleanup_settings"
         | "keyboard_settings"
+        | "keyboard_button_edit"
+        | "keyboard_add_sources"
         | "icon_settings"
         | "icon_picker"
         | "time_settings"

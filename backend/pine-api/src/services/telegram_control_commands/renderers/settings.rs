@@ -391,6 +391,9 @@ pub(in crate::services::telegram_control_commands) fn render_keyboard_settings_r
     preferences: &TelegramUiPreferences,
 ) -> String {
     let language = preferences.language;
+    if !preferences.hints_enabled {
+        return html_bold(t(language, TextKey::Keyboard));
+    }
     settings_description_for_preferences(
         preferences,
         t(language, TextKey::Keyboard),
@@ -403,10 +406,10 @@ pub(in crate::services::telegram_control_commands) fn render_keyboard_settings_r
                 ),
             ),
             (
-                phrase(language, "Enabled buttons"),
+                phrase(language, "Selection"),
                 phrase(
                     language,
-                    "checked rows stay visible in the Telegram reply keyboard.",
+                    "tap one or several rows to show edit and delete actions.",
                 ),
             ),
             (
@@ -425,6 +428,54 @@ pub(in crate::services::telegram_control_commands) fn render_keyboard_settings_r
             ),
         ],
     )
+}
+
+pub(in crate::services::telegram_control_commands) fn render_keyboard_button_edit_result(
+    language: TelegramLanguage,
+    label: &str,
+    source: &str,
+    source_picker: bool,
+) -> String {
+    if source_picker {
+        return [
+            html_bold(phrase(language, "Source")),
+            String::new(),
+            html_escape(phrase(
+                language,
+                "Choose what this reply keyboard button should open.",
+            )),
+        ]
+        .join("\n");
+    }
+    [
+        html_bold(phrase(language, "Edit")),
+        String::new(),
+        format!(
+            "{} {}",
+            html_bold(phrase(language, "Name")),
+            html_escape(label)
+        ),
+        format!(
+            "{} {}",
+            html_bold(phrase(language, "Source")),
+            html_escape(source)
+        ),
+    ]
+    .join("\n")
+}
+
+pub(in crate::services::telegram_control_commands) fn render_keyboard_add_sources_result(
+    language: TelegramLanguage,
+) -> String {
+    [
+        html_bold(phrase(language, "Add")),
+        String::new(),
+        html_escape(phrase(
+            language,
+            "Choose one or more screens to add to the reply keyboard.",
+        )),
+    ]
+    .join("\n")
 }
 
 pub(in crate::services::telegram_control_commands) fn render_settings_about_result(

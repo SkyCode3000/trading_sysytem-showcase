@@ -797,8 +797,17 @@ pub(super) fn capability_for_parsed_command(
         | TelegramParsedCommand::CleanupSettings
         | TelegramParsedCommand::CleanupToggle { .. }
         | TelegramParsedCommand::KeyboardSettings
-        | TelegramParsedCommand::KeyboardButtonToggle { .. }
+        | TelegramParsedCommand::KeyboardButtonSelect { .. }
         | TelegramParsedCommand::KeyboardButtonMove { .. }
+        | TelegramParsedCommand::KeyboardButtonDeleteSelected
+        | TelegramParsedCommand::KeyboardButtonEdit { .. }
+        | TelegramParsedCommand::KeyboardButtonRenamePrompt { .. }
+        | TelegramParsedCommand::KeyboardButtonRenameSubmit { .. }
+        | TelegramParsedCommand::KeyboardButtonSourcePicker { .. }
+        | TelegramParsedCommand::KeyboardButtonSourceSet { .. }
+        | TelegramParsedCommand::KeyboardAddSources
+        | TelegramParsedCommand::KeyboardAddSourceToggle { .. }
+        | TelegramParsedCommand::KeyboardAddSelected
         | TelegramParsedCommand::IconSettings
         | TelegramParsedCommand::IconPicker { .. }
         | TelegramParsedCommand::IconSet { .. }

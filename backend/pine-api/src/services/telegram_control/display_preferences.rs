@@ -226,6 +226,8 @@ pub(crate) fn display_screen_for_command(command: Option<&str>) -> &'static str 
         | "chart_theme_settings"
         | "cleanup_settings"
         | "keyboard_settings"
+        | "keyboard_button_edit"
+        | "keyboard_add_sources"
         | "icon_settings"
         | "icon_picker"
         | "time_settings"

@@ -259,27 +259,31 @@ pub(super) fn cleanup_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
 pub(super) fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
     let language = language_from_params(params);
     let fmt = TelegramFormatContext::from_value(params);
+    let selected = string_array_param(params, "keyboard_selected");
     let mut buttons = Vec::new();
     if let Some(items) = params
         .pointer("/reply_keyboard/items")
         .and_then(Value::as_array)
     {
         for item in items {
+            if !item.get("enabled").and_then(Value::as_bool).unwrap_or(true) {
+                continue;
+            }
             let callback_key = str_value(item.get("callback_key")).unwrap_or("");
             if callback_key.is_empty() {
                 continue;
             }
             let label = str_value(item.get("label")).unwrap_or("Button");
             let key = str_value(item.get("key")).unwrap_or(label);
-            let enabled = item.get("enabled").and_then(Value::as_bool).unwrap_or(true);
+            let is_selected = selected.iter().any(|value| value == callback_key);
             buttons.extend([
                 callback_button(
                     current_page_label_with_icon(
                         &fmt,
                         &reply_keyboard_label(language, key, label),
-                        enabled,
+                        is_selected,
                     ),
-                    format!("tgctl:ktog:{callback_key}"),
+                    format!("tgctl:ksel:{callback_key}"),
                 ),
                 callback_button("\u{2191}", format!("tgctl:kup:{callback_key}")),
                 callback_button("\u{2193}", format!("tgctl:kdown:{callback_key}")),
@@ -287,24 +291,89 @@ pub(super) fn keyboard_settings_buttons(params: &Value) -> Vec<DeliveryButton> {
         }
     } else {
         for option in REPLY_KEYBOARD_OPTIONS {
+            let is_selected = selected.iter().any(|value| value == option.callback_key);
             buttons.extend([
                 callback_button(
                     current_page_label_with_icon(
                         &fmt,
                         &reply_keyboard_label(language, option.key, option.label),
-                        option.default_enabled,
+                        is_selected,
                     ),
-                    format!("tgctl:ktog:{}", option.callback_key),
+                    format!("tgctl:ksel:{}", option.callback_key),
                 ),
                 callback_button("\u{2191}", format!("tgctl:kup:{}", option.callback_key)),
                 callback_button("\u{2193}", format!("tgctl:kdown:{}", option.callback_key)),
             ]);
         }
     }
+    match selected.as_slice() {
+        [key] => {
+            buttons.push(callback_button(
+                phrase(language, "Edit"),
+                format!("tgctl:kedit:{key}"),
+            ));
+            buttons.push(callback_button(phrase(language, "Delete"), "tgctl:kdel"));
+        }
+        [] => {}
+        _ => buttons.push(callback_button(phrase(language, "Delete"), "tgctl:kdel")),
+    }
+    buttons.push(callback_button(phrase(language, "Add"), "tgctl:kadd"));
     buttons.push(callback_button(
         t(language, TextKey::Back),
         "tgctl:sg:interface",
     ));
+    buttons
+}
+
+pub(super) fn keyboard_button_edit_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
+    let key = str_value(params.get("keyboard_edit_key")).unwrap_or("");
+    if params
+        .get("keyboard_source_picker")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        let mut buttons = Vec::new();
+        for option in REPLY_KEYBOARD_OPTIONS {
+            buttons.push(callback_button(
+                reply_keyboard_label(language, option.key, option.label),
+                format!("tgctl:ksset:{key}:{}", option.callback_key),
+            ));
+        }
+        buttons.push(callback_button(
+            t(language, TextKey::Back),
+            format!("tgctl:kedit:{key}"),
+        ));
+        return buttons;
+    }
+    vec![
+        callback_button(phrase(language, "Rename"), format!("tgctl:krename:{key}")),
+        callback_button(
+            phrase(language, "Change source"),
+            format!("tgctl:ksource:{key}"),
+        ),
+        callback_button(t(language, TextKey::Back), "tgctl:kset"),
+    ]
+}
+
+pub(super) fn keyboard_add_source_buttons(params: &Value) -> Vec<DeliveryButton> {
+    let language = language_from_params(params);
+    let fmt = TelegramFormatContext::from_value(params);
+    let selected = string_array_param(params, "keyboard_add_selected");
+    let mut buttons = Vec::new();
+    for option in REPLY_KEYBOARD_OPTIONS {
+        let is_selected = selected.iter().any(|value| value == option.callback_key);
+        buttons.push(callback_button(
+            current_page_label_with_icon(
+                &fmt,
+                &reply_keyboard_label(language, option.key, option.label),
+                is_selected,
+            ),
+            format!("tgctl:kaddsel:{}", option.callback_key),
+        ));
+    }
+    buttons.push(callback_button(phrase(language, "Add"), "tgctl:kaddok"));
+    buttons.push(callback_button(t(language, TextKey::Back), "tgctl:kset"));
     buttons
 }
 

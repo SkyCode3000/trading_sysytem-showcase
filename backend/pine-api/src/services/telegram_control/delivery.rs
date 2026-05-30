@@ -17,9 +17,8 @@ pub(super) struct TelegramControlDeliveryOutcome {
     pub(super) provider_message_id: Option<i64>,
 }
 
-pub(super) const CONTROL_REPLY_KEYBOARD_VERSION: &str = "control-v4";
+pub(super) const CONTROL_REPLY_KEYBOARD_VERSION: &str = "control-v5";
 pub(super) const CANCEL_REPLY_KEYBOARD_VERSION: &str = "cancel-v1";
-const REPLY_KEYBOARD_REFRESH_TEXT: &str = "\u{2063}";
 
 pub(super) async fn deliver_webhook_reply(
     state: &AppState,
@@ -161,7 +160,7 @@ pub(super) async fn send_control_reply_keyboard(
             "chat",
             chat_id,
             DeliveryPayload::text_with_reply_keyboard(
-                REPLY_KEYBOARD_REFRESH_TEXT,
+                phrase(preferences.language, "Control keyboard ready."),
                 reply_keyboard,
             ),
             DeliveryAuditContext {
@@ -417,7 +416,7 @@ mod tests {
             ..TelegramUiPreferences::default()
         };
 
-        assert!(control_reply_keyboard_version(&preferences).starts_with("control-v4:ru:"));
+        assert!(control_reply_keyboard_version(&preferences).starts_with("control-v5:ru:"));
     }
 
     #[test]

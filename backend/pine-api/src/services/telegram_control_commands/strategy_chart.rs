@@ -1,6 +1,5 @@
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
-use std::time::Duration;
 use uuid::Uuid;
 
 use crate::data::normalize_binance_symbol;
@@ -34,7 +33,9 @@ const DEFAULT_CHART_SYMBOLS: &[&str] = &[
 const DEFAULT_CHART_TIMEFRAMES: &[&str] = &["5m", "15m", "1h", "4h", "1d", "1w"];
 const CHART_THEME_PREVIEW_TTL_SECS: u64 = 24 * 60 * 60;
 const CHART_THEME_COMPARISON_PREVIEW_CACHE_KEY: &str =
-    "telegram_control:chart_theme_preview:comparison";
+    "telegram_control:chart_theme_preview:comparison:v2";
+const STATIC_CHART_THEME_PREVIEW_BASE64: &str =
+    include_str!("../../../assets/telegram/chart-theme-preview.base64");
 
 pub(in crate::services::telegram_control_commands) async fn execute_strategy_chart_command(
     state: &AppState,
@@ -336,51 +337,21 @@ pub(super) async fn chart_theme_settings_preview_photo(
         });
     }
 
-    match tokio::time::timeout(
-        Duration::from_millis(1_500),
-        chart_snapshots::render_chart_theme_preview_base64(),
-    )
-    .await
-    {
-        Ok(Ok(bytes_base64)) => {
-            state
-                .cache()
-                .set_json(
-                    CHART_THEME_COMPARISON_PREVIEW_CACHE_KEY,
-                    &bytes_base64,
-                    CHART_THEME_PREVIEW_TTL_SECS,
-                )
-                .await;
-            Some(DeliveryPhoto {
-                bytes_base64,
-                filename: "stratix-chart-themes.png".to_string(),
-            })
-        }
-        Ok(Err(error)) => {
-            tracing::warn!(
-                error = ?error,
-                "Failed to render Telegram chart theme comparison preview"
-            );
-            None
-        }
-        Err(_) => {
-            let state = state.clone();
-            tokio::spawn(async move {
-                if let Ok(bytes_base64) = chart_snapshots::render_chart_theme_preview_base64().await
-                {
-                    state
-                        .cache()
-                        .set_json(
-                            CHART_THEME_COMPARISON_PREVIEW_CACHE_KEY,
-                            &bytes_base64,
-                            CHART_THEME_PREVIEW_TTL_SECS,
-                        )
-                        .await;
-                }
-            });
-            None
-        }
-    }
+    let bytes_base64 = STATIC_CHART_THEME_PREVIEW_BASE64
+        .split_whitespace()
+        .collect::<String>();
+    state
+        .cache()
+        .set_json(
+            CHART_THEME_COMPARISON_PREVIEW_CACHE_KEY,
+            &bytes_base64,
+            CHART_THEME_PREVIEW_TTL_SECS,
+        )
+        .await;
+    Some(DeliveryPhoto {
+        bytes_base64,
+        filename: "stratix-chart-themes.png".to_string(),
+    })
 }
 
 fn chart_theme_preview_cache_key(

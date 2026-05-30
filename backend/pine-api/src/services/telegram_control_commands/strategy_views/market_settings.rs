@@ -13,6 +13,7 @@ use crate::state::AppState;
 use super::super::buttons::{
     chart_symbols_for_params, chart_timeframes_for_params, response_buttons,
 };
+use super::super::execution_helpers::telegram_menu_photo;
 use super::super::market_preferences::{
     apply_market_settings_from_storage, load_market_settings_params, save_market_settings,
 };
@@ -114,7 +115,7 @@ fn settings_root_preview(params: Value) -> TelegramControlCommandPreview {
         reply_text: render_strategy_chart_market_settings_result(&ops, &params),
         buttons: response_buttons("chart_market_settings", &params, &ops),
         params,
-        photo: None,
+        photo: Some(telegram_menu_photo()),
         ops: None,
     }
 }

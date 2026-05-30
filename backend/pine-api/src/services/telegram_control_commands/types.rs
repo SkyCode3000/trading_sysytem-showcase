@@ -182,13 +182,36 @@ pub(crate) enum TelegramParsedCommand {
         key: String,
     },
     KeyboardSettings,
-    KeyboardButtonToggle {
+    KeyboardButtonSelect {
         key: String,
     },
     KeyboardButtonMove {
         key: String,
         direction: ParamAdjustDirection,
     },
+    KeyboardButtonDeleteSelected,
+    KeyboardButtonEdit {
+        key: String,
+    },
+    KeyboardButtonRenamePrompt {
+        key: String,
+    },
+    KeyboardButtonRenameSubmit {
+        key: String,
+        value: String,
+    },
+    KeyboardButtonSourcePicker {
+        key: String,
+    },
+    KeyboardButtonSourceSet {
+        key: String,
+        source: String,
+    },
+    KeyboardAddSources,
+    KeyboardAddSourceToggle {
+        source: String,
+    },
+    KeyboardAddSelected,
     IconSettings,
     IconPicker {
         key: String,

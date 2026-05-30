@@ -814,6 +814,34 @@ pub(in crate::services::telegram_control::i18n) const RU_PHRASES: &[PhraseEntry]
         ru: "Удалить",
     },
     PhraseEntry {
+        en: "Edit",
+        ru: "\u{0420}\u{0435}\u{0434}\u{0430}\u{043A}\u{0442}\u{0438}\u{0440}\u{043E}\u{0432}\u{0430}\u{0442}\u{044C}",
+    },
+    PhraseEntry {
+        en: "Rename",
+        ru: "\u{041F}\u{0435}\u{0440}\u{0435}\u{0438}\u{043C}\u{0435}\u{043D}\u{043E}\u{0432}\u{0430}\u{0442}\u{044C}",
+    },
+    PhraseEntry {
+        en: "Change source",
+        ru: "\u{0418}\u{0437}\u{043C}\u{0435}\u{043D}\u{0438}\u{0442}\u{044C} \u{0438}\u{0441}\u{0442}\u{043E}\u{0447}\u{043D}\u{0438}\u{043A}",
+    },
+    PhraseEntry {
+        en: "Name",
+        ru: "Название",
+    },
+    PhraseEntry {
+        en: "Selection",
+        ru: "Выделение",
+    },
+    PhraseEntry {
+        en: "Choose what this reply keyboard button should open.",
+        ru: "Выберите, что должна открывать эта кнопка клавиатуры.",
+    },
+    PhraseEntry {
+        en: "Choose one or more screens to add to the reply keyboard.",
+        ru: "Выберите один или несколько экранов для добавления в клавиатуру.",
+    },
+    PhraseEntry {
         en: "Stop",
         ru: "Остановить",
     },
