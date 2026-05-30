@@ -314,6 +314,8 @@ async fn run_api(action: CliAction) -> anyhow::Result<()> {
         std::env::set_var("PINE_BOT_ISOLATE", "1");
     }
 
+    config::load_local_env_files();
+
     // Load configuration
     let config = AppConfig::from_env();
     let _observability = observability::global_or_init(&config.observability);

@@ -13,6 +13,7 @@ mod data;
 mod database;
 mod global_settings;
 mod limits;
+mod local_env;
 mod oauth;
 mod observability;
 mod paper_trade;
@@ -34,6 +35,7 @@ pub use global_settings::{
     GlobalSettingMutationRequest, GlobalSettingSpec,
 };
 pub use limits::ApiLimitsConfig;
+pub use local_env::load_local_env_files;
 pub use oauth::OAuthConfig;
 pub use observability::{
     clamp_observability_history_limit, ObservabilityConfig, MAX_OBSERVABILITY_HISTORY_LIMIT,
