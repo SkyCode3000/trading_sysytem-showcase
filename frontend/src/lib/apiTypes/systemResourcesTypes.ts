@@ -1,3 +1,5 @@
+import type { SystemMonitorProjectProcess, SystemMonitorProjectTotals } from '../systemMonitor'
+
 export type AdminDirectoryResource = {
   key: string
   label: string
@@ -32,6 +34,8 @@ export type AdminResourceSnapshotResponse = {
   project_root?: string | null
   runtime_root: string
   scan_duration_ms: number
+  project_processes?: SystemMonitorProjectProcess[]
+  project_totals?: SystemMonitorProjectTotals | null
   directories: AdminDirectoryResource[]
   database: AdminDatabaseResource
 }

@@ -3,6 +3,7 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Arc,
 };
+use std::time::Duration;
 
 use serde::Serialize;
 use sysinfo::{CpuRefreshKind, MemoryRefreshKind, RefreshKind, System};
@@ -15,6 +16,7 @@ mod sampler;
 
 use gpu::init_gpu_monitor;
 use info::build_info;
+use processes::{build_project_processes, refresh_processes};
 use sampler::spawn_sampler;
 
 const DEFAULT_INTERVAL_MS: u64 = 250;
@@ -205,5 +207,37 @@ impl SystemMonitorService {
             interval_ms: self.inner.interval_ms,
             max_points: self.inner.max_points,
         }
+    }
+
+    pub async fn project_process_snapshot(
+        &self,
+    ) -> (Vec<SystemMonitorProjectProcess>, SystemMonitorProjectTotals) {
+        tokio::task::spawn_blocking(|| {
+            let mut system = System::new_with_specifics(
+                RefreshKind::nothing()
+                    .with_cpu(CpuRefreshKind::everything())
+                    .with_memory(MemoryRefreshKind::everything()),
+            );
+            refresh_processes(&mut system);
+            std::thread::sleep(Duration::from_millis(220));
+            refresh_processes(&mut system);
+            build_project_processes(&system, system.cpus().len())
+        })
+        .await
+        .unwrap_or_else(|_| (Vec::new(), empty_project_totals()))
+    }
+}
+
+fn empty_project_totals() -> SystemMonitorProjectTotals {
+    SystemMonitorProjectTotals {
+        process_count: 0,
+        cpu_usage_percent: 0.0,
+        normalized_cpu_usage_percent: 0.0,
+        memory_bytes: 0,
+        virtual_memory_bytes: 0,
+        disk_read_bytes: 0,
+        disk_written_bytes: 0,
+        total_disk_read_bytes: 0,
+        total_disk_written_bytes: 0,
     }
 }

@@ -1,12 +1,13 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::{extract::State, http::StatusCode, Json};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::Row;
+use tokio::time::timeout;
 
 use crate::auth::AuthUser;
 use crate::authorization::permissions;
@@ -17,6 +18,11 @@ use crate::paths::{
     tradingview_preview_cache_dir,
 };
 use crate::state::AppState;
+use crate::system_monitor::{SystemMonitorProjectProcess, SystemMonitorProjectTotals};
+
+const DIRECTORY_SCAN_BUDGET: Duration = Duration::from_secs(3);
+const DIRECTORY_ENTRY_LIMIT_PER_PATH: u64 = 40_000;
+const DATABASE_SCAN_TIMEOUT: Duration = Duration::from_secs(4);
 
 #[derive(Debug, Serialize)]
 pub struct AdminResourceSnapshotResponse {
@@ -24,6 +30,8 @@ pub struct AdminResourceSnapshotResponse {
     pub project_root: Option<String>,
     pub runtime_root: String,
     pub scan_duration_ms: u64,
+    pub project_processes: Vec<SystemMonitorProjectProcess>,
+    pub project_totals: SystemMonitorProjectTotals,
     pub directories: Vec<AdminDirectoryResource>,
     pub database: AdminDatabaseResource,
 }
@@ -68,6 +76,8 @@ pub async fn admin_resource_snapshot(
         .map_err(error_response)?;
 
     let started = Instant::now();
+    let (project_processes, project_totals) =
+        state.system_monitor().project_process_snapshot().await;
     let directories = tokio::task::spawn_blocking(collect_directory_resources)
         .await
         .map_err(|error| error_response(ApiError::internal(error.to_string())))?;
@@ -80,6 +90,8 @@ pub async fn admin_resource_snapshot(
         project_root,
         runtime_root,
         scan_duration_ms: started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
+        project_processes,
+        project_totals,
         directories,
         database,
     }))
@@ -90,6 +102,13 @@ struct DirectorySpec {
     key: String,
     label: String,
     path: PathBuf,
+    scan_mode: DirectoryScanMode,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DirectoryScanMode {
+    Shallow,
+    Recursive,
 }
 
 #[derive(Debug, Default)]
@@ -101,9 +120,10 @@ struct DirectoryStats {
 }
 
 fn collect_directory_resources() -> Vec<AdminDirectoryResource> {
+    let deadline = Instant::now() + DIRECTORY_SCAN_BUDGET;
     directory_specs()
         .into_iter()
-        .map(|spec| directory_resource(spec))
+        .map(|spec| directory_resource(spec, deadline))
         .collect()
 }
 
@@ -119,6 +139,7 @@ fn directory_specs() -> Vec<DirectorySpec> {
             "project.root",
             "Project root",
             root.clone(),
+            DirectoryScanMode::Shallow,
         );
         for (name, label) in [
             ("backend", "Backend"),
@@ -139,6 +160,7 @@ fn directory_specs() -> Vec<DirectorySpec> {
                 &format!("project.{name}"),
                 label,
                 root.join(name),
+                DirectoryScanMode::Recursive,
             );
         }
 
@@ -182,6 +204,7 @@ fn directory_specs() -> Vec<DirectorySpec> {
                 "PINE_CACHE_DIR",
                 root.join("pine-test").join("data").join("cache"),
             ),
+            DirectoryScanMode::Recursive,
         );
         push_spec(
             &mut specs,
@@ -189,6 +212,7 @@ fn directory_specs() -> Vec<DirectorySpec> {
             "cache.cuda",
             "CUDA artifact cache",
             env_path_or_project_default("PINECUDA_CACHE_DIR", root.join("pine-cuda-cache")),
+            DirectoryScanMode::Recursive,
         );
         push_spec(
             &mut specs,
@@ -201,6 +225,7 @@ fn directory_specs() -> Vec<DirectorySpec> {
                     .join("speech_transcription")
                     .join("models"),
             ),
+            DirectoryScanMode::Recursive,
         );
     }
 
@@ -210,6 +235,7 @@ fn directory_specs() -> Vec<DirectorySpec> {
         "runtime.root",
         "Runtime root",
         server_runtime_root_dir(),
+        DirectoryScanMode::Recursive,
     );
     push_spec(
         &mut specs,
@@ -217,6 +243,7 @@ fn directory_specs() -> Vec<DirectorySpec> {
         "runtime.data",
         "Runtime data",
         server_data_dir(),
+        DirectoryScanMode::Recursive,
     );
     push_spec(
         &mut specs,
@@ -224,6 +251,7 @@ fn directory_specs() -> Vec<DirectorySpec> {
         "runtime.script_artifacts",
         "Script artifacts",
         server_runtime_root_dir().join("script-artifacts"),
+        DirectoryScanMode::Recursive,
     );
     push_spec(
         &mut specs,
@@ -231,6 +259,7 @@ fn directory_specs() -> Vec<DirectorySpec> {
         "cache.tradingview_previews",
         "TradingView preview cache",
         tradingview_preview_cache_dir(),
+        DirectoryScanMode::Recursive,
     );
     push_spec(
         &mut specs,
@@ -238,6 +267,7 @@ fn directory_specs() -> Vec<DirectorySpec> {
         "cache.tradingview_goldens",
         "TradingView golden corpus",
         tradingview_golden_corpus_dir(),
+        DirectoryScanMode::Recursive,
     );
     push_spec(
         &mut specs,
@@ -248,6 +278,7 @@ fn directory_specs() -> Vec<DirectorySpec> {
             "PINE_RENDER_CACHE_DIR",
             std::env::temp_dir().join("pine-chart-render-cache"),
         ),
+        DirectoryScanMode::Recursive,
     );
 
     specs
@@ -259,12 +290,14 @@ fn push_spec(
     key: &str,
     label: &str,
     path: PathBuf,
+    scan_mode: DirectoryScanMode,
 ) {
     if keys.insert(key.to_string()) {
         specs.push(DirectorySpec {
             key: key.to_string(),
             label: label.to_string(),
             path,
+            scan_mode,
         });
     }
 }
@@ -295,15 +328,16 @@ fn push_matching_immediate_dirs(
                 &format!("{key_prefix}.{}", sanitize_key_part(&name)),
                 &format!("{label_prefix} / {name}"),
                 entry.path(),
+                DirectoryScanMode::Recursive,
             );
         }
     }
 }
 
-fn directory_resource(spec: DirectorySpec) -> AdminDirectoryResource {
+fn directory_resource(spec: DirectorySpec, deadline: Instant) -> AdminDirectoryResource {
     let exists = spec.path.exists();
     let stats = if exists {
-        scan_directory(&spec.path)
+        scan_directory(&spec.path, spec.scan_mode, deadline)
     } else {
         DirectoryStats::default()
     };
@@ -320,8 +354,14 @@ fn directory_resource(spec: DirectorySpec) -> AdminDirectoryResource {
     }
 }
 
-fn scan_directory(path: &Path) -> DirectoryStats {
+fn scan_directory(path: &Path, scan_mode: DirectoryScanMode, deadline: Instant) -> DirectoryStats {
     let mut stats = DirectoryStats::default();
+    if Instant::now() >= deadline {
+        stats.error = Some(
+            "Resource scan skipped because the snapshot time budget was exhausted.".to_string(),
+        );
+        return stats;
+    }
     if path.is_file() {
         match fs::metadata(path) {
             Ok(metadata) => {
@@ -333,8 +373,17 @@ fn scan_directory(path: &Path) -> DirectoryStats {
         return stats;
     }
 
-    let mut stack = vec![path.to_path_buf()];
-    while let Some(current) = stack.pop() {
+    let mut visited_entries = 0_u64;
+    let mut stack = vec![(path.to_path_buf(), 0_u8)];
+    while let Some((current, depth)) = stack.pop() {
+        if Instant::now() >= deadline {
+            remember_message(
+                &mut stats,
+                "Resource scan stopped because the snapshot time budget was exhausted; values are partial."
+                    .to_string(),
+            );
+            break;
+        }
         let entries = match fs::read_dir(&current) {
             Ok(entries) => entries,
             Err(error) => {
@@ -344,6 +393,16 @@ fn scan_directory(path: &Path) -> DirectoryStats {
         };
 
         for entry in entries {
+            visited_entries = visited_entries.saturating_add(1);
+            if visited_entries > DIRECTORY_ENTRY_LIMIT_PER_PATH {
+                remember_message(
+                    &mut stats,
+                    format!(
+                        "Resource scan stopped after {DIRECTORY_ENTRY_LIMIT_PER_PATH} entries; values are partial."
+                    ),
+                );
+                return stats;
+            }
             let entry = match entry {
                 Ok(entry) => entry,
                 Err(error) => {
@@ -363,7 +422,11 @@ fn scan_directory(path: &Path) -> DirectoryStats {
             }
             if file_type.is_dir() {
                 stats.directory_count = stats.directory_count.saturating_add(1);
-                stack.push(entry.path());
+                if scan_mode == DirectoryScanMode::Recursive || depth == 0 {
+                    if scan_mode == DirectoryScanMode::Recursive {
+                        stack.push((entry.path(), depth.saturating_add(1)));
+                    }
+                }
                 continue;
             }
             if file_type.is_file() {
@@ -382,6 +445,27 @@ fn scan_directory(path: &Path) -> DirectoryStats {
 }
 
 async fn collect_database_resources(state: &AppState) -> AdminDatabaseResource {
+    match timeout(
+        DATABASE_SCAN_TIMEOUT,
+        collect_database_resources_inner(state),
+    )
+    .await
+    {
+        Ok(database) => database,
+        Err(_) => AdminDatabaseResource {
+            database_name: None,
+            total_size_bytes: None,
+            table_count: 0,
+            tables: Vec::new(),
+            error: Some(format!(
+                "Database resource scan timed out after {} seconds.",
+                DATABASE_SCAN_TIMEOUT.as_secs()
+            )),
+        },
+    }
+}
+
+async fn collect_database_resources_inner(state: &AppState) -> AdminDatabaseResource {
     let mut database = AdminDatabaseResource {
         database_name: None,
         total_size_bytes: None,

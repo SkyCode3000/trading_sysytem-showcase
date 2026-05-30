@@ -57,8 +57,9 @@ const commandLabel = (process: SystemMonitorProjectProcess) =>
   process.command?.length ? process.command.join(' ') : process.executable || process.name
 
 const topStorageBytes = (directories: AdminDirectoryResource[]) =>
-  directories.find((item) => item.key === 'project.root')?.size_bytes ??
-  directories.reduce((total, item) => total + item.size_bytes, 0)
+  directories
+    .filter((item) => item.key !== 'project.root')
+    .reduce((total, item) => total + item.size_bytes, 0)
 
 export default function ResourcesPanel() {
   const [snapshot, setSnapshot] = useState<AdminResourceSnapshotResponse | null>(null)
@@ -104,9 +105,15 @@ export default function ResourcesPanel() {
       ),
     [snapshot?.directories],
   )
-  const databaseTables = snapshot?.database.tables ?? []
-  const projectProcesses = latest?.project_processes ?? []
-  const projectTotals = latest?.project_totals ?? null
+  const databaseTables = snapshot?.database?.tables ?? []
+  const liveProcesses = latest?.project_processes ?? []
+  const snapshotProcesses = snapshot?.project_processes ?? []
+  const projectProcesses = liveProcesses.length > 0 ? liveProcesses : snapshotProcesses
+  const projectTotals =
+    liveProcesses.length > 0
+      ? latest?.project_totals ?? null
+      : snapshot?.project_totals ?? latest?.project_totals ?? null
+  const processSource = liveProcesses.length > 0 ? 'live' : snapshotProcesses.length > 0 ? 'snapshot' : 'waiting'
   const liveLabel = latest?.timestamp
     ? formatUpdatedAgo(latest.timestamp, now)
     : connected
@@ -167,26 +174,34 @@ export default function ResourcesPanel() {
           icon={Activity}
         />
         <MetricCard
-          label="Project root"
+          label="Known storage"
           value={formatBytes(topStorageBytes(directories))}
           icon={HardDrive}
         />
         <MetricCard
           label="Database"
-          value={formatBytes(snapshot?.database.total_size_bytes ?? 0)}
+          value={formatBytes(snapshot?.database?.total_size_bytes ?? 0)}
           icon={Database}
         />
       </div>
 
       <section className="rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.15)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
-          <SectionTitle icon={Activity} label="Live project processes" />
-          <div className="text-xs text-muted-foreground">
-            Raw CPU {formatMonitorPercent(projectTotals?.cpu_usage_percent ?? 0)}
+          <div className="min-w-0">
+            <SectionTitle icon={Activity} label="Application processes" />
+            <div className="mt-1 text-xs text-muted-foreground">
+              API, workers, sidecars, collector, and dev frontend tooling only
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="rounded-full border border-border/60 bg-[hsl(var(--surface-soft)/0.32)] px-2 py-0.5">
+              {processSource}
+            </span>
+            <span>Raw CPU {formatMonitorPercent(projectTotals?.cpu_usage_percent ?? 0)}</span>
           </div>
         </div>
         {projectProcesses.length === 0 ? (
-          <EmptyBlock label="No project processes reported yet" />
+          <EmptyBlock label={connected ? 'Collecting application process sample' : 'No application process sample yet'} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1060px] text-left text-xs">
@@ -313,10 +328,10 @@ export default function ResourcesPanel() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
           <SectionTitle icon={Database} label="Database tables" />
           <div className="text-xs text-muted-foreground">
-            {snapshot?.database.database_name ?? 'database'} / {snapshot?.database.table_count ?? 0} tables
+            {snapshot?.database?.database_name ?? 'database'} / {snapshot?.database?.table_count ?? 0} tables
           </div>
         </div>
-        {snapshot?.database.error ? (
+        {snapshot?.database?.error ? (
           <div className="border-b border-border/60 px-4 py-3 text-sm text-destructive">
             {snapshot.database.error}
           </div>

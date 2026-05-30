@@ -93,10 +93,6 @@ fn classify_process(
     let command = command_text(process);
     let command_lower = command.to_ascii_lowercase();
     let name_lower = process.name().to_string_lossy().to_ascii_lowercase();
-    let exe_related = process
-        .exe()
-        .map(|path| path_is_project_related(path, roots))
-        .unwrap_or(false);
     let cwd_related = process
         .cwd()
         .map(|path| path_is_project_related(path, roots))
@@ -152,9 +148,6 @@ fn classify_process(
     }
     if descendant {
         return Some("child_process".to_string());
-    }
-    if exe_related || cwd_related || cmd_related {
-        return Some("project_process".to_string());
     }
     None
 }
