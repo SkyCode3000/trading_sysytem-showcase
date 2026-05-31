@@ -1,4 +1,4 @@
-import { Activity, Bell, Bot, Layers3, Route, Send, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { Activity, Bell, MessageSquareText, Route, Send, ShieldCheck, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { useI18n } from '../../i18n'
@@ -24,7 +24,7 @@ import Button from '../ui/Button'
 import Input from '../ui/Input'
 import Switch from '../ui/Switch'
 
-type TelegramWorkspaceTab = 'overview' | 'routing' | 'automation' | 'monitor'
+type TelegramWorkspaceTab = 'overview' | 'routing' | 'templates' | 'monitor'
 
 export default function TelegramWorkspace() {
   const { t } = useI18n()
@@ -56,7 +56,9 @@ export default function TelegramWorkspace() {
   const [draft, setDraft] = useState<SettingsDraft>(() => defaultDraft(settings))
   const [feedback, setFeedback] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<TelegramWorkspaceTab>('overview')
-  const canEditTelegramSettings = hasPermission(viewer, appPermissions.telegram.manage)
+  const canEditTelegramSettings =
+    hasPermission(viewer, appPermissions.telegram.read) ||
+    hasPermission(viewer, appPermissions.telegram.manage)
   const canControlTelegram = hasPermission(viewer, appPermissions.telegram.control)
   const canSendTemplateTests = hasPermission(viewer, appPermissions.delivery.send)
   const canEditNotificationSettings = canManageNotifications(viewer)
@@ -70,9 +72,7 @@ export default function TelegramWorkspace() {
         canOpenRouting
           ? { id: 'routing' as const, label: t('workspace.telegram.tabs.routing'), icon: Route }
           : null,
-        canOpenAutomation
-          ? { id: 'automation' as const, label: t('workspace.telegram.tabs.automation'), icon: Bot }
-          : null,
+        { id: 'templates' as const, label: t('workspace.telegram.tabs.templates'), icon: MessageSquareText },
         canOpenDeliveryMonitor
           ? { id: 'monitor' as const, label: t('workspace.telegram.tabs.monitor'), icon: Activity }
           : null,
@@ -81,7 +81,7 @@ export default function TelegramWorkspace() {
         label: string
         icon: LucideIcon
       } => Boolean(tab)),
-    [canOpenAutomation, canOpenDeliveryMonitor, canOpenRouting, t],
+    [canOpenDeliveryMonitor, canOpenRouting, t],
   )
 
   useGlobalErrorBridge(error, clearError)
@@ -272,24 +272,31 @@ export default function TelegramWorkspace() {
           </div>
         ) : null}
 
-        {activeTab === 'automation' && canOpenAutomation ? (
+        {activeTab === 'templates' ? (
           <div className="space-y-4">
             <div className="shell-panel rounded-lg p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                    <Layers3 size={16} className="text-primary" />
-                    {t('workspace.telegram.automationTitle')}
+                    <MessageSquareText size={16} className="text-primary" />
+                    {t('settings.telegram.templates.title')}
                   </div>
                   <div className="mt-1 max-w-3xl text-xs leading-5 text-muted-foreground">
-                    {t('workspace.telegram.automationCopy')}
+                    {t('settings.telegram.templates.note')}
                   </div>
                 </div>
               </div>
             </div>
-            {canControlTelegram ? <TelegramControlSurface /> : null}
-            {canEditTelegramSettings ? (
-              <TelegramTemplateStudio canSendTest={canSendTemplateTests} />
+            <TelegramTemplateStudio canSendTest={canSendTemplateTests} />
+            {canOpenAutomation && canControlTelegram ? (
+              <details className="rounded-[18px] border border-border/60 bg-[hsl(var(--surface-soft)/0.14)] p-4">
+                <summary className="cursor-pointer text-sm font-semibold text-foreground">
+                  {t('workspace.telegram.automationTitle')}
+                </summary>
+                <div className="mt-4">
+                  <TelegramControlSurface />
+                </div>
+              </details>
             ) : null}
           </div>
         ) : null}

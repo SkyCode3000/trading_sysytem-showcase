@@ -713,13 +713,6 @@ export default function TelegramTemplateStudio({ canSendTest = true }: { canSend
             layout.isCompact && compactView !== 'preview' && 'hidden xl:block',
           )}
         >
-          <TelegramPreview
-            preview={preview}
-            showChart={draft.includeChart}
-            chartImageUrl={chartPreviewUrl}
-            chartLoading={chartPreviewLoading || previewRunLoading}
-            sourceLabel={workspacePreview.label}
-          />
           {canSendTest ? (
             <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -738,6 +731,13 @@ export default function TelegramTemplateStudio({ canSendTest = true }: { canSend
               </div>
             </div>
           ) : null}
+          <TelegramPreview
+            preview={preview}
+            showChart={draft.includeChart}
+            chartImageUrl={chartPreviewUrl}
+            chartLoading={chartPreviewLoading || previewRunLoading}
+            sourceLabel={workspacePreview.label}
+          />
         </aside>
       </div>
     </SettingsCard>

@@ -14,14 +14,17 @@ import type {
 import { api } from '../../../lib/api'
 import { useNotificationsStore } from '../../../store/notificationsStore'
 
+type TelegramBotMode = 'auto' | 'workspace_default' | 'personal_bot'
+
 export function useTelegramSettingsController() {
   const refreshNotificationSettings = useNotificationsStore((state) => state.initialize)
   const [token, setToken] = useState('')
-  const [botMode, setBotMode] = useState<'auto' | 'workspace_default' | 'personal_bot'>('auto')
+  const [botMode, setBotMode] = useState<TelegramBotMode>('auto')
   const [showToken, setShowToken] = useState(false)
   const [saving, setSaving] = useState(false)
   const [testingBot, setTestingBot] = useState(false)
   const [linkingBot, setLinkingBot] = useState(false)
+  const [unlinkingBot, setUnlinkingBot] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [botTestMessage, setBotTestMessage] = useState<string | null>(null)
@@ -117,39 +120,49 @@ export function useTelegramSettingsController() {
     }
   }, [applyBotLink])
 
-  const handleSave = async () => {
+  const persistTelegramSettings = useCallback(
+    async (nextMode: TelegramBotMode = botMode) => {
+      const trimmed = token.trim()
+      const response = await api.updateTelegramSettings({
+        bot_mode: nextMode,
+        ...(nextMode === 'personal_bot' && trimmed && !isRedactedToken(trimmed)
+          ? { bot_token: trimmed }
+          : {}),
+      })
+      setSettings(response)
+      setToken(response.bot_token ?? '')
+      setBotMode(normalizeBotMode(response.bot_mode))
+      return response
+    },
+    [botMode, token],
+  )
+
+  const handleSave = async (nextMode: TelegramBotMode = botMode) => {
     setSaving(true)
     setSaved(false)
     setError(null)
     setBotTestMessage(null)
     try {
-      const trimmed = token.trim()
-      const response = await api.updateTelegramSettings(
-        {
-          bot_mode: botMode,
-          ...(botMode === 'personal_bot' && !isRedactedToken(trimmed) ? { bot_token: token } : {}),
-        },
-      )
-      setSettings(response)
-      setToken(response.bot_token ?? '')
-      setBotMode(normalizeBotMode(response.bot_mode))
+      await persistTelegramSettings(nextMode)
       setSaved(true)
       window.setTimeout(() => setSaved(false), 2200)
+      return true
     } catch {
       setError('Failed to save Telegram settings')
+      return false
     } finally {
       setSaving(false)
     }
   }
 
-  const handleTestBot = async () => {
+  const handleTestBot = async (nextMode: TelegramBotMode = botMode) => {
     setTestingBot(true)
     setError(null)
     setBotTestMessage(null)
     try {
       const trimmed = token.trim()
       const response = await api.checkTelegramSetup(
-        botMode === 'personal_bot' && trimmed && !isRedactedToken(trimmed)
+        nextMode === 'personal_bot' && trimmed && !isRedactedToken(trimmed)
           ? { bot_token: trimmed }
           : {},
       )
@@ -169,11 +182,13 @@ export function useTelegramSettingsController() {
     }
   }
 
-  const handlePrepareBotLink = async () => {
+  const handlePrepareBotLink = async (nextMode: TelegramBotMode = botMode) => {
     setLinkingBot(true)
     setError(null)
     setBotTestMessage(null)
     try {
+      setBotMode(nextMode)
+      await persistTelegramSettings(nextMode)
       const link = await api.getTelegramBotLink()
       applyBotLink(link)
       setBotTestMessage(link.message)
@@ -184,15 +199,19 @@ export function useTelegramSettingsController() {
     }
   }
 
-  const handleCompleteBotLink = async () => {
+  const handleCompleteBotLink = async (nextMode: TelegramBotMode = botMode) => {
     setLinkingBot(true)
     setError(null)
     setBotTestMessage(null)
     try {
       const trimmed = token.trim()
+      const tokenOverride =
+        nextMode === 'personal_bot' && trimmed && !isRedactedToken(trimmed) ? trimmed : null
+      setBotMode(nextMode)
+      await persistTelegramSettings(nextMode)
       const link = await api.completeTelegramBotLink(
-        botMode === 'personal_bot' && trimmed && !isRedactedToken(trimmed)
-          ? { bot_token: trimmed }
+        tokenOverride
+          ? { bot_token: tokenOverride }
           : {},
       )
       applyBotLink(link)
@@ -202,6 +221,27 @@ export function useTelegramSettingsController() {
       setError(error instanceof Error ? error.message : 'Failed to link Telegram chat')
     } finally {
       setLinkingBot(false)
+    }
+  }
+
+  const handleUnlinkBot = async () => {
+    setUnlinkingBot(true)
+    setError(null)
+    setBotTestMessage(null)
+    try {
+      await api.updateNotificationSettings({
+        channels: {
+          telegram_enabled: false,
+          telegram_chat_id: null,
+        },
+      })
+      setLinkedChatId(null)
+      setBotTestMessage('Telegram chat unlinked. Bot source is still saved.')
+      await refreshNotificationSettings()
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Failed to unlink Telegram chat')
+    } finally {
+      setUnlinkingBot(false)
     }
   }
 
@@ -418,6 +458,7 @@ export function useTelegramSettingsController() {
     saving,
     testingBot,
     linkingBot,
+    unlinkingBot,
     saved,
     error,
     botTestMessage,
@@ -489,6 +530,7 @@ export function useTelegramSettingsController() {
     handleTestBot,
     handlePrepareBotLink,
     handleCompleteBotLink,
+    handleUnlinkBot,
     handlePreviewTelegramAi,
     refreshAiRuns,
     handlePreviewTelegramInbound,
@@ -508,7 +550,7 @@ function isRedactedToken(value: string) {
   return value.startsWith('***')
 }
 
-function normalizeBotMode(value: string | undefined): 'auto' | 'workspace_default' | 'personal_bot' {
+function normalizeBotMode(value: string | undefined): TelegramBotMode {
   if (value === 'workspace_default' || value === 'personal_bot') return value
   return 'auto'
 }
