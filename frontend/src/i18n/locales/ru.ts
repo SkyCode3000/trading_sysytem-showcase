@@ -219,9 +219,22 @@ export const ru = {
   'settings.telegram.title': 'Доставка в Telegram',
   'settings.telegram.description':
     'Выберите общего рабочего бота или своего BotFather-бота, затем привяжите чат для сигналов, аудита и мобильного контроля.',
-  'settings.telegram.connect.title': 'Подключите Telegram за три шага',
+  'settings.telegram.connect.title': 'Подключить Telegram',
   'settings.telegram.connect.copy':
-    'Начните со Stratix-бота для самого быстрого старта или вставьте токен своего BotFather-бота. После этого одна привязка чата используется для уведомлений, шаблонов и мобильного управления.',
+    'Получите код и отправьте его в @Stratix_general_bot. Для обычного подключения больше ничего не нужно.',
+  'settings.telegram.connect.simpleTitle': 'Подключить Telegram',
+  'settings.telegram.connect.simpleCopy': 'Получите код и отправьте его в {bot}.',
+  'settings.telegram.connect.connectedTitle': 'Telegram подключен',
+  'settings.telegram.connect.connectedCopy': '{bot} привязан к чату {chatId}.',
+  'settings.telegram.connect.workspaceUnavailable':
+    'Рабочий бот пока не включен администратором.',
+  'settings.telegram.connect.refreshCode': 'Новый код',
+  'settings.telegram.connect.sendCodeHint':
+    'После отправки кода в {bot} вернитесь сюда и нажмите «Я отправил код».',
+  'settings.telegram.connect.ownBotSummary': 'Подключить своего бота',
+  'settings.telegram.connect.ownBotCopy':
+    'Вставьте BotFather token только если нужен отдельный брендированный бот. Сценарий подключения тот же.',
+  'settings.telegram.connect.getPersonalCode': 'Код для своего бота',
   'settings.telegram.connect.quickStart': 'Быстрый старт',
   'settings.telegram.connect.recommended': 'Рекомендуем',
   'settings.telegram.connect.private': 'Приватно',
@@ -238,7 +251,7 @@ export const ru = {
   'settings.telegram.connect.stepConfirmPending': 'После отправки кода вернитесь сюда и подтвердите привязку чата.',
   'settings.telegram.connect.stepConfirmReady': 'Чат {chatId} привязан.',
   'settings.telegram.connect.codeTitle': 'Код Telegram',
-  'settings.telegram.connect.codePlaceholder': 'Здесь появится код подключения.',
+  'settings.telegram.connect.codePlaceholder': 'Нажмите «Получить код».',
   'settings.telegram.connect.copyCode': 'Скопировать код',
   'settings.telegram.connect.copied': 'Скопировано',
   'settings.telegram.connect.openBot': 'Открыть бота',

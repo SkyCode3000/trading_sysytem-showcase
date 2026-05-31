@@ -217,9 +217,22 @@ export const en = {
   'settings.telegram.title': 'Telegram delivery',
   'settings.telegram.description':
     'Choose the workspace bot or your own BotFather bot, then connect a chat for signals, audits and mobile control.',
-  'settings.telegram.connect.title': 'Connect Telegram in three steps',
+  'settings.telegram.connect.title': 'Connect Telegram',
   'settings.telegram.connect.copy':
-    'Start with the Stratix bot for the fastest path, or paste your own BotFather token. After that, one chat link is shared by alerts, templates and mobile control.',
+    'Get a code and send it to @Stratix_general_bot. That is all the user needs for the default setup.',
+  'settings.telegram.connect.simpleTitle': 'Connect Telegram',
+  'settings.telegram.connect.simpleCopy': 'Get a code and send it to {bot}.',
+  'settings.telegram.connect.connectedTitle': 'Telegram is connected',
+  'settings.telegram.connect.connectedCopy': '{bot} is linked to chat {chatId}.',
+  'settings.telegram.connect.workspaceUnavailable':
+    'The workspace bot is not enabled by an administrator yet.',
+  'settings.telegram.connect.refreshCode': 'New code',
+  'settings.telegram.connect.sendCodeHint':
+    'After you send the code to {bot}, come back and click I sent the code.',
+  'settings.telegram.connect.ownBotSummary': 'Connect my own bot',
+  'settings.telegram.connect.ownBotCopy':
+    'Paste a BotFather token only if you need a separate branded bot. The connection flow stays the same.',
+  'settings.telegram.connect.getPersonalCode': 'Code for my bot',
   'settings.telegram.connect.quickStart': 'Quick setup',
   'settings.telegram.connect.recommended': 'Recommended',
   'settings.telegram.connect.private': 'Private',
@@ -236,7 +249,7 @@ export const en = {
   'settings.telegram.connect.stepConfirmPending': 'After sending the code, return here and confirm the chat link.',
   'settings.telegram.connect.stepConfirmReady': 'Chat {chatId} is linked.',
   'settings.telegram.connect.codeTitle': 'Telegram code',
-  'settings.telegram.connect.codePlaceholder': 'Your connection code will appear here.',
+  'settings.telegram.connect.codePlaceholder': 'Click Get code.',
   'settings.telegram.connect.copyCode': 'Copy code',
   'settings.telegram.connect.copied': 'Copied',
   'settings.telegram.connect.openBot': 'Open bot',
