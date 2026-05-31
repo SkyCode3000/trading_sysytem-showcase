@@ -1,12 +1,17 @@
 import {
   AlertTriangle,
+  BellRing,
+  Bot,
   CheckCircle2,
   ChevronDown,
   Clipboard,
   ExternalLink,
   KeyRound,
+  LineChart,
+  MessageSquareText,
   Send,
   Unlink,
+  type LucideIcon,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useI18n } from '../../../i18n'
@@ -60,9 +65,6 @@ export default function TelegramConnectPanel({
     botMode === 'personal_bot' ? 'personal_bot' : 'workspace_default'
   const workspaceCode = activeCodeMode === 'workspace_default' ? botLinkCode : null
   const personalCode = activeCodeMode === 'personal_bot' ? botLinkCode : null
-  const workspaceBotUrl = workspaceCode
-    ? botLinkUrl ?? STRATIX_WORKSPACE_BOT_URL
-    : STRATIX_WORKSPACE_BOT_URL
   const personalBotUrl = personalCode ? botLinkUrl ?? '#' : '#'
   const canUseWorkspaceBot = canManageTelegram && fallbackReady
   const canPrepareWorkspace = canUseWorkspaceBot && !saving && !linkingBot
@@ -72,6 +74,10 @@ export default function TelegramConnectPanel({
     canUsePersonalBot && !saving && !linkingBot
   const canConfirmPersonal = canManageTelegram && Boolean(personalCode) && !saving && !linkingBot
   const connectedBotLabel = linkedBotLabel ?? STRATIX_WORKSPACE_BOT
+  const visibleWorkspaceCode = workspaceCode
+  const visibleBotUrl = visibleWorkspaceCode
+    ? botLinkUrl ?? STRATIX_WORKSPACE_BOT_URL
+    : STRATIX_WORKSPACE_BOT_URL
 
   const handleCopyCode = async () => {
     if (!botLinkCode || typeof navigator === 'undefined' || !navigator.clipboard) return
@@ -79,6 +85,36 @@ export default function TelegramConnectPanel({
     setCopiedCode(true)
     window.setTimeout(() => setCopiedCode(false), 1600)
   }
+
+  const examples = [
+    {
+      icon: BellRing,
+      title: t('settings.telegram.connect.exampleSignalTitle'),
+      body: t('settings.telegram.connect.exampleSignalBody'),
+      actions: [
+        t('settings.telegram.connect.exampleSignalActionChart'),
+        t('settings.telegram.connect.exampleSignalActionBot'),
+      ],
+    },
+    {
+      icon: Bot,
+      title: t('settings.telegram.connect.exampleBotTitle'),
+      body: t('settings.telegram.connect.exampleBotBody'),
+      actions: [
+        t('settings.telegram.connect.exampleBotActionPause'),
+        t('settings.telegram.connect.exampleBotActionReport'),
+      ],
+    },
+    {
+      icon: MessageSquareText,
+      title: t('settings.telegram.connect.exampleAiTitle'),
+      body: t('settings.telegram.connect.exampleAiBody'),
+      actions: [
+        t('settings.telegram.connect.exampleAiActionExplain'),
+        t('settings.telegram.connect.exampleAiActionRisk'),
+      ],
+    },
+  ]
 
   return (
     <SettingsCard className="overflow-hidden bg-[hsl(var(--surface-soft)/0.16)] p-0">
@@ -130,84 +166,81 @@ export default function TelegramConnectPanel({
           </div>
         ) : null}
 
-        {!linkedChatId ? (
-          <>
-            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-              <div>
-                <div className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                  {t('settings.telegram.connect.codeTitle')}
-                </div>
-                <div className="flex min-h-[76px] items-center rounded-[14px] border border-dashed border-border/70 bg-background/20 px-3 py-3">
-                  {workspaceCode ? (
-                    <span className="w-full break-all text-center font-mono text-2xl font-semibold text-foreground">
-                      {workspaceCode}
-                    </span>
-                  ) : (
-                    <span className="w-full text-center text-xs leading-5 text-muted-foreground">
-                      {t('settings.telegram.connect.codePlaceholder')}
-                    </span>
-                  )}
-                </div>
-              </div>
+        <div className="grid gap-4 lg:grid-cols-[minmax(260px,0.78fr)_minmax(280px,1fr)] lg:items-end">
+          <div>
+            <div className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+              {t('settings.telegram.connect.codeTitle')}
+            </div>
+            <div className="flex min-h-[118px] items-center rounded-[16px] border border-primary/25 bg-[linear-gradient(135deg,hsl(var(--primary)/0.14),hsl(var(--surface-soft)/0.22))] px-4 py-4 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.04)]">
+              {visibleWorkspaceCode ? (
+                <span className="w-full break-all text-center font-mono text-3xl font-semibold text-foreground sm:text-4xl">
+                  {visibleWorkspaceCode}
+                </span>
+              ) : (
+                <span className="w-full text-center text-sm leading-6 text-muted-foreground">
+                  {t('settings.telegram.connect.codePlaceholder')}
+                </span>
+              )}
+            </div>
+          </div>
 
-              <div className="flex flex-wrap gap-2 md:max-w-[420px] md:justify-end">
-                <Button
-                  type="button"
-                  onClick={() => void handlePrepareBotLink('workspace_default')}
-                  disabled={!canPrepareWorkspace}
-                  variant="primary"
-                  size="md"
-                  className="min-w-[132px] justify-center"
-                >
-                  {linkingBot
-                    ? t('settings.telegram.preparing')
-                    : workspaceCode
-                      ? t('settings.telegram.connect.refreshCode')
-                      : t('settings.telegram.connect.getCode')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  disabled={!workspaceCode}
-                  onClick={() => void handleCopyCode()}
-                  className="justify-center"
-                >
-                  <Clipboard size={15} />
-                  {copiedCode
-                    ? t('settings.telegram.connect.copied')
-                    : t('settings.telegram.connect.copyCode')}
-                </Button>
-                <a
-                  className={cn(
-                    'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-5 py-2.5 text-sm font-medium leading-none text-foreground transition hover:border-border hover:bg-[hsl(var(--surface-soft)/0.84)]',
-                    !workspaceCode && 'pointer-events-none opacity-50',
-                  )}
-                  href={workspaceBotUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <ExternalLink size={15} />
-                  {t('settings.telegram.connect.openBot')}
-                </a>
+          <div className="space-y-3">
+            <div className="rounded-[14px] border border-border/60 bg-background/20 px-3 py-3 text-sm leading-6 text-muted-foreground">
+              {linkedChatId
+                ? t('settings.telegram.connect.linkedHint')
+                : t('settings.telegram.connect.sendCodeHint', { bot: STRATIX_WORKSPACE_BOT })}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                onClick={() => void handlePrepareBotLink('workspace_default')}
+                disabled={!canPrepareWorkspace}
+                variant="secondary"
+                size="md"
+                className="justify-center"
+              >
+                {linkingBot ? t('settings.telegram.preparing') : t('settings.telegram.connect.refreshCode')}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                disabled={!visibleWorkspaceCode}
+                onClick={() => void handleCopyCode()}
+                className="justify-center"
+              >
+                <Clipboard size={15} />
+                {copiedCode
+                  ? t('settings.telegram.connect.copied')
+                  : t('settings.telegram.connect.copyCode')}
+              </Button>
+              <a
+                className={cn(
+                  'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-5 py-2.5 text-sm font-medium leading-none text-foreground transition hover:border-border hover:bg-[hsl(var(--surface-soft)/0.84)]',
+                  !visibleWorkspaceCode && 'pointer-events-none opacity-50',
+                )}
+                href={visibleBotUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink size={15} />
+                {t('settings.telegram.connect.openBot')}
+              </a>
+              {!linkedChatId ? (
                 <Button
                   type="button"
                   onClick={() => void handleCompleteBotLink('workspace_default')}
                   disabled={!canConfirmWorkspace}
-                  variant="secondary"
+                  variant="primary"
                   size="md"
                   className="min-w-[132px] justify-center"
                 >
                   {linkingBot ? t('settings.telegram.linking') : t('settings.telegram.connect.sentCode')}
                 </Button>
-              </div>
+              ) : null}
             </div>
-
-            <div className="text-xs leading-5 text-muted-foreground">
-              {t('settings.telegram.connect.sendCodeHint', { bot: STRATIX_WORKSPACE_BOT })}
-            </div>
-          </>
-        ) : null}
+          </div>
+        </div>
 
         {error ? (
           <p className="rounded-[12px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]">
@@ -220,6 +253,21 @@ export default function TelegramConnectPanel({
             {botTestMessage}
           </p>
         ) : null}
+      </div>
+
+      <div className="border-t border-border/55 px-4 py-4 sm:px-5">
+        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <LineChart size={16} className="text-primary" />
+          {t('settings.telegram.connect.examplesTitle')}
+        </div>
+        <div className="mt-1 text-xs leading-5 text-muted-foreground">
+          {t('settings.telegram.connect.examplesCopy')}
+        </div>
+        <div className="mt-4 grid gap-3 lg:grid-cols-3">
+          {examples.map((example) => (
+            <TelegramExampleCard key={example.title} {...example} />
+          ))}
+        </div>
       </div>
 
       {canManageTelegram ? (
@@ -330,5 +378,44 @@ export default function TelegramConnectPanel({
         </details>
       ) : null}
     </SettingsCard>
+  )
+}
+
+function TelegramExampleCard({
+  actions,
+  body,
+  icon: Icon,
+  title,
+}: {
+  actions: string[]
+  body: string
+  icon: LucideIcon
+  title: string
+}) {
+  return (
+    <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.14)] p-3">
+      <div className="rounded-[14px] border border-border/45 bg-[linear-gradient(180deg,#22364f,#162233)] p-3 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.08)]">
+        <div className="mb-3 flex items-center gap-2 border-b border-white/10 pb-2 text-xs font-semibold text-white">
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-[#2aabee] text-white">
+            <Icon size={14} />
+          </span>
+          Stratix
+        </div>
+        <div className="rounded-[14px] rounded-tl-[4px] bg-[#263f5f] px-3 py-2 text-white shadow-[0_10px_22px_hsl(0_0%_0%/0.18)]">
+          <div className="text-sm font-semibold">{title}</div>
+          <div className="mt-1 whitespace-pre-line text-xs leading-5 text-white/82">{body}</div>
+          <div className="mt-3 grid gap-1.5">
+            {actions.map((action) => (
+              <div
+                key={action}
+                className="rounded-[9px] border border-[#2aabee]/25 bg-[#2aabee]/18 px-2.5 py-1.5 text-center text-[11px] font-semibold text-[#8fd3ff]"
+              >
+                {action}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }

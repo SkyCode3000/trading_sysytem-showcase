@@ -2,6 +2,8 @@ use chrono::{DateTime, Utc};
 use sqlx::{postgres::PgPool, Row};
 use uuid::Uuid;
 
+pub const TELEGRAM_BOT_LINK_TTL_MINUTES: i64 = 60 * 24 * 365 * 10;
+
 #[derive(Debug, Clone)]
 pub struct TelegramBotLinkSessionRecord {
     pub id: Uuid,
@@ -47,6 +49,18 @@ impl TelegramBotLinkSessionRepository {
         .await?;
 
         row_to_session(row)
+    }
+
+    pub async fn create_account_code(
+        &self,
+        user_id: Uuid,
+    ) -> Result<TelegramBotLinkSessionRecord, sqlx::Error> {
+        self.create_pending(
+            user_id,
+            &new_telegram_bot_link_code(),
+            TELEGRAM_BOT_LINK_TTL_MINUTES,
+        )
+        .await
     }
 
     pub async fn latest_pending_for_user(
@@ -99,6 +113,11 @@ impl TelegramBotLinkSessionRepository {
 
         row_to_session(row)
     }
+}
+
+pub fn new_telegram_bot_link_code() -> String {
+    let compact = Uuid::new_v4().simple().to_string();
+    format!("pine_{}", &compact[..16])
 }
 
 fn row_to_session(row: sqlx::postgres::PgRow) -> Result<TelegramBotLinkSessionRecord, sqlx::Error> {

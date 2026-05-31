@@ -141,7 +141,7 @@ export default function TelegramControlPanel({ controller }: TelegramControlPane
                 disabled={controller.linkingBot || !controller.canTestBot}
               >
                 <RefreshCw size={13} />
-                {controller.linkingBot ? 'Preparing...' : 'New session'}
+                {controller.linkingBot ? 'Preparing...' : 'Refresh code'}
               </Button>
               <Button
                 type="button"

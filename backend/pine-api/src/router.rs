@@ -262,6 +262,10 @@ fn notification_routes() -> Router<AppState> {
             get(handlers::get_telegram_bot_link).post(handlers::complete_telegram_bot_link),
         )
         .route(
+            "/v1/telegram/bot-link/refresh",
+            post(handlers::refresh_telegram_bot_link),
+        )
+        .route(
             "/v1/telegram/control/ai/preview",
             post(handlers::preview_telegram_control_ai),
         )

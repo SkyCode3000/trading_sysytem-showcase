@@ -189,7 +189,12 @@ export function useTelegramSettingsController() {
     try {
       setBotMode(nextMode)
       await persistTelegramSettings(nextMode)
-      const link = await api.getTelegramBotLink()
+      const trimmed = token.trim()
+      const link = await api.refreshTelegramBotLink(
+        nextMode === 'personal_bot' && trimmed && !isRedactedToken(trimmed)
+          ? { bot_token: trimmed }
+          : {},
+      )
       applyBotLink(link)
       setBotTestMessage(link.message)
     } catch {

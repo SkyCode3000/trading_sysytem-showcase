@@ -91,6 +91,7 @@ Desktop.ini
 .env
 .env.local
 .env.*.local
+/deploy/ubuntu/config.local.env
 /storage.json
 /tools/tradingview/config.json
 /tools/tradingview/storage.json

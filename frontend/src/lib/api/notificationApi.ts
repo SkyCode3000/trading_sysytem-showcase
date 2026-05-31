@@ -108,6 +108,13 @@ export const notificationApi = {
     return res.data
   },
 
+  async refreshTelegramBotLink(payload: {
+    bot_token?: string | null
+  } = {}): Promise<TelegramBotLinkResponse> {
+    const res = await client.post<TelegramBotLinkResponse>('/v1/telegram/bot-link/refresh', payload)
+    return res.data
+  },
+
   async completeTelegramBotLink(payload: {
     bot_token?: string | null
   } = {}): Promise<TelegramBotLinkResponse> {

@@ -122,6 +122,17 @@ pub async fn get_telegram_bot_link(
         .map_err(error_response)
 }
 
+pub async fn refresh_telegram_bot_link(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<TelegramBotLinkRequest>,
+) -> Result<Json<TelegramBotLinkResponse>, (StatusCode, Json<ErrorResponse>)> {
+    telegram_service::refresh_bot_link(&state, auth.id, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
+}
+
 pub async fn complete_telegram_bot_link(
     State(state): State<AppState>,
     auth: AuthUser,

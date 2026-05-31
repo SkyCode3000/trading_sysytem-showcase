@@ -5,6 +5,10 @@ use serde_json::Value;
 use sqlx::{postgres::PgPool, Row};
 use uuid::Uuid;
 
+use crate::repositories::telegram_bot_link_session_repo::{
+    new_telegram_bot_link_code, TELEGRAM_BOT_LINK_TTL_MINUTES,
+};
+
 #[derive(Debug, Clone)]
 pub struct UserRecord {
     pub id: Uuid,
@@ -66,6 +70,21 @@ impl UserRepository {
         .bind(id)
         .bind(display_name)
         .bind(now)
+        .execute(&self.pool)
+        .await?;
+
+        sqlx::query(
+            r#"
+            INSERT INTO telegram_bot_link_sessions (
+                id, user_id, code, status, expires_at
+            )
+            VALUES ($1, $2, $3, 'pending', now() + make_interval(mins => $4::int))
+            "#,
+        )
+        .bind(Uuid::new_v4())
+        .bind(id)
+        .bind(new_telegram_bot_link_code())
+        .bind(TELEGRAM_BOT_LINK_TTL_MINUTES as i32)
         .execute(&self.pool)
         .await?;
 
