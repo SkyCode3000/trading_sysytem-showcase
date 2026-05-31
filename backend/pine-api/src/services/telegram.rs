@@ -1,12 +1,16 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use uuid::Uuid;
 
+use crate::delivery::{DeliveryAuditContext, DeliveryPayload};
 use crate::error::ApiError;
 use crate::notification_types::{merge_notification_preferences, parse_notification_preferences};
 use crate::repositories::telegram_bot_link_session_repo::{
+    is_current_telegram_bot_link_code, normalize_telegram_bot_link_code,
     TelegramBotLinkSessionRecord, TelegramBotLinkSessionRepository,
 };
 use crate::repositories::user_repo::{UserProfileRecord, UserRepository};
+use crate::services::telegram_control::{TelegramControlMessage, TelegramControlUpdate};
 use crate::state::AppState;
 use crate::telegram_settings::{
     effective_bot_source, merge_telegram_settings, normalize_bot_mode, parse_telegram_settings,
@@ -154,6 +158,34 @@ pub async fn complete_bot_link(
     req: TelegramBotLinkRequest,
 ) -> Result<TelegramBotLinkResponse, ApiError> {
     build_bot_link_status(state, user_id, req.bot_token.as_deref(), true, false).await
+}
+
+pub async fn try_complete_bot_link_from_control_update(
+    state: &AppState,
+    update: &TelegramControlUpdate,
+) -> Result<bool, ApiError> {
+    let Some(message) = update.message.as_ref() else {
+        return Ok(false);
+    };
+    let Some(candidate) = extract_link_code_candidate(message.text.as_deref()) else {
+        return Ok(false);
+    };
+    if !looks_like_link_code_candidate(candidate) {
+        return Ok(false);
+    }
+
+    let normalized = normalize_telegram_bot_link_code(candidate);
+    let link_repo = TelegramBotLinkSessionRepository::new(state.db().pool().clone());
+    let Some(session) = link_repo
+        .latest_pending_for_code(candidate, &normalized)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    else {
+        return Ok(false);
+    };
+
+    complete_bot_link_from_control_message(state, &link_repo, session, update, message).await?;
+    Ok(true)
 }
 
 pub async fn check_setup(
@@ -457,6 +489,47 @@ async fn build_bot_link_status(
         supports_inline_queries: bot_profile.supports_inline_queries,
     };
     let link_repo = TelegramBotLinkSessionRepository::new(state.db().pool().clone());
+    if complete {
+        if let Some(chat_id) = preferences.telegram_chat_id.as_ref() {
+            let session = match link_repo
+                .latest_pending_for_user(user_id)
+                .await
+                .map_err(|error| ApiError::internal(error.to_string()))?
+            {
+                Some(session) if is_current_telegram_bot_link_code(&session.code) => session,
+                _ => create_bot_link_session(&link_repo, user_id).await?,
+            };
+            let code = session.code.clone();
+            let start_url = bot
+                .username
+                .as_ref()
+                .map(|username| format!("https://t.me/{username}?start={code}"));
+            let chat = state
+                .notification_service()
+                .inspect_telegram_chat(&profile.settings, token.override_token.as_deref(), chat_id)
+                .await
+                .ok()
+                .map(|profile| TelegramSetupChat {
+                    id: profile.id,
+                    kind: profile.kind,
+                    title: profile.title,
+                    username: profile.username,
+                });
+
+            return Ok(TelegramBotLinkResponse {
+                session_id: Some(session.id),
+                code,
+                code_expires_at: Some(session.expires_at.timestamp_millis()),
+                start_url,
+                linked: true,
+                chat_id: Some(chat_id.clone()),
+                bot: Some(bot),
+                chat,
+                message: "Telegram chat is already linked.".to_string(),
+            });
+        }
+    }
+
     let session = if complete {
         link_repo
             .latest_pending_for_user(user_id)
@@ -475,8 +548,9 @@ async fn build_bot_link_status(
             .await
             .map_err(|error| ApiError::internal(error.to_string()))?
         {
-            Some(session) => session,
+            Some(session) if is_current_telegram_bot_link_code(&session.code) => session,
             None => create_bot_link_session(&link_repo, user_id).await?,
+            Some(_) => create_bot_link_session(&link_repo, user_id).await?,
         }
     };
     let code = session.code.clone();
@@ -572,6 +646,80 @@ async fn build_bot_link_status(
             update.update_id
         ),
     })
+}
+
+async fn complete_bot_link_from_control_message(
+    state: &AppState,
+    link_repo: &TelegramBotLinkSessionRepository,
+    session: TelegramBotLinkSessionRecord,
+    update: &TelegramControlUpdate,
+    message: &TelegramControlMessage,
+) -> Result<(), ApiError> {
+    let chat_id = control_chat_id(&message.chat.id);
+    let user_repo = UserRepository::new(state.db().pool().clone());
+    let profile = user_repo
+        .get_profile(session.user_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::not_found("Profile not found"))?;
+
+    if let Some(existing) = user_repo
+        .find_profile_by_telegram_chat_id(&chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+    {
+        if existing.user_id != session.user_id {
+            send_bot_link_reply(
+                state,
+                &profile.settings,
+                session.user_id,
+                &chat_id,
+                "Этот Telegram-чат уже привязан к другому аккаунту Stratix. Сначала отвяжите его там, затем отправьте код снова.",
+                &session.id,
+                update.update_id,
+                "conflict",
+            )
+            .await;
+            return Ok(());
+        }
+    }
+
+    let mut preferences = parse_notification_preferences(&profile.settings);
+    preferences.telegram_enabled = true;
+    preferences.telegram_chat_id = Some(chat_id.clone());
+    let merged = merge_notification_preferences(&profile.settings, &preferences);
+
+    user_repo
+        .update_profile(
+            session.user_id,
+            None,
+            None,
+            None,
+            None,
+            Some(merged.clone()),
+        )
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::not_found("Profile not found"))?;
+
+    link_repo
+        .consume(session.id, &chat_id, update.update_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?;
+
+    send_bot_link_reply(
+        state,
+        &merged,
+        session.user_id,
+        &chat_id,
+        "Готово, Telegram подключен к Stratix.\nТеперь сюда будут приходить сигналы, статусы ботов и ответы AI.",
+        &session.id,
+        update.update_id,
+        "linked",
+    )
+    .await;
+
+    Ok(())
 }
 
 pub async fn update_settings(
@@ -782,16 +930,86 @@ async fn create_bot_link_session(
 }
 
 fn update_matches_link_code(text: Option<&str>, code: &str) -> bool {
-    let Some(text) = text.map(str::trim).filter(|value| !value.is_empty()) else {
-        return false;
-    };
-    if text == code {
+    extract_link_code_candidate(text)
+        .map(|candidate| link_code_matches(candidate, code))
+        .unwrap_or(false)
+}
+
+fn extract_link_code_candidate(text: Option<&str>) -> Option<&str> {
+    let text = text.map(str::trim).filter(|value| !value.is_empty())?;
+    let mut parts = text.split_whitespace();
+    let first = parts.next()?;
+    if first == "/start" || first.starts_with("/start@") {
+        return parts
+            .next()
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+    }
+    Some(text)
+}
+
+fn link_code_matches(candidate: &str, code: &str) -> bool {
+    let candidate = candidate.trim();
+    let code = code.trim();
+    if candidate.eq_ignore_ascii_case(code) {
         return true;
     }
-    let Some(rest) = text.strip_prefix("/start") else {
+    let normalized_candidate = normalize_telegram_bot_link_code(candidate);
+    !normalized_candidate.is_empty()
+        && normalized_candidate == normalize_telegram_bot_link_code(code)
+}
+
+fn looks_like_link_code_candidate(candidate: &str) -> bool {
+    let candidate = candidate.trim();
+    if candidate.len() < 4 || candidate.len() > 64 {
         return false;
-    };
-    rest.split_whitespace().next() == Some(code)
+    }
+    normalize_telegram_bot_link_code(candidate).len() >= 8
+        || candidate.to_ascii_lowercase().starts_with("pine_")
+}
+
+fn control_chat_id(value: &Value) -> String {
+    value
+        .as_i64()
+        .map(|id| id.to_string())
+        .or_else(|| value.as_str().map(ToOwned::to_owned))
+        .unwrap_or_else(|| value.to_string())
+}
+
+async fn send_bot_link_reply(
+    state: &AppState,
+    settings: &Value,
+    user_id: Uuid,
+    chat_id: &str,
+    text: &str,
+    session_id: &Uuid,
+    update_id: i64,
+    kind: &str,
+) {
+    let source_id = session_id.to_string();
+    let correlation_id = update_id.to_string();
+    let idempotency_key = format!("telegram-bot-link:{source_id}:{update_id}:{kind}");
+    if let Err(error) = state
+        .notification_service()
+        .send_telegram_payload_destination(
+            state.db().pool(),
+            settings,
+            user_id,
+            "chat",
+            chat_id,
+            DeliveryPayload::text(text),
+            DeliveryAuditContext {
+                event_kind: "telegram_bot_link",
+                source_kind: Some(kind),
+                source_id: Some(&source_id),
+                correlation_id: Some(&correlation_id),
+                idempotency_key: Some(&idempotency_key),
+            },
+        )
+        .await
+    {
+        tracing::warn!(error = %error, "Telegram bot link reply delivery failed");
+    }
 }
 
 fn setup_response(
@@ -953,11 +1171,23 @@ mod tests {
         let code =
             crate::repositories::telegram_bot_link_session_repo::new_telegram_bot_link_code();
 
-        assert_eq!(code.len(), "pine_".len() + 16);
-        assert!(code.starts_with("pine_"));
+        assert_eq!(code.len(), 9);
+        assert!(is_current_telegram_bot_link_code(&code));
+        assert_eq!(normalize_telegram_bot_link_code(&code).len(), 8);
         assert!(update_matches_link_code(Some(&code), &code));
         assert!(update_matches_link_code(
             Some(&format!("/start {code}")),
+            &code
+        ));
+        assert!(update_matches_link_code(
+            Some(&code.replace('-', "").to_ascii_lowercase()),
+            &code
+        ));
+        assert!(update_matches_link_code(
+            Some(&format!(
+                "/start@Stratix_general_bot {}",
+                code.to_ascii_lowercase()
+            )),
             &code
         ));
         assert!(!update_matches_link_code(Some("/start other"), &code));

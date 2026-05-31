@@ -9,6 +9,7 @@ use tracing::{info, warn};
 
 use crate::notification_types::parse_notification_preferences;
 use crate::repositories::user_repo::UserProfileRecord;
+use crate::services::telegram::try_complete_bot_link_from_control_update;
 use crate::state::AppState;
 use crate::telegram_settings::{effective_bot_source, normalize_bot_mode, parse_telegram_settings};
 
@@ -60,6 +61,13 @@ async fn poll_once(
                 .entry(key.clone())
                 .and_modify(|value| *value = (*value).max(next_offset))
                 .or_insert(next_offset);
+            match try_complete_bot_link_from_control_update(state, &update).await {
+                Ok(true) => continue,
+                Ok(false) => {}
+                Err(error) => {
+                    warn!(error = ?error, "Telegram bot link auto-complete failed");
+                }
+            }
             if let Err(error) = state.telegram_control_webhook_queue().try_enqueue(update) {
                 warn!("Telegram Control polling queue enqueue failed: {error}");
             }
@@ -71,44 +79,46 @@ async fn poll_once(
 async fn polling_tokens(state: &AppState) -> Result<Vec<(String, String)>, String> {
     let profiles = state
         .user_repo()
-        .list_profiles_with_telegram_chat()
+        .list_profiles_for_telegram_polling()
         .await
         .map_err(|error| error.to_string())?;
     let mut seen = HashSet::new();
     let mut tokens = Vec::new();
+    let workspace_token = state.notification_service().telegram_default_bot_token();
+
+    if let Some(token) = workspace_token.as_deref() {
+        push_polling_token(&mut tokens, &mut seen, token);
+    }
 
     for profile in profiles {
-        if !profile_ready_for_polling(&profile) {
-            continue;
-        }
+        let ready_for_control = profile_ready_for_polling(&profile);
         let telegram = parse_telegram_settings(&profile.settings);
+        let preferences = parse_notification_preferences(&profile.settings);
         let personal_token = telegram
             .bot_token
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty());
-        let workspace_token = state.notification_service().telegram_default_bot_token();
         let source = effective_bot_source(
             normalize_bot_mode(telegram.bot_mode.as_deref()).as_str(),
             personal_token.is_some(),
             workspace_token.is_some(),
         );
-        let token = if source == "personal_bot" {
-            personal_token
-        } else if source == "workspace_default" {
-            workspace_token
-        } else {
-            None
-        };
-        let Some(token) = token else {
-            continue;
-        };
-        let key = token_key(&token);
-        if seen.insert(key.clone()) {
-            tokens.push((key, token));
+        if source == "personal_bot" && (ready_for_control || preferences.telegram_chat_id.is_none())
+        {
+            if let Some(token) = personal_token.as_deref() {
+                push_polling_token(&mut tokens, &mut seen, token);
+            }
         }
     }
 
     Ok(tokens)
+}
+
+fn push_polling_token(tokens: &mut Vec<(String, String)>, seen: &mut HashSet<String>, token: &str) {
+    let key = token_key(token);
+    if seen.insert(key.clone()) {
+        tokens.push((key, token.to_string()));
+    }
 }
 
 fn profile_ready_for_polling(profile: &UserProfileRecord) -> bool {

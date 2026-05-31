@@ -85,6 +85,33 @@ impl TelegramBotLinkSessionRepository {
         row.map(row_to_session).transpose()
     }
 
+    pub async fn latest_pending_for_code(
+        &self,
+        code: &str,
+        normalized_code: &str,
+    ) -> Result<Option<TelegramBotLinkSessionRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT id, user_id, code, status, chat_id, update_id, created_at, expires_at, consumed_at
+            FROM telegram_bot_link_sessions
+            WHERE status = 'pending'
+              AND expires_at > now()
+              AND (
+                UPPER(code) = UPPER($1)
+                OR REPLACE(UPPER(code), '-', '') = $2
+              )
+            ORDER BY created_at DESC
+            LIMIT 1
+            "#,
+        )
+        .bind(code.trim())
+        .bind(normalized_code)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        row.map(row_to_session).transpose()
+    }
+
     pub async fn consume(
         &self,
         id: Uuid,
@@ -116,8 +143,28 @@ impl TelegramBotLinkSessionRepository {
 }
 
 pub fn new_telegram_bot_link_code() -> String {
-    let compact = Uuid::new_v4().simple().to_string();
-    format!("pine_{}", &compact[..16])
+    let compact = Uuid::new_v4().simple().to_string().to_ascii_uppercase();
+    format!("{}-{}", &compact[..4], &compact[4..8])
+}
+
+pub fn normalize_telegram_bot_link_code(value: &str) -> String {
+    value
+        .chars()
+        .filter(|value| value.is_ascii_hexdigit())
+        .map(|value| value.to_ascii_uppercase())
+        .collect()
+}
+
+pub fn is_current_telegram_bot_link_code(value: &str) -> bool {
+    let value = value.trim();
+    value.len() == 9
+        && value.chars().enumerate().all(|(index, value)| {
+            if index == 4 {
+                value == '-'
+            } else {
+                value.is_ascii_hexdigit() && !value.is_ascii_lowercase()
+            }
+        })
 }
 
 fn row_to_session(row: sqlx::postgres::PgRow) -> Result<TelegramBotLinkSessionRecord, sqlx::Error> {

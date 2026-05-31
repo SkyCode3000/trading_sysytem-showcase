@@ -231,7 +231,7 @@ export default function TelegramConnectPanel({
                   type="button"
                   onClick={() => void handleCompleteBotLink('workspace_default')}
                   disabled={!canConfirmWorkspace}
-                  variant="primary"
+                  variant="secondary"
                   size="md"
                   className="min-w-[132px] justify-center"
                 >

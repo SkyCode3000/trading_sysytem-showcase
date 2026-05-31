@@ -244,6 +244,27 @@ impl UserRepository {
         rows.into_iter().map(row_to_profile).collect()
     }
 
+    pub async fn list_profiles_for_telegram_polling(
+        &self,
+    ) -> Result<Vec<UserProfileRecord>, sqlx::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT user_id, display_name, locale, timezone, theme_id, settings
+            FROM user_profiles
+            WHERE COALESCE(
+                NULLIF(settings #>> '{notifications,channels,telegram_chat_id}', ''),
+                NULLIF(settings #>> '{notifications,telegram_chat_id}', ''),
+                NULLIF(settings #>> '{telegram,bot_token}', '')
+            ) IS NOT NULL
+            ORDER BY updated_at DESC
+            "#,
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(row_to_profile).collect()
+    }
+
     pub async fn update_profile(
         &self,
         id: Uuid,
