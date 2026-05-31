@@ -381,6 +381,7 @@ fn chat_id_for_update_reads_message_and_callback_message() {
             voice: None,
         }),
         callback_query: None,
+        bot_token_override: None,
     };
     assert_eq!(chat_id_for_update(&message_update).as_deref(), Some("123"));
 
@@ -393,6 +394,7 @@ fn chat_id_for_update_reads_message_and_callback_message() {
             data: Some("confirm".to_string()),
             message: message_update.message,
         }),
+        bot_token_override: None,
     };
     assert_eq!(chat_id_for_update(&callback_update).as_deref(), Some("123"));
 }
@@ -475,6 +477,7 @@ fn inbound_audit_helpers_redact_and_classify_updates() {
             voice: None,
         }),
         callback_query: None,
+        bot_token_override: None,
     };
 
     assert_eq!(inbound_event_kind(&update), "text");

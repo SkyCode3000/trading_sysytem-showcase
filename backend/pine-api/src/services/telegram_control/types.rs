@@ -40,6 +40,8 @@ pub struct TelegramControlUpdate {
     pub message: Option<TelegramControlMessage>,
     #[serde(default)]
     pub callback_query: Option<TelegramControlCallbackQuery>,
+    #[serde(skip)]
+    pub(crate) bot_token_override: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

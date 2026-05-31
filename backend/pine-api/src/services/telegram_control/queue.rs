@@ -166,6 +166,7 @@ mod tests {
                 data: Some(data.to_string()),
                 message: Some(message(message_id, None)),
             }),
+            bot_token_override: None,
         }
     }
 
@@ -174,6 +175,7 @@ mod tests {
             update_id,
             message: Some(message(update_id * 10, Some(text))),
             callback_query: None,
+            bot_token_override: None,
         }
     }
 

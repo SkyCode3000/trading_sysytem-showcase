@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use chrono::{DateTime, Utc};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -108,6 +108,15 @@ pub async fn preview_inbound_update(
     user_id: Uuid,
     req: TelegramControlInboundPreviewRequest,
 ) -> Result<TelegramControlInboundPreviewResponse, ApiError> {
+    preview_inbound_update_with_bot_token(state, user_id, req, None).await
+}
+
+async fn preview_inbound_update_with_bot_token(
+    state: &AppState,
+    user_id: Uuid,
+    req: TelegramControlInboundPreviewRequest,
+    bot_token_override: Option<&str>,
+) -> Result<TelegramControlInboundPreviewResponse, ApiError> {
     let update_id = req.update.update_id;
 
     if let Some(message) = req.update.message {
@@ -118,6 +127,7 @@ pub async fn preview_inbound_update(
             message,
             req.synthetic_voice_transcript,
             req.synthetic_voice_language,
+            bot_token_override,
         )
         .await;
     }
@@ -460,6 +470,7 @@ async fn process_webhook_update(
             message: Some("Telegram update does not include a supported chat context.".to_string()),
         });
     };
+    let bot_token_override = update.bot_token_override.clone();
     let event_kind = inbound_event_kind(&update);
     let message_id = inbound_message_id(&update);
     let text_preview = inbound_text_preview(&update);
@@ -550,8 +561,10 @@ async fn process_webhook_update(
         });
     }
 
+    let delivery_settings =
+        settings_for_received_bot(&profile.settings, bot_token_override.as_deref());
     if let Some(callback_query_id) = callback_query_id_for_update(&update) {
-        answer_callback_query(state, &profile.settings, callback_query_id).await;
+        answer_callback_query(state, &delivery_settings, callback_query_id).await;
     }
 
     let user_id = profile.user_id;
@@ -591,10 +604,10 @@ async fn process_webhook_update(
     }
     let control_settings = parse_telegram_control_settings(&profile.settings);
     if event_kind == "voice" && should_send_voice_processing_action(&update, &control_settings) {
-        send_voice_processing_action(state, &chat_id, &profile.settings).await;
+        send_voice_processing_action(state, &chat_id, &delivery_settings).await;
     }
     let processing_result = async {
-        let preview = preview_inbound_update(
+        let preview = preview_inbound_update_with_bot_token(
             state,
             user_id,
             TelegramControlInboundPreviewRequest {
@@ -602,6 +615,7 @@ async fn process_webhook_update(
                 synthetic_voice_transcript: None,
                 synthetic_voice_language: None,
             },
+            bot_token_override.as_deref(),
         )
         .await?;
         let delivery = deliver_webhook_reply(
@@ -610,7 +624,7 @@ async fn process_webhook_update(
             &chat_id,
             update_id,
             &preview,
-            &profile.settings,
+            &delivery_settings,
         )
         .await?;
         record_pending_prompt_message_id(state, user_id, &chat_id, &preview, delivery).await?;
@@ -621,12 +635,13 @@ async fn process_webhook_update(
             &chat_id,
             update_id,
             &preview,
-            &profile.settings,
+            &delivery_settings,
         )
         .await?;
-        cleanup_consumed_pending_messages(state, user_id, &chat_id, &profile.settings, &preview)
+        cleanup_consumed_pending_messages(state, user_id, &chat_id, &delivery_settings, &preview)
             .await;
-        cleanup_processed_user_message(state, user_id, &chat_id, &profile.settings, &preview).await;
+        cleanup_processed_user_message(state, user_id, &chat_id, &delivery_settings, &preview)
+            .await;
         record_explicit_reply_context(state, user_id, &chat_id, &preview).await?;
         schedule_strategy_import_text_auto_submit(state, user_id, &chat_id, update_id, &preview);
         Ok::<_, ApiError>(preview)
@@ -678,9 +693,11 @@ async fn preview_inbound_message(
     message: TelegramControlMessage,
     synthetic_voice_transcript: Option<String>,
     synthetic_voice_language: Option<String>,
+    bot_token_override: Option<&str>,
 ) -> Result<TelegramControlInboundPreviewResponse, ApiError> {
     let chat_id = normalize_chat_id(&message.chat.id);
     let user_settings = load_user_settings(state, user_id).await?;
+    let received_bot_settings = settings_for_received_bot(&user_settings, bot_token_override);
     let language = language_from_params(&user_settings);
     let control_settings = parse_telegram_control_settings(&user_settings);
     if !control_settings.enabled {
@@ -895,13 +912,19 @@ async fn preview_inbound_message(
         let download_started_at = Instant::now();
         let downloaded = state
             .notification_service()
-            .download_telegram_file(&user_settings, None, &voice.file_id)
+            .download_telegram_file(&received_bot_settings, None, &voice.file_id)
             .await
             .map_err(map_telegram_download_error)?;
         voice_timings.download_ms = Some(elapsed_ms(download_started_at));
         let notice_started_at = Instant::now();
-        maybe_send_voice_model_download_notice(state, user_id, update_id, &chat_id, &user_settings)
-            .await;
+        maybe_send_voice_model_download_notice(
+            state,
+            user_id,
+            update_id,
+            &chat_id,
+            &received_bot_settings,
+        )
+        .await;
         voice_timings.model_notice_ms = Some(elapsed_ms(notice_started_at));
         let queue_started_at = Instant::now();
         let permit = match state.speech_transcription_semaphore().try_acquire_owned() {
@@ -1018,6 +1041,34 @@ async fn preview_inbound_message(
         ai: None,
         voice: None,
     })
+}
+
+fn settings_for_received_bot(settings: &Value, bot_token_override: Option<&str>) -> Value {
+    let Some(bot_token) = bot_token_override
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    else {
+        return settings.clone();
+    };
+
+    // Destination delivery resolves tokens from settings, so this transient copy
+    // keeps replies in the same bot that received the update.
+    let mut root = settings.as_object().cloned().unwrap_or_else(Map::new);
+    let mut telegram = root
+        .get("telegram")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_else(Map::new);
+    telegram.insert(
+        "bot_token".to_string(),
+        Value::String(bot_token.to_string()),
+    );
+    telegram.insert(
+        "bot_mode".to_string(),
+        Value::String("personal_bot".to_string()),
+    );
+    root.insert("telegram".to_string(), Value::Object(telegram));
+    Value::Object(root)
 }
 
 async fn maybe_send_voice_model_download_notice(
@@ -1648,4 +1699,64 @@ pub(super) fn redacted_preview(value: &str, max_chars: usize) -> String {
         .join(" ")
         .replace("bot_token", "bot_[redacted]");
     sanitized.chars().take(max_chars).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn received_bot_settings_force_reply_token_without_mutating_profile() {
+        let settings = json!({
+            "telegram": {
+                "bot_token": "personal-token",
+                "bot_mode": "personal_bot",
+                "label": "custom"
+            },
+            "telegram_control": {
+                "enabled": true
+            }
+        });
+
+        let overridden = settings_for_received_bot(&settings, Some(" workspace-token "));
+
+        assert_eq!(
+            overridden
+                .pointer("/telegram/bot_token")
+                .and_then(Value::as_str),
+            Some("workspace-token")
+        );
+        assert_eq!(
+            overridden
+                .pointer("/telegram/bot_mode")
+                .and_then(Value::as_str),
+            Some("personal_bot")
+        );
+        assert_eq!(
+            overridden
+                .pointer("/telegram/label")
+                .and_then(Value::as_str),
+            Some("custom")
+        );
+        assert_eq!(
+            settings
+                .pointer("/telegram/bot_token")
+                .and_then(Value::as_str),
+            Some("personal-token")
+        );
+    }
+
+    #[test]
+    fn update_origin_token_is_not_serialized() {
+        let update = TelegramControlUpdate {
+            update_id: 1,
+            message: None,
+            callback_query: None,
+            bot_token_override: Some("secret-token".to_string()),
+        };
+
+        let value = serde_json::to_value(update).unwrap();
+
+        assert!(value.get("bot_token_override").is_none());
+    }
 }

@@ -55,7 +55,8 @@ async fn poll_once(
     for (key, token) in tokens {
         let offset = offsets.get(&key).copied();
         let updates = get_updates(state, client, &token, offset).await?;
-        for update in updates {
+        for mut update in updates {
+            update.bot_token_override = Some(token.clone());
             let next_offset = update.update_id.saturating_add(1);
             offsets
                 .entry(key.clone())
