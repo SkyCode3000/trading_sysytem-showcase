@@ -11,6 +11,7 @@ use crate::repositories::telegram_bot_link_session_repo::{
 };
 use crate::repositories::user_repo::{UserProfileRecord, UserRepository};
 use crate::services::telegram_control::{TelegramControlMessage, TelegramControlUpdate};
+use crate::services::telegram_control_commands::telegram_menu_photo;
 use crate::state::AppState;
 use crate::telegram_settings::{
     effective_bot_source, merge_telegram_settings, normalize_bot_mode, parse_telegram_settings,
@@ -164,6 +165,7 @@ pub async fn complete_bot_link(
 pub async fn try_complete_bot_link_from_control_update(
     state: &AppState,
     update: &TelegramControlUpdate,
+    bot_token_override: Option<&str>,
 ) -> Result<bool, ApiError> {
     if let Some(callback) = update.callback_query.as_ref() {
         let Some(session_id) = callback
@@ -196,10 +198,12 @@ pub async fn try_complete_bot_link_from_control_update(
         return Ok(false);
     };
     let Some(candidate) = extract_link_code_candidate(message.text.as_deref()) else {
-        return Ok(false);
+        return send_unlinked_bot_link_help(state, message, bot_token_override, update.update_id)
+            .await;
     };
     if !looks_like_link_code_candidate(candidate) {
-        return Ok(false);
+        return send_unlinked_bot_link_help(state, message, bot_token_override, update.update_id)
+            .await;
     }
 
     let normalized = normalize_telegram_bot_link_code(candidate);
@@ -209,7 +213,8 @@ pub async fn try_complete_bot_link_from_control_update(
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?
     else {
-        return Ok(false);
+        return send_unlinked_bot_link_help(state, message, bot_token_override, update.update_id)
+            .await;
     };
 
     complete_bot_link_from_control_message(state, &link_repo, session, update, message, false)
@@ -1036,6 +1041,42 @@ fn transfer_callback_session_id(value: &str) -> Option<Uuid> {
         .and_then(|value| Uuid::parse_str(value).ok())
 }
 
+async fn send_unlinked_bot_link_help(
+    state: &AppState,
+    message: &TelegramControlMessage,
+    bot_token_override: Option<&str>,
+    _update_id: i64,
+) -> Result<bool, ApiError> {
+    let chat_id = control_chat_id(&message.chat.id);
+    if UserRepository::new(state.db().pool().clone())
+        .find_profile_by_telegram_chat_id(&chat_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .is_some()
+    {
+        return Ok(false);
+    }
+
+    let settings = Value::Object(Default::default());
+    let payload = DeliveryPayload::telegram_card(
+        "Я пока не вижу код подключения.\n\nОткройте Telegram в Stratix, скопируйте короткий код вида A7F4-C2D9 и отправьте его сюда.",
+        Vec::new(),
+        Some(telegram_menu_photo()),
+    );
+    if let Err(error) = state
+        .notification_service()
+        .send_telegram_payload_direct(&settings, bot_token_override, &chat_id, payload)
+        .await
+    {
+        tracing::warn!(
+            chat_id,
+            error = %error.message,
+            "Telegram unlinked bot help delivery failed"
+        );
+    }
+    Ok(true)
+}
+
 async fn send_bot_link_transfer_prompt(
     state: &AppState,
     settings: &Value,
@@ -1056,7 +1097,7 @@ async fn send_bot_link_transfer_prompt(
                 "Подключить здесь",
                 transfer_callback_data(session_id),
             )],
-            None,
+            Some(telegram_menu_photo()),
         ),
         session_id,
         update_id,
@@ -1080,7 +1121,7 @@ async fn send_bot_link_reply(
         settings,
         user_id,
         chat_id,
-        DeliveryPayload::text(text),
+        DeliveryPayload::telegram_card(text, Vec::new(), Some(telegram_menu_photo())),
         session_id,
         update_id,
         kind,

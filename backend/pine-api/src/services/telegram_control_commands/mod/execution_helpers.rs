@@ -1087,7 +1087,7 @@ pub(super) fn render_menu_command(command: &str) -> TelegramControlCommandPrevie
     preview
 }
 
-pub(super) fn telegram_menu_photo() -> DeliveryPhoto {
+pub(crate) fn telegram_menu_photo() -> DeliveryPhoto {
     DeliveryPhoto {
         bytes_base64: TELEGRAM_MENU_IMAGE_BASE64.clone(),
         filename: "stratix-menu.png".to_string(),

@@ -218,14 +218,15 @@ pub(super) async fn resolve_text_decision(
             let ai = match preview_ai_gateway_request(state, user_id, request).await {
                 Ok(ai) => ai,
                 Err(error) => {
+                    let reply_text = friendly_ai_error_reply(language, &error.message);
                     return Ok(TelegramControlInboundPreviewResponse {
                         update_id,
                         chat_id: Some(chat_id.to_string()),
                         message_id: Some(message.message_id),
                         kind: TelegramControlInboundKind::Text,
                         text: Some(text),
-                        reply_text: Some(friendly_ai_error_reply(language, &error.message)),
-                        command: None,
+                        reply_text: Some(reply_text.clone()),
+                        command: Some(friendly_ai_error_command(reply_text)),
                         ai: None,
                         voice: None,
                     });
@@ -334,18 +335,19 @@ pub(super) async fn resolve_voice_decision(
                 Err(error) => {
                     timings.ai_ms = Some(elapsed_ms(ai_started_at));
                     let timings = timings.finish(voice_started_at);
+                    let reply_text = voice_command_reply_text(
+                        language,
+                        &transcript,
+                        &friendly_ai_error_reply(language, &error.message),
+                    );
                     return Ok(TelegramControlInboundPreviewResponse {
                         update_id,
                         chat_id: Some(chat_id.to_string()),
                         message_id: Some(message.message_id),
                         kind: TelegramControlInboundKind::Voice,
                         text: Some(text),
-                        reply_text: Some(voice_command_reply_text(
-                            language,
-                            &transcript,
-                            &friendly_ai_error_reply(language, &error.message),
-                        )),
-                        command: None,
+                        reply_text: Some(reply_text.clone()),
+                        command: Some(friendly_ai_error_command(reply_text)),
                         ai: None,
                         voice: Some(voice_preview(
                             message,
@@ -597,6 +599,19 @@ pub(crate) fn friendly_ai_error_reply(language: TelegramLanguage, _error: &str) 
         phrase(language, "Try: Control, Strategies, Bots, or Market."),
     ]
     .join("\n")
+}
+
+fn friendly_ai_error_command(reply_text: String) -> TelegramControlCommandPreview {
+    TelegramControlCommandPreview {
+        command: "friendly_ai_error".to_string(),
+        status: "unsupported".to_string(),
+        capability_id: None,
+        params: json!({"screen": "friendly_ai_error"}),
+        reply_text,
+        buttons: Vec::new(),
+        photo: Some(telegram_menu_photo()),
+        ops: None,
+    }
 }
 
 pub(super) fn voice_next_step_for_command(

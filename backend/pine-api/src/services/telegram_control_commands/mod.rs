@@ -77,8 +77,8 @@ pub(crate) use strategy_chart::warm_chart_theme_preview_cache;
 
 #[path = "mod/execution_helpers.rs"]
 mod execution_helpers;
-pub(crate) use execution_helpers::execute_ai_intent_command;
 use execution_helpers::*;
+pub(crate) use execution_helpers::{execute_ai_intent_command, telegram_menu_photo};
 
 use strategy_views::{
     execute_settings_hints_toggle_command, execute_strategy_backtest_setting_adjust_command,

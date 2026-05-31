@@ -248,6 +248,28 @@ impl DeliveryService {
         }
     }
 
+    pub(crate) async fn send_telegram_payload_direct(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+        chat_id: &str,
+        payload: DeliveryPayload,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        let request = DeliveryRequest {
+            user_id: Uuid::nil(),
+            channel: DeliveryChannel::Telegram,
+            destination: DeliveryDestination::telegram(DeliveryDestinationKind::Chat, chat_id),
+            payload,
+            event_kind: "telegram_direct".to_string(),
+            source_kind: None,
+            source_id: None,
+            correlation_id: None,
+            idempotency_key: None,
+        };
+        self.deliver_telegram_with_override(settings, bot_token_override, &request)
+            .await
+    }
+
     pub async fn deliver(
         &self,
         pool: &PgPool,
@@ -413,6 +435,16 @@ impl DeliveryService {
         settings: &Value,
         request: &DeliveryRequest,
     ) -> Result<TelegramSendOutcome, TelegramSendError> {
+        self.deliver_telegram_with_override(settings, None, request)
+            .await
+    }
+
+    async fn deliver_telegram_with_override(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+        request: &DeliveryRequest,
+    ) -> Result<TelegramSendOutcome, TelegramSendError> {
         let Some(text) = request.payload.as_text() else {
             return Err(TelegramSendError {
                 message: "Telegram delivery requires a text payload.".to_string(),
@@ -421,7 +453,7 @@ impl DeliveryService {
                 latency_ms: 0,
             });
         };
-        let bot_token = self.resolve_telegram_bot_token(settings);
+        let bot_token = self.resolve_telegram_bot_token_override(settings, bot_token_override);
         let reply_markup = request
             .payload
             .reply_keyboard()

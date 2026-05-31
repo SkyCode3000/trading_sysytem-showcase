@@ -25,6 +25,7 @@ use crate::services::speech_transcription::{
     SpeechTranscriptionInput, SpeechTranscriptionResult,
 };
 use crate::services::telegram::try_complete_bot_link_from_control_update;
+use crate::services::telegram_control_commands::telegram_menu_photo;
 use crate::services::telegram_control_commands::{
     execute_ai_intent_command, execute_telegram_command_from_origin, parse_telegram_callback,
     parse_telegram_command, TelegramCommandOrigin, TelegramControlCommandPreview,
@@ -345,7 +346,7 @@ async fn enqueue_webhook_update(
             message: Some("Telegram update does not include a supported chat context.".to_string()),
         });
     };
-    if try_complete_bot_link_from_control_update(state, &update).await? {
+    if try_complete_bot_link_from_control_update(state, &update, None).await? {
         return Ok(TelegramControlWebhookResponse {
             accepted: true,
             status: "telegram_bot_link",

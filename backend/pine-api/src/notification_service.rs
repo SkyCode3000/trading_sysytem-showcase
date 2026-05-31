@@ -356,6 +356,18 @@ impl NotificationService {
             .await
     }
 
+    pub(crate) async fn send_telegram_payload_direct(
+        &self,
+        settings: &Value,
+        bot_token_override: Option<&str>,
+        chat_id: &str,
+        payload: DeliveryPayload,
+    ) -> Result<crate::delivery::TelegramSendOutcome, crate::delivery::TelegramSendError> {
+        self.delivery
+            .send_telegram_payload_direct(settings, bot_token_override, chat_id, payload)
+            .await
+    }
+
     pub(crate) async fn retry_outbound_delivery(
         &self,
         pool: &PgPool,

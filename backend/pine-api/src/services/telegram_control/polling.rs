@@ -61,7 +61,7 @@ async fn poll_once(
                 .entry(key.clone())
                 .and_modify(|value| *value = (*value).max(next_offset))
                 .or_insert(next_offset);
-            match try_complete_bot_link_from_control_update(state, &update).await {
+            match try_complete_bot_link_from_control_update(state, &update, Some(&token)).await {
                 Ok(true) => continue,
                 Ok(false) => {}
                 Err(error) => {
