@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::delivery::{DeliveryAuditContext, DeliveryPayload};
+use crate::delivery::{DeliveryAuditContext, DeliveryButton, DeliveryPayload};
 use crate::error::ApiError;
 use crate::notification_types::{merge_notification_preferences, parse_notification_preferences};
 use crate::repositories::telegram_bot_link_session_repo::{
@@ -18,6 +18,7 @@ use crate::telegram_settings::{
 };
 
 const WORKSPACE_TELEGRAM_BOT_TOKEN_KEY: &str = "telegram.bot_token";
+const TELEGRAM_LINK_TRANSFER_CALLBACK_PREFIX: &str = "tglink:xfer:";
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateTelegramSettingsRequest {
@@ -164,6 +165,33 @@ pub async fn try_complete_bot_link_from_control_update(
     state: &AppState,
     update: &TelegramControlUpdate,
 ) -> Result<bool, ApiError> {
+    if let Some(callback) = update.callback_query.as_ref() {
+        let Some(session_id) = callback
+            .data
+            .as_deref()
+            .and_then(transfer_callback_session_id)
+        else {
+            return Ok(false);
+        };
+        let Some(message) = callback.message.as_ref() else {
+            answer_bot_link_callback(state, None, &callback.id).await;
+            return Ok(true);
+        };
+        let link_repo = TelegramBotLinkSessionRepository::new(state.db().pool().clone());
+        let Some(session) = link_repo
+            .pending_by_id(session_id)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?
+        else {
+            answer_bot_link_callback(state, None, &callback.id).await;
+            return Ok(true);
+        };
+        complete_bot_link_from_control_message(state, &link_repo, session, update, message, true)
+            .await?;
+        answer_bot_link_callback(state, None, &callback.id).await;
+        return Ok(true);
+    }
+
     let Some(message) = update.message.as_ref() else {
         return Ok(false);
     };
@@ -184,7 +212,8 @@ pub async fn try_complete_bot_link_from_control_update(
         return Ok(false);
     };
 
-    complete_bot_link_from_control_message(state, &link_repo, session, update, message).await?;
+    complete_bot_link_from_control_message(state, &link_repo, session, update, message, false)
+        .await?;
     Ok(true)
 }
 
@@ -654,6 +683,7 @@ async fn complete_bot_link_from_control_message(
     session: TelegramBotLinkSessionRecord,
     update: &TelegramControlUpdate,
     message: &TelegramControlMessage,
+    allow_transfer: bool,
 ) -> Result<(), ApiError> {
     let chat_id = control_chat_id(&message.chat.id);
     let user_repo = UserRepository::new(state.db().pool().clone());
@@ -669,18 +699,19 @@ async fn complete_bot_link_from_control_message(
         .map_err(|error| ApiError::internal(error.to_string()))?
     {
         if existing.user_id != session.user_id {
-            send_bot_link_reply(
-                state,
-                &profile.settings,
-                session.user_id,
-                &chat_id,
-                "Этот Telegram-чат уже привязан к другому аккаунту Stratix. Сначала отвяжите его там, затем отправьте код снова.",
-                &session.id,
-                update.update_id,
-                "conflict",
-            )
-            .await;
-            return Ok(());
+            if !allow_transfer {
+                send_bot_link_transfer_prompt(
+                    state,
+                    &profile.settings,
+                    session.user_id,
+                    &chat_id,
+                    &session.id,
+                    update.update_id,
+                )
+                .await;
+                return Ok(());
+            }
+            unlink_existing_telegram_chat(&user_repo, existing).await?;
         }
     }
 
@@ -929,6 +960,24 @@ async fn create_bot_link_session(
         .map_err(|error| ApiError::internal(error.to_string()))
 }
 
+async fn unlink_existing_telegram_chat(
+    user_repo: &UserRepository,
+    profile: UserProfileRecord,
+) -> Result<(), ApiError> {
+    let mut preferences = parse_notification_preferences(&profile.settings);
+    preferences.telegram_enabled = false;
+    preferences.telegram_chat_id = None;
+    let merged = merge_notification_preferences(&profile.settings, &preferences);
+
+    user_repo
+        .update_profile(profile.user_id, None, None, None, None, Some(merged))
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::not_found("Profile not found"))?;
+
+    Ok(())
+}
+
 fn update_matches_link_code(text: Option<&str>, code: &str) -> bool {
     extract_link_code_candidate(text)
         .map(|candidate| link_code_matches(candidate, code))
@@ -976,12 +1025,75 @@ fn control_chat_id(value: &Value) -> String {
         .unwrap_or_else(|| value.to_string())
 }
 
+fn transfer_callback_data(session_id: &Uuid) -> String {
+    format!("{TELEGRAM_LINK_TRANSFER_CALLBACK_PREFIX}{session_id}")
+}
+
+fn transfer_callback_session_id(value: &str) -> Option<Uuid> {
+    value
+        .trim()
+        .strip_prefix(TELEGRAM_LINK_TRANSFER_CALLBACK_PREFIX)
+        .and_then(|value| Uuid::parse_str(value).ok())
+}
+
+async fn send_bot_link_transfer_prompt(
+    state: &AppState,
+    settings: &Value,
+    user_id: Uuid,
+    chat_id: &str,
+    session_id: &Uuid,
+    update_id: i64,
+) {
+    let text = "Этот Telegram-чат уже привязан к другому аккаунту Stratix.\n\nЕсли продолжить, чат отвяжется от прежнего аккаунта и подключится к этому.";
+    send_bot_link_payload(
+        state,
+        settings,
+        user_id,
+        chat_id,
+        DeliveryPayload::telegram_card(
+            text,
+            vec![DeliveryButton::callback(
+                "Подключить здесь",
+                transfer_callback_data(session_id),
+            )],
+            None,
+        ),
+        session_id,
+        update_id,
+        "transfer_prompt",
+    )
+    .await;
+}
+
 async fn send_bot_link_reply(
     state: &AppState,
     settings: &Value,
     user_id: Uuid,
     chat_id: &str,
     text: &str,
+    session_id: &Uuid,
+    update_id: i64,
+    kind: &str,
+) {
+    send_bot_link_payload(
+        state,
+        settings,
+        user_id,
+        chat_id,
+        DeliveryPayload::text(text),
+        session_id,
+        update_id,
+        kind,
+    )
+    .await;
+}
+
+async fn send_bot_link_payload(
+    state: &AppState,
+    settings: &Value,
+    user_id: Uuid,
+    chat_id: &str,
+    payload: DeliveryPayload,
     session_id: &Uuid,
     update_id: i64,
     kind: &str,
@@ -997,7 +1109,7 @@ async fn send_bot_link_reply(
             user_id,
             "chat",
             chat_id,
-            DeliveryPayload::text(text),
+            payload,
             DeliveryAuditContext {
                 event_kind: "telegram_bot_link",
                 source_kind: Some(kind),
@@ -1009,6 +1121,22 @@ async fn send_bot_link_reply(
         .await
     {
         tracing::warn!(error = %error, "Telegram bot link reply delivery failed");
+    }
+}
+
+async fn answer_bot_link_callback(state: &AppState, settings: Option<&Value>, callback_id: &str) {
+    let empty_settings = Value::Object(Default::default());
+    let settings = settings.unwrap_or(&empty_settings);
+    if let Err(error) = state
+        .notification_service()
+        .answer_telegram_callback_query(settings, callback_id)
+        .await
+    {
+        tracing::warn!(
+            callback_id,
+            error = %error.message,
+            "Telegram bot link callback answer failed"
+        );
     }
 }
 
@@ -1191,5 +1319,15 @@ mod tests {
             &code
         ));
         assert!(!update_matches_link_code(Some("/start other"), &code));
+    }
+
+    #[test]
+    fn telegram_link_transfer_callback_round_trips_inside_telegram_limit() {
+        let session_id = Uuid::new_v4();
+        let data = transfer_callback_data(&session_id);
+
+        assert!(data.len() <= 64);
+        assert_eq!(transfer_callback_session_id(&data), Some(session_id));
+        assert_eq!(transfer_callback_session_id("tgctl:menu"), None);
     }
 }

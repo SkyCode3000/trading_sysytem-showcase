@@ -112,6 +112,27 @@ impl TelegramBotLinkSessionRepository {
         row.map(row_to_session).transpose()
     }
 
+    pub async fn pending_by_id(
+        &self,
+        id: Uuid,
+    ) -> Result<Option<TelegramBotLinkSessionRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT id, user_id, code, status, chat_id, update_id, created_at, expires_at, consumed_at
+            FROM telegram_bot_link_sessions
+            WHERE id = $1
+              AND status = 'pending'
+              AND expires_at > now()
+            LIMIT 1
+            "#,
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        row.map(row_to_session).transpose()
+    }
+
     pub async fn consume(
         &self,
         id: Uuid,
