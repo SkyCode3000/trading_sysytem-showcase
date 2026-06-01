@@ -210,7 +210,7 @@ mod tests {
     fn rejects_unknown_source() {
         let err = parse_speech_source(Some("dictation")).unwrap_err();
         assert_eq!(err.0, StatusCode::BAD_REQUEST);
-        assert!(err.1.0.message.contains("Unsupported speech audio source"));
+        assert!(err.1 .0.message.contains("Unsupported speech audio source"));
     }
 
     #[test]

@@ -1,9 +1,9 @@
 use serde_json::{Map, Value};
 
-use crate::services::ops::OpsExecuteResponse;
 use super::super::formatting::TelegramFormatContext;
 use super::super::helpers::{short_value, str_value, truncate_text};
 use super::{html_bold, html_code, html_escape};
+use crate::services::ops::OpsExecuteResponse;
 
 const SECTION_DOT: &str = "\u{25CF}";
 const DOT: &str = "\u{00B7}";
@@ -303,7 +303,8 @@ pub(in crate::services::telegram_control_commands) fn render_bot_details_result(
         html_bold("Net"),
         html_escape(&signed_money_with_usdt(
             &fmt,
-            stats.and_then(|stats| stats.get("net_pnl"))
+            stats
+                .and_then(|stats| stats.get("net_pnl"))
                 .and_then(Value::as_f64)
         )),
     ));
@@ -551,11 +552,7 @@ pub(in crate::services::telegram_control_commands) fn render_bot_trades_result(
             fill_count,
             if fill_count == 1 { "fill" } else { "fills" }
         ));
-        lines.push(format!(
-            "{} {}",
-            html_bold("Fee"),
-            html_escape(&fee)
-        ));
+        lines.push(format!("{} {}", html_bold("Fee"), html_escape(&fee)));
     }
     lines.join("\n")
 }
@@ -567,7 +564,8 @@ fn bot_title(bot: &Value) -> String {
 }
 
 fn bot_stats(bot: &Value) -> Option<&Value> {
-    bot.pointer("/latest_run/stats").or_else(|| bot.get("stats"))
+    bot.pointer("/latest_run/stats")
+        .or_else(|| bot.get("stats"))
 }
 
 fn base_asset(symbol: &str) -> &str {
@@ -794,11 +792,7 @@ fn append_bots_risk_snapshot(fmt: &TelegramFormatContext, lines: &mut Vec<String
         running,
         format!("/ {total}")
     ));
-    lines.push(format!(
-        "{} {}",
-        html_bold("Positions"),
-        open_positions
-    ));
+    lines.push(format!("{} {}", html_bold("Positions"), open_positions));
     lines.push(format!("{} {}", html_bold("Net"), html_escape(&net)));
 }
 

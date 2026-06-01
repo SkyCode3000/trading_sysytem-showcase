@@ -1,8 +1,8 @@
 //! Service-layer orchestration shared by HTTP handlers and background flows.
 
+pub mod account_security;
 pub mod ai;
 pub(crate) mod ai_context_budget;
-pub mod account_security;
 pub mod audit;
 pub mod auth;
 pub mod chart_render;

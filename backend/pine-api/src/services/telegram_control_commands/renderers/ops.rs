@@ -201,7 +201,12 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
         html_bold("Statistics"),
         String::new(),
         format!("{} {}", SECTION_DOT, html_bold("Workspace")),
-        format!("{} {} {}", html_bold("Strategies"), DOT, fmt.integer(strategies)),
+        format!(
+            "{} {} {}",
+            html_bold("Strategies"),
+            DOT,
+            fmt.integer(strategies)
+        ),
         format!(
             "{} {} {} / {} running",
             html_bold("Bots"),
@@ -209,7 +214,12 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
             fmt.integer(bots_running),
             fmt.integer(bots_total)
         ),
-        format!("{} {} {}", html_bold("Ops 24h"), DOT, fmt.integer(recent_ops)),
+        format!(
+            "{} {} {}",
+            html_bold("Ops 24h"),
+            DOT,
+            fmt.integer(recent_ops)
+        ),
     ];
     if let Some(recent_strategies) = value.get("recent_strategies").and_then(Value::as_array) {
         if !recent_strategies.is_empty() {
@@ -235,7 +245,11 @@ pub(in crate::services::telegram_control_commands) fn render_workspace_stats_res
         lines.extend(render_system_24h_lines(&fmt, ai_usage, telegram_control));
     } else if let Some(telegram_control) = value.get("telegram_control") {
         lines.push(String::new());
-        lines.extend(render_system_24h_lines(&fmt, &Value::Null, Some(telegram_control)));
+        lines.extend(render_system_24h_lines(
+            &fmt,
+            &Value::Null,
+            Some(telegram_control),
+        ));
     }
     lines.join("\n")
 }
@@ -266,7 +280,11 @@ fn render_recent_strategies_lines(
     fmt: &TelegramFormatContext,
     strategies: &[Value],
 ) -> Vec<String> {
-    let mut lines = vec![format!("{} {}", SECTION_DOT, html_bold("Latest strategies"))];
+    let mut lines = vec![format!(
+        "{} {}",
+        SECTION_DOT,
+        html_bold("Latest strategies")
+    )];
     for (index, strategy) in strategies.iter().take(3).enumerate() {
         let name = str_value(strategy.get("name")).unwrap_or("Untitled strategy");
         let updated = strategy

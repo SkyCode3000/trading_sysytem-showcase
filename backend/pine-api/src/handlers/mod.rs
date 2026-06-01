@@ -9,9 +9,9 @@
 //! - `gpu` - GPU-accelerated operations
 //! - `script` - Saved script CRUD operations and compile pipeline endpoints
 
+mod account_security;
 mod ai;
 mod ai_contract;
-mod account_security;
 mod audit;
 mod auth;
 mod backtest;
@@ -22,8 +22,8 @@ mod control;
 mod data;
 mod delivery;
 mod events;
-mod gpu;
 mod global_settings;
+mod gpu;
 mod health;
 mod notifications;
 mod ops;
@@ -45,10 +45,10 @@ mod ws;
 mod ws_gateway;
 
 // Re-export all handlers and types
+pub use account_security::*;
 pub use ai::*;
 #[allow(unused_imports)]
 pub use ai_contract::*;
-pub use account_security::*;
 pub use audit::*;
 pub use auth::*;
 #[allow(ambiguous_glob_reexports)]
@@ -61,8 +61,8 @@ pub use control::*;
 pub use data::*;
 pub use delivery::*;
 pub use events::*;
-pub use gpu::*;
 pub use global_settings::*;
+pub use gpu::*;
 pub use health::*;
 pub use notifications::*;
 pub use ops::*;
