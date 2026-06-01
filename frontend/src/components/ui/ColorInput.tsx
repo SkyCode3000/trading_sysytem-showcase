@@ -1,5 +1,6 @@
 import { Palette } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { cn } from '../../lib/cn'
 import { normalizeHexColor } from '../../lib/colorUtils'
 import ColorPickerPanel from './ColorPickerPanel'
@@ -27,6 +28,7 @@ export default function ColorInput({
 }: ColorInputProps) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const buttonRef = useRef<HTMLButtonElement | null>(null)
+  const popoverRef = useRef<HTMLDivElement | null>(null)
   const [open, setOpen] = useState(false)
   const [popoverStyle, setPopoverStyle] = useState<CSSProperties | null>(null)
   const normalizedValue = normalizeHexColor(value)
@@ -62,6 +64,7 @@ export default function ColorInput({
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as Node
       if (rootRef.current?.contains(target)) return
+      if (popoverRef.current?.contains(target)) return
       setOpen(false)
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -113,14 +116,19 @@ export default function ColorInput({
         </span>
         <Palette size={14} className="shrink-0 text-muted-foreground" />
       </button>
-      {open && popoverStyle ? (
-        <div
-          style={popoverStyle}
-          className="rounded-[10px] border border-border/90 bg-[hsl(var(--panel-bg))] p-3 text-foreground shadow-[0_18px_42px_hsl(var(--shadow)/0.38)] backdrop-blur-xl"
-        >
-          <ColorPickerPanel value={normalizedValue} onChange={onChange} disabled={disabled} />
-        </div>
-      ) : null}
+      {open && popoverStyle
+        ? createPortal(
+            <div
+              ref={popoverRef}
+              data-popover-trigger
+              style={popoverStyle}
+              className="rounded-[10px] border border-border/90 bg-[hsl(var(--panel-bg))] p-3 text-foreground shadow-[0_18px_42px_hsl(var(--shadow)/0.38)] backdrop-blur-xl"
+            >
+              <ColorPickerPanel value={normalizedValue} onChange={onChange} disabled={disabled} />
+            </div>,
+          document.body,
+        )
+        : null}
     </div>
   )
 }
