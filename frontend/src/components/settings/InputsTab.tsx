@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { runBacktest } from '../../lib/backtestRunner'
-import { cn } from '../../lib/cn'
 import { useI18n } from '../../i18n'
 import {
   loadSymbols,
@@ -122,21 +121,19 @@ export default function InputsTab() {
     return input.default
   }
 
-  const labelClass = 'truncate text-[13px] text-[hsl(var(--foreground))]'
+  const labelClass = 'truncate text-[13px] font-medium text-[hsl(var(--foreground))]'
 
   const renderInputField = (input: InputSchema) => {
     const helperText =
       input.active === false ? t('settings.inputs.controlledByAnother') : input.tooltip || null
-    const inputType = resolveInputParamType(input)
     const label = resolveInputLabel(input, inferredInputTitles.get(input.id))
-    const spanFull = inputType === 'text_area'
 
     return (
       <div
         key={input.id}
-        className={cn('min-w-0 space-y-1.5 py-1', spanFull && 'min-[360px]:col-span-2')}
+        className="grid min-w-0 grid-cols-[minmax(108px,0.8fr)_minmax(0,1.35fr)] items-start gap-3 py-2.5"
       >
-        <div>
+        <div className="min-w-0 pt-1">
           <div className={labelClass} title={label}>
             {label}
           </div>
@@ -146,7 +143,7 @@ export default function InputsTab() {
             </div>
           )}
         </div>
-        <div className="w-full" title={input.tooltip || undefined}>
+        <div className="min-w-0" title={input.tooltip || undefined}>
           <InputControl
             input={input}
             value={getValue(input)}
@@ -170,7 +167,7 @@ export default function InputsTab() {
               {section.label}
             </div>
           )}
-          <div className="grid grid-cols-1 gap-x-3 gap-y-2 min-[360px]:grid-cols-2">
+          <div className="divide-y divide-[hsl(var(--border)/0.55)]">
             {section.rows.flatMap((row) => row.items).map(renderInputField)}
           </div>
         </div>
