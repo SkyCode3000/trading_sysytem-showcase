@@ -20,7 +20,6 @@ export default function StylePlotOutputsSection({
   const [activeSeriesId, setActiveSeriesId] = useState<string | null>(null)
   const colorPopoverRef = useRef<HTMLDivElement | null>(null)
   const seriesPopoverRef = useRef<HTMLDivElement | null>(null)
-  const customColorInputRefs = useRef<Record<string, HTMLInputElement | null>>({})
 
   useEffect(() => {
     const handleMouseDown = (event: MouseEvent) => {
@@ -61,10 +60,6 @@ export default function StylePlotOutputsSection({
           activeColor={activeColorId === plot.id}
           activeSeries={activeSeriesId === plot.id}
           colorPopoverRef={colorPopoverRef}
-          customColorInputRef={(node) => {
-            customColorInputRefs.current[plot.id] = node
-          }}
-          onCustomColorClick={() => customColorInputRefs.current[plot.id]?.click()}
           onToggleColor={() => {
             setActiveColorId((prev) => (prev === plot.id ? null : plot.id))
             setActiveSeriesId(null)

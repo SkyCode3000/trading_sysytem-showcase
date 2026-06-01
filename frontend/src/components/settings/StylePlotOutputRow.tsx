@@ -16,8 +16,6 @@ type StylePlotOutputRowProps = {
   activeColor: boolean
   activeSeries: boolean
   colorPopoverRef: Ref<HTMLDivElement>
-  customColorInputRef: (node: HTMLInputElement | null) => void
-  onCustomColorClick: () => void
   onToggleColor: () => void
   onToggleSeries: () => void
   plot: PlotDef
@@ -30,8 +28,6 @@ export default function StylePlotOutputRow({
   activeColor,
   activeSeries,
   colorPopoverRef,
-  customColorInputRef,
-  onCustomColorClick,
   onToggleColor,
   onToggleSeries,
   plot,
@@ -74,13 +70,11 @@ export default function StylePlotOutputRow({
         <StylePlotColorControl
           active={activeColor}
           colorPopoverRef={colorPopoverRef}
-          customColorInputRef={customColorInputRef}
           lineColor={lineColor}
           lineOpacity={lineOpacity}
           linePreviewColor={linePreviewColor}
           lineStyle={lineStyle}
           lineThickness={lineThickness}
-          onCustomColorClick={onCustomColorClick}
           onToggle={onToggleColor}
           onUpdate={updatePlotStyle}
         />

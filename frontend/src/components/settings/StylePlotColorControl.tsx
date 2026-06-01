@@ -6,13 +6,11 @@ import StyleColorPopover from './StyleColorPopover'
 type StylePlotColorControlProps = {
   active: boolean
   colorPopoverRef: Ref<HTMLDivElement>
-  customColorInputRef: (node: HTMLInputElement | null) => void
   lineColor: string
   lineOpacity: number
   linePreviewColor: string
   lineStyle: PlotStyle['lineStyle']
   lineThickness: number
-  onCustomColorClick: () => void
   onToggle: () => void
   onUpdate: (next: Partial<PlotStyle>) => void
 }
@@ -20,13 +18,11 @@ type StylePlotColorControlProps = {
 export default function StylePlotColorControl({
   active,
   colorPopoverRef,
-  customColorInputRef,
   lineColor,
   lineOpacity,
   linePreviewColor,
   lineStyle,
   lineThickness,
-  onCustomColorClick,
   onToggle,
   onUpdate,
 }: StylePlotColorControlProps) {
@@ -43,13 +39,11 @@ export default function StylePlotColorControl({
       {active ? (
         <StyleColorPopover
           colorPopoverRef={colorPopoverRef}
-          customColorInputRef={customColorInputRef}
           lineColor={lineColor}
           lineOpacity={lineOpacity}
           linePreviewColor={linePreviewColor}
           lineStyle={lineStyle}
           lineThickness={lineThickness}
-          onCustomColorClick={onCustomColorClick}
           onUpdate={onUpdate}
         />
       ) : null}

@@ -2,6 +2,7 @@ import type { Ref } from 'react'
 import { useI18n } from '../../i18n'
 import { STYLE_TAB_PALETTE } from '../../lib/colorPalette'
 import type { PlotStyle } from '../../store/appStore'
+import ColorInput from '../ui/ColorInput'
 import Slider from '../ui/Slider'
 import { NumericInput } from './SettingsControls'
 import {
@@ -13,25 +14,21 @@ type StyleTranslate = ReturnType<typeof useI18n>['t']
 
 type StyleColorPopoverProps = {
   colorPopoverRef: Ref<HTMLDivElement>
-  customColorInputRef: (node: HTMLInputElement | null) => void
   lineColor: string
   lineOpacity: number
   linePreviewColor: string
   lineStyle: PlotStyle['lineStyle']
   lineThickness: number
-  onCustomColorClick: () => void
   onUpdate: (next: Partial<PlotStyle>) => void
 }
 
 export default function StyleColorPopover({
   colorPopoverRef,
-  customColorInputRef,
   lineColor,
   lineOpacity,
   linePreviewColor,
   lineStyle,
   lineThickness,
-  onCustomColorClick,
   onUpdate,
 }: StyleColorPopoverProps) {
   const { t } = useI18n()
@@ -41,22 +38,12 @@ export default function StyleColorPopover({
       ref={colorPopoverRef}
       className="absolute right-10 top-10 z-30 w-[260px] rounded-[8px] border border-[hsl(var(--border))] bg-[hsl(var(--panel-bg))] p-3 shadow-[0_10px_24px_hsl(var(--shadow)/0.35)]"
     >
-      <button
-        type="button"
-        onClick={onCustomColorClick}
-        className="flex h-6 w-6 items-center justify-center rounded-[6px] border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"
-        aria-label={t('settings.style.addCustomColor')}
-      >
-        +
-      </button>
-      <input
-        ref={customColorInputRef}
-        type="color"
+      <ColorInput
         value={lineColor}
-        onChange={(event) => onUpdate({ color: event.target.value })}
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
+        onChange={(color) => onUpdate({ color })}
+        className="h-8 rounded-[6px] px-2"
+        swatchClassName="h-4 w-4 rounded-[4px]"
+        ariaLabel={t('settings.style.addCustomColor')}
       />
       <div className="mt-3 grid grid-cols-12 gap-1">
         {STYLE_TAB_PALETTE.map((color) => {
