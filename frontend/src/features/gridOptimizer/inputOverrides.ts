@@ -1,5 +1,5 @@
 import type { InputSchemaItem, ParamRangeOverride } from '../../lib/api'
-import { getInputSelectOptions, resolveInputParamType } from '../../lib/pineInputs'
+import { getInputSelectOptions, resolveInputLabel, resolveInputParamType } from '../../lib/pineInputs'
 import type {
   NumericParamOverride,
   OptimizerPreparedOverrides,
@@ -181,7 +181,7 @@ export const buildOptimizerOverrides = (
   for (const [id, override] of Object.entries(paramOverrides)) {
     if (override.kind === 'readonly') continue
     const input = inputById.get(id)
-    const label = input?.title || id
+    const label = input ? resolveInputLabel(input) : id
 
     if (override.kind === 'numeric') {
       if (!override.enabled) {

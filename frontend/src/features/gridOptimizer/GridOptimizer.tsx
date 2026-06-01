@@ -1,7 +1,6 @@
 import { createPortal } from 'react-dom'
 import { useEffect, useRef } from 'react'
 import { shallow } from 'zustand/shallow'
-import { useGlobalErrorBridge } from '../../lib/useGlobalErrorBridge'
 import { useAppEventsStore } from '../../store/appEventsStore'
 import GridOptimizerResultsPanel from './GridOptimizerResultsPanel'
 import GridOptimizerBuilderHost from './GridOptimizerBuilderHost'
@@ -144,11 +143,6 @@ export default function GridOptimizer({
     setError: controller.setError,
     lastOptimizerUpdate,
   })
-  useGlobalErrorBridge(controller.error, () => controller.setError(null))
-  useGlobalErrorBridge(controller.runError)
-  useGlobalErrorBridge(presets.presetError, () => presets.setPresetError(null))
-  useGlobalErrorBridge(schedules.scheduleError, () => schedules.setScheduleError(null))
-
   const shell = useGridOptimizerShellState({
     runHistory: controller.runHistory,
   })

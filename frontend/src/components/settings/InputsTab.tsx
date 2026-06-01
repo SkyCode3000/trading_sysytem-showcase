@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { runBacktest } from '../../lib/backtestRunner'
+import { cn } from '../../lib/cn'
 import { useI18n } from '../../i18n'
 import {
   loadSymbols,
@@ -10,7 +11,11 @@ import {
 import { useAppStore } from '../../store/appStore'
 import { shallow } from 'zustand/shallow'
 import type { InputSchema } from '../../lib/api'
-import { resolveInputParamType } from '../../lib/pineInputs'
+import {
+  inferInputTitlesFromCode,
+  resolveInputLabel,
+  resolveInputParamType,
+} from '../../lib/pineInputs'
 import InputControl from './InputControl'
 import { buildInputSections } from './inputsTabModel'
 
@@ -18,6 +23,7 @@ export default function InputsTab() {
   const { t } = useI18n()
   const {
     inputsSchema,
+    code,
     inputValues,
     setInputValue,
     lastCompileKey,
@@ -25,6 +31,7 @@ export default function InputsTab() {
   } = useAppStore(
     (state) => ({
       inputsSchema: state.inputsSchema,
+      code: state.code,
       inputValues: state.inputValues,
       setInputValue: state.setInputValue,
       lastCompileKey: state.lastCompileKey,
@@ -74,6 +81,7 @@ export default function InputsTab() {
         .join('|'),
     [visibleInputs]
   )
+  const inferredInputTitles = useMemo(() => inferInputTitlesFromCode(code), [code])
 
   useEffect(() => {
     const needsSymbols = visibleInputs.some((input) => resolveInputParamType(input) === 'symbol')
@@ -114,35 +122,38 @@ export default function InputsTab() {
     return input.default
   }
 
-  const labelClass = "text-[13px] text-[hsl(var(--foreground))]"
+  const labelClass = 'truncate text-[13px] text-[hsl(var(--foreground))]'
 
-  const renderInputField = (input: InputSchema, inline = false) => {
+  const renderInputField = (input: InputSchema) => {
     const helperText =
       input.active === false ? t('settings.inputs.controlledByAnother') : input.tooltip || null
+    const inputType = resolveInputParamType(input)
+    const label = resolveInputLabel(input, inferredInputTitles.get(input.id))
+    const spanFull = inputType === 'text_area'
 
     return (
       <div
         key={input.id}
-        className={inline ? 'min-w-[180px] flex-1' : 'py-2'}
+        className={cn('min-w-0 space-y-1.5 py-1', spanFull && 'min-[360px]:col-span-2')}
       >
-        <div className={inline ? 'space-y-1.5' : 'flex items-start gap-4'}>
-          <div className={inline ? undefined : 'w-[136px] pt-1'}>
-            <div className={labelClass}>{input.title || input.id}</div>
-            {helperText && (
-              <div className="mt-1 text-[11px] leading-4 text-[hsl(var(--muted-foreground))]">
-                {helperText}
-              </div>
-            )}
+        <div>
+          <div className={labelClass} title={label}>
+            {label}
           </div>
-          <div className={inline ? 'w-full' : 'min-w-[140px] flex-1'} title={input.tooltip || undefined}>
-            <InputControl
-              input={input}
-              value={getValue(input)}
-              availableSymbols={availableSymbols}
-              availableTimeframes={availableTimeframes}
-              onChange={updateInputValue}
-            />
-          </div>
+          {helperText && (
+            <div className="mt-1 line-clamp-2 text-[11px] leading-4 text-[hsl(var(--muted-foreground))]">
+              {helperText}
+            </div>
+          )}
+        </div>
+        <div className="w-full" title={input.tooltip || undefined}>
+          <InputControl
+            input={input}
+            value={getValue(input)}
+            availableSymbols={availableSymbols}
+            availableTimeframes={availableTimeframes}
+            onChange={updateInputValue}
+          />
         </div>
       </div>
     )
@@ -159,14 +170,9 @@ export default function InputsTab() {
               {section.label}
             </div>
           )}
-          {section.rows.map((row, index) => (
-            <div
-              key={`${section.key}:${row.inlineId || index}`}
-              className={row.inlineId ? 'flex flex-wrap gap-4 py-2' : undefined}
-            >
-              {row.items.map((input) => renderInputField(input, Boolean(row.inlineId)))}
-            </div>
-          ))}
+          <div className="grid grid-cols-1 gap-x-3 gap-y-2 min-[360px]:grid-cols-2">
+            {section.rows.flatMap((row) => row.items).map(renderInputField)}
+          </div>
         </div>
       ))}
     </div>

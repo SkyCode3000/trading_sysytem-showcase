@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { InputSchemaItem } from '../../lib/api'
 import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
-import { resolveInputParamType } from '../../lib/pineInputs'
+import { resolveInputLabel, resolveInputParamType } from '../../lib/pineInputs'
 import Checkbox from '../../components/ui/Checkbox'
 import type { OptimizerSelectOption, ParamOverride } from './types'
 import type { SpinEditRenderer } from './gridOptimizerBuilderSetupShared'
@@ -103,6 +103,7 @@ export default function GridOptimizerParameterGridCard({
   const { t } = useI18n()
   const options = buildSelectOptions(input)
   const inputType = resolveInputParamType(input)
+  const inputLabel = resolveInputLabel(input)
   const isBoolean = isBooleanInputType(inputType)
   const numericStep = input.step || (inputType === 'float' || inputType === 'price' ? 0.1 : 1)
   const isReadonly = !override || override.kind === 'readonly'
@@ -119,13 +120,13 @@ export default function GridOptimizerParameterGridCard({
         <div className="min-w-0 flex-1">
           {isReadonly ? (
             <div className="text-sm font-medium leading-none text-foreground">
-              {input.title || input.id}
+              {inputLabel}
             </div>
           ) : (
             <Checkbox
               checked={isEnabled}
               onChange={(checked) => setParamEnabled(input.id, checked)}
-              label={input.title || input.id}
+              label={inputLabel}
               className="items-center"
               labelClassName="text-sm font-medium leading-none"
             />

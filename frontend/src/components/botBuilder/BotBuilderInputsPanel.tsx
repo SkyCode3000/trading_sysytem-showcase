@@ -6,6 +6,7 @@ import {
   getInputSelectOptions,
   hexToColorValue,
   localInputValueToTimestamp,
+  resolveInputLabel,
   resolveInputParamType,
   resolveTypedInputOptionValue,
   timestampToLocalInputValue,
@@ -67,7 +68,7 @@ export function BotBuilderInputsPanel({
           <div className="grid gap-3 lg:grid-cols-2">
             {inputSchema.map((input) => {
               const value = inputValues[input.id] ?? input.default_value
-              const label = input.title || input.id
+              const label = resolveInputLabel(input)
               const inputType = resolveInputParamType(input)
               const selectOptions = getInputSelectOptions(inputType, input.options)
               const timeframeSelectOptions =

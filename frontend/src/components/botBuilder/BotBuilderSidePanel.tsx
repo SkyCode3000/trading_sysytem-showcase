@@ -24,6 +24,7 @@ type BotBuilderSidePanelProps = {
   onOpenSymbolModal: () => void
   setHistoryLimit: (value: number) => void
   setTimeframe: (value: string) => void
+  scriptIsStrategy: boolean
   scriptId: string | null
   scriptName: string | null
   symbol: string
@@ -43,6 +44,7 @@ export function BotBuilderSidePanel({
   onOpenSymbolModal,
   setHistoryLimit,
   setTimeframe,
+  scriptIsStrategy,
   scriptId,
   scriptName,
   symbol,
@@ -152,7 +154,7 @@ export function BotBuilderSidePanel({
             </Button>
             <Button
               onClick={onCreate}
-              disabled={isCreating || !scriptId || isLoadingSetup || isLoadingInputs}
+              disabled={isCreating || !scriptId || !scriptIsStrategy || isLoadingSetup || isLoadingInputs}
               variant="primary"
               size="md"
               className="min-w-[144px] whitespace-nowrap"

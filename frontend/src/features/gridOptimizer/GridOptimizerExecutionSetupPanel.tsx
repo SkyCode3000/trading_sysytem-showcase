@@ -18,6 +18,8 @@ import {
   formatOptimizerSortLabel,
 } from './gridOptimizerI18n'
 
+const STRATEGY_SCRIPT_KINDS = ['strategy'] as const
+
 type GridOptimizerExecutionSetupPanelProps = {
   scripts: ScriptOption[]
   selectedScriptId: string | null
@@ -153,10 +155,12 @@ export default function GridOptimizerExecutionSetupPanel({
         open={showScriptModal}
         scripts={scripts}
         activeScriptId={selectedScriptId}
+        allowedKinds={STRATEGY_SCRIPT_KINDS}
+        defaultKindFilter="strategy"
         onSelect={(nextScriptId, script) =>
           setSelectedScriptId(
             nextScriptId,
-            script ? { id: script.id, name: script.name } : undefined,
+            script ? { id: script.id, name: script.name, kind: script.kind } : undefined,
           )
         }
         onClose={() => setshowScriptModal(false)}

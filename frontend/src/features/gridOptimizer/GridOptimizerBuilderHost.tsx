@@ -5,6 +5,7 @@ import type useGridOptimizerSelectionMenus from './useGridOptimizerSelectionMenu
 import type { GridOptimizerContentView } from './gridOptimizerShellTypes'
 import GridOptimizerBuilderPanel from './GridOptimizerBuilderPanel'
 import DateTimePicker from './DateTimePicker'
+import type { ScriptOption } from './gridOptimizerSelectionModel'
 import useGridOptimizerAiGridFill from './useGridOptimizerAiGridFill'
 import {
   SORT_OPTIONS,
@@ -18,7 +19,7 @@ import {
 type GridOptimizerBuilderHostProps = {
   embedded?: boolean
   contentView: GridOptimizerContentView
-  scripts: Array<{ id: string; name: string }>
+  scripts: ScriptOption[]
   selection: ReturnType<typeof useGridOptimizerSelectionMenus>
   controller: ReturnType<typeof useGridOptimizerController>
   presets: ReturnType<typeof useGridOptimizerPresets>

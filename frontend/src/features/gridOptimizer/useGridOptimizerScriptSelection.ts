@@ -3,6 +3,9 @@ import { loadScriptsByIds } from '../../lib/scriptCatalog'
 import { readUserSettings, updateUserSettings } from '../../lib/userSettings'
 import type { ScriptOption } from './gridOptimizerSelectionModel'
 
+const isStrategyScript = (script: { kind?: string | null }) =>
+  (script.kind ?? '').toLowerCase() === 'strategy'
+
 export default function useGridOptimizerScriptSelection({
   initialScriptId,
   onSelectedScriptChange,
@@ -49,13 +52,13 @@ export default function useGridOptimizerScriptSelection({
   useEffect(() => {
     if (!initialScriptId || initialScriptId === selectedScriptId) return
     const script = scripts.find((item) => item.id === initialScriptId)
-    setSelectedScriptId(initialScriptId, script)
+    if (script) setSelectedScriptId(initialScriptId, script)
   }, [initialScriptId, scripts, selectedScriptId, setSelectedScriptId])
 
   useEffect(() => {
-    if (selectedScriptId) return
+    if (selectedScript) return
     if (scripts.length > 0) setSelectedScriptId(scripts[0].id, scripts[0])
-  }, [selectedScriptId, setSelectedScriptId, scripts])
+  }, [selectedScript, setSelectedScriptId, scripts])
 
   useEffect(() => {
     if (!selectedScriptId || selectedScript) return
@@ -64,15 +67,21 @@ export default function useGridOptimizerScriptSelection({
       .then((items) => {
         if (cancelled) return
         const restored = items[0]
-        if (restored) {
-          setSelectedScriptOption({ id: restored.id, name: restored.name })
+        if (restored && isStrategyScript(restored)) {
+          setSelectedScriptOption({ id: restored.id, name: restored.name, kind: restored.kind })
+          return
+        }
+        if (scripts.length > 0) {
+          setSelectedScriptId(scripts[0].id, scripts[0])
+        } else {
+          setSelectedScriptIdState(null)
         }
       })
       .catch(() => {})
     return () => {
       cancelled = true
     }
-  }, [selectedScript, selectedScriptId])
+  }, [scripts, selectedScript, selectedScriptId, setSelectedScriptId])
 
   return {
     selectedScript,

@@ -7,6 +7,7 @@ import type {
 export type ScriptOption = {
   id: string
   name: string
+  kind?: string | null
 }
 
 export type OptimizerMode = 'manual' | 'schedule'

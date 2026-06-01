@@ -1,6 +1,10 @@
+import { useMemo } from 'react'
 import { shallow } from 'zustand/shallow'
 import { useAppStore } from '../../store/appStore'
 import { useBotDraftStore } from '../../store/botDraftStore'
+
+const isStrategyScript = (script: { kind?: string | null }) =>
+  (script.kind ?? '').toLowerCase() === 'strategy'
 
 export default function useGridOptimizerAppBindings() {
   const {
@@ -22,9 +26,10 @@ export default function useGridOptimizerAppBindings() {
     shallow,
   )
   const setBotDraft = useBotDraftStore((state) => state.setDraft)
+  const strategyScripts = useMemo(() => scripts.filter(isStrategyScript), [scripts])
 
   return {
-    scripts,
+    scripts: strategyScripts,
     setBotDraft,
     setCode,
     setCurrentScript,

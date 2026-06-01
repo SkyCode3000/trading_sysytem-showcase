@@ -32,6 +32,7 @@ export default function GridOptimizerPresetToolbar({
   isLoadingInputs,
   isLoadingPresets,
   isSavingPreset,
+  presetError,
   presetName,
   presets,
   selectedPresetId,
@@ -110,6 +111,15 @@ export default function GridOptimizerPresetToolbar({
           </Button>
         </div>
       </div>
+
+      {presetError ? (
+        <div
+          className="rounded-[12px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.1)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]"
+          role="alert"
+        >
+          {presetError}
+        </div>
+      ) : null}
 
     </div>
   )

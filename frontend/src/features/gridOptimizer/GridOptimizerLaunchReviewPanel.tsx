@@ -23,6 +23,7 @@ export default function GridOptimizerLaunchReviewPanel({
   inputCombinations,
   marketSlots,
   preflightNotice,
+  errorMessage,
   compactSummaryStrip,
   actionPanel,
   formatPresetCount,
@@ -56,6 +57,14 @@ export default function GridOptimizerLaunchReviewPanel({
           </span>
         </div>
         {preflightNotice}
+        {errorMessage ? (
+          <div
+            className="rounded-[14px] border border-[hsl(var(--tv-red)/0.4)] bg-[hsl(var(--tv-red)/0.12)] px-3 py-2 text-xs text-[hsl(var(--tv-red))]"
+            role="alert"
+          >
+            {errorMessage}
+          </div>
+        ) : null}
         {compactSummaryStrip}
         {actionPanel}
       </div>

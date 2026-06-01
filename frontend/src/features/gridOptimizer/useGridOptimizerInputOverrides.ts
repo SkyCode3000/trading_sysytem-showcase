@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../../i18n'
 import type { InputSchemaItem } from '../../lib/api'
 import { api } from '../../lib/api'
+import { applyInferredInputTitles } from '../../lib/pineInputs'
 import { loadScript } from '../../lib/scriptCatalog'
 import type { NumericParamOverride, OptimizerSelectOption, ParamOverride } from './types'
 import {
@@ -47,8 +48,9 @@ export default function useGridOptimizerInputOverrides({
     try {
       const script = await loadScript(selectedScript.id)
       const response = await api.extractInputs(script.code)
-      setInputSchema(response.inputs)
-      setParamOverrides(buildDefaultParamOverrides(response.inputs))
+      const labeledInputs = applyInferredInputTitles(response.inputs, script.code)
+      setInputSchema(labeledInputs)
+      setParamOverrides(buildDefaultParamOverrides(labeledInputs))
       if (!response.is_strategy) {
         setError(t('scan.inputOverrides.error.notStrategy'))
       }

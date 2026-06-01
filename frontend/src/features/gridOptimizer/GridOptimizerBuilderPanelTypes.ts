@@ -19,10 +19,10 @@ export interface GridOptimizerBuilderPanelProps {
   onClose: () => void
   presentation?: 'modal' | 'panel'
   showCloseButton?: boolean
-  scripts: Array<{ id: string; name: string }>
+  scripts: Array<{ id: string; name: string; kind?: string | null }>
   selectedScriptId: string | null
-  selectedScript: { id: string; name: string } | null
-  setSelectedScriptId: (scriptId: string) => void
+  selectedScript: { id: string; name: string; kind?: string | null } | null
+  setSelectedScriptId: (scriptId: string, script?: { id: string; name: string; kind?: string | null }) => void
   scopeSummaryRows: Array<{ label: string; value: string; description?: string }>
   optimizerSpaceEstimate: {
     inputCombinations: bigint
