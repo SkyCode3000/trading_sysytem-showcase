@@ -31,6 +31,7 @@ import StrategyPassportArtifactModal from './strategyHub/StrategyPassportArtifac
 import {
   PASSPORT_STATUS_LIMIT,
   STRATEGY_LIMIT,
+  mergeStrategyScriptLists,
   normalizeCachedScript,
   scriptMatchesQuery,
   summarizeHub,
@@ -162,6 +163,22 @@ export default function StrategyHubWorkspace({
     },
     [selectedScriptId],
   )
+
+  const cachedStrategyScripts = useMemo(
+    () =>
+      cachedScripts
+        .filter((script) => script.kind === 'strategy')
+        .map(normalizeCachedScript),
+    [cachedScripts],
+  )
+
+  useEffect(() => {
+    const merged = mergeStrategyScriptLists(scripts, cachedStrategyScripts)
+    if (merged === scripts) return
+
+    setLocalScripts(merged)
+    void loadStatuses(merged)
+  }, [cachedStrategyScripts, loadStatuses, scripts])
 
   const loadWorkspace = useCallback(async () => {
     setIsLoading(true)

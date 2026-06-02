@@ -1,10 +1,8 @@
-import { Editor, loader } from '@monaco-editor/react'
+import { Editor } from '@monaco-editor/react'
 import { ArrowUpToLine, Check, Copy } from 'lucide-react'
 import { useState } from 'react'
 import { useAppStore } from '../../store/appStore'
 import { useThemeStore } from '../../store/themeStore'
-
-loader.config({ paths: { vs: '/monaco/vs' } })
 
 export function MonacoCodeBlock({ code, lang }: { code: string; lang: string }) {
   const { themeId } = useThemeStore((state) => ({ themeId: state.themeId }), (a, b) => a.themeId === b.themeId)

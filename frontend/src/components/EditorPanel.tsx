@@ -1,4 +1,4 @@
-import Editor, { loader } from '@monaco-editor/react'
+import Editor from '@monaco-editor/react'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { api } from '../lib/api'
@@ -28,8 +28,6 @@ import Modal from './ui/Modal'
 import ScriptSearchModal from './ScriptSearchModal'
 
 const EditorHistoryModal = lazy(() => import('./EditorHistoryModal'))
-
-loader.config({ paths: { vs: '/monaco/vs' } })
 
 type EditorPanelProps = {
   onOpenLibrary?: () => void

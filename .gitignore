@@ -187,6 +187,13 @@ test_output.txt
 /frontend/public/*
 !/frontend/public/assets/
 !/frontend/public/assets/stratix-validation-hero.png
+!/frontend/public/android-chrome-192x192.png
+!/frontend/public/android-chrome-512x512.png
+!/frontend/public/apple-touch-icon.png
+!/frontend/public/favicon-16x16.png
+!/frontend/public/favicon-32x32.png
+!/frontend/public/favicon.ico
+!/frontend/public/site.webmanifest
 /.chrome-profile/
 /deploy/ubuntu/bundle/
 /deploy/ubuntu/.artifacts/

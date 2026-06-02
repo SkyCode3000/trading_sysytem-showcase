@@ -88,6 +88,54 @@ export const normalizeCachedScript = (script: {
   updatedAt: script.updatedAt,
 })
 
+const areScriptsEqual = (
+  left: SavedScriptListItem,
+  right: SavedScriptListItem,
+) =>
+  left.id === right.id &&
+  left.name === right.name &&
+  left.code === right.code &&
+  left.kind === right.kind &&
+  left.isPublic === right.isPublic &&
+  left.version === right.version &&
+  left.createdAt === right.createdAt &&
+  left.updatedAt === right.updatedAt
+
+export const mergeStrategyScriptLists = (
+  current: SavedScriptListItem[],
+  incoming: SavedScriptListItem[],
+): SavedScriptListItem[] => {
+  const incomingStrategies = incoming.filter((script) => script.kind === 'strategy')
+  if (incomingStrategies.length === 0) return current
+
+  const incomingById = new Map(incomingStrategies.map((script) => [script.id, script]))
+  const currentIds = new Set(current.map((script) => script.id))
+  let changed = false
+
+  const merged = current.map((script) => {
+    const incomingScript = incomingById.get(script.id)
+    if (!incomingScript) return script
+
+    const nextScript = {
+      ...script,
+      ...incomingScript,
+      code: incomingScript.code ?? script.code,
+    }
+    if (!areScriptsEqual(script, nextScript)) {
+      changed = true
+    }
+    return nextScript
+  })
+
+  for (const script of incomingStrategies) {
+    if (currentIds.has(script.id)) continue
+    merged.push(script)
+    changed = true
+  }
+
+  return changed ? merged : current
+}
+
 export const summarizeHub = (snapshots: StrategyControlSnapshot[]) => {
   const ready = snapshots.filter((item) =>
     ['ready', 'running'].includes(item.decision.state)
