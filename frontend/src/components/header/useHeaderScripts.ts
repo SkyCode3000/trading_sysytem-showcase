@@ -12,6 +12,19 @@ import { useAppStore, type SavedScript } from '../../store/appStore'
 
 const STARTUP_SCRIPT_LIMIT = 200
 
+const mergeScriptLists = (incoming: SavedScript[], current: SavedScript[]) => {
+  const incomingIds = new Set(incoming.map((script) => script.id))
+  const currentById = new Map(current.map((script) => [script.id, script]))
+  const mergedIncoming = incoming.map((script) => {
+    const existing = currentById.get(script.id)
+    return existing && !script.code && existing.code
+      ? { ...script, code: existing.code }
+      : script
+  })
+  const localOnly = current.filter((script) => !incomingIds.has(script.id))
+  return [...mergedIncoming, ...localOnly]
+}
+
 type UseHeaderScriptsArgs = {
   activeTab: WorkspaceTab
   code: string
@@ -36,12 +49,14 @@ export const useHeaderScripts = ({
   const prevSymbol = useRef(symbol)
   const prevTimeframe = useRef(timeframe)
   const prevScriptId = useRef(currentScriptId)
+  const pendingScriptAutoRun = useRef(false)
   const hasAutoRun = useRef(false)
   const [scriptsReady, setScriptsReady] = useState(false)
 
   useEffect(() => {
     if (currentScriptId !== prevScriptId.current) {
       prevScriptId.current = currentScriptId
+      pendingScriptAutoRun.current = Boolean(currentScriptId)
       hasAutoRun.current = false
     }
   }, [currentScriptId])
@@ -49,7 +64,8 @@ export const useHeaderScripts = ({
   useEffect(() => {
     if (activeTab !== 'studio') return
 
-    if (useAppStore.getState().isLoading) {
+    const shouldInterruptForScript = pendingScriptAutoRun.current
+    if (useAppStore.getState().isLoading && !shouldInterruptForScript) {
       hasAutoRun.current = true
       prevSymbol.current = symbol
       prevTimeframe.current = timeframe
@@ -64,23 +80,24 @@ export const useHeaderScripts = ({
 
     const timer = window.setTimeout(() => {
       hasAutoRun.current = true
+      pendingScriptAutoRun.current = false
       prevSymbol.current = symbol
       prevTimeframe.current = timeframe
       void runBacktest({
         symbol,
         timeframe,
         historyScope: 'loaded',
-        background: true,
+        background: !shouldInterruptForScript,
       })
     }, 180)
 
     return () => window.clearTimeout(timer)
-  }, [activeTab, scriptsReady, symbol, timeframe, code])
+  }, [activeTab, scriptsReady, symbol, timeframe, code, currentScriptId])
 
   useEffect(() => {
     let cancelled = false
     const applyScripts = (list: SavedScript[]) => {
-      setScripts(list)
+      setScripts(mergeScriptLists(list, useAppStore.getState().scripts))
     }
 
     const restoreLastOpenedScript = async () => {

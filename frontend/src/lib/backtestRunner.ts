@@ -210,8 +210,12 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     }
 
     const scriptKind = (useAppStore.getState().scriptMetadata?.kind || '').toLowerCase()
-    if (scriptKind === 'library') {
-      state.setEngineNotice('Pine libraries are compile-only.')
+    if (scriptKind === 'library' || scriptKind === 'indicator') {
+      state.setEngineNotice(
+        scriptKind === 'indicator'
+          ? 'Pine indicators are chart-only.'
+          : 'Pine libraries are compile-only.',
+      )
       state.setResult(null)
       return true
     }

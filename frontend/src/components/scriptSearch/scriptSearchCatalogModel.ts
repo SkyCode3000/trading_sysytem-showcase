@@ -29,11 +29,12 @@ export const buildScriptOptions = ({
     return remoteScripts
   }
 
+  const byId = new Map<string, ScriptOption>()
+
   const source =
     useRemoteScripts || remoteScripts.length > 0 || normalizedQuery || isLoadingScripts
-      ? remoteScripts
+      ? [...scripts, ...remoteScripts]
       : scripts
-  const byId = new Map<string, ScriptOption>()
   for (const script of source) {
     byId.set(script.id, script)
   }

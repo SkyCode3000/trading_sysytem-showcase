@@ -82,14 +82,17 @@ export default function useScriptSearchCatalog({
 
   const remoteQuality =
     showQualityFilter && qualityFilter === 'cpu_gpu_parity' ? qualityFilter : undefined
-  const remoteKind =
-    remoteQuality === 'cpu_gpu_parity'
+  const shouldLoadRemoteScripts =
+    catalogScope === 'library' || Boolean(normalizedQuery) || Boolean(remoteQuality)
+  const remoteKind = shouldLoadRemoteScripts
+    ? remoteQuality === 'cpu_gpu_parity'
       ? 'strategy'
       : kindFilter !== 'all'
         ? kindFilter
         : normalizedAllowedKinds.length === 1
           ? normalizedAllowedKinds[0]
           : undefined
+    : undefined
 
   const kindFilterOptions = useMemo(
     () =>
@@ -122,7 +125,12 @@ export default function useScriptSearchCatalog({
   }, [qualityFilter, showQualityFilter])
 
   useEffect(() => {
-    if (!open) return
+    if (!open || !shouldLoadRemoteScripts) {
+      setRemoteScripts([])
+      setIsLoadingScripts(false)
+      setScriptLoadError(null)
+      return
+    }
     let cancelled = false
     setRemoteScripts([])
     setSelectedLibraryFamilyKey(null)
@@ -167,7 +175,7 @@ export default function useScriptSearchCatalog({
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [catalogScope, normalizedQuery, open, remoteKind, remoteQuality])
+  }, [catalogScope, normalizedQuery, open, remoteKind, remoteQuality, shouldLoadRemoteScripts])
 
   useEffect(() => {
     if (!open || catalogScope !== 'my' || recentScriptIds.length === 0) {
@@ -239,9 +247,9 @@ export default function useScriptSearchCatalog({
       recentScripts,
       remoteScripts,
       scripts,
-      useRemoteScripts: Boolean(remoteKind || remoteQuality),
+      useRemoteScripts: shouldLoadRemoteScripts,
     })
-  }, [catalogScope, isLoadingScripts, normalizedQuery, recentScripts, remoteKind, remoteQuality, remoteScripts, scripts])
+  }, [catalogScope, isLoadingScripts, normalizedQuery, recentScripts, remoteScripts, scripts, shouldLoadRemoteScripts])
 
   const allowedScriptOptions = useMemo(
     () =>

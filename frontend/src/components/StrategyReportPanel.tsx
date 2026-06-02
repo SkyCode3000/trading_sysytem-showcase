@@ -296,8 +296,8 @@ export default function StrategyReportPanel() {
 
       {!isTradeableStrategy ? (
         <div className="flex flex-1 items-center justify-center px-6 text-center">
-          <div className="max-w-xl rounded-[18px] border border-border/80 bg-[hsl(var(--surface-soft)/0.3)] px-8 py-10">
-            <div className="text-lg font-semibold text-foreground">{t('report.empty.indicatorTitle')}</div>
+          <div className="max-w-[460px] rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.22)] px-5 py-5">
+            <div className="text-base font-semibold text-foreground">{t('report.empty.indicatorTitle')}</div>
             <div className="mt-2 text-sm leading-6 text-muted-foreground">
               {t('report.empty.indicatorCopy')}
             </div>
