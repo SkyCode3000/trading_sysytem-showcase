@@ -15,6 +15,7 @@ pub(crate) use external_provider::FrozenExternalBarsProvider;
 use metadata::load_backtest_syminfo;
 use uuid::Uuid;
 
+use crate::backtest_cancellation::BacktestCancellationToken;
 use crate::events::{AppEvent, AppEventPayload};
 
 #[derive(Clone)]
@@ -63,6 +64,22 @@ impl BacktestProgressEmitter {
     }
 }
 
+pub(super) fn backtest_cancelled_error() -> ApiError {
+    ApiError::canceled("Backtest canceled")
+}
+
+pub(super) fn ensure_backtest_not_cancelled(
+    cancellation: Option<&BacktestCancellationToken>,
+) -> Result<(), ApiError> {
+    if cancellation
+        .map(BacktestCancellationToken::is_cancelled)
+        .unwrap_or(false)
+    {
+        return Err(backtest_cancelled_error());
+    }
+    Ok(())
+}
+
 pub(crate) async fn execute_backtest_response(
     state: &AppState,
     req: &BacktestRequest,
@@ -74,6 +91,7 @@ pub(crate) async fn execute_backtest_response(
     run_id: String,
     run_hash: String,
     progress_user_id: Option<Uuid>,
+    cancellation: Option<BacktestCancellationToken>,
 ) -> Result<BacktestResponse, ApiError> {
     apply_strategy_settings_patch(req, &mut program);
 
@@ -82,6 +100,8 @@ pub(crate) async fn execute_backtest_response(
     let progress = progress_user_id.map(|user_id| {
         BacktestProgressEmitter::new(state, user_id, req.client_run_id.clone(), run_id.clone())
     });
+
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
 
     let stage_started = Instant::now();
     if let Some(progress) = progress.as_ref() {
@@ -98,6 +118,7 @@ pub(crate) async fn execute_backtest_response(
         );
     }
     let mut bars = load_request_bars(state, req).await?;
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
     api_stages.push(elapsed_stage("bars_load", stage_started));
     if let Some(progress) = progress.as_ref() {
         progress.emit_stage(
@@ -112,6 +133,7 @@ pub(crate) async fn execute_backtest_response(
 
     let stage_started = Instant::now();
     sort_bars_if_needed(&mut bars);
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
     api_stages.push(elapsed_stage("bars_sort", stage_started));
 
     let stage_started = Instant::now();
@@ -132,6 +154,7 @@ pub(crate) async fn execute_backtest_response(
         syminfo.merge_missing(override_syminfo);
     }
     let mintick = syminfo.resolve_mintick();
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
     api_stages.push(elapsed_stage("metadata", stage_started));
     if let Some(progress) = progress.as_ref() {
         progress.emit_stage(
@@ -157,8 +180,10 @@ pub(crate) async fn execute_backtest_response(
         include_visuals,
         &mut api_stages,
         progress.clone(),
+        cancellation.clone(),
     )
     .await?;
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
     if let Some(response) = cuda_attempt.response {
         if let Some(progress) = progress.as_ref() {
             progress.emit_stage(
@@ -189,6 +214,7 @@ pub(crate) async fn execute_backtest_response(
         cuda_attempt.engine_fallback_reason,
         api_stages,
         progress,
+        cancellation,
     )
     .await
 }

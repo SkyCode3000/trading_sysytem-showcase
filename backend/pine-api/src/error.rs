@@ -84,6 +84,15 @@ impl ApiError {
         )
     }
 
+    pub fn canceled(message: impl Into<String>) -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::ApiCanceled,
+            message,
+            ErrorMetadata::default(),
+        )
+    }
+
     pub fn internal(message: impl Into<String>) -> Self {
         Self::new(
             StatusCode::INTERNAL_SERVER_ERROR,

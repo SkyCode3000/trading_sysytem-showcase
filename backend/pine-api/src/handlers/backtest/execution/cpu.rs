@@ -2,6 +2,7 @@ use crate::performance::PerformanceStageResponse;
 use axum::http::StatusCode;
 use pine_ir::ErrorCode;
 use pine_runtime::data_provider::{DataProvider as RuntimeDataProviderTrait, NoOpDataProvider};
+use pine_runtime::RuntimeResult;
 use pine_runtime::{
     interpreter::{Bar, ExecutionOutputPolicy, ExecutionResult, Interpreter},
     RuntimeError, Syminfo,
@@ -61,6 +62,7 @@ pub(super) async fn run_cpu_backtest(
     engine_fallback_reason: Option<String>,
     api_stages: Vec<PerformanceStageResponse>,
     progress: Option<BacktestProgressEmitter>,
+    cancellation: Option<BacktestCancellationToken>,
 ) -> Result<BacktestResponse, ApiError> {
     // Interactive Studio runs need live bar progress over websocket. The isolated worker
     // only returns a final JSON envelope, so keep worker isolation for non-interactive
@@ -100,6 +102,7 @@ pub(super) async fn run_cpu_backtest(
         engine_fallback_reason,
         api_stages,
         progress,
+        cancellation,
     )
     .await
 }
@@ -137,6 +140,7 @@ pub(crate) async fn run_cpu_backtest_worker(
         input.engine_attempted,
         input.engine_fallback_reason,
         input.api_stages,
+        None,
         None,
     )
     .await
@@ -264,20 +268,39 @@ async fn run_interpreter_on_large_stack(
     bars: Vec<Bar>,
     is_realtime: bool,
     mut progress: Option<BacktestProgressEmitter>,
+    cancellation: Option<BacktestCancellationToken>,
 ) -> Result<ExecutionResult, RuntimeError> {
     let handle = std::thread::Builder::new()
         .name("pine-interactive-cpu-backtest".to_string())
         .stack_size(INTERACTIVE_CPU_STACK_SIZE)
         .spawn(move || {
+            if let Some(token) = cancellation.as_ref() {
+                if token.is_cancelled() {
+                    return Err(RuntimeError::runtime("Backtest canceled"));
+                }
+            }
             if is_realtime {
                 interpreter.run_realtime(&bars)
             } else if let Some(progress) = progress.as_mut() {
-                interpreter.run_with_progress(&bars, |sample| {
+                interpreter.run_with_fallible_progress(&bars, |sample| -> RuntimeResult<()> {
                     let stage_progress = if sample.total_bars == 0 {
                         1.0
                     } else {
                         sample.processed_bars as f64 / sample.total_bars as f64
                     };
+                    if let Some(token) = cancellation.as_ref() {
+                        if token.is_cancelled() {
+                            progress.emit_stage(
+                                "canceled",
+                                "canceled",
+                                Some(stage_progress),
+                                Some(sample.processed_bars),
+                                Some(sample.total_bars),
+                                Some("Backtest canceled".to_string()),
+                            );
+                            return Err(RuntimeError::runtime("Backtest canceled"));
+                        }
+                    }
                     progress.emit_stage(
                         "running",
                         "engine_run",
@@ -289,6 +312,7 @@ async fn run_interpreter_on_large_stack(
                             sample.processed_bars, sample.total_bars
                         )),
                     );
+                    Ok(())
                 })
             } else {
                 interpreter.run(&bars)
@@ -324,6 +348,7 @@ async fn run_cpu_backtest_inline(
     engine_fallback_reason: Option<String>,
     mut api_stages: Vec<PerformanceStageResponse>,
     progress: Option<BacktestProgressEmitter>,
+    cancellation: Option<BacktestCancellationToken>,
 ) -> Result<BacktestResponse, ApiError> {
     let pine_version = format!("{:?}", program.pine_version);
     let ir_version = program.ir_version.clone();
@@ -347,6 +372,7 @@ async fn run_cpu_backtest_inline(
 
     let stage_started = Instant::now();
     let mut interpreter = Interpreter::new(program);
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
     api_stages.push(elapsed_stage("interpreter_new", stage_started));
 
     let stage_started = Instant::now();
@@ -359,6 +385,7 @@ async fn run_cpu_backtest_inline(
             Arc::new(NoOpDataProvider)
         };
     interpreter.set_data_provider(data_provider);
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
     api_stages.push(elapsed_stage("interpreter_provider", stage_started));
 
     let stage_started = Instant::now();
@@ -370,10 +397,12 @@ async fn run_cpu_backtest_inline(
     if !include_visuals && !include_alerts {
         interpreter.set_output_policy(ExecutionOutputPolicy::MetricsOnly);
     }
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
     api_stages.push(elapsed_stage("interpreter_syminfo", stage_started));
 
     let stage_started = Instant::now();
     apply_inputs_and_execution_model(&mut interpreter, req, input_values);
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
     api_stages.push(elapsed_stage("input_and_exec_config", stage_started));
 
     let stage_started = Instant::now();
@@ -389,10 +418,26 @@ async fn run_cpu_backtest_inline(
             Some(format!("Executing strategy across {} bars", bars.len())),
         );
     }
-    let result =
-        run_interpreter_on_large_stack(interpreter, bars.to_vec(), is_realtime, progress_for_run)
-            .await
-            .map_err(ApiError::from)?;
+    let result = run_interpreter_on_large_stack(
+        interpreter,
+        bars.to_vec(),
+        is_realtime,
+        progress_for_run,
+        cancellation.clone(),
+    )
+    .await
+    .map_err(|error| {
+        if cancellation
+            .as_ref()
+            .map(BacktestCancellationToken::is_cancelled)
+            .unwrap_or(false)
+        {
+            backtest_cancelled_error()
+        } else {
+            ApiError::from(error)
+        }
+    })?;
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
     api_stages.push(elapsed_stage("interpreter_run", stage_started));
     if let Some(progress) = progress.as_ref() {
         progress.emit_stage(
@@ -407,11 +452,13 @@ async fn run_cpu_backtest_inline(
 
     let stage_started = Instant::now();
     let compile_perf = state.get_compile_perf(&req.ir_id).await;
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
     api_stages.push(elapsed_stage("compile_perf_lookup", stage_started));
     let metrics = result.metrics.map(project_metrics);
     let trades = project_trades(result.trades, mintick);
     let open_trades = project_open_trades(result.open_trades, mintick);
     let result_hash = None;
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
     api_stages.push(elapsed_stage("result_projection", stage_started));
 
     let performance = Some(PerformanceResponse {

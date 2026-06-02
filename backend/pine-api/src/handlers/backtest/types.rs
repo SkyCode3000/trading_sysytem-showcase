@@ -39,6 +39,17 @@ pub struct BacktestRequest {
     pub output: Option<BacktestOutputOptions>,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+pub struct BacktestCancelRequest {
+    #[serde(default)]
+    pub client_run_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BacktestCancelResponse {
+    pub canceled: usize,
+}
+
 impl BacktestRequest {
     pub(crate) fn use_external_data(&self) -> bool {
         self.external_data.unwrap_or(true)

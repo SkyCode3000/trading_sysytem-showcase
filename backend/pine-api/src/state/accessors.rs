@@ -164,6 +164,11 @@ impl AppState {
         &self.inner.realtime_workers
     }
 
+    /// User-scoped interactive backtest cancellation registry.
+    pub(crate) fn backtest_cancellations(&self) -> &BacktestCancellationRegistry {
+        &self.inner.backtest_cancellations
+    }
+
     /// OAuth configuration
     pub fn oauth_config(&self) -> &OAuthConfig {
         &self.inner.oauth_config

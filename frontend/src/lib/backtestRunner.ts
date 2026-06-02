@@ -25,6 +25,7 @@ import { useAuthStore } from '../store/authStore'
 
 let activeRunId = 0
 let activeRunController: AbortController | null = null
+let activeClientRunId: string | null = null
 let queuedBackgroundRun: RunBacktestParams | null = null
 let backgroundReplayScheduled = false
 
@@ -90,12 +91,18 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
   }
   const runId = ++activeRunId
   const isCurrentRun = () => runId === activeRunId
+  const clientRunId = newClientRunId()
   if (!background) {
     queuedBackgroundRun = null
+    const previousClientRunId = activeClientRunId
+    if (previousClientRunId) {
+      void api.cancelBacktest(previousClientRunId).catch(() => {})
+    }
     activeRunController?.abort()
   }
   const runController = new AbortController()
   activeRunController = runController
+  activeClientRunId = clientRunId
   const symbol = params.symbol ?? state.symbol
   const timeframe = normalizeTimeframe(params.timeframe ?? state.timeframe)
   const code = params.code ?? state.code
@@ -108,7 +115,6 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
   const silent = params.silent ?? false
   const strategySettings = buildStrategySettingsPayload(state.strategyProperties)
   const sourceBarIndexOffset = 0
-  const clientRunId = newClientRunId()
   let barsContextLength = state.bars.length
   let currentStage: BacktestRunProgressStage = 'compile'
 
@@ -210,21 +216,21 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
     }
 
     const scriptKind = (useAppStore.getState().scriptMetadata?.kind || '').toLowerCase()
-    if (scriptKind === 'library' || scriptKind === 'indicator') {
-      state.setEngineNotice(
-        scriptKind === 'indicator'
-          ? 'Pine indicators are chart-only.'
-          : 'Pine libraries are compile-only.',
-      )
+    const executionEngine = scriptKind === 'indicator' ? 'cpu' : backtestEngine
+    if (scriptKind === 'library') {
+      state.setEngineNotice('Pine libraries are compile-only.')
       state.setResult(null)
       return true
     }
+    if (scriptKind === 'indicator') {
+      state.setEngineNotice('Pine indicators are chart-only.')
+    }
 
-    if (backtestEngine !== 'cpu' && effectiveIrId) {
+    if (executionEngine !== 'cpu' && effectiveIrId) {
       try {
         currentStage = 'engine_check'
         updateRunProgress('engine_check')
-        const compat = await api.engineCompat(effectiveIrId, backtestEngine)
+        const compat = await api.engineCompat(effectiveIrId, executionEngine)
         if (!isCurrentRun()) return false
         if (!compat.supported && compat.reason) {
           state.setEngineNotice(`GPU not available: ${compat.reason}`)
@@ -282,7 +288,7 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
       timeframe,
       backtestRange,
       effectiveInputs,
-      backtestEngine,
+      executionEngine,
       strategySettings,
       backtestBars,
       { include_alerts: false, include_logs: true },
@@ -349,6 +355,9 @@ export const runBacktest = async (params: RunBacktestParams = {}) => {
   } finally {
     if (activeRunController === runController) {
       activeRunController = null
+    }
+    if (activeClientRunId === clientRunId) {
+      activeClientRunId = null
     }
     if (isCurrentRun()) {
       state.setIsLoading(false)

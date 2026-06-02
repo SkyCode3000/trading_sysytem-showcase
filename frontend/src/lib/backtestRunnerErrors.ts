@@ -8,7 +8,8 @@ export const isCanceledRun = (error: unknown) =>
   typeof error === 'object' &&
   error !== null &&
   'code' in error &&
-  (error as { code?: string }).code === 'REQUEST_CANCELED'
+  ((error as { code?: string }).code === 'REQUEST_CANCELED' ||
+    (error as { code?: string }).code === 'API_CANCELED')
 
 export const buildCompileFailureArtifacts = (error: unknown) => {
   const message = error instanceof Error ? error.message : 'Unknown error'

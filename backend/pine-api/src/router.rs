@@ -417,6 +417,7 @@ fn backtest_and_realtime_routes() -> Router<AppState> {
     Router::new()
         .route("/v1/compile", post(handlers::compile_handler))
         .route("/v1/backtest", post(handlers::backtest))
+        .route("/v1/backtest/cancel", post(handlers::cancel_backtest))
         .route("/v1/realtime/start", post(handlers::realtime_start))
         .route("/v1/realtime/update", post(handlers::realtime_update))
         .route("/v1/realtime/tick", post(handlers::realtime_tick))

@@ -51,6 +51,13 @@ export const runtimeApi = {
     return res.data
   },
 
+  async cancelBacktest(clientRunId?: string): Promise<{ canceled: number }> {
+    const res = await client.post<{ canceled: number }>('/v1/backtest/cancel', {
+      client_run_id: clientRunId,
+    })
+    return res.data
+  },
+
   async realtimeStart(request: {
     ir_id: string
     symbol: string

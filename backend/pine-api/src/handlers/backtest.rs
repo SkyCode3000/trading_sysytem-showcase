@@ -33,9 +33,9 @@ pub(crate) use support::{backtest_cache_key, build_run_hash, cache_backtest_resp
 pub use support::{build_syminfo, json_to_ir_value};
 use support::{elapsed_stage, round_to_mintick, trade_percent_of_notional};
 pub use types::{
-    BacktestExternalBars, BacktestOutputOptions, BacktestRequest, BacktestResponse,
-    EngineCompatRequest, EngineCompatResponse, ExecutionModel, MetricsResponse,
-    StrategySettingsPatch, TimeRange, TradeResponse,
+    BacktestCancelRequest, BacktestCancelResponse, BacktestExternalBars, BacktestOutputOptions,
+    BacktestRequest, BacktestResponse, EngineCompatRequest, EngineCompatResponse, ExecutionModel,
+    MetricsResponse, StrategySettingsPatch, TimeRange, TradeResponse,
 };
 
 // ============ Handlers ============
@@ -121,6 +121,15 @@ pub async fn backtest(
     let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
     let run_id = Uuid::new_v4().to_string();
     let run_hash = build_run_hash(&req, &program, &requested_engine);
+    let cancellation_guard =
+        auth.id
+            .zip(req.client_run_id.clone())
+            .map(|(user_id, client_run_id)| {
+                state
+                    .backtest_cancellations()
+                    .start_user_run(user_id, client_run_id)
+            });
+    let cancellation = cancellation_guard.as_ref().map(|guard| guard.token());
     api_stages.push(elapsed_stage("request_prep", stage_started));
     let backtest_cache_ttl = state.cache_config().backtest_ttl_secs;
     let stage_started = Instant::now();
@@ -153,11 +162,29 @@ pub async fn backtest(
         run_id,
         run_hash,
         auth.id,
+        cancellation,
     )
     .await
     .map_err(error_response)?;
     cache_backtest_response(state.clone(), response.run_hash.clone(), response.clone());
     Ok(Json(response).into_response())
+}
+
+/// Cancel an active user backtest.
+pub async fn cancel_backtest(
+    auth: OptionalAuthUser,
+    State(state): State<AppState>,
+    Json(req): Json<BacktestCancelRequest>,
+) -> Result<Json<BacktestCancelResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let canceled = auth
+        .id
+        .map(|user_id| {
+            state
+                .backtest_cancellations()
+                .cancel_user_runs(user_id, req.client_run_id.as_deref())
+        })
+        .unwrap_or(0);
+    Ok(Json(BacktestCancelResponse { canceled }))
 }
 
 /// Check whether a given IR can run on a selected engine

@@ -19,6 +19,7 @@ use pine_runtime::syminfo::Syminfo;
 use pine_runtime::RealtimeSnapshot;
 
 use crate::auth::AuthService;
+use crate::backtest_cancellation::BacktestCancellationRegistry;
 use crate::bot_manager::BotManager;
 use crate::cache::CacheStore;
 use crate::collector_service::TradingViewCollectorServiceManager;
@@ -183,6 +184,8 @@ struct AppStateInner {
     compile_perf_cache: RwLock<HashMap<String, CompilePerformance>>,
     /// Active realtime sessions (session_id -> state)
     realtime_sessions: RwLock<HashMap<String, RealtimeSession>>,
+    /// User-scoped interactive backtest cancellation tokens.
+    backtest_cancellations: BacktestCancellationRegistry,
     /// Isolated realtime worker sessions (session_id -> process proxy)
     realtime_workers: RealtimeWorkerManager,
     /// Market tick streams (symbol -> stream handle)

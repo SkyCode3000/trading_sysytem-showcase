@@ -500,6 +500,7 @@ pub(super) async fn render_strategy_visual_chart(
             Uuid::new_v4().to_string(),
             run_hash,
             None,
+            None,
         )
         .await?;
         cache_backtest_response(state.clone(), backtest.run_hash.clone(), backtest.clone());

@@ -6,6 +6,7 @@ pub mod admin_resources;
 pub mod admin_terminal;
 pub mod auth;
 pub mod authorization;
+pub mod backtest_cancellation;
 pub mod bot_manager;
 pub mod cache;
 pub mod collector_service;

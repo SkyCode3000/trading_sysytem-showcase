@@ -96,6 +96,7 @@ impl AppState {
                 ir_cache: RwLock::new(HashMap::new()),
                 compile_perf_cache: RwLock::new(HashMap::new()),
                 realtime_sessions: RwLock::new(HashMap::new()),
+                backtest_cancellations: BacktestCancellationRegistry::default(),
                 realtime_workers: RealtimeWorkerManager::default(),
                 market_tick_streams: RwLock::new(HashMap::new()),
                 market_tick_cache: RwLock::new(HashMap::new()),

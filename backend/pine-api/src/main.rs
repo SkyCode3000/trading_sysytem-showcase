@@ -9,6 +9,7 @@ mod admin_resources;
 mod admin_terminal;
 mod auth;
 mod authorization;
+mod backtest_cancellation;
 mod bot_manager;
 mod cache;
 mod collector_service;

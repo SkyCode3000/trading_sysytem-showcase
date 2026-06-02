@@ -50,10 +50,12 @@ pub(super) async fn run_cuda_backtest_if_requested(
     include_visuals: bool,
     api_stages: &mut Vec<PerformanceStageResponse>,
     progress: Option<BacktestProgressEmitter>,
+    cancellation: Option<BacktestCancellationToken>,
 ) -> Result<CudaBacktestAttempt, ApiError> {
     if !matches!(requested_engine, "gpu" | "cuda" | "auto") {
         return Ok(CudaBacktestAttempt::skipped());
     }
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
 
     if !pine_gpu::is_gpu_available() {
         return Ok(CudaBacktestAttempt::fallback(
@@ -89,6 +91,7 @@ pub(super) async fn run_cuda_backtest_if_requested(
     let gpu_program = program.clone();
     let gpu_bars = bars.to_vec();
     let gpu_inputs = req.inputs.clone();
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
     if let Some(progress) = progress.as_ref() {
         progress.emit_stage(
             "running",
@@ -109,6 +112,7 @@ pub(super) async fn run_cuda_backtest_if_requested(
     })
     .await
     .map_err(|e| ApiError::internal(e.to_string()))?;
+    ensure_backtest_not_cancelled(cancellation.as_ref())?;
 
     match gpu_result {
         Ok(cuda_result) => {
