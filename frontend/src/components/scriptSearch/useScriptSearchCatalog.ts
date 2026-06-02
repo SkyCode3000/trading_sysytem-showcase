@@ -34,6 +34,7 @@ type UseScriptSearchCatalogParams = {
   scripts: ScriptOption[]
   activeScriptId: string | null
   allowLibrary: boolean
+  showQualityFilter: boolean
   allowedKinds?: readonly ScriptSelectableKind[]
   defaultKindFilter: ScriptKindFilter
 }
@@ -43,6 +44,7 @@ export default function useScriptSearchCatalog({
   scripts,
   activeScriptId,
   allowLibrary,
+  showQualityFilter,
   allowedKinds,
   defaultKindFilter,
 }: UseScriptSearchCatalogParams) {
@@ -78,7 +80,8 @@ export default function useScriptSearchCatalog({
     [defaultKindFilter, normalizedAllowedKinds],
   )
 
-  const remoteQuality = qualityFilter === 'cpu_gpu_parity' ? qualityFilter : undefined
+  const remoteQuality =
+    showQualityFilter && qualityFilter === 'cpu_gpu_parity' ? qualityFilter : undefined
   const remoteKind =
     remoteQuality === 'cpu_gpu_parity'
       ? 'strategy'
@@ -112,6 +115,11 @@ export default function useScriptSearchCatalog({
     setCatalogScope('my')
     setSelectedLibraryFamilyKey(null)
   }, [allowLibrary, catalogScope])
+
+  useEffect(() => {
+    if (showQualityFilter || qualityFilter === 'all') return
+    setQualityFilter('all')
+  }, [qualityFilter, showQualityFilter])
 
   useEffect(() => {
     if (!open) return

@@ -21,6 +21,8 @@ type UseScriptSearchControllerParams = {
   onClose: () => void
   onOpenLibrary?: () => void
   allowLibrary: boolean
+  showDiagnostics: boolean
+  showQualityFilter: boolean
   allowedKinds?: readonly ScriptSelectableKind[]
   defaultKindFilter: ScriptKindFilter
 }
@@ -33,6 +35,8 @@ export default function useScriptSearchController({
   onClose,
   onOpenLibrary,
   allowLibrary,
+  showDiagnostics,
+  showQualityFilter,
   allowedKinds,
   defaultKindFilter,
 }: UseScriptSearchControllerParams) {
@@ -41,6 +45,7 @@ export default function useScriptSearchController({
     scripts,
     activeScriptId,
     allowLibrary,
+    showQualityFilter,
     allowedKinds,
     defaultKindFilter,
   })
@@ -54,7 +59,7 @@ export default function useScriptSearchController({
     visibleScripts: catalog.visibleScripts,
   })
   const diagnostics = useScriptCompileDiagnostics({
-    open,
+    open: open && showDiagnostics,
     diagnosticScripts: viewport.diagnosticScripts,
     visibleScripts: catalog.visibleScripts,
   })
@@ -114,7 +119,8 @@ export default function useScriptSearchController({
       catalogScope: catalog.catalogScope,
       onOpenLibrary: openLibraryHandler,
       onViewModeChange: catalog.updateViewMode,
-      viewMode: catalog.viewMode,
+      showDiagnostics,
+      viewMode: showDiagnostics ? catalog.viewMode : 'compact',
     },
     filterProps: {
       catalogCount: catalog.catalogCount,
@@ -126,6 +132,7 @@ export default function useScriptSearchController({
       qualityFilter: catalog.qualityFilter,
       qualityFilterOptions: catalog.qualityFilterOptions,
       allowLibrary,
+      showQualityFilter,
       libraryGroups: catalog.libraryGroups,
       libraryGroupsError: catalog.libraryGroupsError,
       libraryGroupsLoading: catalog.libraryGroupsLoading,
@@ -143,7 +150,8 @@ export default function useScriptSearchController({
       catalogScope: catalog.catalogScope,
       compileStatusById: diagnostics.compileStatusById,
       compileStatusError: diagnostics.compileStatusError,
-      compileStatusLoading: diagnostics.compileStatusLoading,
+      compileStatusLoading: showDiagnostics && diagnostics.compileStatusLoading,
+      showDiagnostics,
       importingScriptId,
       importError,
       isLoadingScripts: catalog.isLoadingScripts,
@@ -158,7 +166,7 @@ export default function useScriptSearchController({
       scriptLoadError: catalog.scriptLoadError,
       visibleScripts: catalog.visibleScripts,
       virtualWindow: viewport.virtualWindow,
-      viewMode: catalog.viewMode,
+      viewMode: showDiagnostics ? catalog.viewMode : 'compact',
     },
   }
 }

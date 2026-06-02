@@ -25,6 +25,8 @@ type StrategyLabWorkspaceProps = {
   onOpenLibrary?: () => void
 }
 
+const STRATEGY_SEARCH_KINDS = ['strategy'] as const
+
 export default function StrategyLabWorkspace({
   onOpenStudio,
   onOpenScan,
@@ -216,6 +218,8 @@ export default function StrategyLabWorkspace({
         onClose={() => setIsAddModalOpen(false)}
         onOpenLibrary={onOpenLibrary}
         title="Add strategy"
+        allowedKinds={STRATEGY_SEARCH_KINDS}
+        defaultKindFilter="strategy"
       />
     </main>
   )

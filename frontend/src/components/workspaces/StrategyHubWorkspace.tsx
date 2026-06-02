@@ -447,7 +447,17 @@ export default function StrategyHubWorkspace({
                 />
                 {t('common.refresh')}
               </Button>
-              <Button size="sm" variant="primary" onClick={() => setIsOpenStrategyModalOpen(true)}>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  if (canOpenLibraryWorkspace) {
+                    onOpenLibrary()
+                  } else {
+                    setIsOpenStrategyModalOpen(true)
+                  }
+                }}
+              >
                 <Globe2 size={14} />
                 {canOpenLibraryWorkspace
                   ? t('strategyHub.importStrategy')
@@ -501,7 +511,13 @@ export default function StrategyHubWorkspace({
                   <Button
                     size="md"
                     variant="primary"
-                    onClick={() => setIsOpenStrategyModalOpen(true)}
+                    onClick={() => {
+                      if (canOpenLibraryWorkspace) {
+                        onOpenLibrary()
+                      } else {
+                        setIsOpenStrategyModalOpen(true)
+                      }
+                    }}
                   >
                     <Globe2 size={15} />
                     {canOpenLibraryWorkspace
@@ -577,7 +593,7 @@ export default function StrategyHubWorkspace({
         }}
         onClose={() => setIsOpenStrategyModalOpen(false)}
         onOpenLibrary={canOpenLibraryWorkspace ? onOpenLibrary : undefined}
-        allowLibrary={canOpenLibraryWorkspace}
+        allowLibrary={false}
         title={t('strategyHub.openStrategy')}
         allowedKinds={STRATEGY_MODAL_KINDS}
         defaultKindFilter="strategy"

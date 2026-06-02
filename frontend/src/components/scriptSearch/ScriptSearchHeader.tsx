@@ -11,6 +11,7 @@ type ScriptSearchHeaderProps = {
   onClose: () => void
   onOpenLibrary?: () => void
   onViewModeChange: (viewMode: ScriptSelectorViewMode) => void
+  showDiagnostics: boolean
   title: string
   viewMode: ScriptSelectorViewMode
 }
@@ -21,6 +22,7 @@ export default function ScriptSearchHeader({
   onClose,
   onOpenLibrary,
   onViewModeChange,
+  showDiagnostics,
   title,
   viewMode,
 }: ScriptSearchHeaderProps) {
@@ -36,7 +38,7 @@ export default function ScriptSearchHeader({
         <div className="truncate text-[18px] font-semibold text-foreground">{title}</div>
       </div>
       <div className="flex items-center gap-2">
-        {catalogScope === 'my' ? (
+        {showDiagnostics && catalogScope === 'my' ? (
           <div className="hidden items-center rounded-[12px] border border-border/70 bg-[hsl(var(--surface-soft)/0.28)] p-1 sm:flex">
             {(['compact', 'diagnostics'] as const).map((mode) => (
               <button

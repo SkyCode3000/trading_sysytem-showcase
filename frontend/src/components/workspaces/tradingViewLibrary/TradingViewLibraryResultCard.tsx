@@ -68,6 +68,7 @@ export default function TradingViewLibraryResultCard({
     importedItem?.comments_count ?? item.comments_count ?? importedItem?.stored_comments_count ?? 0
   const author = item.author_username || 'Unknown author'
   const scriptTypeLabel = item.script_type || 'strategy'
+  const previewImageSource = resolveTradingViewPreviewSource(item)
   const [commentsState, setCommentsState] = useState<CommentsState>({
     open: false,
     loading: false,
@@ -120,7 +121,7 @@ export default function TradingViewLibraryResultCard({
       <article className="group flex h-full min-h-[420px] flex-col overflow-hidden rounded-lg border border-border/70 bg-[linear-gradient(180deg,hsl(var(--surface-soft)/0.24),hsl(var(--surface-soft)/0.08))] shadow-[0_18px_46px_hsl(var(--shadow)/0.16)] transition-all duration-200 hover:-translate-y-[2px] hover:border-[hsl(var(--primary)/0.34)] hover:shadow-[0_24px_60px_hsl(var(--shadow)/0.24)] sm:min-h-[452px]">
         <div className="relative aspect-[16/9] overflow-hidden border-b border-border/70 bg-[hsl(var(--surface-strong)/0.96)] sm:aspect-[16/8.4]">
           <TradingViewPreviewImage
-            src={item.preview_image_url}
+            src={previewImageSource}
             alt={item.name}
             onOpen={onOpenPreview}
           />
@@ -236,6 +237,41 @@ export default function TradingViewLibraryResultCard({
       />
     </>
   )
+}
+
+function resolveTradingViewPreviewSource(item: TradingViewSearchItem) {
+  if (item.preview_image_url) return item.preview_image_url
+
+  const raw = item.raw_search_item
+  const image = raw.image
+  if (image && typeof image === 'object' && !Array.isArray(image)) {
+    const imageRecord = image as Record<string, unknown>
+    const direct =
+      stringValue(imageRecord.big) ??
+      stringValue(imageRecord.crop) ??
+      stringValue(imageRecord.middle) ??
+      stringValue(imageRecord.mid) ??
+      stringValue(imageRecord.middle_webp) ??
+      stringValue(imageRecord.thumb)
+    if (direct) return direct
+  }
+
+  if (typeof image === 'string') return resolveTradingViewImageId(image)
+  return resolveTradingViewImageId(stringValue(raw.image_url) ?? stringValue(raw.id))
+}
+
+function stringValue(value: unknown) {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
+}
+
+function resolveTradingViewImageId(value: string | null) {
+  if (!value) return null
+  if (/^https?:\/\//i.test(value)) return value
+  if (value.startsWith('/')) return `https://www.tradingview.com${value}`
+  const id = value.trim()
+  const prefix = id[0]?.toLowerCase()
+  if (!prefix || !/^[a-z0-9]$/i.test(prefix)) return null
+  return `https://s3.tradingview.com/${prefix}/${id}_big.png`
 }
 
 function TradingViewLibraryResultBadges({

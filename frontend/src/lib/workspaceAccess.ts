@@ -50,7 +50,7 @@ export const workspaceAccessRules = {
     labelKey: 'workspace.library.label',
   },
   imports: {
-    all: [appPermissions.workspace.read, appPermissions.system.read],
+    all: [appPermissions.workspace.read, appPermissions.system.maintain],
     label: 'Imported Corpus',
     labelKey: 'workspace.imports.label',
   },

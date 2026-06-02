@@ -26,6 +26,7 @@ type ScriptSearchFiltersProps = {
   qualityFilter: ScriptQualityFilter
   qualityFilterOptions: Array<{ id: ScriptQualityFilter; label: string }>
   allowLibrary: boolean
+  showQualityFilter: boolean
   libraryGroups: StrategyScoutGroup[]
   libraryGroupsError: string | null
   libraryGroupsLoading: boolean
@@ -49,6 +50,7 @@ export default function ScriptSearchFilters({
   qualityFilter,
   qualityFilterOptions,
   allowLibrary,
+  showQualityFilter,
   libraryGroups,
   libraryGroupsError,
   libraryGroupsLoading,
@@ -79,39 +81,39 @@ export default function ScriptSearchFilters({
 
   return (
     <div className="space-y-3 border-b border-border/50 px-5 py-4">
-      <div
-        className={cn('grid gap-2', allowLibrary ? 'sm:grid-cols-2' : 'sm:grid-cols-1')}
-        role="tablist"
-        aria-label={t('scriptSearch.catalogAria')}
-      >
-        {[
-          { id: 'my' as const, label: t('scriptSearch.myScripts'), icon: UserRound },
-          ...(allowLibrary
-            ? [{ id: 'library' as const, label: t('scriptSearch.sharedLibrary'), icon: BookOpen }]
-            : []),
-        ].map((item) => {
-          const Icon = item.icon
-          const isActive = item.id === catalogScope
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => onCatalogScopeChange(item.id)}
-              className={cn(
-                'flex h-10 items-center justify-center gap-2 rounded-lg border text-xs font-semibold transition',
-                isActive
-                  ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.82)] text-[hsl(var(--primary)/0.95)]'
-                  : 'border-border/70 bg-[hsl(var(--surface-soft)/0.2)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.36)] hover:text-foreground',
-              )}
-            >
-              <Icon size={14} />
-              {item.label}
-            </button>
-          )
-        })}
-      </div>
+      {allowLibrary ? (
+        <div
+          className="grid gap-2 sm:grid-cols-2"
+          role="tablist"
+          aria-label={t('scriptSearch.catalogAria')}
+        >
+          {[
+            { id: 'my' as const, label: t('scriptSearch.myScripts'), icon: UserRound },
+            { id: 'library' as const, label: t('scriptSearch.sharedLibrary'), icon: BookOpen },
+          ].map((item) => {
+            const Icon = item.icon
+            const isActive = item.id === catalogScope
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => onCatalogScopeChange(item.id)}
+                className={cn(
+                  'flex h-10 items-center justify-center gap-2 rounded-lg border text-xs font-semibold transition',
+                  isActive
+                    ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.82)] text-[hsl(var(--primary)/0.95)]'
+                    : 'border-border/70 bg-[hsl(var(--surface-soft)/0.2)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.36)] hover:text-foreground',
+                )}
+              >
+                <Icon size={14} />
+                {item.label}
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
 
       <div className="relative">
         <Search
@@ -139,61 +141,67 @@ export default function ScriptSearchFilters({
         ) : null}
       </div>
 
-      {normalizedAllowedKindCount > 1 ? (
+      {normalizedAllowedKindCount > 1 || showQualityFilter ? (
         <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_auto]">
-          <div
-            className="grid gap-2 sm:grid-cols-4"
-            role="group"
-            aria-label={t('scriptSearch.kindAria')}
-          >
-            {kindFilterOptions.map((filter) => {
-              const isActive = filter.id === kindFilter
-              return (
-                <button
-                  key={filter.id}
-                  type="button"
-                  onClick={() => onKindFilterChange(filter.id)}
-                  aria-pressed={isActive}
-                  className={cn(
-                    'flex h-10 items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs font-semibold transition',
-                    isActive
-                      ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.82)] text-[hsl(var(--primary)/0.95)]'
-                      : 'border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground',
-                  )}
-                >
-                  <span className="truncate">{kindLabel(filter.id)}</span>
-                  <span className="rounded-md border border-current/10 bg-background/35 px-1.5 py-0.5 text-[10px] leading-none text-current/75">
-                    {kindCounts[filter.id]}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-          <div
-            className="grid gap-2 sm:grid-cols-2 lg:min-w-[252px]"
-            role="group"
-            aria-label={t('scriptSearch.qualityAria')}
-          >
-            {qualityFilterOptions.map((filter) => {
-              const isActive = filter.id === qualityFilter
-              return (
-                <button
-                  key={filter.id}
-                  type="button"
-                  onClick={() => onQualityFilterChange(filter.id)}
-                  aria-pressed={isActive}
-                  className={cn(
-                    'flex h-10 items-center justify-center gap-2 rounded-lg border px-3 text-center text-xs font-semibold transition',
-                    isActive
-                      ? 'border-emerald-400/30 bg-[rgb(16_185_129/0.12)] text-emerald-200'
-                      : 'border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground',
-                  )}
-                >
-                  <span className="truncate">{qualityLabel(filter.id)}</span>
-                </button>
-              )
-            })}
-          </div>
+          {normalizedAllowedKindCount > 1 ? (
+            <div
+              className="grid gap-2 sm:grid-cols-4"
+              role="group"
+              aria-label={t('scriptSearch.kindAria')}
+            >
+              {kindFilterOptions.map((filter) => {
+                const isActive = filter.id === kindFilter
+                return (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    onClick={() => onKindFilterChange(filter.id)}
+                    aria-pressed={isActive}
+                    className={cn(
+                      'flex h-10 items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs font-semibold transition',
+                      isActive
+                        ? 'border-[hsl(var(--primary)/0.28)] bg-[hsl(var(--surface-soft)/0.82)] text-[hsl(var(--primary)/0.95)]'
+                        : 'border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground',
+                    )}
+                  >
+                    <span className="truncate">{kindLabel(filter.id)}</span>
+                    <span className="rounded-md border border-current/10 bg-background/35 px-1.5 py-0.5 text-[10px] leading-none text-current/75">
+                      {kindCounts[filter.id]}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <div />
+          )}
+          {showQualityFilter ? (
+            <div
+              className="grid gap-2 sm:grid-cols-2 lg:min-w-[252px]"
+              role="group"
+              aria-label={t('scriptSearch.qualityAria')}
+            >
+              {qualityFilterOptions.map((filter) => {
+                const isActive = filter.id === qualityFilter
+                return (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    onClick={() => onQualityFilterChange(filter.id)}
+                    aria-pressed={isActive}
+                    className={cn(
+                      'flex h-10 items-center justify-center gap-2 rounded-lg border px-3 text-center text-xs font-semibold transition',
+                      isActive
+                        ? 'border-emerald-400/30 bg-[rgb(16_185_129/0.12)] text-emerald-200'
+                        : 'border-border/70 bg-[hsl(var(--surface-soft)/0.22)] text-muted-foreground hover:border-border hover:bg-[hsl(var(--surface-soft)/0.38)] hover:text-foreground',
+                    )}
+                  >
+                    <span className="truncate">{qualityLabel(filter.id)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
         </div>
       ) : null}
 

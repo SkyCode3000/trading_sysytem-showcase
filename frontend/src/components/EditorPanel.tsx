@@ -28,6 +28,7 @@ import Modal from './ui/Modal'
 import ScriptSearchModal from './ScriptSearchModal'
 
 const EditorHistoryModal = lazy(() => import('./EditorHistoryModal'))
+const STRATEGY_SEARCH_KINDS = ['strategy'] as const
 
 type EditorPanelProps = {
   onOpenLibrary?: () => void
@@ -352,6 +353,7 @@ export default function EditorPanel({ onOpenLibrary, onOpenScript }: EditorPanel
         onClose={closeEditorDialog}
         onOpenLibrary={onOpenLibrary}
         title={t('editor.openScript')}
+        allowedKinds={STRATEGY_SEARCH_KINDS}
         defaultKindFilter="strategy"
       />
 

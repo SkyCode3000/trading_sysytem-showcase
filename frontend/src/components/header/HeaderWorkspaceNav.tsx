@@ -2,6 +2,7 @@ import { Bug, ChevronDown, Globe2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../../i18n'
 import { cn } from '../../lib/cn'
+import { appPermissions, hasPermission } from '../../lib/permissions'
 import type { WorkspaceTab } from '../../lib/userSettings'
 import { canAccessWorkspace } from '../../lib/workspaceAccess'
 import { useAuthStore } from '../../store/authStore'
@@ -27,8 +28,7 @@ export default function HeaderWorkspaceNav({
   const { t } = useI18n()
   const navMenusRef = useRef<HTMLDivElement | null>(null)
   const [openNavMenu, setOpenNavMenu] = useState<'import' | 'debug' | null>(null)
-  const [debugMenuEnabled] = useState(() => {
-    if (import.meta.env.DEV) return true
+  const [debugMenuFlag] = useState(() => {
     if (typeof window === 'undefined') return false
     return window.localStorage.getItem('pine_debug_ui') === '1'
   })
@@ -41,9 +41,13 @@ export default function HeaderWorkspaceNav({
   const showAdmin = canAccessWorkspace(viewer, ADMIN_WORKSPACE.id)
   const showImport = canAccessWorkspace(viewer, IMPORT_WORKSPACE.id)
   const importActive = activeTab === IMPORT_WORKSPACE.id
-  const visibleDebugWorkspaces = DEBUG_WORKSPACES.filter((item) =>
-    canAccessWorkspace(viewer, item.id),
-  )
+  const debugMenuEnabled =
+    debugMenuFlag ||
+    Boolean(viewer?.isAdmin) ||
+    hasPermission(viewer, appPermissions.system.maintain)
+  const visibleDebugWorkspaces = debugMenuEnabled
+    ? DEBUG_WORKSPACES.filter((item) => canAccessWorkspace(viewer, item.id))
+    : []
   const debugActive = visibleDebugWorkspaces.some((item) => item.id === activeTab)
   const adminActive = activeTab === ADMIN_WORKSPACE.id
   const mainTabs = showcaseMode

@@ -20,7 +20,7 @@ import type {
   TradingViewSearchResponse,
 } from '../apiTypes'
 
-const TRADINGVIEW_PREVIEW_CACHE_BUST = '20260408-preview-fix'
+const TRADINGVIEW_PREVIEW_CACHE_BUST = '20260602-public-preview'
 
 export const tradingViewApi = {
   tradingviewPreviewUrl(sourceUrl?: string | null): string | null {

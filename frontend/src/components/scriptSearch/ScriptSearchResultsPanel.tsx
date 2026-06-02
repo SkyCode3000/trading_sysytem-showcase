@@ -17,6 +17,7 @@ interface ScriptSearchResultsPanelProps {
   compileStatusById: Record<string, ScriptCompileStatus | null>
   compileStatusError: string | null
   compileStatusLoading: boolean
+  showDiagnostics: boolean
   importingScriptId: string | null
   importError: string | null
   isLoadingScripts: boolean
@@ -40,6 +41,7 @@ export default function ScriptSearchResultsPanel({
   compileStatusById,
   compileStatusError,
   compileStatusLoading,
+  showDiagnostics,
   importingScriptId,
   importError,
   isLoadingScripts,
@@ -74,7 +76,7 @@ export default function ScriptSearchResultsPanel({
             ? t('scriptSearch.loadingScripts')
             : `${visibleScripts.length} ${localizedResultLabel}${scriptLoadError ? ` (${t('scriptSearch.cached')})` : ''}`}
         </span>
-        {compileStatusLoading ? <span>{t('scriptSearch.syncingDiagnostics')}</span> : null}
+        {showDiagnostics && compileStatusLoading ? <span>{t('scriptSearch.syncingDiagnostics')}</span> : null}
       </div>
       {importError ? (
         <div className="mb-2 rounded-lg border border-[hsl(var(--tv-red)/0.28)] bg-[hsl(var(--tv-red)/0.1)] px-3 py-2 text-xs text-destructive">
@@ -82,7 +84,7 @@ export default function ScriptSearchResultsPanel({
         </div>
       ) : null}
 
-      <div className="min-h-0 overflow-hidden rounded-[14px] border border-border/70 bg-[hsl(var(--surface-soft)/0.12)]">
+      <div className="min-h-0 flex-1 overflow-hidden rounded-[12px] border border-border/70 bg-[hsl(var(--surface-soft)/0.12)]">
         <div
           ref={listRef}
           className="h-full overflow-y-auto"
@@ -102,7 +104,7 @@ export default function ScriptSearchResultsPanel({
             >
               {virtualWindow.items.map((script) => {
                 const compileSnapshot =
-                  catalogScope === 'my'
+                  showDiagnostics && catalogScope === 'my'
                     ? buildCompileSnapshot(
                         compileStatusById[script.id] ?? null,
                         compileStatusLoading,

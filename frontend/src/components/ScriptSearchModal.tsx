@@ -19,6 +19,8 @@ type ScriptSearchModalProps = {
   onClose: () => void
   onOpenLibrary?: () => void
   allowLibrary?: boolean
+  showDiagnostics?: boolean
+  showQualityFilter?: boolean
   title?: string
   allowedKinds?: readonly ScriptSelectableKind[]
   defaultKindFilter?: ScriptKindFilter
@@ -31,7 +33,9 @@ export default function ScriptSearchModal({
   onSelect,
   onClose,
   onOpenLibrary,
-  allowLibrary = true,
+  allowLibrary = false,
+  showDiagnostics = false,
+  showQualityFilter = false,
   title,
   allowedKinds,
   defaultKindFilter = 'all',
@@ -46,6 +50,8 @@ export default function ScriptSearchModal({
     onClose,
     onOpenLibrary,
     allowLibrary,
+    showDiagnostics,
+    showQualityFilter,
     allowedKinds,
     defaultKindFilter,
   })
@@ -56,7 +62,7 @@ export default function ScriptSearchModal({
       onClose={onClose}
       ariaLabel={modalTitle}
       overlayClassName="overflow-y-auto"
-      panelClassName="my-auto h-[min(720px,calc(100dvh-2rem))] w-[min(980px,94vw)] overflow-hidden p-0"
+      panelClassName="my-auto h-[min(600px,calc(100dvh-2rem))] w-[min(760px,94vw)] overflow-hidden p-0"
     >
       <div className="flex h-full flex-col">
         <ScriptSearchHeader

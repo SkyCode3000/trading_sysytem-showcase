@@ -356,6 +356,7 @@ fn public_path(path: &str) -> bool {
         || path.starts_with("/v1/events/stream")
         || path.starts_with("/v1/realtime/stream")
         || path.starts_with("/v1/admin/terminal/ws")
+        || path == "/v1/tradingview/preview"
         || path == "/v1/ws"
 }
 
@@ -542,6 +543,11 @@ mod tests {
     #[test]
     fn admin_terminal_socket_auth_is_handled_by_upgrade_handler() {
         assert_eq!(required_permission("GET", "/v1/admin/terminal/ws"), None);
+    }
+
+    #[test]
+    fn tradingview_preview_is_public_for_image_tags() {
+        assert_eq!(required_permission("GET", "/v1/tradingview/preview"), None);
     }
 
     #[test]
