@@ -186,7 +186,12 @@ pub async fn oauth_google_callback(
             .hash_password(&random_password)
             .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
         let user = user_repo
-            .create_user(&user_info.email, &password_hash, user_info.name.as_deref())
+            .create_user(
+                &user_info.email,
+                Some(&user_info.email),
+                &password_hash,
+                user_info.name.as_deref(),
+            )
             .await
             .map_err(|e| error_response(ApiError::internal(e.to_string())))?;
         state

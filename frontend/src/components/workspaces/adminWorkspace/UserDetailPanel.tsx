@@ -32,6 +32,7 @@ import {
 } from './AdminPrimitives'
 import { formatFullDate, roleLabel } from './formatters'
 import { canManageUsers, canReadAudit, type AdminViewer, type IssuedSecurityToken } from './types'
+import { userPrimaryLabel, userSecondaryLabel } from './userLabels'
 
 export default function UserDetailPanel({
   events,
@@ -72,6 +73,7 @@ export default function UserDetailPanel({
   const canDisable = canManage && user.id !== viewer.id && user.status === 'active'
   const activeSessions = sessions.filter((session) => !session.revoked_at)
   const userIssuedToken = issuedToken?.kind === 'invite' ? null : issuedToken
+  const hasEmail = Boolean(user.email)
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -81,9 +83,9 @@ export default function UserDetailPanel({
             <IdentityMark user={user} large />
             <div className="min-w-0">
               <div className="truncate text-lg font-semibold text-foreground">
-                {user.display_name || user.email}
+                {userPrimaryLabel(user)}
               </div>
-              <div className="mt-1 truncate text-sm text-muted-foreground">{user.email}</div>
+              <div className="mt-1 truncate text-sm text-muted-foreground">{userSecondaryLabel(user)}</div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <StatusPill status={user.status} />
                 {user.is_admin ? <RolePill label="admin access" /> : null}
@@ -108,7 +110,9 @@ export default function UserDetailPanel({
           <InfoBlock label="Created" value={formatFullDate(user.created_at)} />
           <InfoBlock label="Updated" value={formatFullDate(user.updated_at)} />
           <InfoBlock label="Last login" value={formatFullDate(user.last_login_at)} />
-          <InfoBlock label="Email verified" value={formatFullDate(user.email_verified_at)} />
+          <InfoBlock label="Login" value={user.login_name || '-'} />
+          <InfoBlock label="Email" value={user.email || '-'} />
+          <InfoBlock label="Email verified" value={hasEmail ? formatFullDate(user.email_verified_at) : '-'} />
         </div>
 
         <div className="mt-5">
@@ -118,7 +122,7 @@ export default function UserDetailPanel({
               <RotateCcw size={14} />
               Reset link
             </Button>
-            <Button variant="secondary" onClick={onIssueEmailVerification} disabled={!canManage || saving}>
+            <Button variant="secondary" onClick={onIssueEmailVerification} disabled={!canManage || saving || !hasEmail}>
               <MailCheck size={14} />
               Verify link
             </Button>

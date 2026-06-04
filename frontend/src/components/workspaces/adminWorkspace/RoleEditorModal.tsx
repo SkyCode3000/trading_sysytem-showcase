@@ -1,4 +1,4 @@
-import { KeyRound, Loader2 } from 'lucide-react'
+import { CheckSquare, Eraser, KeyRound, Loader2, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { PermissionDefinition, RoleDefinition } from '../../../lib/apiTypes'
 import { cn } from '../../../lib/cn'
@@ -7,6 +7,29 @@ import Input from '../../ui/Input'
 import Modal from '../../ui/Modal'
 import { Field, RiskPill } from './AdminPrimitives'
 import type { RoleDraft } from './types'
+
+const rolePermissionPresets = [
+  {
+    id: 'read',
+    label: 'Read only',
+    match: (permission: PermissionDefinition) =>
+      permission.risk_level === 'read_only' || permission.id.endsWith('.read'),
+  },
+  {
+    id: 'research',
+    label: 'Research',
+    match: (permission: PermissionDefinition) =>
+      permission.risk_level !== 'high' &&
+      ['strategy', 'optimizer', 'market', 'ai', 'profile'].some((part) =>
+        permission.category.toLowerCase().includes(part),
+      ),
+  },
+  {
+    id: 'operator',
+    label: 'Operator',
+    match: (permission: PermissionDefinition) => permission.risk_level !== 'high',
+  },
+]
 
 export default function RoleEditorModal({
   draft,
@@ -31,6 +54,20 @@ export default function RoleEditorModal({
 }) {
   const [query, setQuery] = useState('')
   const isCreate = mode === 'create'
+  const selectedPermissionSet = useMemo(() => new Set(draft.permissions), [draft.permissions])
+  const setPermissions = (permissionIds: string[]) => {
+    onChange({ ...draft, permissions: Array.from(new Set(permissionIds)).sort() })
+  }
+  const applyPreset = (match: (permission: PermissionDefinition) => boolean) => {
+    setPermissions(permissions.filter(match).map((permission) => permission.id))
+  }
+  const selectCategory = (items: PermissionDefinition[]) => {
+    setPermissions([...draft.permissions, ...items.map((permission) => permission.id)])
+  }
+  const clearCategory = (items: PermissionDefinition[]) => {
+    const categoryIds = new Set(items.map((permission) => permission.id))
+    setPermissions(draft.permissions.filter((permissionId) => !categoryIds.has(permissionId)))
+  }
   const groupedPermissions = useMemo(() => {
     const normalized = query.trim().toLowerCase()
     const groups = new Map<string, PermissionDefinition[]>()
@@ -104,6 +141,19 @@ export default function RoleEditorModal({
             <div className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
               Permissions
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {rolePermissionPresets.map((preset) => (
+                <Button
+                  key={preset.id}
+                  variant="subtle"
+                  size="xs"
+                  onClick={() => applyPreset(preset.match)}
+                >
+                  <Sparkles size={12} />
+                  {preset.label}
+                </Button>
+              ))}
+            </div>
             <div className="w-full sm:w-64">
               <Input
                 value={query}
@@ -119,12 +169,24 @@ export default function RoleEditorModal({
                 key={category}
                 className="rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] p-3"
               >
-                <div className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                  {category}
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    {category}
+                  </div>
+                  <div className="flex gap-1.5">
+                    <Button variant="ghost" size="xs" onClick={() => selectCategory(items)}>
+                      <CheckSquare size={12} />
+                      All
+                    </Button>
+                    <Button variant="ghost" size="xs" onClick={() => clearCategory(items)}>
+                      <Eraser size={12} />
+                      Clear
+                    </Button>
+                  </div>
                 </div>
                 <div className="grid gap-2 md:grid-cols-2">
                   {items.map((permission) => {
-                    const active = draft.permissions.includes(permission.id)
+                    const active = selectedPermissionSet.has(permission.id)
                     return (
                       <button
                         key={permission.id}

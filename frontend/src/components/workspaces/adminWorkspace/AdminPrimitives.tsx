@@ -10,6 +10,7 @@ import { cn } from '../../../lib/cn'
 import { toUserFacingErrorMessage } from '../../../lib/errorMessages'
 import { formatFullDate, formatShortDate, roleLabel } from './formatters'
 import OptimizerAuditEventDetails from './OptimizerAuditEventDetails'
+import { userPrimaryLabel } from './userLabels'
 
 export function TabButton({
   active,
@@ -162,7 +163,7 @@ export function InfoBlock({ label, value }: { label: string; value: string }) {
 }
 
 export function IdentityMark({ large = false, user }: { large?: boolean; user: UserAccessResponse }) {
-  const seed = user.display_name || user.email || 'U'
+  const seed = userPrimaryLabel(user)
   return (
     <span
       className={cn(

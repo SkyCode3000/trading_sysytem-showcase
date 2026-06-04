@@ -15,6 +15,7 @@ import {
   SectionTitle,
 } from './AdminPrimitives'
 import { formatFullDate } from './formatters'
+import { userPrimaryLabel } from './userLabels'
 
 type AdminRoleCompactView = 'list' | 'detail'
 
@@ -239,7 +240,7 @@ export default function RolesManagementPanel({
                         key={user.id}
                         className="rounded-md border border-border/60 bg-[hsl(var(--surface-soft)/0.32)] px-2 py-1 text-xs text-muted-foreground"
                       >
-                        {user.display_name || user.email}
+                        {userPrimaryLabel(user)}
                       </span>
                     ))
                   )}

@@ -21,6 +21,7 @@ import {
 } from './AdminPrimitives'
 import UserDetailPanel from './UserDetailPanel'
 import type { AdminViewer, IssuedSecurityToken } from './types'
+import { userPrimaryLabel, userSecondaryLabel } from './userLabels'
 
 type AdminUserCompactView = 'list' | 'detail'
 
@@ -107,7 +108,7 @@ export default function UserManagementPanel({
             <Input
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
-              placeholder="Search users, roles, status"
+              placeholder="Search users, login, email, roles"
               className="pl-9"
             />
           </div>
@@ -134,12 +135,12 @@ export default function UserManagementPanel({
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-sm font-semibold text-foreground">
-                      {item.display_name || item.email}
+                      {userPrimaryLabel(item)}
                     </span>
                     {item.is_admin ? <RolePill label="admin" /> : null}
                   </span>
                   <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                    {item.email}
+                    {userSecondaryLabel(item)}
                   </span>
                   <span className="mt-2 flex flex-wrap gap-1">
                     <StatusPill status={item.status} />

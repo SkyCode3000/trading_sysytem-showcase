@@ -14,7 +14,8 @@ use crate::state::AppState;
 #[derive(Debug, Serialize)]
 pub struct UserAccessResponse {
     pub id: String,
-    pub email: String,
+    pub email: Option<String>,
+    pub login_name: Option<String>,
     pub status: String,
     pub display_name: Option<String>,
     pub email_verified_at: Option<DateTime<Utc>>,
@@ -39,7 +40,8 @@ pub struct ListUsersQuery {
 
 #[derive(Debug, Deserialize)]
 pub struct CreateUserRequest {
-    pub email: String,
+    pub login_name: String,
+    pub email: Option<String>,
     pub password: String,
     pub display_name: Option<String>,
     pub status: Option<String>,
@@ -48,6 +50,7 @@ pub struct CreateUserRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateUserRequest {
+    pub login_name: Option<String>,
     pub email: Option<String>,
     pub password: Option<String>,
     pub display_name: Option<String>,
@@ -128,7 +131,8 @@ pub async fn create_user(
     actor_id: Uuid,
     request: CreateUserRequest,
 ) -> Result<UserAccessResponse, ApiError> {
-    let email = normalize_email(&request.email)?;
+    let login_name = normalize_login_name(&request.login_name)?;
+    let email = normalize_optional_email(request.email.as_deref())?;
     if request.password.len() < 8 {
         return Err(ApiError::invalid_request(
             "Password must be at least 8 characters",
@@ -146,12 +150,23 @@ pub async fn create_user(
     };
 
     let user_repo = UserRepository::new(state.db().pool().clone());
-    let existing = user_repo
-        .get_by_email(&email)
+    if user_repo
+        .get_by_login_name(&login_name)
         .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
-    if existing.is_some() {
-        return Err(ApiError::conflict("Email already registered"));
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .is_some()
+    {
+        return Err(ApiError::conflict("Login already exists"));
+    }
+    if let Some(email) = email.as_deref() {
+        if user_repo
+            .get_by_email(email)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?
+            .is_some()
+        {
+            return Err(ApiError::conflict("Email already registered"));
+        }
     }
 
     let password_hash = state
@@ -159,12 +174,17 @@ pub async fn create_user(
         .hash_password(&request.password)
         .map_err(|error| ApiError::internal(error.to_string()))?;
     let user = user_repo
-        .create_user(&email, &password_hash, request.display_name.as_deref())
+        .create_user(
+            &login_name,
+            email.as_deref(),
+            &password_hash,
+            request.display_name.as_deref(),
+        )
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
     if status != "active" {
         user_repo
-            .update_user_account(user.id, None, None, Some(&status))
+            .update_user_account(user.id, None, None, None, Some(&status))
             .await
             .map_err(|error| ApiError::internal(error.to_string()))?;
     }
@@ -180,7 +200,7 @@ pub async fn create_user(
         "users.create",
         user.id,
         true,
-        json!({ "roles": roles, "status": status }),
+        json!({ "login_name": login_name, "email": email, "roles": roles, "status": status }),
     )
     .await;
 
@@ -206,7 +226,12 @@ pub async fn update_user(
     target_user_id: Uuid,
     request: UpdateUserRequest,
 ) -> Result<UserAccessResponse, ApiError> {
-    let email = request.email.as_deref().map(normalize_email).transpose()?;
+    let login_name = request
+        .login_name
+        .as_deref()
+        .map(normalize_login_name)
+        .transpose()?;
+    let email = normalize_optional_email(request.email.as_deref())?;
     let status = request
         .status
         .as_deref()
@@ -242,9 +267,32 @@ pub async fn update_user(
     };
 
     let user_repo = UserRepository::new(state.db().pool().clone());
+    if let Some(login_name) = login_name.as_deref() {
+        if let Some(existing) = user_repo
+            .get_by_login_name(login_name)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?
+        {
+            if existing.id != target_user_id {
+                return Err(ApiError::conflict("Login already exists"));
+            }
+        }
+    }
+    if let Some(email) = email.as_deref() {
+        if let Some(existing) = user_repo
+            .get_by_email(email)
+            .await
+            .map_err(|error| ApiError::internal(error.to_string()))?
+        {
+            if existing.id != target_user_id {
+                return Err(ApiError::conflict("Email already registered"));
+            }
+        }
+    }
     let updated = user_repo
         .update_user_account(
             target_user_id,
+            login_name.as_deref(),
             email.as_deref(),
             password_hash.as_deref(),
             status.as_deref(),
@@ -275,6 +323,7 @@ pub async fn update_user(
         target_user_id,
         true,
         json!({
+            "login_changed": login_name.is_some(),
             "email_changed": email.is_some(),
             "password_changed": password_hash.is_some(),
             "status": status,
@@ -565,6 +614,42 @@ fn normalize_email(email: &str) -> Result<String, ApiError> {
     Ok(email)
 }
 
+fn normalize_optional_email(email: Option<&str>) -> Result<Option<String>, ApiError> {
+    let Some(email) = email else {
+        return Ok(None);
+    };
+    let email = email.trim();
+    if email.is_empty() {
+        return Ok(None);
+    }
+    normalize_email(email).map(Some)
+}
+
+fn normalize_login_name(login_name: &str) -> Result<String, ApiError> {
+    let login_name = login_name.trim().to_ascii_lowercase();
+    if login_name.is_empty() {
+        return Err(ApiError::invalid_request("Login is required"));
+    }
+    if login_name.len() < 3 || login_name.len() > 64 {
+        return Err(ApiError::invalid_request(
+            "Login must be between 3 and 64 characters",
+        ));
+    }
+    if login_name.contains('@') {
+        return Err(ApiError::invalid_request(
+            "Login cannot contain '@'. Use the email field for emails.",
+        ));
+    }
+    if !login_name.chars().all(|ch| {
+        ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_' || ch == '-' || ch == '.'
+    }) {
+        return Err(ApiError::invalid_request(
+            "Login can use lowercase letters, digits, '.', '-', and '_'",
+        ));
+    }
+    Ok(login_name)
+}
+
 fn normalize_status(status: &str) -> Result<String, ApiError> {
     let status = status.trim().to_ascii_lowercase();
     if !matches!(status.as_str(), "active" | "disabled" | "suspended") {
@@ -687,6 +772,7 @@ fn user_access_response(record: UserAccessRecord) -> UserAccessResponse {
     UserAccessResponse {
         id: record.id.to_string(),
         email: record.email,
+        login_name: record.login_name,
         status: record.status,
         display_name: record.display_name,
         email_verified_at: record.email_verified_at,

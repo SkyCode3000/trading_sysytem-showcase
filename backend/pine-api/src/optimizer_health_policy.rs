@@ -473,10 +473,15 @@ mod tests {
         let repo = UserRepository::new(database.pool().clone());
         let suffix = Uuid::new_v4();
         let email = format!("health-policy-{label}-{suffix}@example.test");
-        repo.create_user(&email, "test-password-hash", Some("Health Policy Test"))
-            .await
-            .expect("test user should be created")
-            .id
+        repo.create_user(
+            &email,
+            Some(&email),
+            "test-password-hash",
+            Some("Health Policy Test"),
+        )
+        .await
+        .expect("test user should be created")
+        .id
     }
 
     fn policy() -> OptimizerHealthPolicyRecord {

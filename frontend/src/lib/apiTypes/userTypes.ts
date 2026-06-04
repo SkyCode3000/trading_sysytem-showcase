@@ -1,6 +1,7 @@
 export interface MeResponse {
   id: string
-  email: string
+  email?: string | null
+  login_name?: string | null
   display_name?: string | null
   roles: string[]
   permissions: string[]
@@ -23,7 +24,8 @@ export interface BootstrapSuperAdminRequest {
 
 export interface ProfileResponse {
   id: string
-  email: string
+  email?: string | null
+  login_name?: string | null
   display_name?: string | null
   locale?: string | null
   timezone?: string | null
@@ -53,7 +55,8 @@ export interface RoleDefinition {
 
 export interface UserAccessResponse {
   id: string
-  email: string
+  email?: string | null
+  login_name?: string | null
   status: string
   display_name?: string | null
   email_verified_at?: string | null
@@ -70,7 +73,8 @@ export interface UsersListResponse {
 }
 
 export interface CreateUserRequest {
-  email: string
+  login_name: string
+  email?: string | null
   password: string
   display_name?: string | null
   status?: string
@@ -78,7 +82,8 @@ export interface CreateUserRequest {
 }
 
 export interface UpdateUserRequest {
-  email?: string
+  login_name?: string
+  email?: string | null
   password?: string
   display_name?: string | null
   status?: string

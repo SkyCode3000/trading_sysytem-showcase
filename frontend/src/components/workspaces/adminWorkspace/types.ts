@@ -23,6 +23,7 @@ export type AdminViewer = {
 }
 
 export type UserDraft = {
+  loginName: string
   email: string
   password: string
   displayName: string
@@ -58,6 +59,7 @@ export const aiPermissions = appPermissions.ai
 export const telegramPermissions = appPermissions.telegram
 
 export const emptyUserDraft = (): UserDraft => ({
+  loginName: '',
   email: '',
   password: '',
   displayName: '',

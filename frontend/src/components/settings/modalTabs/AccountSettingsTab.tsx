@@ -16,8 +16,9 @@ export function AccountSettingsTab() {
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
   const displayName = user?.displayName ?? t('settings.account.defaultName')
+  const loginName = user?.loginName ?? '-'
   const email = user?.email ?? '-'
-  const identitySeed = displayName.trim() || email.trim() || 'U'
+  const identitySeed = displayName.trim() || loginName.trim() || email.trim() || 'U'
   const identityMark = identitySeed.charAt(0).toUpperCase()
 
   return (
@@ -43,6 +44,9 @@ export function AccountSettingsTab() {
           <div className="min-w-0 flex-1">
             <SectionTitle>{t('settings.account.profile')}</SectionTitle>
             <div className="grid gap-4 md:grid-cols-2">
+              <Field label="Login">
+                <Input disabled value={loginName} variant="surface" className="text-muted-foreground" />
+              </Field>
               <Field label={t('settings.account.email')}>
                 <Input disabled value={email} variant="surface" className="text-muted-foreground" />
               </Field>

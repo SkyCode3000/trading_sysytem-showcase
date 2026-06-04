@@ -34,47 +34,13 @@ pub(crate) fn refresh_cache_ttl(state: &AppState) -> u64 {
 }
 
 pub async fn register(
-    state: &AppState,
-    req: RegisterRequest,
-    context: AuthRequestContext,
+    _state: &AppState,
+    _req: RegisterRequest,
+    _context: AuthRequestContext,
 ) -> Result<AuthResponse, ApiError> {
-    let email = req.email.trim().to_lowercase();
-    if email.is_empty() || !email.contains('@') {
-        return Err(ApiError::invalid_request("Invalid email"));
-    }
-    if req.password.len() < 8 {
-        return Err(ApiError::invalid_request(
-            "Password must be at least 8 characters",
-        ));
-    }
-
-    let user_repo = UserRepository::new(state.db().pool().clone());
-    let existing = user_repo
-        .get_by_email(&email)
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
-    if existing.is_some() {
-        return Err(ApiError::conflict("Email already registered"));
-    }
-
-    let password_hash = state
-        .passwords()
-        .hash_password(&req.password)
-        .map_err(|error| ApiError::internal(error.to_string()))?;
-
-    let user = user_repo
-        .create_user(&email, &password_hash, req.display_name.as_deref())
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
-    state
-        .authorization_repo()
-        .grant_default_workspace_role(user.id, Some(user.id))
-        .await
-        .map_err(|error| ApiError::internal(error.to_string()))?;
-    record_auth_action(state, Some(user.id), "auth.register", true, None).await;
-
-    let session_repo = SessionRepository::new(state.db().pool().clone());
-    issue_session(state, &session_repo, user.id, Some(&context)).await
+    Err(ApiError::forbidden(
+        "Public registration is disabled. Ask a Super Admin to create an account.",
+    ))
 }
 
 pub async fn login(
@@ -82,12 +48,21 @@ pub async fn login(
     req: LoginRequest,
     context: AuthRequestContext,
 ) -> Result<AuthResponse, ApiError> {
-    let email = req.email.trim().to_lowercase();
+    let identifier = req
+        .identifier
+        .as_deref()
+        .or(req.email.as_deref())
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase();
+    if identifier.is_empty() {
+        return Err(ApiError::invalid_request("Login or email is required"));
+    }
     let user_repo = UserRepository::new(state.db().pool().clone());
     let security_repo = AccountSecurityRepository::new(state.db().pool().clone());
     let failed_count = security_repo
         .recent_failed_login_count(
-            &email,
+            &identifier,
             Utc::now() - Duration::minutes(LOGIN_FAILURE_WINDOW_MINUTES),
         )
         .await
@@ -95,7 +70,7 @@ pub async fn login(
     if failed_count >= LOGIN_FAILURE_LOCK_THRESHOLD {
         record_login_attempt(
             &security_repo,
-            &email,
+            &identifier,
             None,
             false,
             Some("temporarily_locked"),
@@ -107,7 +82,7 @@ pub async fn login(
     }
 
     let user = user_repo
-        .get_by_email(&email)
+        .get_by_identifier(&identifier)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?
         .ok_or_else(|| ApiError::unauthorized("Invalid credentials"));
@@ -116,10 +91,10 @@ pub async fn login(
         Err(error) => {
             record_login_attempt(
                 &security_repo,
-                &email,
+                &identifier,
                 None,
                 false,
-                Some("unknown_email"),
+                Some("unknown_identity"),
                 &context,
             )
             .await?;
@@ -129,7 +104,7 @@ pub async fn login(
     if user.status != "active" {
         record_login_attempt(
             &security_repo,
-            &email,
+            &identifier,
             Some(user.id),
             false,
             Some("inactive_account"),
@@ -154,7 +129,7 @@ pub async fn login(
     if !ok {
         record_login_attempt(
             &security_repo,
-            &email,
+            &identifier,
             Some(user.id),
             false,
             Some("bad_password"),
@@ -178,7 +153,15 @@ pub async fn login(
         .update_last_login(user.id)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
-    record_login_attempt(&security_repo, &email, Some(user.id), true, None, &context).await?;
+    record_login_attempt(
+        &security_repo,
+        &identifier,
+        Some(user.id),
+        true,
+        None,
+        &context,
+    )
+    .await?;
     record_auth_action(state, Some(user.id), "auth.login", true, None).await;
     Ok(response)
 }
@@ -203,6 +186,7 @@ pub async fn current_user(state: &AppState, user_id: Uuid) -> Result<MeResponse,
     Ok(MeResponse {
         id: user.id.to_string(),
         email: user.email,
+        login_name: user.login_name,
         display_name: profile.and_then(|profile| profile.display_name),
         roles: access.roles,
         permissions: access.permissions,

@@ -9,7 +9,8 @@ use crate::authorization::{AuthorizationSnapshot, DEFAULT_WORKSPACE_ROLE};
 #[derive(Debug, Clone)]
 pub struct UserAccessRecord {
     pub id: Uuid,
-    pub email: String,
+    pub email: Option<String>,
+    pub login_name: Option<String>,
     pub status: String,
     pub display_name: Option<String>,
     pub email_verified_at: Option<DateTime<Utc>>,
@@ -400,6 +401,7 @@ impl AuthorizationRepository {
             r#"
             SELECT users.id,
                    users.email,
+                   users.login_name,
                    users.status,
                    users.email_verified_at,
                    users.last_login_at,
@@ -431,6 +433,7 @@ impl AuthorizationRepository {
             r#"
             SELECT users.id,
                    users.email,
+                   users.login_name,
                    users.status,
                    users.email_verified_at,
                    users.last_login_at,
@@ -464,6 +467,7 @@ impl AuthorizationRepository {
         Ok(UserAccessRecord {
             id,
             email: row.get("email"),
+            login_name: row.get("login_name"),
             status: row.get("status"),
             display_name: row.get("display_name"),
             email_verified_at: row.get("email_verified_at"),

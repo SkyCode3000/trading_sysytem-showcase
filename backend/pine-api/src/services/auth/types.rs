@@ -18,7 +18,8 @@ pub struct BootstrapSuperAdminRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct LoginRequest {
-    pub email: String,
+    pub identifier: Option<String>,
+    pub email: Option<String>,
     pub password: String,
 }
 
@@ -73,7 +74,8 @@ pub struct BootstrapStatusResponse {
 #[derive(Debug, Serialize)]
 pub struct MeResponse {
     pub id: String,
-    pub email: String,
+    pub email: Option<String>,
+    pub login_name: Option<String>,
     pub display_name: Option<String>,
     pub roles: Vec<String>,
     pub permissions: Vec<String>,

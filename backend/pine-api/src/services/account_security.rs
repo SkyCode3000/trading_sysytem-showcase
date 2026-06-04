@@ -355,7 +355,12 @@ pub async fn accept_invite(
         .as_deref()
         .or(invite.display_name.as_deref());
     let user = user_repo
-        .create_user(&invite.email, &password_hash, display_name)
+        .create_user(
+            &invite.email,
+            Some(&invite.email),
+            &password_hash,
+            display_name,
+        )
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
     state
@@ -399,7 +404,7 @@ pub async fn request_password_reset(
             state,
             "password_reset",
             user.id,
-            &user.email,
+            user.email.as_deref().unwrap_or(&email),
             None,
             Duration::hours(PASSWORD_RESET_HOURS),
             json!({ "source": "self_request" }),
@@ -424,7 +429,7 @@ pub async fn create_password_reset_token(
         state,
         "password_reset",
         user.id,
-        &user.email,
+        user_identity_label(&user),
         Some(actor_id),
         Duration::hours(PASSWORD_RESET_HOURS),
         json!({ "source": "admin" }),
@@ -463,7 +468,13 @@ pub async fn complete_password_reset(
         .map_err(|error| ApiError::internal(error.to_string()))?;
     let user_repo = UserRepository::new(state.db().pool().clone());
     let updated = user_repo
-        .update_user_account(token.user_id, None, Some(&password_hash), Some("active"))
+        .update_user_account(
+            token.user_id,
+            None,
+            None,
+            Some(&password_hash),
+            Some("active"),
+        )
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
     if !updated {
@@ -495,11 +506,16 @@ pub async fn create_email_verification_token(
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?
         .ok_or_else(|| ApiError::not_found("User not found"))?;
+    let Some(email) = user.email.as_deref() else {
+        return Err(ApiError::invalid_request(
+            "User has no email address to verify",
+        ));
+    };
     let token = create_security_token(
         state,
         "email_verification",
         user.id,
-        &user.email,
+        email,
         Some(actor_id),
         Duration::days(EMAIL_VERIFY_DAYS),
         json!({ "source": "admin" }),
@@ -661,6 +677,13 @@ fn normalize_email(email: &str) -> Result<String, ApiError> {
         return Err(ApiError::invalid_request("Invalid email"));
     }
     Ok(email)
+}
+
+fn user_identity_label(user: &crate::repositories::user_repo::UserRecord) -> &str {
+    user.email
+        .as_deref()
+        .or(user.login_name.as_deref())
+        .unwrap_or("user")
 }
 
 async fn normalize_roles(state: &AppState, input: Vec<String>) -> Result<Vec<String>, ApiError> {

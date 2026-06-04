@@ -4,7 +4,8 @@ import { authTokens } from '../lib/authTokens'
 
 interface AuthUser {
   id: string
-  email: string
+  email?: string | null
+  loginName?: string | null
   displayName?: string | null
   roles: string[]
   permissions: string[]
@@ -17,8 +18,7 @@ interface AuthState {
   isLoading: boolean
   error: string | null
   initialize: () => Promise<void>
-  login: (email: string, password: string) => Promise<void>
-  register: (email: string, password: string, displayName?: string) => Promise<void>
+  login: (identifier: string, password: string) => Promise<void>
   bootstrapSuperAdmin: (
     email: string,
     password: string,
@@ -34,7 +34,8 @@ interface AuthState {
 
 const mapUser = (payload: {
   id: string
-  email: string
+  email?: string | null
+  login_name?: string | null
   display_name?: string | null
   roles?: string[]
   permissions?: string[]
@@ -42,6 +43,7 @@ const mapUser = (payload: {
 }): AuthUser => ({
   id: payload.id,
   email: payload.email,
+  loginName: payload.login_name ?? null,
   displayName: payload.display_name ?? null,
   roles: payload.roles ?? [],
   permissions: payload.permissions ?? [],
@@ -75,32 +77,16 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 
-  login: async (email, password) => {
+  login: async (identifier, password) => {
     set({ isLoading: true, error: null })
     try {
-      const res = await api.login(email, password)
+      const res = await api.login(identifier, password)
       authTokens.setTokens(res.access_token, res.refresh_token)
       const me = await api.me()
       set({ user: mapUser(me) })
     } catch (err) {
       authTokens.clear()
       set({ user: null, error: err instanceof Error ? err.message : 'Login failed' })
-      throw err
-    } finally {
-      set({ isLoading: false })
-    }
-  },
-
-  register: async (email, password, displayName) => {
-    set({ isLoading: true, error: null })
-    try {
-      const res = await api.register(email, password, displayName)
-      authTokens.setTokens(res.access_token, res.refresh_token)
-      const me = await api.me()
-      set({ user: mapUser(me) })
-    } catch (err) {
-      authTokens.clear()
-      set({ user: null, error: err instanceof Error ? err.message : 'Registration failed' })
       throw err
     } finally {
       set({ isLoading: false })

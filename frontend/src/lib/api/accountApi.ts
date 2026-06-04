@@ -31,17 +31,8 @@ import type {
 } from '../apiTypes'
 
 export const accountApi = {
-  async register(email: string, password: string, displayName?: string): Promise<AuthResponse> {
-    const res = await client.post<AuthResponse>('/v1/auth/register', {
-      email,
-      password,
-      display_name: displayName,
-    })
-    return res.data
-  },
-
-  async login(email: string, password: string): Promise<AuthResponse> {
-    const res = await client.post<AuthResponse>('/v1/auth/login', { email, password })
+  async login(identifier: string, password: string): Promise<AuthResponse> {
+    const res = await client.post<AuthResponse>('/v1/auth/login', { identifier, password })
     return res.data
   },
 

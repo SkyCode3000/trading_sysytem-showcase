@@ -22,7 +22,12 @@ async fn create_test_user(database: &Database, label: &str) -> Uuid {
     let suffix = Uuid::new_v4();
     let email = format!("cuda-optimizer-{label}-{suffix}@example.test");
     let user = repo
-        .create_user(&email, "test-password-hash", Some("CUDA Optimizer Test"))
+        .create_user(
+            &email,
+            Some(&email),
+            "test-password-hash",
+            Some("CUDA Optimizer Test"),
+        )
         .await
         .expect("test user should be created");
     user.id

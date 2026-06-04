@@ -78,7 +78,6 @@ export default function AuthScreen({
     bootstrapSuperAdmin,
     completePasswordReset,
     login,
-    register,
     requestPasswordReset,
     verifyEmail,
     isLoading,
@@ -89,7 +88,6 @@ export default function AuthScreen({
       bootstrapSuperAdmin: state.bootstrapSuperAdmin,
       completePasswordReset: state.completePasswordReset,
       login: state.login,
-      register: state.register,
       requestPasswordReset: state.requestPasswordReset,
       verifyEmail: state.verifyEmail,
       isLoading: state.isLoading,
@@ -97,7 +95,7 @@ export default function AuthScreen({
     }),
     shallow
   )
-  const [mode, setMode] = useState<AuthMode>(initialMode)
+  const [mode, setMode] = useState<AuthMode>(() => normalizePublicAuthMode(initialMode))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -107,7 +105,7 @@ export default function AuthScreen({
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   useEffect(() => {
-    setMode(initialMode)
+    setMode(normalizePublicAuthMode(initialMode))
   }, [initialMode])
 
   useEffect(() => {
@@ -131,9 +129,10 @@ export default function AuthScreen({
   }, [mode])
 
   const switchMode = (nextMode: AuthMode) => {
-    setMode(nextMode)
-    if (nextMode === 'login' || nextMode === 'register') {
-      onModeChange?.(nextMode)
+    const normalizedMode = normalizePublicAuthMode(nextMode)
+    setMode(normalizedMode)
+    if (normalizedMode === 'login') {
+      onModeChange?.(normalizedMode)
     }
   }
 
@@ -143,9 +142,6 @@ export default function AuthScreen({
     try {
       if (mode === 'login') {
         await login(email, password)
-        onAuthSuccess?.()
-      } else if (mode === 'register') {
-        await register(email, password, displayName.trim() || undefined)
         onAuthSuccess?.()
       } else if (mode === 'bootstrap') {
         await bootstrapSuperAdmin(email, password, token, displayName.trim() || undefined)
@@ -170,13 +166,12 @@ export default function AuthScreen({
     }
   }
 
-  const isRegister = mode === 'register'
+  const isLogin = mode === 'login'
   const isBootstrap = mode === 'bootstrap'
   const isInvite = mode === 'acceptInvite'
   const isForgot = mode === 'forgotPassword'
   const isReset = mode === 'resetPassword'
   const isVerify = mode === 'verifyEmail'
-  const showAuthTabs = mode === 'login' || mode === 'register'
   const bootstrapSubmitDisabled =
     isBootstrap && (!bootstrapStatus?.bootstrap_available || Boolean(bootstrapStatusError))
   const title =
@@ -190,9 +185,7 @@ export default function AuthScreen({
           ? 'Set a new password'
           : mode === 'verifyEmail'
             ? 'Verify email'
-            : isRegister
-              ? t('auth.createAccountTitle')
-              : t('auth.welcomeTitle')
+            : t('auth.welcomeTitle')
   const copy =
     mode === 'bootstrap'
       ? t('auth.bootstrap.copy')
@@ -204,9 +197,7 @@ export default function AuthScreen({
           ? 'Use the reset token from your security flow.'
           : mode === 'verifyEmail'
             ? 'Confirm the verification token for this account.'
-            : isRegister
-              ? t('auth.createAccountCopy')
-              : t('auth.welcomeCopy')
+            : t('auth.welcomeCopy')
 
   return (
     <main className="relative min-h-[100dvh] overflow-x-hidden overflow-y-auto bg-[#061014] text-white">
@@ -272,33 +263,6 @@ export default function AuthScreen({
           </div>
 
           <div className="order-1 rounded-lg border border-white/14 bg-[#0b1718]/90 p-5 shadow-[0_28px_80px_rgba(0,0,0,0.34)] backdrop-blur-xl sm:p-6 lg:order-2">
-            {showAuthTabs ? (
-              <div className="mb-6 flex rounded-lg border border-white/10 bg-white/[0.045] p-1">
-                <button
-                  type="button"
-                  onClick={() => switchMode('login')}
-                  className={`min-h-10 flex-1 rounded-md text-sm font-semibold transition ${
-                    !isRegister
-                      ? 'bg-[linear-gradient(135deg,rgba(72,224,178,0.32),rgba(64,145,245,0.28))] text-white'
-                      : 'text-white/58 hover:bg-white/7 hover:text-white'
-                  }`}
-                >
-                  {t('auth.signIn')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchMode('register')}
-                  className={`min-h-10 flex-1 rounded-md text-sm font-semibold transition ${
-                    isRegister
-                      ? 'bg-[linear-gradient(135deg,rgba(72,224,178,0.32),rgba(64,145,245,0.28))] text-white'
-                      : 'text-white/58 hover:bg-white/7 hover:text-white'
-                  }`}
-                >
-                  {t('auth.register')}
-                </button>
-              </div>
-            ) : null}
-
             <div>
               <h2 className="text-2xl font-semibold">
                 {title}
@@ -309,7 +273,7 @@ export default function AuthScreen({
             </div>
 
             <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-              {(isRegister || isBootstrap || isInvite) && (
+              {(isBootstrap || isInvite) && (
                 <label className="block">
                   <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
                     <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
@@ -331,17 +295,17 @@ export default function AuthScreen({
                 <label className="block">
                   <span className="flex items-center gap-2 text-xs font-semibold uppercase text-white/48">
                     <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t('auth.email')}
+                    {isLogin ? 'Login or email' : t('auth.email')}
                   </span>
                   <Input
-                    type="email"
+                    type={isLogin ? 'text' : 'email'}
                     required
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     className={authInputClass}
-                    placeholder="you@example.com"
-                    name="email"
-                    autoComplete="email"
+                    placeholder={isLogin ? 'trader or you@example.com' : 'you@example.com'}
+                    name={isLogin ? 'username' : 'email'}
+                    autoComplete={isLogin ? 'username' : 'email'}
                     variant="surface"
                   />
                 </label>
@@ -389,7 +353,7 @@ export default function AuthScreen({
                     className={authInputClass}
                     placeholder="********"
                     name="password"
-                    autoComplete={isRegister || isBootstrap || isInvite || isReset ? 'new-password' : 'current-password'}
+                    autoComplete={isBootstrap || isInvite || isReset ? 'new-password' : 'current-password'}
                     variant="surface"
                   />
                 </label>
@@ -420,9 +384,7 @@ export default function AuthScreen({
               >
                 {isLoading
                   ? t('auth.pleaseWait')
-                  : isRegister
-                    ? t('auth.createAccount')
-                    : isBootstrap
+                  : isBootstrap
                       ? t('auth.bootstrap.create')
                     : isInvite
                       ? 'Accept invite'
@@ -445,7 +407,7 @@ export default function AuthScreen({
               >
                 Forgot password?
               </button>
-            ) : !showAuthTabs ? (
+            ) : (
               <button
                 type="button"
                 onClick={() => switchMode('login')}
@@ -453,7 +415,7 @@ export default function AuthScreen({
               >
                 Back to sign in
               </button>
-            ) : null}
+            )}
 
             <div className="mt-6 flex items-start gap-3 rounded-lg border border-emerald-200/14 bg-emerald-300/8 p-3 text-sm leading-6 text-white/62">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-100" aria-hidden="true" />
@@ -510,4 +472,8 @@ function BootstrapStatusNotice({
         : t('auth.bootstrap.ready')}
     </div>
   )
+}
+
+function normalizePublicAuthMode(mode: AuthMode): AuthMode {
+  return mode === 'register' ? 'login' : mode
 }

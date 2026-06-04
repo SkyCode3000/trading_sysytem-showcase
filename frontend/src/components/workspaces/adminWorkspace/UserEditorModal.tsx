@@ -7,6 +7,7 @@ import Modal from '../../ui/Modal'
 import Select from '../../ui/Select'
 import { Field } from './AdminPrimitives'
 import type { UserDraft } from './types'
+import { userPrimaryLabel } from './userLabels'
 
 export default function UserEditorModal({
   draft,
@@ -42,16 +43,24 @@ export default function UserEditorModal({
       <div className="border-b border-border/70 p-4">
         <div className="flex items-center gap-2 text-base font-semibold text-foreground">
           <UserCog size={18} className="text-primary" />
-          {isCreate ? 'Create user' : `Edit ${selectedUser?.email ?? 'user'}`}
+          {isCreate ? 'Create user' : `Edit ${selectedUser ? userPrimaryLabel(selectedUser) : 'user'}`}
         </div>
       </div>
       <div className="max-h-[calc(100dvh-12rem)] overflow-y-auto p-4">
         <div className="grid gap-3 md:grid-cols-2">
-          <Field label="Email">
+          <Field label="Login">
+            <Input
+              value={draft.loginName}
+              onChange={(event) => onChange({ ...draft, loginName: event.target.value })}
+              placeholder="trader_ops"
+            />
+          </Field>
+          <Field label="Email (optional)">
             <Input
               value={draft.email}
               onChange={(event) => onChange({ ...draft, email: event.target.value })}
               placeholder="user@example.com"
+              type="email"
             />
           </Field>
           <Field label="Display name">
@@ -128,7 +137,7 @@ export default function UserEditorModal({
         <Button
           variant="primary"
           onClick={onSave}
-          disabled={saving || !draft.email.trim() || (isCreate && draft.password.length < 8)}
+          disabled={saving || !draft.loginName.trim() || (isCreate && draft.password.length < 8)}
         >
           {saving ? <Loader2 size={14} className="animate-spin" /> : null}
           Save

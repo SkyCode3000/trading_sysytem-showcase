@@ -215,6 +215,7 @@ async fn create_or_promote_workspace_owner(
             r#"
             UPDATE users
             SET password_hash = $2,
+                login_name = COALESCE(login_name, $3),
                 status = 'active',
                 email_verified_at = COALESCE(email_verified_at, now()),
                 updated_at = now()
@@ -223,6 +224,7 @@ async fn create_or_promote_workspace_owner(
         )
         .bind(user_id)
         .bind(password_hash)
+        .bind(email)
         .execute(&mut *tx)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
@@ -232,12 +234,13 @@ async fn create_or_promote_workspace_owner(
         sqlx::query(
             r#"
             INSERT INTO users (
-                id, email, password_hash, status, email_verified_at, created_at, updated_at
+                id, login_name, email, password_hash, status, email_verified_at, created_at, updated_at
             )
-            VALUES ($1, $2, $3, 'active', now(), now(), now())
+            VALUES ($1, $2, $3, $4, 'active', now(), now(), now())
             "#,
         )
         .bind(user_id)
+        .bind(email)
         .bind(email)
         .bind(password_hash)
         .execute(&mut *tx)

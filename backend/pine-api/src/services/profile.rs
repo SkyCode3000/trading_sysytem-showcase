@@ -8,7 +8,8 @@ use crate::state::AppState;
 #[derive(Debug, Serialize)]
 pub struct ProfileResponse {
     pub id: String,
-    pub email: String,
+    pub email: Option<String>,
+    pub login_name: Option<String>,
     pub display_name: Option<String>,
     pub locale: Option<String>,
     pub timezone: Option<String>,
@@ -41,6 +42,7 @@ pub async fn get_profile(state: &AppState, user_id: Uuid) -> Result<ProfileRespo
     Ok(ProfileResponse {
         id: user.id.to_string(),
         email: user.email,
+        login_name: user.login_name,
         display_name: profile.display_name,
         locale: profile.locale,
         timezone: profile.timezone,
@@ -77,6 +79,7 @@ pub async fn update_profile(
     Ok(ProfileResponse {
         id: user.id.to_string(),
         email: user.email,
+        login_name: user.login_name,
         display_name: updated.display_name,
         locale: updated.locale,
         timezone: updated.timezone,

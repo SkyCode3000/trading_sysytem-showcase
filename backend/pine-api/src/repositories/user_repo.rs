@@ -12,7 +12,8 @@ use crate::repositories::telegram_bot_link_session_repo::{
 #[derive(Debug, Clone)]
 pub struct UserRecord {
     pub id: Uuid,
-    pub email: String,
+    pub email: Option<String>,
+    pub login_name: Option<String>,
     pub password_hash: String,
     pub status: String,
     pub email_verified_at: Option<DateTime<Utc>>,
@@ -42,7 +43,8 @@ impl UserRepository {
 
     pub async fn create_user(
         &self,
-        email: &str,
+        login_name: &str,
+        email: Option<&str>,
         password_hash: &str,
         display_name: Option<&str>,
     ) -> Result<UserRecord, sqlx::Error> {
@@ -50,11 +52,12 @@ impl UserRepository {
         let id = Uuid::new_v4();
         sqlx::query(
             r#"
-            INSERT INTO users (id, email, password_hash, status, created_at, updated_at)
-            VALUES ($1, $2, $3, 'active', $4, $4)
+            INSERT INTO users (id, login_name, email, password_hash, status, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, 'active', $5, $5)
             "#,
         )
         .bind(id)
+        .bind(login_name)
         .bind(email)
         .bind(password_hash)
         .bind(now)
@@ -90,7 +93,8 @@ impl UserRepository {
 
         Ok(UserRecord {
             id,
-            email: email.to_string(),
+            email: email.map(ToOwned::to_owned),
+            login_name: Some(login_name.to_string()),
             password_hash: password_hash.to_string(),
             status: "active".to_string(),
             created_at: now,
@@ -103,7 +107,7 @@ impl UserRepository {
     pub async fn get_by_email(&self, email: &str) -> Result<Option<UserRecord>, sqlx::Error> {
         let row = sqlx::query(
             r#"
-            SELECT id, email, password_hash, status, email_verified_at, last_login_at, created_at, updated_at
+            SELECT id, email, login_name, password_hash, status, email_verified_at, last_login_at, created_at, updated_at
             FROM users
             WHERE email = $1
             "#,
@@ -115,10 +119,47 @@ impl UserRepository {
         Ok(row.map(row_to_user).transpose()?)
     }
 
+    pub async fn get_by_login_name(
+        &self,
+        login_name: &str,
+    ) -> Result<Option<UserRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT id, email, login_name, password_hash, status, email_verified_at, last_login_at, created_at, updated_at
+            FROM users
+            WHERE login_name = $1
+            "#,
+        )
+        .bind(login_name)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(row_to_user).transpose()?)
+    }
+
+    pub async fn get_by_identifier(
+        &self,
+        identifier: &str,
+    ) -> Result<Option<UserRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            r#"
+            SELECT id, email, login_name, password_hash, status, email_verified_at, last_login_at, created_at, updated_at
+            FROM users
+            WHERE email = $1
+               OR login_name = $1
+            "#,
+        )
+        .bind(identifier)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.map(row_to_user).transpose()?)
+    }
+
     pub async fn get_by_id(&self, id: Uuid) -> Result<Option<UserRecord>, sqlx::Error> {
         let row = sqlx::query(
             r#"
-            SELECT id, email, password_hash, status, email_verified_at, last_login_at, created_at, updated_at
+            SELECT id, email, login_name, password_hash, status, email_verified_at, last_login_at, created_at, updated_at
             FROM users
             WHERE id = $1
             "#,
@@ -133,6 +174,7 @@ impl UserRepository {
     pub async fn update_user_account(
         &self,
         id: Uuid,
+        login_name: Option<&str>,
         email: Option<&str>,
         password_hash: Option<&str>,
         status: Option<&str>,
@@ -140,15 +182,17 @@ impl UserRepository {
         let result = sqlx::query(
             r#"
             UPDATE users
-            SET email = COALESCE($2, email),
-                password_hash = COALESCE($3, password_hash),
-                status = COALESCE($4, status),
+            SET login_name = COALESCE($2, login_name),
+                email = COALESCE($3, email),
+                password_hash = COALESCE($4, password_hash),
+                status = COALESCE($5, status),
                 updated_at = now()
             WHERE id = $1
               AND status <> 'system'
             "#,
         )
         .bind(id)
+        .bind(login_name)
         .bind(email)
         .bind(password_hash)
         .bind(status)
@@ -305,6 +349,7 @@ fn row_to_user(row: sqlx::postgres::PgRow) -> Result<UserRecord, sqlx::Error> {
     Ok(UserRecord {
         id: row.get("id"),
         email: row.get("email"),
+        login_name: row.get("login_name"),
         password_hash: row.get("password_hash"),
         status: row.get("status"),
         email_verified_at: row.get("email_verified_at"),

@@ -48,6 +48,9 @@ const upsertRole = (roles: RoleDefinition[], next: RoleDefinition) => {
   return [...updated].sort((left, right) => right.rank - left.rank || left.name.localeCompare(right.name))
 }
 
+const userLabel = (user: UserAccessResponse) =>
+  user.display_name || user.login_name || user.email || 'user'
+
 const defaultAnalytics = (): UserActionAnalyticsResponse => ({
   active_users: 0,
   avg_duration_ms: null,
@@ -121,7 +124,7 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     const normalized = userQuery.trim().toLowerCase()
     if (!normalized) return users
     return users.filter((item) =>
-      [item.email, item.display_name ?? '', item.status, item.roles.join(' ')]
+      [item.login_name ?? '', item.email ?? '', item.display_name ?? '', item.status, item.roles.join(' ')]
         .join(' ')
         .toLowerCase()
         .includes(normalized),
@@ -297,7 +300,8 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   const openEditUser = (item: UserAccessResponse) => {
     setFeedback(null)
     setUserDraft({
-      email: item.email,
+      loginName: item.login_name ?? '',
+      email: item.email ?? '',
       password: '',
       displayName: item.display_name ?? '',
       status: item.status,
@@ -329,7 +333,8 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
         userModalMode === 'create'
           ? await api.createUser({
               display_name: userDraft.displayName || null,
-              email: userDraft.email,
+              email: userDraft.email.trim() || null,
+              login_name: userDraft.loginName,
               password: userDraft.password,
               roles: userDraft.roles,
               status: userDraft.status,
@@ -337,7 +342,8 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
           : selectedUser
             ? await api.updateUser(selectedUser.id, {
                 display_name: userDraft.displayName || null,
-                email: userDraft.email,
+                email: userDraft.email.trim() || null,
+                login_name: userDraft.loginName,
                 ...(userDraft.password.trim() ? { password: userDraft.password } : {}),
                 roles: userDraft.roles,
                 status: userDraft.status,
@@ -364,7 +370,7 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
       setError('You cannot disable your own account.')
       return
     }
-    const ok = window.confirm(`Disable ${selectedUser.email}? The user will lose access immediately.`)
+    const ok = window.confirm(`Disable ${userLabel(selectedUser)}? The user will lose access immediately.`)
     if (!ok) return
     setSaving(true)
     setError(null)
@@ -616,7 +622,7 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
 
   const revokeUserSessions = async () => {
     if (!selectedUser) return
-    const ok = window.confirm(`Log out all active sessions for ${selectedUser.email}?`)
+    const ok = window.confirm(`Log out all active sessions for ${userLabel(selectedUser)}?`)
     if (!ok) return
     setSaving(true)
     setError(null)
