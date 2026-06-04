@@ -4,6 +4,7 @@ import AppBootScreen from './app/AppBootScreen'
 import VisualTestApp from './app/VisualTestApp'
 import WorkspaceApp from './app/WorkspaceApp'
 import WorkspaceFallback from './app/WorkspaceFallback'
+import { isAuthOnlyFrontendPort } from './app/frontendVariant'
 import {
   loginPath,
   publicSitePath,
@@ -37,6 +38,7 @@ function App() {
   const params = new URLSearchParams(window.location.search)
   const isVisualTestMode = params.get('visualtest') === '1'
   const isBootstrapRoute = route.kind === 'auth' && route.mode === 'bootstrap'
+  const isAuthOnlyFrontend = isAuthOnlyFrontendPort()
 
   useEffect(() => {
     initialize()
@@ -49,10 +51,15 @@ function App() {
   }, [user, initializeTheme])
 
   useEffect(() => {
-    if (isReady && user && route.kind === 'auth' && !isBootstrapRoute) {
+    if (
+      isReady &&
+      user &&
+      ((route.kind === 'auth' && !isBootstrapRoute) ||
+        (isAuthOnlyFrontend && route.kind === 'marketing'))
+    ) {
       navigateToPath(workspaceHomePath, { replace: true })
     }
-  }, [isBootstrapRoute, isReady, navigateToPath, route.kind, user])
+  }, [isAuthOnlyFrontend, isBootstrapRoute, isReady, navigateToPath, route.kind, user])
 
   if (isVisualTestMode) {
     return <VisualTestApp />
@@ -63,6 +70,30 @@ function App() {
   }
 
   if (route.kind === 'marketing') {
+    if (isAuthOnlyFrontend) {
+      if (user) {
+        return (
+          <AppBootScreen
+            eyebrow={t('boot.openingEyebrow')}
+            title={t('boot.openingTitle')}
+            copy={t('boot.openingCopy')}
+          />
+        )
+      }
+
+      return (
+        <Suspense fallback={<WorkspaceFallback />}>
+          <AuthScreen
+            initialMode="login"
+            onAuthSuccess={() => navigateToPath(workspaceHomePath, { replace: true })}
+            onModeChange={(mode) =>
+              navigateToPath(mode === 'register' ? registerPath : loginPath, { replace: true })
+            }
+          />
+        </Suspense>
+      )
+    }
+
     return (
       <Suspense fallback={<WorkspaceFallback />}>
         <MarketingLanding
@@ -89,7 +120,7 @@ function App() {
       <Suspense fallback={<WorkspaceFallback />}>
         <AuthScreen
           initialMode={route.mode}
-          onBack={() => navigateToPath(publicSitePath)}
+          onBack={isAuthOnlyFrontend ? undefined : () => navigateToPath(publicSitePath)}
           onAuthSuccess={() => navigateToPath(workspaceHomePath, { replace: true })}
           onModeChange={(mode) =>
             navigateToPath(mode === 'register' ? registerPath : loginPath, { replace: true })
@@ -104,7 +135,7 @@ function App() {
       <Suspense fallback={<WorkspaceFallback />}>
         <AuthScreen
           initialMode="login"
-          onBack={() => navigateToPath(publicSitePath)}
+          onBack={isAuthOnlyFrontend ? undefined : () => navigateToPath(publicSitePath)}
           onAuthSuccess={() => navigateToPath(workspaceHomePath, { replace: true })}
         />
       </Suspense>

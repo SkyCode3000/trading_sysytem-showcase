@@ -220,16 +220,21 @@ export default function AuthScreen({
       </div>
 
       <div className="relative z-10 flex min-h-[100dvh] flex-col">
-        <header className="flex min-h-[72px] items-center justify-between border-b border-white/10 px-5 sm:px-8">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex min-h-10 items-center gap-3 rounded-lg border border-emerald-200/18 bg-emerald-200/8 px-3 text-sm font-medium text-white transition hover:border-emerald-100/32 hover:bg-emerald-100/12 disabled:pointer-events-none disabled:opacity-45"
-            disabled={!onBack}
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            {t('auth.backToSite')}
-          </button>
+        <header
+          className={`flex min-h-[72px] items-center border-b border-white/10 px-5 sm:px-8 ${
+            onBack ? 'justify-between' : 'justify-end'
+          }`}
+        >
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex min-h-10 items-center gap-3 rounded-lg border border-emerald-200/18 bg-emerald-200/8 px-3 text-sm font-medium text-white transition hover:border-emerald-100/32 hover:bg-emerald-100/12"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              {t('auth.backToSite')}
+            </button>
+          ) : null}
 
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-300/30 bg-emerald-300/10">
