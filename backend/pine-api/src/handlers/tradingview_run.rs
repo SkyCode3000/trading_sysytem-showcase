@@ -66,7 +66,7 @@ mod types;
 use artifacts::*;
 use capture::{
     load_latest_golden_capture_fixture, run_tradingview_golden_fixture_replay,
-    run_tradingview_strategy_capture,
+    run_tradingview_strategy_capture, shutdown_tradingview_capture_runner,
 };
 use compare::*;
 use local_compare::*;
@@ -286,6 +286,10 @@ pub async fn start_tradingview_run_job(
         ));
         Ok(snapshot)
     }
+}
+
+pub async fn shutdown_tradingview_direct_runner() {
+    shutdown_tradingview_capture_runner().await;
 }
 
 pub async fn tradingview_run_stop(
