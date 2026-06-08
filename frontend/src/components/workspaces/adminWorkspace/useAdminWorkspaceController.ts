@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { api } from '../../../lib/api'
-import type { InviteResponse, RoleDefinition, UserAccessResponse } from '../../../lib/apiTypes'
+import type { RoleDefinition, UserAccessResponse } from '../../../lib/apiTypes'
 import {
   canManageUsers,
   canManageRoles,
@@ -28,16 +27,9 @@ import {
   buildAuditCsvFilename,
   filterAdminRoles,
   filterAdminUsers,
-  inviteTokenInfo,
-  parseInviteExpiry,
-  parseRoleRank,
   roleCloneDraftFromRole,
-  tokenInfo,
   toggleSelectedValue,
-  upsertRole,
-  upsertUser,
   userDraftFromUser,
-  userLabel,
 } from './adminWorkspaceControllerModel'
 import {
   useAdminAuditData,
@@ -45,6 +37,7 @@ import {
   useAdminInvitesData,
   useAdminUserSecurityData,
 } from './useAdminWorkspaceDataLoaders'
+import { useAdminWorkspaceMutations } from './useAdminWorkspaceMutations'
 
 export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   const auditAllowed = canReadAudit(viewer)
@@ -142,6 +135,44 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
 
   const stats = useMemo(() => buildAdminStats(users, roles, analytics), [analytics, roles, users])
 
+  const {
+    deleteSelectedRole,
+    disableSelectedUser,
+    issueEmailVerification,
+    issuePasswordReset,
+    revokeInvite,
+    revokeUserSession,
+    revokeUserSessions,
+    saveInviteDraft,
+    saveRoleDraft,
+    saveUserDraft,
+  } = useAdminWorkspaceMutations({
+    inviteDraft,
+    loadAudit,
+    loadInvites,
+    loadUserSecurity,
+    loadUsersAndRoles,
+    roleDraft,
+    roleModalMode,
+    selectedRole,
+    selectedUser,
+    setError,
+    setFeedback,
+    setInviteModalOpen,
+    setInvites,
+    setIssuedToken,
+    setRoleModalMode,
+    setRoles,
+    setSaving,
+    setSelectedRoleName,
+    setSelectedUserId,
+    setUserModalMode,
+    setUsers,
+    userDraft,
+    userModalMode,
+    viewerId: viewer?.id,
+  })
+
   useEffect(() => {
     if (!viewer) return
     setActiveTab((current) => {
@@ -170,69 +201,6 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     setUserDraft((current) => {
       return { ...current, roles: toggleSelectedValue(current.roles, roleName) }
     })
-  }
-
-  const saveUserDraft = async () => {
-    setSaving(true)
-    setError(null)
-    setFeedback(null)
-    try {
-      const saved =
-        userModalMode === 'create'
-          ? await api.createUser({
-              display_name: userDraft.displayName || null,
-              email: userDraft.email.trim() || null,
-              login_name: userDraft.loginName,
-              password: userDraft.password,
-              roles: userDraft.roles,
-              status: userDraft.status,
-            })
-          : selectedUser
-            ? await api.updateUser(selectedUser.id, {
-                display_name: userDraft.displayName || null,
-                email: userDraft.email.trim() || null,
-                login_name: userDraft.loginName,
-                ...(userDraft.password.trim() ? { password: userDraft.password } : {}),
-                roles: userDraft.roles,
-                status: userDraft.status,
-              })
-            : null
-
-      if (saved) {
-        setUsers((current) => upsertUser(current, saved))
-        setSelectedUserId(saved.id)
-        setFeedback(userModalMode === 'create' ? 'User created' : 'User updated')
-      }
-      setUserModalMode(null)
-      await loadAudit()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save user')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const disableSelectedUser = async () => {
-    if (!selectedUser) return
-    if (selectedUser.id === viewer?.id) {
-      setError('You cannot disable your own account.')
-      return
-    }
-    const ok = window.confirm(`Disable ${userLabel(selectedUser)}? The user will lose access immediately.`)
-    if (!ok) return
-    setSaving(true)
-    setError(null)
-    setFeedback(null)
-    try {
-      const updated = await api.deleteUser(selectedUser.id)
-      setUsers((current) => upsertUser(current, updated))
-      setFeedback('User disabled')
-      await loadAudit()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to disable user')
-    } finally {
-      setSaving(false)
-    }
   }
 
   const openCreateRole = () => {
@@ -278,179 +246,6 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     setRoleDraft((current) => {
       return { ...current, permissions: toggleSelectedValue(current.permissions, permissionId) }
     })
-  }
-
-  const saveRoleDraft = async () => {
-    setSaving(true)
-    setError(null)
-    setFeedback(null)
-    try {
-      const rank = parseRoleRank(roleDraft.rank)
-      const saved =
-        roleModalMode === 'create'
-          ? await api.createRole({
-              description: roleDraft.description,
-              display_name: roleDraft.displayName,
-              name: roleDraft.name,
-              permissions: roleDraft.permissions,
-              rank,
-            })
-          : selectedRole
-            ? await api.updateRole(selectedRole.name, {
-                description: roleDraft.description,
-                display_name: roleDraft.displayName,
-                permissions: roleDraft.permissions,
-                rank,
-              })
-            : null
-
-      if (saved) {
-        setRoles((current) => upsertRole(current, saved))
-        setSelectedRoleName(saved.name)
-        await loadUsersAndRoles()
-        setFeedback(roleModalMode === 'create' ? 'Role created' : 'Role updated')
-      }
-      setRoleModalMode(null)
-      await loadAudit()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save role')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const deleteSelectedRole = async () => {
-    if (!selectedRole) return
-    const ok = window.confirm(`Delete custom role ${selectedRole.display_name}?`)
-    if (!ok) return
-    setSaving(true)
-    setError(null)
-    setFeedback(null)
-    try {
-      await api.deleteRole(selectedRole.name)
-      setRoles((current) => current.filter((item) => item.name !== selectedRole.name))
-      setSelectedRoleName((current) => (current === selectedRole.name ? null : current))
-      setFeedback('Role deleted')
-      await loadUsersAndRoles()
-      await loadAudit()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete role')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const saveInviteDraft = async () => {
-    setSaving(true)
-    setError(null)
-    setFeedback(null)
-    setIssuedToken(null)
-    try {
-      const expiresInDays = parseInviteExpiry(inviteDraft.expiresInDays)
-      const invite = await api.createInvite({
-        display_name: inviteDraft.displayName.trim() || null,
-        email: inviteDraft.email.trim(),
-        expires_in_days: expiresInDays,
-        roles: inviteDraft.roles,
-      })
-      setInvites((current) => [invite, ...current.filter((item) => item.id !== invite.id)])
-      setIssuedToken(inviteTokenInfo(invite))
-      setInviteModalOpen(false)
-      setFeedback('Invite created')
-      await loadAudit()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create invite')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const revokeInvite = async (invite: InviteResponse) => {
-    const ok = window.confirm(`Revoke invite for ${invite.email}?`)
-    if (!ok) return
-    setSaving(true)
-    setError(null)
-    setFeedback(null)
-    try {
-      await api.revokeInvite(invite.id)
-      await loadInvites()
-      await loadAudit()
-      setFeedback('Invite revoked')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to revoke invite')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const issuePasswordReset = async () => {
-    if (!selectedUser) return
-    setSaving(true)
-    setError(null)
-    setFeedback(null)
-    try {
-      const response = await api.createPasswordResetToken(selectedUser.id)
-      setIssuedToken(tokenInfo('password_reset', response))
-      setFeedback('Password reset token issued')
-      await loadAudit()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to issue reset token')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const issueEmailVerification = async () => {
-    if (!selectedUser) return
-    setSaving(true)
-    setError(null)
-    setFeedback(null)
-    try {
-      const response = await api.createEmailVerificationToken(selectedUser.id)
-      setIssuedToken(tokenInfo('email_verification', response))
-      setFeedback('Email verification token issued')
-      await loadAudit()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to issue verification token')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const revokeUserSession = async (sessionId: string) => {
-    if (!selectedUser) return
-    setSaving(true)
-    setError(null)
-    setFeedback(null)
-    try {
-      await api.revokeAdminUserSession(selectedUser.id, sessionId)
-      await loadUserSecurity()
-      await loadAudit()
-      setFeedback('Session revoked')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to revoke session')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const revokeUserSessions = async () => {
-    if (!selectedUser) return
-    const ok = window.confirm(`Log out all active sessions for ${userLabel(selectedUser)}?`)
-    if (!ok) return
-    setSaving(true)
-    setError(null)
-    setFeedback(null)
-    try {
-      const response = await api.logoutAdminUserSessions(selectedUser.id)
-      await loadUserSecurity()
-      await loadAudit()
-      setFeedback(`Revoked ${response.revoked} sessions`)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to revoke sessions')
-    } finally {
-      setSaving(false)
-    }
   }
 
   const downloadAuditCsv = () => {
