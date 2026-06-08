@@ -157,14 +157,12 @@ fn bar_from_value(value: &Value) -> Option<Bar> {
 fn select_market_symbol(params: &Value, requested: Option<String>) -> String {
     requested
         .as_deref()
-        .map(normalize_binance_symbol)
-        .filter(|value| !value.is_empty())
+        .and_then(normalized_market_symbol)
         .or_else(|| {
             first_setting_value(params, "market_symbols")
                 .as_deref()
-                .map(normalize_binance_symbol)
+                .and_then(normalized_market_symbol)
         })
-        .filter(|value| !value.is_empty())
         .unwrap_or_else(|| DEFAULT_MARKET_SYMBOL.to_string())
 }
 
@@ -183,4 +181,9 @@ fn first_setting_value(params: &Value, key: &str) -> Option<String> {
         .iter()
         .filter_map(Value::as_str)
         .find_map(|value| optional_trimmed_owned(Some(value)))
+}
+
+fn normalized_market_symbol(value: &str) -> Option<String> {
+    let symbol = normalize_binance_symbol(value);
+    (!symbol.is_empty()).then_some(symbol)
 }

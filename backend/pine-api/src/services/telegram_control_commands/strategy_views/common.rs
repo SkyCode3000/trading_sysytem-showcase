@@ -96,20 +96,20 @@ pub(in crate::services::telegram_control_commands) fn select_symbol(
     requested: Option<String>,
 ) -> Option<String> {
     requested
-        .map(|value| normalize_binance_symbol(&value))
-        .filter(|value| !value.is_empty())
+        .as_deref()
+        .and_then(normalized_symbol)
         .or_else(|| {
-            first_string(result.pointer("/passport/evidence/symbols")).map(normalize_binance_symbol)
+            first_string(result.pointer("/passport/evidence/symbols")).and_then(normalized_symbol)
         })
         .or_else(|| {
             first_string(result.pointer("/latest_optimizer_run/request/symbols"))
-                .map(normalize_binance_symbol)
+                .and_then(normalized_symbol)
         })
         .or_else(|| {
             result
                 .pointer("/opportunity_radar/best_opportunity/symbol")
                 .and_then(Value::as_str)
-                .map(normalize_binance_symbol)
+                .and_then(normalized_symbol)
         })
 }
 
@@ -141,6 +141,11 @@ fn first_string(value: Option<&Value>) -> Option<&str> {
         .iter()
         .filter_map(Value::as_str)
         .find_map(|value| optional_trimmed(Some(value)))
+}
+
+fn normalized_symbol(value: &str) -> Option<String> {
+    let symbol = normalize_binance_symbol(value);
+    (!symbol.is_empty()).then_some(symbol)
 }
 
 pub(in crate::services::telegram_control_commands) async fn load_param_context(

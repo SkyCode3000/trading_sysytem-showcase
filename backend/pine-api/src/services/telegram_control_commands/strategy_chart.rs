@@ -808,12 +808,12 @@ fn resolve_strategy_chart_market(
     let symbols = strategy_chart_symbols(result, preferred_symbols);
     let timeframes = strategy_chart_timeframes(result, preferred_timeframes);
     let symbol = requested_symbol
-        .map(|value| normalize_binance_symbol(&value))
-        .filter(|value| !value.is_empty())
+        .as_deref()
+        .and_then(normalized_chart_symbol)
         .or_else(|| symbols.first().cloned());
     let timeframe = requested_timeframe
         .as_deref()
-        .and_then(|value| optional_trimmed_owned(Some(value)))
+        .and_then(normalized_chart_timeframe)
         .or_else(|| timeframes.first().cloned());
 
     StrategyChartMarketSelection {
@@ -828,27 +828,23 @@ fn strategy_chart_symbols(result: &Value, preferred: Vec<String>) -> Vec<String>
     push_string_array(
         &mut values,
         result.pointer("/passport/evidence/symbols"),
-        normalize_binance_symbol,
+        normalized_chart_symbol,
     );
     push_string_array(
         &mut values,
         result.pointer("/latest_optimizer_run/request/symbols"),
-        normalize_binance_symbol,
+        normalized_chart_symbol,
     );
     if let Some(symbol) = result
         .pointer("/opportunity_radar/best_opportunity/symbol")
         .and_then(Value::as_str)
-        .map(normalize_binance_symbol)
-        .filter(|value| !value.is_empty())
+        .and_then(normalized_chart_symbol)
     {
         values.push(symbol);
     }
     if let Some(bots) = result.get("bots").and_then(Value::as_array) {
         for bot in bots {
-            if let Some(symbol) = str_value(bot.get("symbol"))
-                .map(normalize_binance_symbol)
-                .filter(|value| !value.is_empty())
-            {
+            if let Some(symbol) = str_value(bot.get("symbol")).and_then(normalized_chart_symbol) {
                 values.push(symbol);
             }
         }
@@ -863,24 +859,26 @@ fn strategy_chart_timeframes(result: &Value, preferred: Vec<String>) -> Vec<Stri
     push_string_array(
         &mut values,
         result.pointer("/passport/evidence/timeframes"),
-        |value| value.trim().to_string(),
+        normalized_chart_timeframe,
     );
     push_string_array(
         &mut values,
         result.pointer("/latest_optimizer_run/request/timeframes"),
-        |value| value.trim().to_string(),
+        normalized_chart_timeframe,
     );
     if let Some(timeframe) = result
         .pointer("/opportunity_radar/best_opportunity/timeframe")
         .and_then(Value::as_str)
-        .and_then(|value| optional_trimmed(Some(value)))
+        .and_then(normalized_chart_timeframe)
     {
-        values.push(timeframe.to_string());
+        values.push(timeframe);
     }
     if let Some(bots) = result.get("bots").and_then(Value::as_array) {
         for bot in bots {
-            if let Some(timeframe) = str_value(bot.get("timeframe")) {
-                values.push(timeframe.to_string());
+            if let Some(timeframe) =
+                str_value(bot.get("timeframe")).and_then(normalized_chart_timeframe)
+            {
+                values.push(timeframe);
             }
         }
     }
@@ -909,17 +907,20 @@ fn preferred_market_values(params: &Value, key: &str) -> Vec<String> {
 
 fn push_string_array<F>(target: &mut Vec<String>, value: Option<&Value>, normalize: F)
 where
-    F: Fn(&str) -> String,
+    F: Fn(&str) -> Option<String>,
 {
     if let Some(items) = value.and_then(Value::as_array) {
-        target.extend(
-            items
-                .iter()
-                .filter_map(Value::as_str)
-                .map(normalize)
-                .filter(|value| !value.is_empty()),
-        );
+        target.extend(items.iter().filter_map(Value::as_str).filter_map(normalize));
     }
+}
+
+fn normalized_chart_symbol(value: &str) -> Option<String> {
+    let symbol = normalize_binance_symbol(value);
+    (!symbol.is_empty()).then_some(symbol)
+}
+
+fn normalized_chart_timeframe(value: &str) -> Option<String> {
+    optional_trimmed_owned(Some(value))
 }
 
 fn dedupe_keep_order(values: Vec<String>) -> Vec<String> {
