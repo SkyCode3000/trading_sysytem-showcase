@@ -44,60 +44,20 @@ pub(crate) enum CpuBacktestWorkerOutput {
     Err { status_code: u16, message: String },
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn run_cpu_backtest(
     state: &AppState,
     req: &BacktestRequest,
-    program: IrProgram,
-    bars: &[Bar],
-    syminfo: Syminfo,
-    mintick: Option<f64>,
-    output: BacktestOutputSelection,
-    run_id: String,
-    run_hash: String,
-    engine_attempted: Option<String>,
-    engine_fallback_reason: Option<String>,
-    api_stages: Vec<PerformanceStageResponse>,
-    progress: Option<BacktestProgressEmitter>,
-    cancellation: Option<BacktestCancellationToken>,
+    prepared: PreparedBacktestRun,
+    options: BacktestRunOptions,
 ) -> Result<BacktestResponse, ApiError> {
     // Interactive Studio runs need live bar progress over websocket. The isolated worker
     // only returns a final JSON envelope, so keep worker isolation for non-interactive
     // runs and execute progress-tracked runs inline.
-    if should_run_in_worker() && progress.is_none() {
-        return run_cpu_backtest_in_worker(
-            req,
-            program,
-            bars,
-            syminfo,
-            mintick,
-            output,
-            run_id,
-            run_hash,
-            engine_attempted,
-            engine_fallback_reason,
-            api_stages,
-        )
-        .await;
+    if should_run_in_worker() && options.progress.is_none() {
+        return run_cpu_backtest_in_worker(req, prepared, options).await;
     }
 
-    run_cpu_backtest_inline(
-        state,
-        req,
-        program,
-        bars,
-        syminfo,
-        mintick,
-        output,
-        run_id,
-        run_hash,
-        engine_attempted,
-        engine_fallback_reason,
-        api_stages,
-        progress,
-        cancellation,
-    )
-    .await
+    run_cpu_backtest_inline(state, req, prepared, options).await
 }
 
 fn should_run_in_worker() -> bool {
@@ -116,51 +76,41 @@ pub(crate) async fn run_cpu_backtest_worker(
     state: &AppState,
     input: CpuBacktestWorkerInput,
 ) -> Result<BacktestResponse, ApiError> {
-    run_cpu_backtest_inline(
-        state,
-        &input.req,
-        input.program,
-        &input.bars,
-        input.syminfo,
-        input.mintick,
+    let prepared = PreparedBacktestRun {
+        program: input.program,
+        bars: input.bars,
+        syminfo: input.syminfo,
+        mintick: input.mintick,
+    };
+    let options = BacktestRunOptions::worker(
         input.output,
         input.run_id,
         input.run_hash,
         input.engine_attempted,
         input.engine_fallback_reason,
         input.api_stages,
-        None,
-        None,
-    )
-    .await
+    );
+
+    run_cpu_backtest_inline(state, &input.req, prepared, options).await
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn run_cpu_backtest_in_worker(
     req: &BacktestRequest,
-    program: IrProgram,
-    bars: &[Bar],
-    syminfo: Syminfo,
-    mintick: Option<f64>,
-    output: BacktestOutputSelection,
-    run_id: String,
-    run_hash: String,
-    engine_attempted: Option<String>,
-    engine_fallback_reason: Option<String>,
-    api_stages: Vec<PerformanceStageResponse>,
+    prepared: PreparedBacktestRun,
+    options: BacktestRunOptions,
 ) -> Result<BacktestResponse, ApiError> {
     let input = CpuBacktestWorkerInput {
         req: req.clone(),
-        program,
-        bars: bars.to_vec(),
-        syminfo,
-        mintick,
-        output,
-        run_id,
-        run_hash,
-        engine_attempted,
-        engine_fallback_reason,
-        api_stages,
+        program: prepared.program,
+        bars: prepared.bars,
+        syminfo: prepared.syminfo,
+        mintick: prepared.mintick,
+        output: options.output,
+        run_id: options.run_id,
+        run_hash: options.run_hash,
+        engine_attempted: options.engine_attempted,
+        engine_fallback_reason: options.engine_fallback_reason,
+        api_stages: options.api_stages,
     };
     let payload = serde_json::to_vec(&input)
         .map_err(|error| ApiError::internal(format!("serialize backtest worker input: {error}")))?;
@@ -318,23 +268,29 @@ async fn run_interpreter_on_large_stack(
     join_result.map_err(|_| RuntimeError::runtime("interactive CPU backtest thread panicked"))?
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn run_cpu_backtest_inline(
     state: &AppState,
     req: &BacktestRequest,
-    program: IrProgram,
-    bars: &[Bar],
-    syminfo: Syminfo,
-    mintick: Option<f64>,
-    output: BacktestOutputSelection,
-    run_id: String,
-    run_hash: String,
-    engine_attempted: Option<String>,
-    engine_fallback_reason: Option<String>,
-    mut api_stages: Vec<PerformanceStageResponse>,
-    progress: Option<BacktestProgressEmitter>,
-    cancellation: Option<BacktestCancellationToken>,
+    prepared: PreparedBacktestRun,
+    options: BacktestRunOptions,
 ) -> Result<BacktestResponse, ApiError> {
+    let PreparedBacktestRun {
+        program,
+        bars,
+        syminfo,
+        mintick,
+    } = prepared;
+    let BacktestRunOptions {
+        output,
+        run_id,
+        run_hash,
+        engine_attempted,
+        engine_fallback_reason,
+        mut api_stages,
+        progress,
+        cancellation,
+    } = options;
+    let bars_len = bars.len();
     let pine_version = format!("{:?}", program.pine_version);
     let ir_version = program.ir_version.clone();
     let builtins_version = program.builtins_version.clone();
@@ -399,13 +355,13 @@ async fn run_cpu_backtest_inline(
             "engine_run",
             Some(0.0),
             Some(0),
-            Some(bars.len()),
-            Some(format!("Executing strategy across {} bars", bars.len())),
+            Some(bars_len),
+            Some(format!("Executing strategy across {bars_len} bars")),
         );
     }
     let result = run_interpreter_on_large_stack(
         interpreter,
-        bars.to_vec(),
+        bars,
         is_realtime,
         progress_for_run,
         cancellation.clone(),
@@ -429,8 +385,8 @@ async fn run_cpu_backtest_inline(
             "running",
             "finalize",
             Some(1.0),
-            Some(bars.len()),
-            Some(bars.len()),
+            Some(bars_len),
+            Some(bars_len),
             Some("Projecting metrics, trades and chart output".to_string()),
         );
     }
@@ -463,8 +419,8 @@ async fn run_cpu_backtest_inline(
             "completed",
             "completed",
             Some(1.0),
-            Some(bars.len()),
-            Some(bars.len()),
+            Some(bars_len),
+            Some(bars_len),
             Some("Backtest completed on CPU".to_string()),
         );
     }

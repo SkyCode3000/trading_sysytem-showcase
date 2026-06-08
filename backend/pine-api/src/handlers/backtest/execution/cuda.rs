@@ -1,6 +1,5 @@
 use crate::performance::PerformanceStageResponse;
 use pine_runtime::data_provider::{DataProvider as RuntimeDataProviderTrait, NoOpDataProvider};
-use pine_runtime::{interpreter::Bar, Syminfo};
 
 use super::projection::{project_metrics, project_trades};
 use super::*;
@@ -40,22 +39,14 @@ impl CudaBacktestAttempt {
 pub(super) async fn run_cuda_backtest_if_requested(
     state: &AppState,
     req: &BacktestRequest,
-    program: &IrProgram,
-    bars: &[Bar],
-    syminfo: &Syminfo,
-    mintick: Option<f64>,
+    prepared: &PreparedBacktestRun,
     requested_engine: &str,
-    run_id: &str,
-    run_hash: &str,
-    include_visuals: bool,
-    api_stages: &mut Vec<PerformanceStageResponse>,
-    progress: Option<BacktestProgressEmitter>,
-    cancellation: Option<BacktestCancellationToken>,
+    options: &mut BacktestRunOptions,
 ) -> Result<CudaBacktestAttempt, ApiError> {
     if !matches!(requested_engine, "gpu" | "cuda" | "auto") {
         return Ok(CudaBacktestAttempt::skipped());
     }
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
+    ensure_backtest_not_cancelled(options.cancellation.as_ref())?;
 
     if !pine_gpu::is_gpu_available() {
         return Ok(CudaBacktestAttempt::fallback(
@@ -78,7 +69,7 @@ pub(super) async fn run_cuda_backtest_if_requested(
             Arc::new(NoOpDataProvider)
         };
     let cuda_context = pine_gpu::CudaRuntimeContext {
-        syminfo: Some(syminfo.clone()),
+        syminfo: Some(prepared.syminfo.clone()),
         deterministic_numeric: true,
         is_realtime: false,
         is_confirmed: true,
@@ -88,17 +79,17 @@ pub(super) async fn run_cuda_backtest_if_requested(
         bid: None,
         data_provider: Some(runtime_provider),
     };
-    let gpu_program = program.clone();
-    let gpu_bars = bars.to_vec();
+    let gpu_program = prepared.program.clone();
+    let gpu_bars = prepared.bars.clone();
     let gpu_inputs = req.inputs.clone();
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    if let Some(progress) = progress.as_ref() {
+    ensure_backtest_not_cancelled(options.cancellation.as_ref())?;
+    if let Some(progress) = options.progress.as_ref() {
         progress.emit_stage(
             "running",
             "engine_run",
             Some(0.0),
             Some(0),
-            Some(bars.len()),
+            Some(prepared.bars.len()),
             Some("Launching CUDA backtest kernel".to_string()),
         );
     }
@@ -112,31 +103,29 @@ pub(super) async fn run_cuda_backtest_if_requested(
     })
     .await
     .map_err(|e| ApiError::internal(e.to_string()))?;
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
+    ensure_backtest_not_cancelled(options.cancellation.as_ref())?;
 
     match gpu_result {
         Ok(cuda_result) => {
-            if let Some(progress) = progress.as_ref() {
+            if let Some(progress) = options.progress.as_ref() {
                 progress.emit_stage(
                     "running",
                     "engine_run",
                     Some(1.0),
-                    Some(bars.len()),
-                    Some(bars.len()),
+                    Some(prepared.bars.len()),
+                    Some(prepared.bars.len()),
                     Some("CUDA backtest kernel completed".to_string()),
                 );
             }
             let response = build_cuda_backtest_response(
                 state,
                 req,
-                program,
+                prepared,
                 cuda_result,
-                syminfo.clone(),
-                mintick,
-                run_id,
-                run_hash,
-                include_visuals,
-                api_stages,
+                &options.run_id,
+                &options.run_hash,
+                options.output.include_visuals,
+                &mut options.api_stages,
             )
             .await;
             Ok(CudaBacktestAttempt::success(response))
@@ -148,17 +137,15 @@ pub(super) async fn run_cuda_backtest_if_requested(
 async fn build_cuda_backtest_response(
     state: &AppState,
     req: &BacktestRequest,
-    program: &IrProgram,
+    prepared: &PreparedBacktestRun,
     cuda_result: pine_gpu::CudaBacktestResult,
-    syminfo: Syminfo,
-    mintick: Option<f64>,
     run_id: &str,
     run_hash: &str,
     include_visuals: bool,
     api_stages: &mut Vec<PerformanceStageResponse>,
 ) -> BacktestResponse {
     let metrics = cuda_result.metrics.map(project_metrics);
-    let trades = project_trades(cuda_result.trades, mintick);
+    let trades = project_trades(cuda_result.trades, prepared.mintick);
     let result_hash = None;
 
     let stage_started = Instant::now();
@@ -181,11 +168,11 @@ async fn build_cuda_backtest_response(
         result_hash,
         engine_version: env!("CARGO_PKG_VERSION").to_string(),
         engine_semantics_version: ENGINE_SEMANTICS_VERSION.to_string(),
-        pine_version: format!("{:?}", program.pine_version),
-        ir_version: program.ir_version.clone(),
-        builtins_version: program.builtins_version.clone(),
+        pine_version: format!("{:?}", prepared.program.pine_version),
+        ir_version: prepared.program.ir_version.clone(),
+        builtins_version: prepared.program.builtins_version.clone(),
         engine_used: "cuda".to_string(),
-        syminfo,
+        syminfo: prepared.syminfo.clone(),
         engine_attempted: Some("cuda".to_string()),
         engine_fallback_reason: None,
         metrics,

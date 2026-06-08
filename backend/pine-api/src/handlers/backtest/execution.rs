@@ -66,6 +66,66 @@ impl BacktestExecutionOptions {
     }
 }
 
+pub(super) struct PreparedBacktestRun {
+    pub(super) program: IrProgram,
+    pub(super) bars: Vec<Bar>,
+    pub(super) syminfo: pine_runtime::Syminfo,
+    pub(super) mintick: Option<f64>,
+}
+
+pub(super) struct BacktestRunOptions {
+    pub(super) output: BacktestOutputSelection,
+    pub(super) run_id: String,
+    pub(super) run_hash: String,
+    pub(super) engine_attempted: Option<String>,
+    pub(super) engine_fallback_reason: Option<String>,
+    pub(super) api_stages: Vec<PerformanceStageResponse>,
+    pub(super) progress: Option<BacktestProgressEmitter>,
+    pub(super) cancellation: Option<BacktestCancellationToken>,
+}
+
+impl BacktestRunOptions {
+    fn new(
+        output: BacktestOutputSelection,
+        run_id: String,
+        run_hash: String,
+        api_stages: Vec<PerformanceStageResponse>,
+        progress: Option<BacktestProgressEmitter>,
+        cancellation: Option<BacktestCancellationToken>,
+    ) -> Self {
+        Self {
+            output,
+            run_id,
+            run_hash,
+            engine_attempted: None,
+            engine_fallback_reason: None,
+            api_stages,
+            progress,
+            cancellation,
+        }
+    }
+
+    pub(super) fn worker(
+        output: BacktestOutputSelection,
+        run_id: String,
+        run_hash: String,
+        engine_attempted: Option<String>,
+        engine_fallback_reason: Option<String>,
+        api_stages: Vec<PerformanceStageResponse>,
+    ) -> Self {
+        Self {
+            output,
+            run_id,
+            run_hash,
+            engine_attempted,
+            engine_fallback_reason,
+            api_stages,
+            progress: None,
+            cancellation: None,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub(super) struct BacktestProgressEmitter {
     state: AppState,
@@ -137,19 +197,28 @@ pub(crate) async fn execute_backtest_response(
     apply_strategy_settings_patch(req, &mut program);
 
     let output = options.output;
-    let mut api_stages = options.api_stages;
-    let cancellation = options.cancellation;
-    let run_id = options.run_id;
-    let run_hash = options.run_hash;
     let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
     let progress = options.progress_user_id.map(|user_id| {
-        BacktestProgressEmitter::new(state, user_id, req.client_run_id.clone(), run_id.clone())
+        BacktestProgressEmitter::new(
+            state,
+            user_id,
+            req.client_run_id.clone(),
+            options.run_id.clone(),
+        )
     });
+    let mut run_options = BacktestRunOptions::new(
+        output,
+        options.run_id,
+        options.run_hash,
+        options.api_stages,
+        progress,
+        options.cancellation,
+    );
 
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
+    ensure_backtest_not_cancelled(run_options.cancellation.as_ref())?;
 
     let stage_started = Instant::now();
-    if let Some(progress) = progress.as_ref() {
+    if let Some(progress) = run_options.progress.as_ref() {
         progress.emit_stage(
             "running",
             "market_data",
@@ -163,9 +232,9 @@ pub(crate) async fn execute_backtest_response(
         );
     }
     let mut bars = load_request_bars(state, req).await?;
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    record_elapsed_stage(&mut api_stages, "bars_load", stage_started);
-    if let Some(progress) = progress.as_ref() {
+    ensure_backtest_not_cancelled(run_options.cancellation.as_ref())?;
+    record_elapsed_stage(&mut run_options.api_stages, "bars_load", stage_started);
+    if let Some(progress) = run_options.progress.as_ref() {
         progress.emit_stage(
             "running",
             "market_data",
@@ -178,8 +247,8 @@ pub(crate) async fn execute_backtest_response(
 
     let stage_started = Instant::now();
     sort_bars_if_needed(&mut bars);
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    record_elapsed_stage(&mut api_stages, "bars_sort", stage_started);
+    ensure_backtest_not_cancelled(run_options.cancellation.as_ref())?;
+    record_elapsed_stage(&mut run_options.api_stages, "bars_sort", stage_started);
 
     let stage_started = Instant::now();
     let mut syminfo = load_backtest_syminfo(state, req, &bars).await;
@@ -199,9 +268,9 @@ pub(crate) async fn execute_backtest_response(
         syminfo.merge_missing(override_syminfo);
     }
     let mintick = syminfo.resolve_mintick();
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    record_elapsed_stage(&mut api_stages, "metadata", stage_started);
-    if let Some(progress) = progress.as_ref() {
+    ensure_backtest_not_cancelled(run_options.cancellation.as_ref())?;
+    record_elapsed_stage(&mut run_options.api_stages, "metadata", stage_started);
+    if let Some(progress) = run_options.progress.as_ref() {
         progress.emit_stage(
             "running",
             "metadata",
@@ -212,54 +281,33 @@ pub(crate) async fn execute_backtest_response(
         );
     }
 
-    let cuda_attempt = run_cuda_backtest_if_requested(
-        state,
-        req,
-        &program,
-        &bars,
-        &syminfo,
+    let prepared = PreparedBacktestRun {
+        program,
+        bars,
+        syminfo,
         mintick,
-        &requested_engine,
-        &run_id,
-        &run_hash,
-        output.include_visuals,
-        &mut api_stages,
-        progress.clone(),
-        cancellation.clone(),
-    )
-    .await?;
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
+    };
+    let cuda_attempt =
+        run_cuda_backtest_if_requested(state, req, &prepared, &requested_engine, &mut run_options)
+            .await?;
+    ensure_backtest_not_cancelled(run_options.cancellation.as_ref())?;
     if let Some(response) = cuda_attempt.response {
-        if let Some(progress) = progress.as_ref() {
+        if let Some(progress) = run_options.progress.as_ref() {
             progress.emit_stage(
                 "completed",
                 "completed",
                 Some(1.0),
-                Some(bars.len()),
-                Some(bars.len()),
+                Some(prepared.bars.len()),
+                Some(prepared.bars.len()),
                 Some("Backtest completed on CUDA".to_string()),
             );
         }
         return Ok(response);
     }
+    run_options.engine_attempted = cuda_attempt.engine_attempted;
+    run_options.engine_fallback_reason = cuda_attempt.engine_fallback_reason;
 
-    run_cpu_backtest(
-        state,
-        req,
-        program,
-        &bars,
-        syminfo,
-        mintick,
-        output,
-        run_id,
-        run_hash,
-        cuda_attempt.engine_attempted,
-        cuda_attempt.engine_fallback_reason,
-        api_stages,
-        progress,
-        cancellation,
-    )
-    .await
+    run_cpu_backtest(state, req, prepared, run_options).await
 }
 
 fn apply_strategy_settings_patch(req: &BacktestRequest, program: &mut IrProgram) {
