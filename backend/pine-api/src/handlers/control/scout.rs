@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use super::super::common::{error_response, ErrorResponse};
 use crate::auth::AuthUser;
 use crate::error::ApiError;
+use crate::services::query::optional_trimmed;
 use crate::state::AppState;
 use scoring::score_strategy_candidate;
 use types::{
@@ -29,7 +30,11 @@ enum StrategyScoutScope {
 }
 
 fn strategy_scout_scope(query: &StrategyScoutQuery) -> StrategyScoutScope {
-    match query.scope.as_deref().map(str::trim) {
+    match query
+        .scope
+        .as_deref()
+        .and_then(|value| optional_trimmed(Some(value)))
+    {
         Some("library") | Some("shared") => StrategyScoutScope::Library,
         _ => StrategyScoutScope::Owned,
     }

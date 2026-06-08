@@ -17,6 +17,7 @@ use crate::repositories::optimizer_health_policy_repo::{
     OptimizerHealthPolicyRepository, UpsertOptimizerHealthPolicy,
 };
 use crate::repositories::optimizer_schedule_repo::OptimizerScheduleRecord;
+use crate::services::query::optional_trimmed_owned;
 use crate::state::AppState;
 
 const RADAR_NAME_PREFIX: &str = "Opportunity radar";
@@ -76,8 +77,7 @@ pub(super) async fn execute_enable_radar(
     .clamp(15, 24 * 60);
     let timezone = std::env::var("PINE_OPPORTUNITY_RADAR_TIMEZONE")
         .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
+        .and_then(|value| optional_trimmed_owned(Some(&value)))
         .unwrap_or_else(|| "UTC".to_string());
     let cadence = OptimizerScheduleCadence::Interval {
         every_minutes: interval_minutes,

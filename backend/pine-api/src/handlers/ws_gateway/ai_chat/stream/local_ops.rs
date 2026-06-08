@@ -10,6 +10,7 @@ use crate::services::ai::intent::{
     AiContextScope, AiGatewayRequest, AiIntentMode, AiSourceRef, AiSurface,
 };
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
+use crate::services::query::optional_trimmed;
 
 pub(super) async fn try_handle_local_ops_route(
     state: &AppState,
@@ -23,9 +24,7 @@ pub(super) async fn try_handle_local_ops_route(
     token_budget: &AiTokenBudget,
     out_tx: &mpsc::Sender<OutboundMessage>,
 ) -> bool {
-    let Some(text) = latest_user_text(request)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+    let Some(text) = latest_user_text(request).and_then(|value| optional_trimmed(Some(value)))
     else {
         return false;
     };
@@ -53,12 +52,7 @@ pub(super) async fn try_handle_local_ops_route(
     if !matches!(intent.mode, AiIntentMode::Route) {
         return false;
     }
-    let Some(capability_id) = intent
-        .proposed_capability_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    else {
+    let Some(capability_id) = optional_trimmed(intent.proposed_capability_id.as_deref()) else {
         return false;
     };
     if capability_id != "portfolio.risk_summary" {
@@ -268,8 +262,7 @@ fn ops_summary_text(response: &OpsExecuteResponse) -> String {
                 .pointer("/summary/text")
                 .and_then(serde_json::Value::as_str)
         })
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .and_then(|value| optional_trimmed(Some(value)))
         .unwrap_or("Portfolio risk summary is ready.")
         .to_string()
 }

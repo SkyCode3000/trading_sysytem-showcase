@@ -12,6 +12,7 @@ use super::types::{
 };
 use crate::auth::AuthUser;
 use crate::handlers::common::ErrorResponse;
+use crate::services::query::optional_trimmed_owned;
 use crate::state::AppState;
 
 const MAX_BATCH_STATUS_SCRIPTS: usize = 80;
@@ -44,8 +45,7 @@ pub async fn strategy_control_status_batch(
     let script_ids = body
         .script_ids
         .into_iter()
-        .map(|script_id| script_id.trim().to_string())
-        .filter(|script_id| !script_id.is_empty())
+        .filter_map(|script_id| optional_trimmed_owned(Some(&script_id)))
         .filter(|script_id| seen.insert(script_id.clone()))
         .take(MAX_BATCH_STATUS_SCRIPTS)
         .collect::<Vec<_>>();

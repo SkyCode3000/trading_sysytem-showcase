@@ -22,6 +22,7 @@ use crate::handlers::gpu::{
 use crate::optimizer_health::record_optimizer_health_snapshot;
 use crate::repositories::optimizer_health_repo::OptimizerHealthRepository;
 use crate::repositories::optimizer_repo::OptimizerRepository;
+use crate::services::query::optional_trimmed_owned;
 use crate::state::AppState;
 
 const GREEN_STRATEGY_LIMIT_DEFAULT: i64 = 10_000;
@@ -1218,9 +1219,7 @@ fn env_list(name: &str) -> Option<Vec<String>> {
     let values = std::env::var(name).ok()?;
     let parsed = values
         .split(',')
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
+        .filter_map(|value| optional_trimmed_owned(Some(value)))
         .collect::<Vec<_>>();
     (!parsed.is_empty()).then_some(parsed)
 }
