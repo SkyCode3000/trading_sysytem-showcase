@@ -1,6 +1,7 @@
 use super::ids::parse_script_id;
 use super::types::ScriptListQuery;
 use super::*;
+use crate::services::query::{optional_trimmed, optional_trimmed_owned, BoundedPagination};
 use std::collections::HashSet;
 
 const SCRIPT_LIST_DEFAULT_LIMIT: i64 = 200;
@@ -14,7 +15,11 @@ enum ScriptListScope {
 }
 
 fn script_list_scope(query: &ScriptListQuery) -> ScriptListScope {
-    match query.scope.as_deref().map(str::trim) {
+    match query
+        .scope
+        .as_deref()
+        .and_then(|value| optional_trimmed(Some(value)))
+    {
         Some("my") | Some("owned") => ScriptListScope::My,
         Some("library") | Some("shared") => ScriptListScope::Library,
         _ => ScriptListScope::Visible,
@@ -26,13 +31,15 @@ fn script_list_search_term(query: &ScriptListQuery) -> Option<String> {
         .q
         .as_deref()
         .or(query.query.as_deref())
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .and_then(|value| optional_trimmed_owned(Some(value)))
 }
 
 fn script_list_kind(query: &ScriptListQuery) -> Option<&str> {
-    match query.kind.as_deref().map(str::trim) {
+    match query
+        .kind
+        .as_deref()
+        .and_then(|value| optional_trimmed(Some(value)))
+    {
         Some("strategy") => Some("strategy"),
         Some("indicator") => Some("indicator"),
         Some("library") => Some("library"),
@@ -42,19 +49,12 @@ fn script_list_kind(query: &ScriptListQuery) -> Option<&str> {
 
 fn script_list_requires_cpu_gpu_parity(query: &ScriptListQuery) -> bool {
     matches!(
-        query.quality.as_deref().map(str::trim),
+        query
+            .quality
+            .as_deref()
+            .and_then(|value| optional_trimmed(Some(value))),
         Some("cpu_gpu_parity") | Some("gpu_cpu_parity")
     )
-}
-
-fn script_list_limit(value: Option<i64>) -> i64 {
-    value
-        .unwrap_or(SCRIPT_LIST_DEFAULT_LIMIT)
-        .clamp(1, SCRIPT_LIST_MAX_LIMIT)
-}
-
-fn script_list_offset(value: Option<i64>) -> i64 {
-    value.unwrap_or(0).max(0)
 }
 
 fn script_list_is_windowed(query: &ScriptListQuery) -> bool {
@@ -63,7 +63,7 @@ fn script_list_is_windowed(query: &ScriptListQuery) -> bool {
         || query
             .ids
             .as_deref()
-            .is_some_and(|ids| !ids.trim().is_empty())
+            .is_some_and(|ids| optional_trimmed(Some(ids)).is_some())
         || script_list_requires_cpu_gpu_parity(query)
         || script_list_search_term(query).is_some()
 }
@@ -75,8 +75,7 @@ fn parse_script_list_ids(
         return Ok(Vec::new());
     };
     raw.split(',')
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .filter_map(|value| optional_trimmed(Some(value)))
         .map(parse_script_id)
         .collect()
 }
@@ -119,8 +118,12 @@ pub async fn list_scripts(
 
     if script_list_is_windowed(&query) || scope != ScriptListScope::Visible || kind.is_some() {
         let search = script_list_search_term(&query);
-        let limit = script_list_limit(query.limit);
-        let offset = script_list_offset(query.offset);
+        let pagination = BoundedPagination::from_query(
+            query.limit,
+            query.offset,
+            SCRIPT_LIST_DEFAULT_LIMIT,
+            SCRIPT_LIST_MAX_LIMIT,
+        );
         let items = match scope {
             ScriptListScope::Library => state
                 .script_repo()
@@ -128,8 +131,8 @@ pub async fn list_scripts(
                     search.as_deref(),
                     kind,
                     require_cpu_gpu_parity,
-                    limit,
-                    offset,
+                    pagination.limit,
+                    pagination.offset,
                 )
                 .await
                 .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
@@ -141,8 +144,8 @@ pub async fn list_scripts(
                         search.as_deref(),
                         kind,
                         require_cpu_gpu_parity,
-                        limit,
-                        offset,
+                        pagination.limit,
+                        pagination.offset,
                     )
                     .await
                     .map_err(|e| error_response(ApiError::internal(e.to_string())))?,
@@ -155,8 +158,8 @@ pub async fn list_scripts(
                     search.as_deref(),
                     kind,
                     require_cpu_gpu_parity,
-                    limit,
-                    offset,
+                    pagination.limit,
+                    pagination.offset,
                 )
                 .await
                 .map_err(|e| error_response(ApiError::internal(e.to_string())))?,

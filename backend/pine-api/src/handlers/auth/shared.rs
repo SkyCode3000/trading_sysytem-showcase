@@ -1,5 +1,6 @@
 use super::*;
 pub(super) use crate::services::auth::{refresh_cache_key, refresh_cache_ttl, AuthRequestContext};
+use crate::services::query::optional_trimmed;
 
 pub(super) fn oauth_state_key(provider: &str, state: &str) -> String {
     format!("oauth:{}:{}", provider, state)
@@ -34,8 +35,7 @@ pub(crate) fn request_context(headers: &HeaderMap) -> AuthRequestContext {
                 .get("x-real-ip")
                 .and_then(|value| value.to_str().ok())
         })
-        .map(str::trim)
-        .filter(|value| !value.is_empty());
+        .and_then(|value| optional_trimmed(Some(value)));
     let ip_hash = ip.map(hash_context_value);
 
     AuthRequestContext {

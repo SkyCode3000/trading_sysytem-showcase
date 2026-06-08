@@ -19,6 +19,7 @@ use crate::error::ApiError;
 use crate::handlers::common::{error_response, ErrorResponse};
 use crate::repositories::global_settings_repo::GlobalSettingRecord;
 use crate::repositories::user_action_log_repo::UserActionLogParams;
+use crate::services::query::optional_trimmed_owned;
 use crate::state::AppState;
 
 #[derive(Debug, Serialize)]
@@ -315,7 +316,5 @@ fn read_limit_value(value: &Value) -> Option<usize> {
 fn read_string_setting(value: &Value) -> Option<String> {
     value
         .as_str()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .and_then(|value| optional_trimmed_owned(Some(value)))
 }

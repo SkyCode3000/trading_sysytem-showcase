@@ -8,6 +8,7 @@ use crate::repositories::optimizer_health_policy_repo::{
 use crate::repositories::optimizer_health_repo::{
     OptimizerHealthRepository, OptimizerHealthSnapshotRecord,
 };
+use crate::services::query::optional_trimmed;
 
 pub async fn optimizer_health_snapshots(
     State(state): State<AppState>,
@@ -65,8 +66,7 @@ pub async fn optimizer_health_policy_upsert(
     let bot_id = match body
         .bot_id
         .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .and_then(|value| optional_trimmed(Some(value)))
     {
         Some(value) => {
             let id = parse_uuid(value, "bot_id")?;
