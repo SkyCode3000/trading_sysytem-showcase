@@ -1,18 +1,16 @@
-import { BrainCircuit, History, PlayCircle, RefreshCw, Sparkles, TerminalSquare } from 'lucide-react'
+import { History, PlayCircle, RefreshCw, TerminalSquare } from 'lucide-react'
 import Button from '../../ui/Button'
 import Input from '../../ui/Input'
 import Select from '../../ui/Select'
 import Textarea from '../../ui/Textarea'
-import { StatusPill } from '../SettingsModalLayout'
 import {
   TelegramPreviewErrorBox,
   TelegramPreviewJsonBlock,
   TelegramPreviewRow,
 } from './TelegramControlPreviewLabBlocks'
-import {
-  formatTelegramLatency,
-  formatTelegramPreviewDate,
-} from './telegramControlPreviewLabModel'
+import { TelegramControlAiPreviewSection } from './TelegramControlAiPreviewSection'
+import { TelegramControlAiRunsSection } from './TelegramControlAiRunsSection'
+import { formatTelegramPreviewDate } from './telegramControlPreviewLabModel'
 import type { TelegramSettingsController } from './telegramSettingsController'
 
 type TelegramControlPreviewLabProps = {
@@ -22,155 +20,8 @@ type TelegramControlPreviewLabProps = {
 export default function TelegramControlPreviewLab({ controller }: TelegramControlPreviewLabProps) {
   return (
     <div className="space-y-4">
-      <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.14)] p-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Sparkles size={15} className="text-primary" />
-            AI preview
-          </div>
-          <StatusPill
-            active={controller.personalReady || controller.fallbackReady}
-            activeLabel="Bot ready"
-            inactiveLabel="Bot missing"
-          />
-        </div>
-
-        <Textarea
-          value={controller.aiPreviewText}
-          onChange={(event) => controller.setAiPreviewText(event.target.value)}
-          rows={4}
-          className="mt-3 resize-none"
-        />
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="mt-3"
-          onClick={() => void controller.handlePreviewTelegramAi()}
-          disabled={controller.previewingAi || !controller.canPreviewAi}
-        >
-          <PlayCircle size={13} />
-          {controller.previewingAi ? 'Previewing...' : 'Preview AI'}
-        </Button>
-
-        {controller.aiPreviewError ? (
-          <TelegramPreviewErrorBox message={controller.aiPreviewError} />
-        ) : null}
-
-        {controller.aiPreview ? (
-          <div className="mt-3 space-y-2 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs leading-5">
-            <TelegramPreviewRow label="Source" value={controller.aiPreview.source} />
-            <TelegramPreviewRow label="Mode" value={controller.aiPreview.intent.mode} />
-            <TelegramPreviewRow
-              label="Capability"
-              value={controller.aiPreview.intent.proposed_capability_id ?? 'answer only'}
-            />
-            <TelegramPreviewRow
-              label="Confirm"
-              value={controller.aiPreview.intent.requires_confirmation ? 'required' : 'not required'}
-            />
-            <div className="border-t border-border/50 pt-2 text-muted-foreground">
-              {controller.aiPreview.intent.answer ?? controller.aiPreview.intent.redacted_preview}
-            </div>
-          </div>
-        ) : null}
-      </div>
-
-      <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.14)] p-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <BrainCircuit size={15} className="text-primary" />
-            AI Gateway runs
-          </div>
-          <Button
-            type="button"
-            variant="subtle"
-            size="xs"
-            onClick={() => void controller.refreshAiRuns()}
-            disabled={controller.loadingAiRuns}
-          >
-            <RefreshCw size={12} />
-            {controller.loadingAiRuns ? 'Loading...' : 'Refresh'}
-          </Button>
-        </div>
-
-        {controller.aiRunsError ? (
-          <TelegramPreviewErrorBox message={controller.aiRunsError} />
-        ) : null}
-
-        <div className="mt-3 grid gap-2 md:grid-cols-3">
-          <Select
-            value={controller.aiRunStatusFilter}
-            onChange={(event) => controller.setAiRunStatusFilter(event.target.value)}
-            aria-label="AI run status filter"
-          >
-            <option value="all">All statuses</option>
-            <option value="succeeded">Succeeded</option>
-            <option value="failed">Failed</option>
-            <option value="refused">Refused</option>
-          </Select>
-          <Select
-            value={controller.aiRunSourceFilter}
-            onChange={(event) => controller.setAiRunSourceFilter(event.target.value)}
-            aria-label="AI run source filter"
-          >
-            <option value="all">All sources</option>
-            <option value="ai_gateway">AI Gateway</option>
-            <option value="local_fallback">Local fallback</option>
-            <option value="telegram_control_policy">Policy</option>
-          </Select>
-          <Select
-            value={controller.aiRunProviderFilter}
-            onChange={(event) => controller.setAiRunProviderFilter(event.target.value)}
-            aria-label="AI run provider filter"
-          >
-            <option value="all">All providers</option>
-            <option value="openrouter">OpenRouter</option>
-            <option value="local_rule_engine">Local rule engine</option>
-            <option value="policy">Policy</option>
-          </Select>
-        </div>
-
-        <div className="mt-3 space-y-2">
-          {controller.aiRuns.length === 0 && !controller.loadingAiRuns ? (
-            <div className="rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs text-muted-foreground">
-              No Telegram Control AI runs yet.
-            </div>
-          ) : null}
-          {controller.aiRuns.slice(0, 8).map((run) => (
-            <div
-              key={run.id}
-              className="rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs leading-5"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="min-w-0 truncate font-mono text-foreground">
-                  {run.intent_mode ?? run.task}
-                </span>
-                <span className="shrink-0 text-muted-foreground">{run.status}</span>
-              </div>
-              <div className="mt-1 grid gap-x-3 gap-y-1 text-muted-foreground md:grid-cols-2">
-                <span className="truncate">provider: {run.provider}</span>
-                <span className="truncate">source: {run.source}</span>
-                <span className="truncate">model: {run.model ?? 'none'}</span>
-                <span className="truncate">latency: {formatTelegramLatency(run.latency_ms)}</span>
-                <span className="truncate">capability: {run.proposed_capability_id ?? 'answer only'}</span>
-                <span className="truncate">created: {formatTelegramPreviewDate(run.created_at)}</span>
-              </div>
-              {run.error ? (
-                <div className="mt-2 border-t border-border/50 pt-2 text-[hsl(var(--tv-red))]">
-                  {run.error}
-                </div>
-              ) : null}
-              {run.redacted_preview ? (
-                <div className="mt-2 max-h-20 overflow-y-auto border-t border-border/50 pt-2 text-muted-foreground">
-                  {run.redacted_preview}
-                </div>
-              ) : null}
-            </div>
-          ))}
-        </div>
-      </div>
+      <TelegramControlAiPreviewSection controller={controller} />
+      <TelegramControlAiRunsSection controller={controller} />
 
       <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.14)] p-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
