@@ -11,6 +11,7 @@ use crate::services::ai::envelope::AiResponseEnvelope;
 use crate::services::ai_context_budget::{
     compact_tool_calls_for_context, compact_tools_for_context, enforce_message_budget,
 };
+use crate::services::query::optional_trimmed_owned;
 use pine_ir::ErrorCode;
 
 pub(in crate::handlers::ws_gateway) fn handle_ai_chat_stream(
@@ -456,9 +457,9 @@ fn openrouter_stream_error_code(message: &str) -> String {
                 .and_then(|error| error.get("code"))
                 .or_else(|| value.get("code"))
                 .and_then(|value| value.as_str())
-                .filter(|value| !value.trim().is_empty())
+                .and_then(|value| optional_trimmed_owned(Some(value)))
             {
-                return code.to_string();
+                return code;
             }
         }
         let status_code = status
