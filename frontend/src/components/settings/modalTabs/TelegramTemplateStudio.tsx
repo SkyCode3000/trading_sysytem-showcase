@@ -1,23 +1,14 @@
 import { FileText, Image, List, MessageSquareText, Plus, Save, Send, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { useI18n } from '../../../i18n'
 import {
   api,
-  type TelegramMessageTemplate,
   type TelegramMessageTemplateButton,
-  type TelegramRenderedMessagePreview,
-  type TelegramTemplateMacro,
 } from '../../../lib/api'
 import { cn } from '../../../lib/cn'
 import { useResponsiveLayout } from '../../../lib/responsiveLayout'
-import { loadScripts, toScriptListItems } from '../../../lib/scriptCatalog'
-import { runStrategyPreview, type StrategyPreviewRunState } from '../../../lib/strategyPreviewRunner'
-import {
-  buildWorkspacePreviewContext,
-  type WorkspacePreviewContext,
-} from '../../../lib/workspacePreviewContext'
-import { useAppStore, type SavedScript } from '../../../store/appStore'
+import { useAppStore } from '../../../store/appStore'
 import { useNotificationsStore } from '../../../store/notificationsStore'
 import Button from '../../ui/Button'
 import AdaptivePaneTabs, { type AdaptivePaneTabItem } from '../../ui/AdaptivePaneTabs'
@@ -30,20 +21,22 @@ import TelegramTemplateEditor from './TelegramTemplateEditor'
 import { TelegramTemplateListButton, TelegramTemplateListSection } from './TelegramTemplateList'
 import TelegramTemplatePreview from './TelegramTemplatePreview'
 import {
-  buildTelegramDraftPreviewKey as telegramDraftPreviewKey,
   createEmptyTelegramTemplateDraft as emptyDraft,
   getTelegramTemplateDraftSelectionKey,
   hasTelegramTemplateButtonIssues as hasDraftButtonIssues,
-  isAbortLikeError as isAbortLike,
   isSavedTelegramCustomTemplate,
-  mergeSavedStrategyScripts as mergeScripts,
   normalizeTelegramTemplateButtons as normalizedButtons,
-  renderLocalTelegramTemplatePreview as renderLocalTelegramPreview,
   telegramTemplateOptionKey as optionKey,
   telegramTemplateSettings as templateSettings,
   telegramTemplateToDraft as templateToDraft,
   type TelegramTemplateDraft,
 } from './telegramTemplateDraft'
+import { useTelegramStrategyPreview } from './useTelegramStrategyPreview'
+import { useTelegramTemplateCatalog } from './useTelegramTemplateCatalog'
+import {
+  useTelegramChartPreview,
+  useTelegramTemplateRenderedPreview,
+} from './useTelegramTemplatePreviews'
 
 type TemplateStudioView = 'templates' | 'editor' | 'preview'
 
@@ -66,131 +59,48 @@ export default function TelegramTemplateStudio({ canSendTest = true }: { canSend
     }),
     shallow,
   )
-  const [templates, setTemplates] = useState<TelegramMessageTemplate[]>([])
-  const [presets, setPresets] = useState<TelegramMessageTemplate[]>([])
-  const [macros, setMacros] = useState<TelegramTemplateMacro[]>([])
   const [draft, setDraft] = useState<TelegramTemplateDraft>(emptyDraft)
   const [selectedStrategyId, setSelectedStrategyId] = useState('auto')
-  const [strategyCatalog, setStrategyCatalog] = useState<SavedScript[]>([])
-  const [previewRunState, setPreviewRunState] = useState<StrategyPreviewRunState | null>(null)
-  const [previewRunLoading, setPreviewRunLoading] = useState(false)
-  const [previewRunError, setPreviewRunError] = useState<string | null>(null)
-  const [chartPreviewUrl, setChartPreviewUrl] = useState<string | null>(null)
-  const [chartPreviewLoading, setChartPreviewLoading] = useState(false)
-  const [serverPreview, setServerPreview] = useState<{
-    key: string
-    preview: TelegramRenderedMessagePreview
-  } | null>(null)
-  const [, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [sendingTest, setSendingTest] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [telegramChatIdFallback, setTelegramChatIdFallback] = useState<string | null>(null)
   const [compactView, setCompactView] = useState<TemplateStudioView>('editor')
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
-  const telegramChatId = storeTelegramChatId ?? telegramChatIdFallback
-  const selectedStrategy = useMemo(
-    () =>
-      selectedStrategyId === 'auto'
-        ? studioPreviewState.currentScript
-        : strategyCatalog.find((script) => script.id === selectedStrategyId) ?? null,
-    [selectedStrategyId, strategyCatalog, studioPreviewState.currentScript],
-  )
-  const needsPreviewRun =
-    selectedStrategyId !== 'auto' && selectedStrategyId !== studioPreviewState.currentScript?.id
-  const previewRunReady = !needsPreviewRun || Boolean(previewRunState)
-  const effectivePreviewState = previewRunState ?? studioPreviewState
-  const workspacePreview = useMemo<WorkspacePreviewContext>(
-    () => buildWorkspacePreviewContext(effectivePreviewState, 'studio', selectedStrategy),
-    [effectivePreviewState, selectedStrategy],
-  )
-
-  const loadTemplates = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const response = await api.listTelegramMessageTemplates('signal_card')
-      setTemplates(response.templates)
-      setPresets(response.presets)
-      setMacros(response.macros)
-      if (response.presets.length > 0) {
-        setDraft(templateToDraft(response.presets[0]))
-      }
-    } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : t('settings.telegram.templates.loadError'))
-    } finally {
-      setLoading(false)
-    }
-  }, [t])
-
-  useEffect(() => {
-    void loadTemplates()
-    api
-      .getNotificationSettings()
-      .then((settings) => setTelegramChatIdFallback(settings.channels.telegram_chat_id ?? null))
-      .catch(() => undefined)
-  }, [loadTemplates])
-
-  useEffect(() => {
-    let disposed = false
-    const localScripts = mergeScripts([
-      ...(studioPreviewState.currentScript ? [studioPreviewState.currentScript] : []),
-      ...studioPreviewState.scripts.filter((script) => (script.kind ?? 'strategy') === 'strategy'),
-    ])
-    if (localScripts.length > 0) {
-      setStrategyCatalog(localScripts)
-    }
-    loadScripts({ kind: 'strategy', scope: 'visible', maxAgeMs: 60_000, limit: 200 })
-      .then((scripts) => {
-        if (disposed) return
-        setStrategyCatalog(mergeScripts([...localScripts, ...toScriptListItems(scripts)]))
-      })
-      .catch(() => undefined)
-    return () => {
-      disposed = true
-    }
-  }, [studioPreviewState.currentScript, studioPreviewState.scripts])
-
-  useEffect(() => {
-    if (selectedStrategyId === 'auto' || selectedStrategyId === studioPreviewState.currentScript?.id) {
-      setPreviewRunState(null)
-      setPreviewRunLoading(false)
-      setPreviewRunError(null)
-      return
-    }
-
-    const controller = new AbortController()
-    setPreviewRunState(null)
-    setPreviewRunLoading(true)
-    setPreviewRunError(null)
-    runStrategyPreview({
-      scriptId: selectedStrategyId,
-      symbol: studioPreviewState.symbol,
-      timeframe: studioPreviewState.timeframe,
-      signal: controller.signal,
-    })
-      .then((state) => {
-        setPreviewRunState(state)
-      })
-      .catch((nextError) => {
-        if (isAbortLike(nextError)) return
-        setPreviewRunState(null)
-        setPreviewRunError(
-          nextError instanceof Error ? nextError.message : 'Failed to render selected strategy preview.',
-        )
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setPreviewRunLoading(false)
-      })
-
-    return () => controller.abort()
-  }, [
+  const {
+    templates,
+    presets,
+    macros,
+    setMacros,
+    loadTemplates,
+    telegramChatIdFallback,
+  } = useTelegramTemplateCatalog({
+    loadErrorMessage: t('settings.telegram.templates.loadError'),
+    setDraft,
+    setError,
+  })
+  const {
+    strategyCatalog,
+    previewRunLoading,
+    previewRunError,
+    previewRunReady,
+    workspacePreview,
+  } = useTelegramStrategyPreview({
     selectedStrategyId,
-    studioPreviewState.currentScript?.id,
-    studioPreviewState.symbol,
-    studioPreviewState.timeframe,
-  ])
+    studioPreviewState,
+  })
+  const preview = useTelegramTemplateRenderedPreview({
+    draft,
+    previewErrorMessage: t('settings.telegram.templates.previewError'),
+    setError,
+    setMacros,
+    workspacePreview,
+  })
+  const { chartPreviewUrl, chartPreviewLoading } = useTelegramChartPreview({
+    includeChart: draft.includeChart,
+    workspacePreview,
+  })
+  const telegramChatId = storeTelegramChatId ?? telegramChatIdFallback
 
   const options = useMemo(
     () => [
@@ -219,98 +129,11 @@ export default function TelegramTemplateStudio({ canSendTest = true }: { canSend
     () => (hasDraftButtonIssues(draft.buttons) ? t('settings.telegram.templates.buttonDraftWarning') : null),
     [draft.buttons, t],
   )
-  const draftPreviewKey = useMemo(
-    () => telegramDraftPreviewKey(draft, workspacePreview.key),
-    [draft, workspacePreview.key],
-  )
-  const localPreview = useMemo(
-    () => renderLocalTelegramPreview(draft, workspacePreview.sampleData),
-    [draft, workspacePreview.sampleData],
-  )
-  const preview = serverPreview?.key === draftPreviewKey ? serverPreview.preview : localPreview
   const compactTabs: AdaptivePaneTabItem<TemplateStudioView>[] = [
     { id: 'templates', label: 'Templates', icon: <List size={14} /> },
     { id: 'editor', label: 'Editor', icon: <FileText size={14} /> },
     { id: 'preview', label: 'Preview', icon: <MessageSquareText size={14} /> },
   ]
-
-  const refreshPreview = useCallback(async () => {
-    setError(null)
-    const requestKey = draftPreviewKey
-    try {
-      const response = await api.previewTelegramMessageTemplate({
-        name: draft.name.trim() || emptyDraft().name,
-        template_kind: draft.templateKind,
-        body: draft.body,
-        parse_mode: draft.parseMode,
-        buttons: normalizedButtons(draft.buttons),
-        settings: templateSettings(draft),
-        sample_data: workspacePreview.sampleData,
-      })
-      setServerPreview({ key: requestKey, preview: response.preview })
-      if (response.macros.length > 0) setMacros(response.macros)
-    } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : t('settings.telegram.templates.previewError'))
-    }
-  }, [draft, draftPreviewKey, t, workspacePreview.sampleData])
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void refreshPreview()
-    }, 250)
-    return () => window.clearTimeout(timer)
-  }, [refreshPreview])
-
-  useEffect(() => {
-    if (!draft.includeChart || !workspacePreview.chartRenderPayload) {
-      setChartPreviewLoading(false)
-      setChartPreviewUrl((current) => {
-        if (current) URL.revokeObjectURL(current)
-        return null
-      })
-      return
-    }
-
-    let disposed = false
-    let nextUrl: string | null = null
-    const payload = workspacePreview.chartRenderPayload
-    setChartPreviewLoading(true)
-    const timer = window.setTimeout(() => {
-      api
-        .renderChartPreview({
-          payload,
-          width: 720,
-          height: 405,
-          device_scale: 1,
-          wait_ms: 80,
-        })
-        .then((blob) => {
-          if (disposed) return
-          nextUrl = URL.createObjectURL(blob)
-          setChartPreviewUrl((current) => {
-            if (current) URL.revokeObjectURL(current)
-            return nextUrl
-          })
-        })
-        .catch(() => {
-          if (!disposed) {
-            setChartPreviewUrl((current) => {
-              if (current) URL.revokeObjectURL(current)
-              return null
-            })
-          }
-        })
-        .finally(() => {
-          if (!disposed) setChartPreviewLoading(false)
-        })
-    }, 350)
-
-    return () => {
-      disposed = true
-      window.clearTimeout(timer)
-      if (nextUrl) URL.revokeObjectURL(nextUrl)
-    }
-  }, [draft.includeChart, workspacePreview.key, workspacePreview.chartRenderPayload])
 
   const handleSelect = (key: string) => {
     const next = options.find((option) => option.key === key)?.template
