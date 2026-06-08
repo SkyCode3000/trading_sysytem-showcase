@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::repositories::user_action_log_repo::{UserActionEventRecord, UserActionSummaryRecord};
-use crate::services::query::{bounded_days, BoundedPagination};
+use crate::services::query::{bounded_days, optional_trimmed, BoundedPagination};
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -123,21 +123,9 @@ pub async fn list_user_action_events(
     query: UserActionEventsQuery,
 ) -> Result<UserActionEventsResponse, ApiError> {
     let pagination = BoundedPagination::from_query(query.limit, query.offset, 100, 500);
-    let category = query
-        .category
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty());
-    let action = query
-        .action
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty());
-    let risk_level = query
-        .risk_level
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty());
+    let category = optional_trimmed(query.category.as_deref());
+    let action = optional_trimmed(query.action.as_deref());
+    let risk_level = optional_trimmed(query.risk_level.as_deref());
     let since = query
         .days
         .map(|days| Utc::now() - Duration::days(bounded_days(Some(days), 7, 365)));

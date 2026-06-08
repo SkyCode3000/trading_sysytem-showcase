@@ -30,6 +30,10 @@ pub(crate) fn non_negative_offset(value: Option<i64>) -> i64 {
     value.unwrap_or(0).max(0)
 }
 
+pub(crate) fn optional_trimmed(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|value| !value.is_empty())
+}
+
 fn bounded_i64(value: Option<i64>, default: i64, min: i64, max: i64) -> i64 {
     debug_assert!(min <= max);
     value.unwrap_or(default).clamp(min, max)
@@ -66,5 +70,12 @@ mod tests {
                 offset: 0,
             }
         );
+    }
+
+    #[test]
+    fn optional_trimmed_filters_blank_values_without_allocating() {
+        assert_eq!(optional_trimmed(None), None);
+        assert_eq!(optional_trimmed(Some("   ")), None);
+        assert_eq!(optional_trimmed(Some("  failed  ")), Some("failed"));
     }
 }

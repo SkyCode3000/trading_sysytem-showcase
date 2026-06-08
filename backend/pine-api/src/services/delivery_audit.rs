@@ -6,7 +6,7 @@ use crate::error::ApiError;
 use crate::repositories::outbound_delivery_repo::{
     ListOutboundDeliveryEventsParams, OutboundDeliveryEventRecord, OutboundDeliveryRepository,
 };
-use crate::services::query::bounded_limit;
+use crate::services::query::{bounded_limit, optional_trimmed};
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize, Default)]
@@ -66,18 +66,18 @@ pub async fn list_events(
     query: DeliveryEventsQuery,
 ) -> Result<DeliveryEventsResponse, ApiError> {
     let repo = OutboundDeliveryRepository::new(state.db().pool().clone());
-    let channel = optional_filter(query.channel.as_deref());
-    let status = optional_filter(query.status.as_deref());
-    let source_kind = optional_filter(query.source_kind.as_deref());
-    let source_id = optional_filter(query.source_id.as_deref());
+    let channel = optional_trimmed(query.channel.as_deref());
+    let status = optional_trimmed(query.status.as_deref());
+    let source_kind = optional_trimmed(query.source_kind.as_deref());
+    let source_id = optional_trimmed(query.source_id.as_deref());
     let events = repo
         .list_for_user(ListOutboundDeliveryEventsParams {
             user_id,
             limit: bounded_limit(query.limit, 25, 100),
-            channel: channel.as_deref(),
-            status: status.as_deref(),
-            source_kind: source_kind.as_deref(),
-            source_id: source_id.as_deref(),
+            channel,
+            status,
+            source_kind,
+            source_id,
         })
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
@@ -170,13 +170,6 @@ fn is_sensitive_key(key: &str) -> bool {
         || normalized.contains("password")
         || normalized.contains("authorization")
         || normalized.contains("api_key")
-}
-
-fn optional_filter(value: Option<&str>) -> Option<String> {
-    value
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
 }
 
 #[cfg(test)]
