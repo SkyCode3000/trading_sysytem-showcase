@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "i18n:check": "node scripts/checkI18nKeys.mjs",
     "lint": "eslint \"src/**/*.{ts,tsx}\" \"e2e/**/*.ts\" --report-unused-disable-directives --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",

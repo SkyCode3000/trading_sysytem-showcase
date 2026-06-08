@@ -55,8 +55,18 @@ venv/
 /frontend/e2e/test-results/
 /frontend/test-results/
 /frontend/playwright-report/
+/frontend/coverage/
+/frontend/.nyc_output/
+/frontend/e2e/screenshots/
+/frontend/e2e/traces/
+/frontend/screenshots/
+/frontend/traces/
+/frontend/.tmp/
+/frontend/tmp/
+/frontend/temporary-renders/
 /frontend/demo-videos/
 /frontend/demo-recordings/
+/frontend/demo-renders/
 
 # ===================
 # Logs
