@@ -9,6 +9,7 @@ use tracing::{info, warn};
 
 use crate::notification_types::parse_notification_preferences;
 use crate::repositories::user_repo::UserProfileRecord;
+use crate::services::query::optional_trimmed_owned;
 use crate::services::telegram::try_complete_bot_link_from_control_update;
 use crate::state::AppState;
 use crate::telegram_settings::{effective_bot_source, normalize_bot_mode, parse_telegram_settings};
@@ -97,8 +98,7 @@ async fn polling_tokens(state: &AppState) -> Result<Vec<(String, String)>, Strin
         let preferences = parse_notification_preferences(&profile.settings);
         let personal_token = telegram
             .bot_token
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty());
+            .and_then(|value| optional_trimmed_owned(Some(&value)));
         let source = effective_bot_source(
             normalize_bot_mode(telegram.bot_mode.as_deref()).as_str(),
             personal_token.is_some(),

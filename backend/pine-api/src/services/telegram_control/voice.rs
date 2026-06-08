@@ -3,14 +3,11 @@ use axum::http::StatusCode;
 use pine_ir::{ErrorCode, ErrorMetadata};
 
 use crate::error::ApiError;
+use crate::services::query::optional_trimmed;
 use crate::services::speech_transcription::SpeechTranscriptionError;
 
 pub(super) fn telegram_file_name(file_path: &str) -> String {
-    file_path
-        .rsplit('/')
-        .next()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+    optional_trimmed(file_path.rsplit('/').next())
         .unwrap_or("telegram-voice.ogg")
         .to_string()
 }

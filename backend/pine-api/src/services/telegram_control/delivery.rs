@@ -5,6 +5,7 @@ use crate::delivery::{
     DeliveryAuditContext, DeliveryPayload, DeliveryReplyKeyboard, DeliveryTelegramEditMode,
 };
 use crate::error::ApiError;
+use crate::services::query::optional_trimmed;
 use crate::state::AppState;
 
 use super::display_preferences::{force_new_message_for_preview, load_display_preferences};
@@ -28,12 +29,7 @@ pub(super) async fn deliver_webhook_reply(
     preview: &TelegramControlInboundPreviewResponse,
     settings: &Value,
 ) -> Result<TelegramControlDeliveryOutcome, ApiError> {
-    let Some(reply_text) = preview
-        .reply_text
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    else {
+    let Some(reply_text) = optional_trimmed(preview.reply_text.as_deref()) else {
         return Ok(TelegramControlDeliveryOutcome::default());
     };
 

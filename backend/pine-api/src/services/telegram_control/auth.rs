@@ -2,6 +2,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::error::ApiError;
+use crate::services::query::optional_trimmed;
 use crate::state::AppState;
 use crate::{
     notification_types::parse_notification_preferences, repositories::user_repo::UserProfileRecord,
@@ -24,18 +25,12 @@ pub(super) fn validate_webhook_secret(
     configured_secret: Option<&str>,
     provided_secret: Option<&str>,
 ) -> Result<(), ApiError> {
-    let Some(expected) = configured_secret
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    else {
+    let Some(expected) = optional_trimmed(configured_secret) else {
         return Err(ApiError::invalid_request(
             "Telegram control webhook secret is not configured.",
         ));
     };
-    let Some(provided) = provided_secret
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    else {
+    let Some(provided) = optional_trimmed(provided_secret) else {
         return Err(ApiError::unauthorized(
             "Telegram control webhook secret is required.",
         ));

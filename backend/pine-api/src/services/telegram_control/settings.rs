@@ -4,6 +4,7 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::repositories::user_repo::UserRepository;
+use crate::services::query::optional_trimmed;
 use crate::services::speech_transcription::{
     check_transcription_health, SpeechTranscriptionHealth,
 };
@@ -356,8 +357,7 @@ fn string_array(value: Option<&Value>) -> Option<Vec<String>> {
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
+            .filter_map(|value| optional_trimmed(Some(value)))
             .map(ToOwned::to_owned)
             .collect()
     })
