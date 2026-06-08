@@ -6,7 +6,7 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use std::{io::Read, sync::Arc, time::Instant};
+use std::{io::Read, time::Instant};
 use uuid::Uuid;
 
 use pine_runtime::interpreter::Bar;
@@ -20,7 +20,6 @@ use crate::error::ApiError;
 use crate::performance::{
     compile_performance_response, runtime_performance_response, PerformanceResponse,
 };
-use crate::runtime_provider::RuntimeDataProvider;
 use crate::state::{AppState, AppStateInitOptions};
 use pine_ir::{ErrorCode, ErrorMetadata, IrProgram};
 

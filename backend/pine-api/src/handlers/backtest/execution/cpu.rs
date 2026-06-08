@@ -1,7 +1,6 @@
 use crate::performance::PerformanceStageResponse;
 use axum::http::StatusCode;
 use pine_ir::ErrorCode;
-use pine_runtime::data_provider::{DataProvider as RuntimeDataProviderTrait, NoOpDataProvider};
 use pine_runtime::RuntimeResult;
 use pine_runtime::{
     interpreter::{Bar, ExecutionOutputPolicy, ExecutionResult, Interpreter},
@@ -280,16 +279,8 @@ async fn run_cpu_backtest_inline(
         syminfo,
         mintick,
     } = prepared;
-    let BacktestRunOptions {
-        output,
-        run_id,
-        run_hash,
-        engine_attempted,
-        engine_fallback_reason,
-        mut api_stages,
-        progress,
-        cancellation,
-    } = options;
+    let mut options = options;
+    let output = options.output;
     let bars_len = bars.len();
     let pine_version = format!("{:?}", program.pine_version);
     let ir_version = program.ir_version.clone();
@@ -313,21 +304,14 @@ async fn run_cpu_backtest_inline(
 
     let stage_started = Instant::now();
     let mut interpreter = Interpreter::new(program);
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    record_elapsed_stage(&mut api_stages, "interpreter_new", stage_started);
+    options.ensure_not_cancelled()?;
+    options.record_stage("interpreter_new", stage_started);
 
     let stage_started = Instant::now();
-    let data_provider: Arc<dyn RuntimeDataProviderTrait> =
-        if let Some(provider) = FrozenExternalBarsProvider::from_request(req) {
-            Arc::new(provider)
-        } else if req.use_external_data() {
-            Arc::new(RuntimeDataProvider::new(state.data_provider().clone()))
-        } else {
-            Arc::new(NoOpDataProvider)
-        };
+    let data_provider = build_runtime_data_provider(state, req);
     interpreter.set_data_provider(data_provider);
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    record_elapsed_stage(&mut api_stages, "interpreter_provider", stage_started);
+    options.ensure_not_cancelled()?;
+    options.record_stage("interpreter_provider", stage_started);
 
     let stage_started = Instant::now();
     interpreter.set_syminfo(syminfo.clone());
@@ -338,37 +322,36 @@ async fn run_cpu_backtest_inline(
     if !output.include_visuals && !output.include_alerts {
         interpreter.set_output_policy(ExecutionOutputPolicy::MetricsOnly);
     }
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    record_elapsed_stage(&mut api_stages, "interpreter_syminfo", stage_started);
+    options.ensure_not_cancelled()?;
+    options.record_stage("interpreter_syminfo", stage_started);
 
     let stage_started = Instant::now();
     apply_inputs_and_execution_model(&mut interpreter, req, input_values);
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    record_elapsed_stage(&mut api_stages, "input_and_exec_config", stage_started);
+    options.ensure_not_cancelled()?;
+    options.record_stage("input_and_exec_config", stage_started);
 
     let stage_started = Instant::now();
     let is_realtime = req.realtime;
-    let progress_for_run = progress.clone();
-    if let Some(progress) = progress_for_run.as_ref() {
-        progress.emit_stage(
-            "running",
-            "engine_run",
-            Some(0.0),
-            Some(0),
-            Some(bars_len),
-            Some(format!("Executing strategy across {bars_len} bars")),
-        );
-    }
+    let progress_for_run = options.progress.clone();
+    options.emit_progress(
+        "running",
+        "engine_run",
+        Some(0.0),
+        Some(0),
+        Some(bars_len),
+        Some(format!("Executing strategy across {bars_len} bars")),
+    );
+    let cancellation_for_run = options.cancellation.clone();
     let result = run_interpreter_on_large_stack(
         interpreter,
         bars,
         is_realtime,
         progress_for_run,
-        cancellation.clone(),
+        cancellation_for_run.clone(),
     )
     .await
     .map_err(|error| {
-        if cancellation
+        if cancellation_for_run
             .as_ref()
             .map(BacktestCancellationToken::is_cancelled)
             .unwrap_or(false)
@@ -378,31 +361,29 @@ async fn run_cpu_backtest_inline(
             ApiError::from(error)
         }
     })?;
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    record_elapsed_stage(&mut api_stages, "interpreter_run", stage_started);
-    if let Some(progress) = progress.as_ref() {
-        progress.emit_stage(
-            "running",
-            "finalize",
-            Some(1.0),
-            Some(bars_len),
-            Some(bars_len),
-            Some("Projecting metrics, trades and chart output".to_string()),
-        );
-    }
+    options.ensure_not_cancelled()?;
+    options.record_stage("interpreter_run", stage_started);
+    options.emit_progress(
+        "running",
+        "finalize",
+        Some(1.0),
+        Some(bars_len),
+        Some(bars_len),
+        Some("Projecting metrics, trades and chart output".to_string()),
+    );
 
     let stage_started = Instant::now();
     let compile_perf = state.get_compile_perf(&req.ir_id).await;
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    record_elapsed_stage(&mut api_stages, "compile_perf_lookup", stage_started);
+    options.ensure_not_cancelled()?;
+    options.record_stage("compile_perf_lookup", stage_started);
 
     let stage_started = Instant::now();
     let metrics = result.metrics.map(project_metrics);
     let trades = project_trades(result.trades, mintick);
     let open_trades = project_open_trades(result.open_trades, mintick);
     let result_hash = None;
-    ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    record_elapsed_stage(&mut api_stages, "result_projection", stage_started);
+    options.ensure_not_cancelled()?;
+    options.record_stage("result_projection", stage_started);
 
     let performance = Some(PerformanceResponse {
         compile: compile_perf
@@ -411,23 +392,21 @@ async fn run_cpu_backtest_inline(
         runtime: Some(runtime_performance_response(
             &result.performance,
             Some(result.performance.bars_out),
-            api_stages,
+            std::mem::take(&mut options.api_stages),
         )),
     });
-    if let Some(progress) = progress.as_ref() {
-        progress.emit_stage(
-            "completed",
-            "completed",
-            Some(1.0),
-            Some(bars_len),
-            Some(bars_len),
-            Some("Backtest completed on CPU".to_string()),
-        );
-    }
+    options.emit_progress(
+        "completed",
+        "completed",
+        Some(1.0),
+        Some(bars_len),
+        Some(bars_len),
+        Some("Backtest completed on CPU".to_string()),
+    );
 
     Ok(BacktestResponse {
-        run_id,
-        run_hash,
+        run_id: options.run_id,
+        run_hash: options.run_hash,
         result_hash,
         engine_version: env!("CARGO_PKG_VERSION").to_string(),
         engine_semantics_version: ENGINE_SEMANTICS_VERSION.to_string(),
@@ -436,8 +415,8 @@ async fn run_cpu_backtest_inline(
         builtins_version,
         engine_used: "cpu".to_string(),
         syminfo,
-        engine_attempted,
-        engine_fallback_reason,
+        engine_attempted: options.engine_attempted,
+        engine_fallback_reason: options.engine_fallback_reason,
         metrics,
         trades,
         open_trades,

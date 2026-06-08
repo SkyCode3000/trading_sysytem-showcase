@@ -1,5 +1,4 @@
 use crate::performance::PerformanceStageResponse;
-use pine_runtime::data_provider::{DataProvider as RuntimeDataProviderTrait, NoOpDataProvider};
 
 use super::projection::{project_metrics, project_trades};
 use super::*;
@@ -46,7 +45,7 @@ pub(super) async fn run_cuda_backtest_if_requested(
     if !matches!(requested_engine, "gpu" | "cuda" | "auto") {
         return Ok(CudaBacktestAttempt::skipped());
     }
-    ensure_backtest_not_cancelled(options.cancellation.as_ref())?;
+    options.ensure_not_cancelled()?;
 
     if !pine_gpu::is_gpu_available() {
         return Ok(CudaBacktestAttempt::fallback(
@@ -60,14 +59,7 @@ pub(super) async fn run_cuda_backtest_if_requested(
         ));
     }
 
-    let runtime_provider: Arc<dyn RuntimeDataProviderTrait> =
-        if let Some(provider) = FrozenExternalBarsProvider::from_request(req) {
-            Arc::new(provider)
-        } else if req.use_external_data() {
-            Arc::new(RuntimeDataProvider::new(state.data_provider().clone()))
-        } else {
-            Arc::new(NoOpDataProvider)
-        };
+    let runtime_provider = build_runtime_data_provider(state, req);
     let cuda_context = pine_gpu::CudaRuntimeContext {
         syminfo: Some(prepared.syminfo.clone()),
         deterministic_numeric: true,
@@ -82,17 +74,15 @@ pub(super) async fn run_cuda_backtest_if_requested(
     let gpu_program = prepared.program.clone();
     let gpu_bars = prepared.bars.clone();
     let gpu_inputs = req.inputs.clone();
-    ensure_backtest_not_cancelled(options.cancellation.as_ref())?;
-    if let Some(progress) = options.progress.as_ref() {
-        progress.emit_stage(
-            "running",
-            "engine_run",
-            Some(0.0),
-            Some(0),
-            Some(prepared.bars.len()),
-            Some("Launching CUDA backtest kernel".to_string()),
-        );
-    }
+    options.ensure_not_cancelled()?;
+    options.emit_progress(
+        "running",
+        "engine_run",
+        Some(0.0),
+        Some(0),
+        Some(prepared.bars_len()),
+        Some("Launching CUDA backtest kernel".to_string()),
+    );
     let gpu_result = tokio::task::spawn_blocking(move || {
         pine_gpu::run_backtest_with_context(
             &gpu_program,
@@ -103,20 +93,18 @@ pub(super) async fn run_cuda_backtest_if_requested(
     })
     .await
     .map_err(|e| ApiError::internal(e.to_string()))?;
-    ensure_backtest_not_cancelled(options.cancellation.as_ref())?;
+    options.ensure_not_cancelled()?;
 
     match gpu_result {
         Ok(cuda_result) => {
-            if let Some(progress) = options.progress.as_ref() {
-                progress.emit_stage(
-                    "running",
-                    "engine_run",
-                    Some(1.0),
-                    Some(prepared.bars.len()),
-                    Some(prepared.bars.len()),
-                    Some("CUDA backtest kernel completed".to_string()),
-                );
-            }
+            options.emit_progress(
+                "running",
+                "engine_run",
+                Some(1.0),
+                Some(prepared.bars_len()),
+                Some(prepared.bars_len()),
+                Some("CUDA backtest kernel completed".to_string()),
+            );
             let response = build_cuda_backtest_response(
                 state,
                 req,

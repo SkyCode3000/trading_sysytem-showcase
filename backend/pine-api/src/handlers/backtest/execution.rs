@@ -13,11 +13,14 @@ pub(crate) use cpu::{run_cpu_backtest_worker, CpuBacktestWorkerInput, CpuBacktes
 use cuda::run_cuda_backtest_if_requested;
 pub(crate) use external_provider::FrozenExternalBarsProvider;
 use metadata::load_backtest_syminfo;
+use pine_runtime::data_provider::{DataProvider as RuntimeDataProviderTrait, NoOpDataProvider};
+use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::backtest_cancellation::BacktestCancellationToken;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::performance::PerformanceStageResponse;
+use crate::runtime_provider::RuntimeDataProvider;
 
 pub(crate) struct BacktestExecutionOptions {
     pub(crate) output: BacktestOutputSelection,
@@ -73,6 +76,12 @@ pub(super) struct PreparedBacktestRun {
     pub(super) mintick: Option<f64>,
 }
 
+impl PreparedBacktestRun {
+    pub(super) fn bars_len(&self) -> usize {
+        self.bars.len()
+    }
+}
+
 pub(super) struct BacktestRunOptions {
     pub(super) output: BacktestOutputSelection,
     pub(super) run_id: String,
@@ -122,6 +131,35 @@ impl BacktestRunOptions {
             api_stages,
             progress: None,
             cancellation: None,
+        }
+    }
+
+    pub(super) fn ensure_not_cancelled(&self) -> Result<(), ApiError> {
+        ensure_backtest_not_cancelled(self.cancellation.as_ref())
+    }
+
+    pub(super) fn record_stage(&mut self, name: &str, started_at: Instant) {
+        record_elapsed_stage(&mut self.api_stages, name, started_at);
+    }
+
+    pub(super) fn emit_progress(
+        &self,
+        status: &str,
+        stage: &str,
+        stage_progress: Option<f64>,
+        processed_bars: Option<usize>,
+        total_bars: Option<usize>,
+        message: Option<String>,
+    ) {
+        if let Some(progress) = self.progress.as_ref() {
+            progress.emit_stage(
+                status,
+                stage,
+                stage_progress,
+                processed_bars,
+                total_bars,
+                message,
+            );
         }
     }
 }
@@ -188,6 +226,38 @@ pub(super) fn ensure_backtest_not_cancelled(
     Ok(())
 }
 
+pub(super) fn build_runtime_data_provider(
+    state: &AppState,
+    req: &BacktestRequest,
+) -> Arc<dyn RuntimeDataProviderTrait> {
+    if let Some(provider) = FrozenExternalBarsProvider::from_request(req) {
+        Arc::new(provider)
+    } else if req.use_external_data() {
+        Arc::new(RuntimeDataProvider::new(state.data_provider().clone()))
+    } else {
+        Arc::new(NoOpDataProvider)
+    }
+}
+
+fn merge_syminfo_override(
+    syminfo: &mut pine_runtime::Syminfo,
+    mut override_syminfo: pine_runtime::Syminfo,
+) {
+    if override_syminfo.mintick.is_some() {
+        syminfo.mintick = override_syminfo.mintick.take();
+    }
+    if override_syminfo.pricescale.is_some() {
+        syminfo.pricescale = override_syminfo.pricescale.take();
+    }
+    if override_syminfo.minmove.is_some() {
+        syminfo.minmove = override_syminfo.minmove.take();
+    }
+    if override_syminfo.mincontract.is_some() {
+        syminfo.mincontract = override_syminfo.mincontract.take();
+    }
+    syminfo.merge_missing(override_syminfo);
+}
+
 pub(crate) async fn execute_backtest_response(
     state: &AppState,
     req: &BacktestRequest,
@@ -215,71 +285,53 @@ pub(crate) async fn execute_backtest_response(
         options.cancellation,
     );
 
-    ensure_backtest_not_cancelled(run_options.cancellation.as_ref())?;
+    run_options.ensure_not_cancelled()?;
 
     let stage_started = Instant::now();
-    if let Some(progress) = run_options.progress.as_ref() {
-        progress.emit_stage(
-            "running",
-            "market_data",
-            Some(0.0),
-            None,
-            None,
-            Some(format!(
-                "Loading {} {} history window",
-                req.symbol, req.timeframe
-            )),
-        );
-    }
+    run_options.emit_progress(
+        "running",
+        "market_data",
+        Some(0.0),
+        None,
+        None,
+        Some(format!(
+            "Loading {} {} history window",
+            req.symbol, req.timeframe
+        )),
+    );
     let mut bars = load_request_bars(state, req).await?;
-    ensure_backtest_not_cancelled(run_options.cancellation.as_ref())?;
-    record_elapsed_stage(&mut run_options.api_stages, "bars_load", stage_started);
-    if let Some(progress) = run_options.progress.as_ref() {
-        progress.emit_stage(
-            "running",
-            "market_data",
-            Some(1.0),
-            Some(bars.len()),
-            Some(bars.len()),
-            Some(format!("Loaded {} bars", bars.len())),
-        );
-    }
+    run_options.ensure_not_cancelled()?;
+    run_options.record_stage("bars_load", stage_started);
+    run_options.emit_progress(
+        "running",
+        "market_data",
+        Some(1.0),
+        Some(bars.len()),
+        Some(bars.len()),
+        Some(format!("Loaded {} bars", bars.len())),
+    );
 
     let stage_started = Instant::now();
     sort_bars_if_needed(&mut bars);
-    ensure_backtest_not_cancelled(run_options.cancellation.as_ref())?;
-    record_elapsed_stage(&mut run_options.api_stages, "bars_sort", stage_started);
+    run_options.ensure_not_cancelled()?;
+    run_options.record_stage("bars_sort", stage_started);
 
     let stage_started = Instant::now();
     let mut syminfo = load_backtest_syminfo(state, req, &bars).await;
-    if let Some(mut override_syminfo) = options.syminfo_override {
-        if override_syminfo.mintick.is_some() {
-            syminfo.mintick = override_syminfo.mintick.take();
-        }
-        if override_syminfo.pricescale.is_some() {
-            syminfo.pricescale = override_syminfo.pricescale.take();
-        }
-        if override_syminfo.minmove.is_some() {
-            syminfo.minmove = override_syminfo.minmove.take();
-        }
-        if override_syminfo.mincontract.is_some() {
-            syminfo.mincontract = override_syminfo.mincontract.take();
-        }
-        syminfo.merge_missing(override_syminfo);
+    if let Some(override_syminfo) = options.syminfo_override {
+        merge_syminfo_override(&mut syminfo, override_syminfo);
     }
     let mintick = syminfo.resolve_mintick();
-    ensure_backtest_not_cancelled(run_options.cancellation.as_ref())?;
-    record_elapsed_stage(&mut run_options.api_stages, "metadata", stage_started);
-    if let Some(progress) = run_options.progress.as_ref() {
-        progress.emit_stage(
-            "running",
-            "metadata",
-            Some(1.0),
-            Some(bars.len()),
-            Some(bars.len()),
-            Some("Resolved symbol metadata and execution settings".to_string()),
-        );
-    }
+    run_options.ensure_not_cancelled()?;
+    run_options.record_stage("metadata", stage_started);
+    run_options.emit_progress(
+        "running",
+        "metadata",
+        Some(1.0),
+        Some(bars.len()),
+        Some(bars.len()),
+        Some("Resolved symbol metadata and execution settings".to_string()),
+    );
 
     let prepared = PreparedBacktestRun {
         program,
@@ -290,18 +342,16 @@ pub(crate) async fn execute_backtest_response(
     let cuda_attempt =
         run_cuda_backtest_if_requested(state, req, &prepared, &requested_engine, &mut run_options)
             .await?;
-    ensure_backtest_not_cancelled(run_options.cancellation.as_ref())?;
+    run_options.ensure_not_cancelled()?;
     if let Some(response) = cuda_attempt.response {
-        if let Some(progress) = run_options.progress.as_ref() {
-            progress.emit_stage(
-                "completed",
-                "completed",
-                Some(1.0),
-                Some(prepared.bars.len()),
-                Some(prepared.bars.len()),
-                Some("Backtest completed on CUDA".to_string()),
-            );
-        }
+        run_options.emit_progress(
+            "completed",
+            "completed",
+            Some(1.0),
+            Some(prepared.bars_len()),
+            Some(prepared.bars_len()),
+            Some("Backtest completed on CUDA".to_string()),
+        );
         return Ok(response);
     }
     run_options.engine_attempted = cuda_attempt.engine_attempted;
