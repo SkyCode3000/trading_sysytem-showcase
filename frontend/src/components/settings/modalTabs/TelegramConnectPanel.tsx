@@ -7,11 +7,9 @@ import {
   Clipboard,
   ExternalLink,
   KeyRound,
-  LineChart,
   MessageSquareText,
   Send,
   Unlink,
-  type LucideIcon,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useI18n } from '../../../i18n'
@@ -19,9 +17,9 @@ import { cn } from '../../../lib/cn'
 import Button from '../../ui/Button'
 import Input from '../../ui/Input'
 import { Field, SettingsCard } from '../SettingsModalLayout'
+import TelegramConnectExamples from './TelegramConnectExamples'
+import { buildTelegramConnectModel } from './TelegramConnectPanelModel'
 import type { TelegramSettingsController } from './telegramSettingsController'
-
-type TelegramBotMode = 'workspace_default' | 'personal_bot'
 
 type TelegramConnectPanelProps = {
   canManageTelegram?: boolean
@@ -61,23 +59,21 @@ export default function TelegramConnectPanel({
     handleUnlinkBot,
   } = controller
 
-  const activeCodeMode: TelegramBotMode =
-    botMode === 'personal_bot' ? 'personal_bot' : 'workspace_default'
-  const workspaceCode = activeCodeMode === 'workspace_default' ? botLinkCode : null
-  const personalCode = activeCodeMode === 'personal_bot' ? botLinkCode : null
-  const personalBotUrl = personalCode ? botLinkUrl ?? '#' : '#'
-  const canUseWorkspaceBot = canManageTelegram && fallbackReady
-  const canPrepareWorkspace = canUseWorkspaceBot && !saving && !linkingBot
-  const canConfirmWorkspace = canUseWorkspaceBot && Boolean(workspaceCode) && !saving && !linkingBot
-  const canUsePersonalBot = canManageTelegram && (personalReady || token.trim().length > 0)
-  const canPreparePersonal =
-    canUsePersonalBot && !saving && !linkingBot
-  const canConfirmPersonal = canManageTelegram && Boolean(personalCode) && !saving && !linkingBot
-  const connectedBotLabel = linkedBotLabel ?? STRATIX_WORKSPACE_BOT
-  const visibleWorkspaceCode = workspaceCode
-  const visibleBotUrl = visibleWorkspaceCode
-    ? botLinkUrl ?? STRATIX_WORKSPACE_BOT_URL
-    : STRATIX_WORKSPACE_BOT_URL
+  const connectModel = buildTelegramConnectModel({
+    botLinkCode,
+    botLinkUrl,
+    botMode,
+    canManageTelegram,
+    fallbackReady,
+    linkedBotLabel,
+    linkedChatId,
+    linkingBot,
+    personalReady,
+    saving,
+    token,
+    workspaceBotLabel: STRATIX_WORKSPACE_BOT,
+    workspaceBotUrl: STRATIX_WORKSPACE_BOT_URL,
+  })
 
   const handleCopyCode = async () => {
     if (!botLinkCode || typeof navigator === 'undefined' || !navigator.clipboard) return
@@ -134,7 +130,7 @@ export default function TelegramConnectPanel({
             <div className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
               {linkedChatId
                 ? t('settings.telegram.connect.connectedCopy', {
-                    bot: connectedBotLabel,
+                    bot: connectModel.connectedBotLabel,
                     chatId: linkedChatId,
                   })
                 : t('settings.telegram.connect.simpleCopy', { bot: STRATIX_WORKSPACE_BOT })}
@@ -172,9 +168,9 @@ export default function TelegramConnectPanel({
               {t('settings.telegram.connect.codeTitle')}
             </div>
             <div className="flex min-h-[118px] items-center rounded-[16px] border border-primary/25 bg-[linear-gradient(135deg,hsl(var(--primary)/0.14),hsl(var(--surface-soft)/0.22))] px-4 py-4 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.04)]">
-              {visibleWorkspaceCode ? (
+              {connectModel.visibleWorkspaceCode ? (
                 <span className="w-full break-all text-center font-mono text-3xl font-semibold text-foreground sm:text-4xl">
-                  {visibleWorkspaceCode}
+                  {connectModel.visibleWorkspaceCode}
                 </span>
               ) : (
                 <span className="w-full text-center text-sm leading-6 text-muted-foreground">
@@ -194,7 +190,7 @@ export default function TelegramConnectPanel({
               <Button
                 type="button"
                 onClick={() => void handlePrepareBotLink('workspace_default')}
-                disabled={!canPrepareWorkspace}
+                disabled={!connectModel.canPrepareWorkspace}
                 variant="secondary"
                 size="md"
                 className="justify-center"
@@ -205,7 +201,7 @@ export default function TelegramConnectPanel({
                 type="button"
                 variant="secondary"
                 size="md"
-                disabled={!visibleWorkspaceCode}
+                disabled={!connectModel.visibleWorkspaceCode}
                 onClick={() => void handleCopyCode()}
                 className="justify-center"
               >
@@ -217,9 +213,9 @@ export default function TelegramConnectPanel({
               <a
                 className={cn(
                   'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-5 py-2.5 text-sm font-medium leading-none text-foreground transition hover:border-border hover:bg-[hsl(var(--surface-soft)/0.84)]',
-                  !visibleWorkspaceCode && 'pointer-events-none opacity-50',
+                  !connectModel.visibleWorkspaceCode && 'pointer-events-none opacity-50',
                 )}
-                href={visibleBotUrl}
+                href={connectModel.visibleBotUrl}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -230,7 +226,7 @@ export default function TelegramConnectPanel({
                 <Button
                   type="button"
                   onClick={() => void handleCompleteBotLink('workspace_default')}
-                  disabled={!canConfirmWorkspace}
+                  disabled={!connectModel.canConfirmWorkspace}
                   variant="secondary"
                   size="md"
                   className="min-w-[132px] justify-center"
@@ -255,20 +251,11 @@ export default function TelegramConnectPanel({
         ) : null}
       </div>
 
-      <div className="border-t border-border/55 px-4 py-4 sm:px-5">
-        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <LineChart size={16} className="text-primary" />
-          {t('settings.telegram.connect.examplesTitle')}
-        </div>
-        <div className="mt-1 text-xs leading-5 text-muted-foreground">
-          {t('settings.telegram.connect.examplesCopy')}
-        </div>
-        <div className="mt-4 grid gap-3 lg:grid-cols-3">
-          {examples.map((example) => (
-            <TelegramExampleCard key={example.title} {...example} />
-          ))}
-        </div>
-      </div>
+      <TelegramConnectExamples
+        title={t('settings.telegram.connect.examplesTitle')}
+        copy={t('settings.telegram.connect.examplesCopy')}
+        examples={examples}
+      />
 
       {canManageTelegram ? (
         <details className="group border-t border-border/55 px-4 py-3 sm:px-5">
@@ -309,9 +296,9 @@ export default function TelegramConnectPanel({
               </div>
             </Field>
 
-            {personalCode ? (
+            {connectModel.personalCode ? (
               <div className="rounded-[12px] border border-border/60 bg-background/20 px-3 py-2 font-mono text-sm font-semibold text-foreground">
-                {personalCode}
+                {connectModel.personalCode}
               </div>
             ) : null}
 
@@ -319,7 +306,7 @@ export default function TelegramConnectPanel({
               <Button
                 type="button"
                 onClick={() => void handleTestBot('personal_bot')}
-                disabled={testingBot || saving || !canUsePersonalBot}
+                disabled={testingBot || saving || !connectModel.canUsePersonalBot}
                 variant="secondary"
                 size="sm"
                 className="justify-center"
@@ -329,7 +316,7 @@ export default function TelegramConnectPanel({
               <Button
                 type="button"
                 onClick={() => void handlePrepareBotLink('personal_bot')}
-                disabled={!canPreparePersonal}
+                disabled={!connectModel.canPreparePersonal}
                 variant="primary"
                 size="sm"
                 className="justify-center"
@@ -341,7 +328,7 @@ export default function TelegramConnectPanel({
               <Button
                 type="button"
                 onClick={() => void handleCopyCode()}
-                disabled={!personalCode}
+                disabled={!connectModel.personalCode}
                 variant="secondary"
                 size="sm"
                 className="justify-center"
@@ -354,9 +341,9 @@ export default function TelegramConnectPanel({
               <a
                 className={cn(
                   'inline-flex min-h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border/80 bg-[hsl(var(--surface-soft)/0.72)] px-3.5 py-2 text-xs font-medium leading-none text-foreground transition hover:border-border hover:bg-[hsl(var(--surface-soft)/0.84)]',
-                  !personalCode && 'pointer-events-none opacity-50',
+                  !connectModel.personalCode && 'pointer-events-none opacity-50',
                 )}
-                href={personalBotUrl}
+                href={connectModel.personalBotUrl}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -366,7 +353,7 @@ export default function TelegramConnectPanel({
               <Button
                 type="button"
                 onClick={() => void handleCompleteBotLink('personal_bot')}
-                disabled={!canConfirmPersonal}
+                disabled={!connectModel.canConfirmPersonal}
                 variant="secondary"
                 size="sm"
                 className="justify-center"
@@ -378,44 +365,5 @@ export default function TelegramConnectPanel({
         </details>
       ) : null}
     </SettingsCard>
-  )
-}
-
-function TelegramExampleCard({
-  actions,
-  body,
-  icon: Icon,
-  title,
-}: {
-  actions: string[]
-  body: string
-  icon: LucideIcon
-  title: string
-}) {
-  return (
-    <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.14)] p-3">
-      <div className="rounded-[14px] border border-border/45 bg-[linear-gradient(180deg,#22364f,#162233)] p-3 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.08)]">
-        <div className="mb-3 flex items-center gap-2 border-b border-white/10 pb-2 text-xs font-semibold text-white">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-[#2aabee] text-white">
-            <Icon size={14} />
-          </span>
-          Stratix
-        </div>
-        <div className="rounded-[14px] rounded-tl-[4px] bg-[#263f5f] px-3 py-2 text-white shadow-[0_10px_22px_hsl(0_0%_0%/0.18)]">
-          <div className="text-sm font-semibold">{title}</div>
-          <div className="mt-1 whitespace-pre-line text-xs leading-5 text-white/82">{body}</div>
-          <div className="mt-3 grid gap-1.5">
-            {actions.map((action) => (
-              <div
-                key={action}
-                className="rounded-[9px] border border-[#2aabee]/25 bg-[#2aabee]/18 px-2.5 py-1.5 text-center text-[11px] font-semibold text-[#8fd3ff]"
-              >
-                {action}
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
   )
 }
