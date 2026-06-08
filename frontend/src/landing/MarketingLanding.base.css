@@ -1,0 +1,135 @@
+﻿.marketing-shell {
+  --marketing-bg-deep-rgb: 5 13 16;
+  --marketing-bg-shell-start: #061014;
+  --marketing-bg-shell-mid: #0a1215;
+  --marketing-bg-shell-end: #101314;
+  --marketing-text-rgb: 246 251 248;
+  --marketing-white-rgb: 255 255 255;
+  --marketing-border-rgb: 229 241 235;
+  --marketing-muted-border-rgb: 152 181 172;
+  --marketing-emerald-rgb: 94 230 184;
+  --marketing-sky-rgb: 125 211 252;
+  --marketing-amber-rgb: 247 201 107;
+  --marketing-radius-card: 8px;
+  --marketing-border-subtle: rgb(var(--marketing-border-rgb) / 0.14);
+  --marketing-border-card: rgb(var(--marketing-muted-border-rgb) / 0.18);
+  --marketing-surface-card: linear-gradient(180deg, rgba(17, 31, 31, 0.88), rgba(10, 22, 23, 0.84)),
+    linear-gradient(115deg, rgba(72, 224, 178, 0.08), transparent 34%, rgba(255, 186, 82, 0.05));
+  --marketing-surface-panel: linear-gradient(180deg, rgba(17, 31, 31, 0.78), rgba(8, 18, 20, 0.82)),
+    linear-gradient(115deg, rgba(72, 224, 178, 0.075), transparent 40%, rgba(64, 145, 245, 0.06));
+  --marketing-shadow-card: 0 18px 48px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgb(var(--marketing-white-rgb) / 0.04);
+
+  min-height: 100vh;
+  overflow-x: clip;
+  background:
+    linear-gradient(180deg, var(--marketing-bg-shell-start) 0%, var(--marketing-bg-shell-mid) 46%, var(--marketing-bg-shell-end) 100%);
+  color: rgb(var(--marketing-text-rgb));
+}
+
+.marketing-shell ::selection {
+  background: rgb(var(--marketing-emerald-rgb) / 0.24);
+  color: rgb(var(--marketing-white-rgb));
+  text-shadow: none;
+}
+
+.marketing-nav {
+  background:
+    linear-gradient(180deg, rgb(var(--marketing-bg-deep-rgb) / 0.92), rgb(var(--marketing-bg-deep-rgb) / 0.72));
+  backdrop-filter: blur(18px);
+}
+
+.marketing-language-switcher {
+  position: relative;
+  display: inline-flex;
+}
+
+.marketing-language-trigger {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--marketing-border-subtle);
+  border-radius: var(--marketing-radius-card);
+  background: rgb(var(--marketing-white-rgb) / 0.08);
+  padding: 0 10px;
+  color: rgb(var(--marketing-text-rgb) / 0.76);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.marketing-language-trigger:hover,
+.marketing-language-trigger:focus-visible,
+.marketing-language-trigger[aria-expanded='true'] {
+  border-color: rgb(var(--marketing-text-rgb) / 0.28);
+  background: rgb(var(--marketing-white-rgb) / 0.12);
+  color: rgb(var(--marketing-white-rgb));
+  outline: none;
+}
+
+.marketing-language-chevron {
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  opacity: 0.82;
+}
+
+.marketing-language-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 80;
+  min-width: 176px;
+  overflow: hidden;
+  border: 1px solid var(--marketing-border-subtle);
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(14, 25, 28, 0.98), rgba(6, 16, 20, 0.98));
+  padding: 6px;
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px);
+}
+
+.marketing-language-option {
+  display: flex;
+  min-height: 36px;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 8px;
+  padding: 0 9px;
+  color: rgb(var(--marketing-text-rgb) / 0.72);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.marketing-language-option:hover,
+.marketing-language-option:focus-visible {
+  background: rgb(var(--marketing-white-rgb) / 0.08);
+  color: rgb(var(--marketing-white-rgb));
+  outline: none;
+}
+
+.marketing-language-option[aria-selected='true'] {
+  background: rgb(var(--marketing-emerald-rgb) / 0.12);
+  color: rgb(209, 250, 229);
+}
+
+.marketing-language-check {
+  width: 8px;
+  height: 12px;
+  border-right: 2px solid rgb(110, 231, 183);
+  border-bottom: 2px solid rgb(110, 231, 183);
+  transform: translateY(-1px) rotate(45deg);
+}
+

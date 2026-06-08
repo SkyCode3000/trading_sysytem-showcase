@@ -1,0 +1,264 @@
+﻿.report-source-panel,
+.sample-report-card,
+.workflow-outcome-panel,
+.pricing-benchmark-strip,
+.comparison-proof-list,
+.demo-flow-grid {
+  border: 1px solid var(--marketing-border-card);
+  border-radius: var(--marketing-radius-card);
+  background: var(--marketing-surface-panel);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.report-source-panel {
+  padding: 20px;
+}
+
+.workflow-outcome-panel {
+  padding: 20px;
+}
+
+.workflow-outcome-item {
+  min-height: 112px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 14px;
+}
+
+.workflow-outcome-item div {
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.workflow-outcome-item p {
+  margin-top: 8px;
+  color: rgba(246, 251, 248, 0.56);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.workflow-step-card {
+  position: relative;
+  min-height: 238px;
+  overflow: hidden;
+  border: 1px solid rgba(160, 192, 183, 0.18);
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(17, 31, 31, 0.82), rgba(8, 18, 20, 0.9)),
+    radial-gradient(circle at 74% 18%, rgba(94, 230, 184, 0.16), transparent 32%);
+  padding: 22px;
+  box-shadow:
+    0 20px 58px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.workflow-step-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, rgba(82, 232, 184, 0.9), rgba(64, 145, 245, 0.74), rgba(255, 186, 82, 0.68));
+}
+
+.workflow-step-card span {
+  display: inline-flex;
+  min-height: 30px;
+  min-width: 42px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(94, 230, 184, 0.26);
+  border-radius: 999px;
+  background: rgba(94, 230, 184, 0.1);
+  color: #aaf8df;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.workflow-step-card h3 {
+  margin-top: 28px;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.18;
+}
+
+.workflow-step-card p {
+  margin-top: 14px;
+  color: rgba(246, 251, 248, 0.6);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.report-source-row {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 10px 12px;
+  color: rgba(246, 251, 248, 0.68);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.sample-report-card {
+  position: relative;
+  overflow: hidden;
+  padding: 20px;
+}
+
+.sample-report-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, rgba(82, 232, 184, 0.88), rgba(64, 145, 245, 0.74));
+}
+
+.sample-report-card-warn::before {
+  background: linear-gradient(90deg, rgba(255, 186, 82, 0.9), rgba(64, 145, 245, 0.72));
+}
+
+.sample-report-card-bad::before {
+  background: linear-gradient(90deg, rgba(251, 113, 133, 0.88), rgba(255, 186, 82, 0.72));
+}
+
+.report-metric-tile {
+  min-height: 82px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.025)),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.035) 0,
+      rgba(255, 255, 255, 0.035) 1px,
+      transparent 1px,
+      transparent 18px
+    );
+  padding: 12px;
+}
+
+.report-evidence-row {
+  display: flex;
+  gap: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  padding: 12px;
+}
+
+.report-evidence-dot {
+  margin-top: 6px;
+  height: 8px;
+  width: 8px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #7dd3fc;
+  box-shadow: 0 0 0 4px rgba(125, 211, 252, 0.12);
+}
+
+.report-evidence-dot-good {
+  background: #5ee6b8;
+  box-shadow: 0 0 0 4px rgba(94, 230, 184, 0.12);
+}
+
+.report-evidence-dot-warn {
+  background: #fbbf24;
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.12);
+}
+
+.report-evidence-dot-bad {
+  background: #fb7185;
+  box-shadow: 0 0 0 4px rgba(251, 113, 133, 0.12);
+}
+
+.comparison-proof-list {
+  overflow: hidden;
+}
+
+.comparison-proof-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 16px;
+}
+
+.comparison-proof-row:first-child {
+  border-top: 0;
+}
+
+.comparison-proof-row span {
+  color: #9cf1d5;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.comparison-proof-row p {
+  color: rgba(246, 251, 248, 0.58);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.pricing-benchmark-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow: hidden;
+}
+
+.pricing-benchmark-item {
+  min-height: 86px;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 18px;
+}
+
+.pricing-benchmark-item:first-child {
+  border-left: 0;
+}
+
+.demo-flow-grid {
+  display: grid;
+  gap: 0;
+  overflow: hidden;
+}
+
+.demo-flow-step {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 18px;
+}
+
+.demo-flow-step:first-child {
+  border-top: 0;
+}
+
+.demo-flow-step span {
+  color: #f7c96b;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.demo-flow-step h3 {
+  margin-top: 8px;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.demo-flow-step p {
+  margin-top: 6px;
+  color: rgba(246, 251, 248, 0.56);
+  font-size: 13px;
+  line-height: 1.6;
+}
+

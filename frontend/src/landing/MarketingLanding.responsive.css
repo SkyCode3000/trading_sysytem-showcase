@@ -1,0 +1,130 @@
+﻿@media (max-width: 900px) {
+  .marketing-hero {
+    min-height: auto;
+  }
+
+  .marketing-hero-inner {
+    min-height: auto;
+    padding-top: 40px;
+    padding-bottom: 20px;
+  }
+
+  .marketing-hero-media img {
+    object-position: 58% 50%;
+    opacity: 0.5;
+    transform: scale(1.02);
+  }
+
+  .marketing-hero-shade {
+    background:
+      linear-gradient(180deg, rgba(5, 13, 16, 0.94) 0%, rgba(5, 13, 16, 0.76) 46%, rgba(5, 13, 16, 0.94) 100%),
+      linear-gradient(90deg, rgba(5, 13, 16, 0.92), rgba(5, 13, 16, 0.42));
+  }
+
+  .marketing-hero-title {
+    max-width: 720px;
+    font-size: 3rem;
+    line-height: 1.08;
+  }
+
+  .marketing-hero-copy {
+    font-size: 1.0625rem;
+    line-height: 1.7;
+  }
+
+  .marketing-section-title {
+    font-size: 2.35rem;
+    line-height: 1.14;
+  }
+
+  .marketing-section-subtitle {
+    font-size: 1.9rem;
+    line-height: 1.18;
+  }
+
+  .pricing-benchmark-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .pricing-benchmark-item {
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .pricing-benchmark-item:first-child {
+    border-top: 0;
+  }
+}
+
+@media (min-width: 1280px) {
+  .marketing-hero-title {
+    font-size: 4rem;
+    line-height: 1.08;
+  }
+}
+
+@media (max-width: 520px) {
+  .marketing-hero-inner {
+    padding-top: 52px;
+  }
+
+  .marketing-hero-data-field {
+    top: 10px;
+    left: -16px;
+    width: calc(100% + 32px);
+    height: 300px;
+    opacity: 0.34;
+  }
+
+  .marketing-hero-data-field::before,
+  .marketing-hero-data-trace,
+  .marketing-hero-data-bar {
+    display: none;
+  }
+
+  .marketing-hero-data-mesh {
+    inset: 52px auto auto 16px;
+    width: 72%;
+    height: 132px;
+    opacity: 0.24;
+  }
+
+  .marketing-hero-data-scan {
+    left: 72%;
+    opacity: 0.36;
+  }
+
+  .marketing-hero-title {
+    font-size: 2.25rem;
+    line-height: 1.1;
+  }
+
+  .marketing-hero-copy {
+    font-size: 1rem;
+    line-height: 1.65;
+  }
+
+  .marketing-section-title {
+    font-size: 2rem;
+    line-height: 1.16;
+  }
+
+  .marketing-section-subtitle {
+    font-size: 1.65rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .product-feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .mini-feature,
+  .mini-feature-highlight {
+    align-items: flex-start;
+  }
+
+  .mini-feature-compact {
+    min-height: auto;
+  }
+}
