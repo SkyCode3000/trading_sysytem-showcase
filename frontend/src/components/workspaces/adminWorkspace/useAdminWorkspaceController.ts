@@ -1,16 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../../lib/api'
-import type {
-  InviteResponse,
-  LoginAttemptResponse,
-  PermissionDefinition,
-  RoleDefinition,
-  SessionResponse,
-  UserAccessResponse,
-  UserActionAnalyticsResponse,
-  UserActionEvent,
-  UserActionSummaryItem,
-} from '../../../lib/apiTypes'
+import type { InviteResponse, RoleDefinition, UserAccessResponse } from '../../../lib/apiTypes'
 import {
   canManageUsers,
   canManageRoles,
@@ -36,7 +26,6 @@ import {
   buildAdminStats,
   buildAuditCsv,
   buildAuditCsvFilename,
-  defaultAnalytics,
   filterAdminRoles,
   filterAdminUsers,
   inviteTokenInfo,
@@ -50,6 +39,12 @@ import {
   userDraftFromUser,
   userLabel,
 } from './adminWorkspaceControllerModel'
+import {
+  useAdminAuditData,
+  useAdminDirectoryData,
+  useAdminInvitesData,
+  useAdminUserSecurityData,
+} from './useAdminWorkspaceDataLoaders'
 
 export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   const auditAllowed = canReadAudit(viewer)
@@ -59,17 +54,6 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   const rolesReadAllowed = usersReadAllowed || rolesManageAllowed
   const invitesReadAllowed = usersReadAllowed || usersManageAllowed
   const [activeTab, setActiveTab] = useState<AdminTab>(() => defaultAdminTab(viewer))
-  const [users, setUsers] = useState<UserAccessResponse[]>([])
-  const [roles, setRoles] = useState<RoleDefinition[]>([])
-  const [permissions, setPermissions] = useState<PermissionDefinition[]>([])
-  const [events, setEvents] = useState<UserActionEvent[]>([])
-  const [summary, setSummary] = useState<UserActionSummaryItem[]>([])
-  const [analytics, setAnalytics] = useState<UserActionAnalyticsResponse>(() => defaultAnalytics())
-  const [sessions, setSessions] = useState<SessionResponse[]>([])
-  const [loginAttempts, setLoginAttempts] = useState<LoginAttemptResponse[]>([])
-  const [invites, setInvites] = useState<InviteResponse[]>([])
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
-  const [selectedRoleName, setSelectedRoleName] = useState<string | null>(null)
   const [auditScope, setAuditScope] = useState<AuditScope>('selected')
   const [auditDays, setAuditDays] = useState(14)
   const [auditCategory, setAuditCategory] = useState('')
@@ -78,10 +62,6 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   const [auditSuccess, setAuditSuccess] = useState<AuditSuccessFilter>('')
   const [userQuery, setUserQuery] = useState('')
   const [roleQuery, setRoleQuery] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [auditLoading, setAuditLoading] = useState(false)
-  const [userSecurityLoading, setUserSecurityLoading] = useState(false)
-  const [invitesLoading, setInvitesLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -93,15 +73,67 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   const [roleDraft, setRoleDraft] = useState<RoleDraft>(() => emptyRoleDraft())
   const [inviteDraft, setInviteDraft] = useState<InviteDraft>(() => emptyInviteDraft())
 
-  const selectedUser = useMemo(
-    () => users.find((item) => item.id === selectedUserId) ?? users[0] ?? null,
-    [selectedUserId, users],
-  )
-  const selectedRole = useMemo(
-    () => roles.find((item) => item.name === selectedRoleName) ?? roles[0] ?? null,
-    [roles, selectedRoleName],
-  )
+  const {
+    loadUsersAndRoles,
+    loading,
+    permissions,
+    reloadAll,
+    roles,
+    selectedRole,
+    selectedUser,
+    setRoles,
+    setSelectedRoleName,
+    setSelectedUserId,
+    setUsers,
+    users,
+  } = useAdminDirectoryData({
+    rolesReadAllowed,
+    setError,
+    usersReadAllowed,
+    viewer,
+  })
+
   const selectedAuditUserId = auditScope === 'selected' ? selectedUser?.id : undefined
+  const {
+    analytics,
+    auditLoading,
+    events,
+    loadAudit,
+    summary,
+  } = useAdminAuditData({
+    action: auditAction,
+    allowed: auditAllowed,
+    category: auditCategory,
+    days: auditDays,
+    risk: auditRisk,
+    selectedUserId: selectedAuditUserId,
+    setError,
+    success: auditSuccess,
+    viewer,
+  })
+  const {
+    loadUserSecurity,
+    loginAttempts,
+    sessions,
+    userSecurityLoading,
+  } = useAdminUserSecurityData({
+    auditAllowed,
+    selectedUser,
+    setError,
+    usersManageAllowed,
+    viewer,
+  })
+  const {
+    invites,
+    invitesLoading,
+    loadInvites,
+    setInvites,
+  } = useAdminInvitesData({
+    invitesReadAllowed,
+    setError,
+    viewer,
+  })
+
   const roleMap = useMemo(() => new Map(roles.map((role) => [role.name, role])), [roles])
 
   const filteredUsers = useMemo(() => filterAdminUsers(users, userQuery), [userQuery, users])
@@ -110,116 +142,6 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
 
   const stats = useMemo(() => buildAdminStats(users, roles, analytics), [analytics, roles, users])
 
-  const loadUsersAndRoles = useCallback(async () => {
-    setError(null)
-    const [usersResponse, rolesResponse, permissionsResponse] = await Promise.all([
-      usersReadAllowed ? api.listUsers({ limit: 200 }) : Promise.resolve({ users: [] }),
-      rolesReadAllowed ? api.listRoles() : Promise.resolve({ roles: [] }),
-      rolesReadAllowed ? api.listPermissions() : Promise.resolve({ permissions: [] }),
-    ])
-    setUsers(usersResponse.users)
-    setRoles(rolesResponse.roles)
-    setPermissions(permissionsResponse.permissions)
-    setSelectedUserId((current) => current ?? usersResponse.users[0]?.id ?? null)
-    setSelectedRoleName((current) => current ?? rolesResponse.roles[0]?.name ?? null)
-  }, [rolesReadAllowed, usersReadAllowed])
-
-  const loadAudit = useCallback(async () => {
-    if (!auditAllowed) {
-      setEvents([])
-      setSummary([])
-      setAnalytics(defaultAnalytics())
-      return
-    }
-    setAuditLoading(true)
-    setError(null)
-    try {
-      const filters = {
-        action: auditAction.trim() || undefined,
-        category: auditCategory.trim() || undefined,
-        days: auditDays,
-        risk_level: auditRisk || undefined,
-        success:
-          auditSuccess === 'success' ? true : auditSuccess === 'failure' ? false : undefined,
-      }
-      const params = selectedAuditUserId ? { user_id: selectedAuditUserId } : undefined
-      const [eventsResponse, summaryResponse, analyticsResponse] = await Promise.all([
-        api.listUserActionEvents({ limit: 150, ...filters, ...(params ?? {}) }),
-        api.userActionSummary({ days: auditDays, ...(params ?? {}) }),
-        api.userActionAnalytics({ days: auditDays, ...(params ?? {}) }),
-      ])
-      setEvents(eventsResponse.events)
-      setSummary(summaryResponse.actions)
-      setAnalytics(analyticsResponse)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load audit events')
-    } finally {
-      setAuditLoading(false)
-    }
-  }, [auditAction, auditAllowed, auditCategory, auditDays, auditRisk, auditSuccess, selectedAuditUserId])
-
-  const loadUserSecurity = useCallback(async () => {
-    if (!selectedUser) {
-      setSessions([])
-      setLoginAttempts([])
-      return
-    }
-    if (!usersManageAllowed && !auditAllowed) {
-      setSessions([])
-      setLoginAttempts([])
-      return
-    }
-    setUserSecurityLoading(true)
-    try {
-      const [sessionsResponse, historyResponse] = await Promise.all([
-        usersManageAllowed
-          ? api.listAdminUserSessions(selectedUser.id)
-          : Promise.resolve({ sessions: [] }),
-        auditAllowed
-          ? api.listAdminUserLoginHistory(selectedUser.id)
-          : Promise.resolve({ attempts: [] }),
-      ])
-      setSessions(sessionsResponse.sessions)
-      setLoginAttempts(historyResponse.attempts)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load user security data')
-    } finally {
-      setUserSecurityLoading(false)
-    }
-  }, [auditAllowed, selectedUser, usersManageAllowed])
-
-  const loadInvites = useCallback(async () => {
-    if (!invitesReadAllowed) {
-      setInvites([])
-      return
-    }
-    setInvitesLoading(true)
-    try {
-      const response = await api.listInvites({ include_closed: true, limit: 100 })
-      setInvites(response.invites)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load invites')
-    } finally {
-      setInvitesLoading(false)
-    }
-  }, [invitesReadAllowed])
-
-  const reloadAll = useCallback(async () => {
-    setLoading(true)
-    try {
-      await loadUsersAndRoles()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load admin data')
-    } finally {
-      setLoading(false)
-    }
-  }, [loadUsersAndRoles])
-
-  useEffect(() => {
-    if (!viewer) return
-    void reloadAll()
-  }, [reloadAll, viewer])
-
   useEffect(() => {
     if (!viewer) return
     setActiveTab((current) => {
@@ -227,21 +149,6 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
       return current
     })
   }, [viewer])
-
-  useEffect(() => {
-    if (!viewer) return
-    void loadAudit()
-  }, [loadAudit, viewer])
-
-  useEffect(() => {
-    if (!viewer) return
-    void loadUserSecurity()
-  }, [loadUserSecurity, viewer])
-
-  useEffect(() => {
-    if (!viewer) return
-    void loadInvites()
-  }, [loadInvites, viewer])
 
   const openCreateUser = () => {
     setFeedback(null)
