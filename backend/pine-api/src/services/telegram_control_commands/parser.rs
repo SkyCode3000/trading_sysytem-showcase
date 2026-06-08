@@ -4,6 +4,7 @@ pub(crate) use callback::parse_telegram_callback;
 
 use super::helpers::is_uuid;
 use super::types::TelegramParsedCommand;
+use crate::services::query::optional_trimmed_owned;
 
 pub(crate) fn parse_telegram_command(text: &str) -> Option<TelegramParsedCommand> {
     let trimmed = text.trim();
@@ -640,9 +641,7 @@ fn extract_market_symbol(normalized: &str) -> Option<String> {
 fn market_tokens(value: &str) -> Vec<String> {
     value
         .split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == ':' || ch == '@'))
-        .map(str::trim)
-        .filter(|token| !token.is_empty())
-        .map(ToOwned::to_owned)
+        .filter_map(|token| optional_trimmed_owned(Some(token)))
         .collect()
 }
 

@@ -1,33 +1,26 @@
 use super::super::types::{ParamAdjustDirection, TelegramParsedCommand};
 use super::parse_limit;
+use crate::services::query::{optional_trimmed, optional_trimmed_owned};
 
 pub(crate) fn parse_telegram_callback(data: &str) -> Option<TelegramParsedCommand> {
     let trimmed = data.trim();
     if let Some(token) = trimmed
         .strip_prefix("ops_confirm:")
         .or_else(|| trimmed.strip_prefix("telegram_control:confirm:"))
-        .map(str::trim)
+        .and_then(|value| optional_trimmed(Some(value)))
     {
-        return if token.is_empty() {
-            None
-        } else {
-            Some(TelegramParsedCommand::Confirm {
-                token: token.to_string(),
-            })
-        };
+        return Some(TelegramParsedCommand::Confirm {
+            token: token.to_string(),
+        });
     }
     if let Some(token) = trimmed
         .strip_prefix("ops_cancel:")
         .or_else(|| trimmed.strip_prefix("telegram_control:cancel:"))
-        .map(str::trim)
+        .and_then(|value| optional_trimmed(Some(value)))
     {
-        return if token.is_empty() {
-            None
-        } else {
-            Some(TelegramParsedCommand::CancelConfirmation {
-                token: token.to_string(),
-            })
-        };
+        return Some(TelegramParsedCommand::CancelConfirmation {
+            token: token.to_string(),
+        });
     }
     parse_tgctl_callback(trimmed.strip_prefix("tgctl:")?)
 }
@@ -504,10 +497,7 @@ fn parse_keyboard_button_move(
 }
 
 fn callback_key_part(value: Option<&str>) -> Option<String> {
-    value
-        .map(str::trim)
-        .filter(|value| !value.is_empty() && *value != "-")
-        .map(ToOwned::to_owned)
+    optional_trimmed_owned(value).filter(|value| value != "-")
 }
 
 fn parse_keyboard_source_category(

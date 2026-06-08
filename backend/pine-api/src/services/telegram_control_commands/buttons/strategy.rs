@@ -1,4 +1,5 @@
 use super::*;
+use crate::services::query::{optional_trimmed, optional_trimmed_owned};
 
 pub(super) fn strategy_chart_market_pairs_buttons(params: &Value) -> Vec<DeliveryButton> {
     let language = language_from_params(params);
@@ -96,9 +97,7 @@ pub(super) fn string_array_param(params: &Value, key: &str) -> Vec<String> {
         .unwrap_or(&[])
         .iter()
         .filter_map(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .filter_map(|value| optional_trimmed_owned(Some(value)))
         .collect()
 }
 
@@ -121,8 +120,7 @@ pub(super) fn str_path<'a>(params: &'a Value, path: &[&str]) -> Option<&'a str> 
     path.iter()
         .try_fold(params, |value, key| value.get(*key))
         .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .and_then(|value| optional_trimmed(Some(value)))
 }
 
 pub(super) fn string_array_path(params: &Value, path: &[&str]) -> Vec<String> {
@@ -133,9 +131,7 @@ pub(super) fn string_array_path(params: &Value, path: &[&str]) -> Vec<String> {
         .unwrap_or(&[])
         .iter()
         .filter_map(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .filter_map(|value| optional_trimmed_owned(Some(value)))
         .collect()
 }
 
@@ -626,13 +622,10 @@ pub(super) fn param_button_label<'a>(params: &'a Value, param: &'a Value) -> &'a
     let id = str_value(param.get("id")).unwrap_or("");
     let schema_title = schema_param(params, id)
         .and_then(|input| str_value(input.get("title")))
-        .map(str::trim)
-        .filter(|value| !value.is_empty() && !is_generic_input_label(value));
-    if let Some(label) = schema_title.or_else(|| {
-        str_value(param.get("label"))
-            .map(str::trim)
-            .filter(|value| !value.is_empty() && !is_generic_input_label(value))
-    }) {
+        .filter(|value| !is_generic_input_label(value));
+    if let Some(label) = schema_title
+        .or_else(|| str_value(param.get("label")).filter(|value| !is_generic_input_label(value)))
+    {
         return label;
     }
     if param_is_color(params, param) {
@@ -895,8 +888,7 @@ pub(super) fn chart_symbols(response: &OpsExecuteResponse) -> Vec<String> {
         .result
         .pointer("/opportunity_radar/best_opportunity/symbol")
         .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .and_then(|value| optional_trimmed(Some(value)))
     {
         values.push(symbol.to_string());
     }
@@ -920,8 +912,7 @@ pub(super) fn chart_timeframes(response: &OpsExecuteResponse) -> Vec<String> {
         .result
         .pointer("/opportunity_radar/best_opportunity/timeframe")
         .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .and_then(|value| optional_trimmed(Some(value)))
     {
         values.push(timeframe.to_string());
     }
@@ -939,9 +930,7 @@ pub(super) fn push_string_array(target: &mut Vec<String>, value: Option<&Value>)
             items
                 .iter()
                 .filter_map(Value::as_str)
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .map(ToOwned::to_owned),
+                .filter_map(|value| optional_trimmed_owned(Some(value))),
         );
     }
 }
