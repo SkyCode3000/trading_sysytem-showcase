@@ -13,6 +13,14 @@ export interface BotResponse {
   stats?: BotStats | null
 }
 
+export interface CreateBotRequest {
+  script_id?: string | null
+  symbol: string
+  timeframe: string
+  mode?: string
+  config?: Record<string, unknown>
+}
+
 export interface BotStats {
   realized_pnl: number
   unrealized_pnl: number

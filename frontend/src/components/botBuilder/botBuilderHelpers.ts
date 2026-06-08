@@ -1,3 +1,4 @@
+import type { CreateBotRequest } from '../../lib/api'
 import type { BotBuilderSeed } from './botBuilderTypes'
 
 export const DEFAULT_SYMBOL = 'BTCUSDT'
@@ -14,6 +15,31 @@ export const parseHistoryLimit = (seed?: BotBuilderSeed | null) =>
 
 export const normalizeSeedInputs = (seed?: BotBuilderSeed | null) =>
   seed?.inputs && typeof seed.inputs === 'object' ? seed.inputs : {}
+
+export type BuildCreateBotRequestInput = {
+  scriptId: string
+  symbol: string
+  timeframe: string
+  inputValues: Record<string, unknown>
+  historyLimit: number
+}
+
+export const buildCreateBotRequest = ({
+  scriptId,
+  symbol,
+  timeframe,
+  inputValues,
+  historyLimit,
+}: BuildCreateBotRequestInput): CreateBotRequest => ({
+  script_id: scriptId,
+  symbol,
+  timeframe,
+  mode: 'strategy',
+  config: {
+    inputs: inputValues,
+    history_limit: historyLimit,
+  },
+})
 
 export const formatCount = (value: number) => value.toLocaleString(undefined)
 

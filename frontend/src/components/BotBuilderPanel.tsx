@@ -17,6 +17,7 @@ import { BotBuilderSidePanel } from './botBuilder/BotBuilderSidePanel'
 import {
   DEFAULT_SYMBOL,
   DEFAULT_TIMEFRAME,
+  buildCreateBotRequest,
   normalizeSeedInputs,
   parseHistoryLimit,
   pickerButtonClassName,
@@ -246,16 +247,15 @@ export default function BotBuilderPanel({ seed, onCreated, onCancel }: BotBuilde
     setIsCreating(true)
     setError(null)
     try {
-      const bot = await api.createBot({
-        script_id: scriptId,
-        symbol,
-        timeframe,
-        mode: 'strategy',
-        config: {
-          inputs: inputValues,
-          history_limit: historyLimit,
-        },
-      })
+      const bot = await api.createBot(
+        buildCreateBotRequest({
+          scriptId,
+          symbol,
+          timeframe,
+          inputValues,
+          historyLimit,
+        }),
+      )
       onCreated(bot)
     } catch (err) {
       setError(err instanceof Error ? err.message : t('botBuilder.error.createBot'))

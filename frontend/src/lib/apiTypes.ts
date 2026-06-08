@@ -144,6 +144,7 @@ export type {
   BotPositionActionResponse,
   BotResponse,
   BotStats,
+  CreateBotRequest,
 } from './apiTypes/botTypes'
 export type {
   ExtractInputsResponse,

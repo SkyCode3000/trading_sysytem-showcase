@@ -5,6 +5,7 @@ import type {
   BotOrderRecord,
   BotPositionActionResponse,
   BotResponse,
+  CreateBotRequest,
 } from '../apiTypes'
 
 export const botApi = {
@@ -13,13 +14,7 @@ export const botApi = {
     return res.data
   },
 
-  async createBot(request: {
-    script_id?: string | null
-    symbol: string
-    timeframe: string
-    mode?: string
-    config?: Record<string, unknown>
-  }): Promise<BotResponse> {
+  async createBot(request: CreateBotRequest): Promise<BotResponse> {
     const res = await client.post<BotResponse>('/v1/bots', request)
     return res.data
   },
