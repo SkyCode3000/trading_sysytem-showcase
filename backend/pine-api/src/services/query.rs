@@ -1,3 +1,5 @@
+use crate::error::ApiError;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct BoundedPagination {
     pub(crate) limit: i64,
@@ -32,6 +34,15 @@ pub(crate) fn non_negative_offset(value: Option<i64>) -> i64 {
 
 pub(crate) fn optional_trimmed(value: Option<&str>) -> Option<&str> {
     value.map(str::trim).filter(|value| !value.is_empty())
+}
+
+pub(crate) fn optional_trimmed_owned(value: Option<&str>) -> Option<String> {
+    optional_trimmed(value).map(ToOwned::to_owned)
+}
+
+pub(crate) fn required_trimmed(field: &str, value: &str) -> Result<String, ApiError> {
+    optional_trimmed_owned(Some(value))
+        .ok_or_else(|| ApiError::invalid_request(format!("{field} cannot be empty.")))
 }
 
 fn bounded_i64(value: Option<i64>, default: i64, min: i64, max: i64) -> i64 {
@@ -77,5 +88,16 @@ mod tests {
         assert_eq!(optional_trimmed(None), None);
         assert_eq!(optional_trimmed(Some("   ")), None);
         assert_eq!(optional_trimmed(Some("  failed  ")), Some("failed"));
+    }
+
+    #[test]
+    fn required_trimmed_returns_owned_values_or_api_errors() {
+        assert_eq!(
+            required_trimmed("label", "  Primary  ").expect("valid label"),
+            "Primary"
+        );
+
+        let err = required_trimmed("label", "  ").expect_err("blank label");
+        assert_eq!(err.message, "label cannot be empty.");
     }
 }

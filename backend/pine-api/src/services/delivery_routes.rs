@@ -15,6 +15,7 @@ use crate::repositories::delivery_route_repo::{
     UpdateDeliveryRouteParams,
 };
 use crate::repositories::user_repo::UserRepository;
+use crate::services::query::{optional_trimmed, optional_trimmed_owned, required_trimmed};
 use crate::state::AppState;
 
 const TELEGRAM: &str = "telegram";
@@ -128,17 +129,17 @@ pub async fn list(
     user_id: Uuid,
     query: DeliveryRoutesQuery,
 ) -> Result<DeliveryRoutesResponse, ApiError> {
-    let channel = optional_trim(query.channel.as_deref());
-    let event_kind = optional_trim(query.event_kind.as_deref());
-    if let Some(channel) = channel.as_deref() {
+    let channel = optional_trimmed(query.channel.as_deref());
+    let event_kind = optional_trimmed(query.event_kind.as_deref());
+    if let Some(channel) = channel {
         validate_channel(channel)?;
     }
-    if let Some(event_kind) = event_kind.as_deref() {
+    if let Some(event_kind) = event_kind {
         validate_event_kind(event_kind)?;
     }
 
     let routes = route_repo(state)
-        .list_for_user(user_id, channel.as_deref(), event_kind.as_deref())
+        .list_for_user(user_id, channel, event_kind)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
 
@@ -152,15 +153,17 @@ pub async fn create(
     user_id: Uuid,
     req: CreateDeliveryRouteRequest,
 ) -> Result<DeliveryRouteMutationResponse, ApiError> {
-    let channel = optional_trim(req.channel.as_deref()).unwrap_or_else(|| TELEGRAM.to_string());
-    let event_kind = normalize_required("event_kind", &req.event_kind)?;
+    let channel =
+        optional_trimmed_owned(req.channel.as_deref()).unwrap_or_else(|| TELEGRAM.to_string());
+    let event_kind = required_trimmed("event_kind", &req.event_kind)?;
     let severity_min =
-        optional_trim(req.severity_min.as_deref()).unwrap_or_else(|| "info".to_string());
-    let group_key = optional_trim(req.group_key.as_deref()).unwrap_or_else(|| "source".to_string());
+        optional_trimmed_owned(req.severity_min.as_deref()).unwrap_or_else(|| "info".to_string());
+    let group_key =
+        optional_trimmed_owned(req.group_key.as_deref()).unwrap_or_else(|| "source".to_string());
     let dedupe_window_seconds = req
         .dedupe_window_seconds
         .unwrap_or(DEFAULT_DEDUPE_WINDOW_SECONDS);
-    let label = optional_trim(req.label.as_deref())
+    let label = optional_trimmed_owned(req.label.as_deref())
         .unwrap_or_else(|| default_route_label(&channel, &event_kind, req.destination_id));
     let settings = req.settings.unwrap_or_else(|| json!({}));
 
@@ -204,17 +207,17 @@ pub async fn update(
     let severity_min = req
         .severity_min
         .as_deref()
-        .map(|value| normalize_required("severity_min", value))
+        .map(|value| required_trimmed("severity_min", value))
         .transpose()?;
     let group_key = req
         .group_key
         .as_deref()
-        .map(|value| normalize_required("group_key", value))
+        .map(|value| required_trimmed("group_key", value))
         .transpose()?;
     let label = req
         .label
         .as_deref()
-        .map(|value| normalize_required("label", value))
+        .map(|value| required_trimmed("label", value))
         .transpose()?;
 
     if let Some(value) = severity_min.as_deref() {
@@ -266,9 +269,11 @@ pub async fn preview(
     user_id: Uuid,
     req: DeliveryRoutePreviewRequest,
 ) -> Result<DeliveryRoutePreviewResponse, ApiError> {
-    let channel = optional_trim(req.channel.as_deref()).unwrap_or_else(|| TELEGRAM.to_string());
-    let event_kind = normalize_required("event_kind", &req.event_kind)?;
-    let severity = optional_trim(req.severity.as_deref()).unwrap_or_else(|| "info".to_string());
+    let channel =
+        optional_trimmed_owned(req.channel.as_deref()).unwrap_or_else(|| TELEGRAM.to_string());
+    let event_kind = required_trimmed("event_kind", &req.event_kind)?;
+    let severity =
+        optional_trimmed_owned(req.severity.as_deref()).unwrap_or_else(|| "info".to_string());
     validate_channel(&channel)?;
     validate_event_kind(&event_kind)?;
     validate_severity(&severity)?;
@@ -425,13 +430,13 @@ async fn resolve_routes_for_event(
         return Ok(preferences
             .telegram_chat_id
             .as_deref()
-            .filter(|chat_id| !chat_id.trim().is_empty())
+            .and_then(|chat_id| optional_trimmed(Some(chat_id)))
             .filter(|_| severity_allows("info", severity))
             .map(|chat_id| {
                 vec![RoutedDeliveryDestination {
                     destination_id: None,
                     destination_type: "owner_chat".to_string(),
-                    destination_ref: chat_id.trim().to_string(),
+                    destination_ref: chat_id.to_string(),
                     label: "Legacy Telegram chat".to_string(),
                     route_id: None,
                     route_label: "legacy_notification_preferences".to_string(),
@@ -586,18 +591,6 @@ fn destination_repo(state: &AppState) -> DeliveryDestinationRepository {
 
 fn route_repo(state: &AppState) -> DeliveryRouteRepository {
     DeliveryRouteRepository::new(state.db().pool().clone())
-}
-
-fn normalize_required(field: &str, value: &str) -> Result<String, ApiError> {
-    optional_trim(Some(value))
-        .ok_or_else(|| ApiError::invalid_request(format!("{field} cannot be empty.")))
-}
-
-fn optional_trim(value: Option<&str>) -> Option<String> {
-    value
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
 }
 
 fn default_route_label(channel: &str, event_kind: &str, destination_id: Option<Uuid>) -> String {

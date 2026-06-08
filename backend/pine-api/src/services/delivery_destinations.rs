@@ -9,6 +9,7 @@ use crate::repositories::delivery_destination_repo::{
     CreateDeliveryDestinationParams, DeliveryDestinationRecord, DeliveryDestinationRepository,
     UpdateDeliveryDestinationParams,
 };
+use crate::services::query::{optional_trimmed, optional_trimmed_owned, required_trimmed};
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize, Default)]
@@ -84,14 +85,14 @@ pub async fn list(
     user_id: Uuid,
     query: DeliveryDestinationsQuery,
 ) -> Result<DeliveryDestinationsResponse, ApiError> {
-    let channel = optional_trim(query.channel.as_deref());
+    let channel = optional_trimmed(query.channel.as_deref());
     if let Some(channel) = channel.as_deref() {
         validate_channel(channel)?;
     }
 
     let repo = repo(state);
     let destinations = repo
-        .list_for_user(user_id, channel.as_deref())
+        .list_for_user(user_id, channel)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?;
 
@@ -105,15 +106,16 @@ pub async fn create(
     user_id: Uuid,
     req: CreateDeliveryDestinationRequest,
 ) -> Result<DeliveryDestinationMutationResponse, ApiError> {
-    let channel = optional_trim(req.channel.as_deref()).unwrap_or_else(|| "telegram".to_string());
-    let destination_type = normalize_required("destination_type", &req.destination_type)?;
-    let destination_ref = normalize_required("destination_ref", &req.destination_ref)?;
+    let channel =
+        optional_trimmed_owned(req.channel.as_deref()).unwrap_or_else(|| "telegram".to_string());
+    let destination_type = required_trimmed("destination_type", &req.destination_type)?;
+    let destination_ref = required_trimmed("destination_ref", &req.destination_ref)?;
     let severity_min =
-        optional_trim(req.severity_min.as_deref()).unwrap_or_else(|| "info".to_string());
-    let mode = optional_trim(req.mode.as_deref()).unwrap_or_else(|| "live".to_string());
+        optional_trimmed_owned(req.severity_min.as_deref()).unwrap_or_else(|| "info".to_string());
+    let mode = optional_trimmed_owned(req.mode.as_deref()).unwrap_or_else(|| "live".to_string());
     let quiet_hours = req.quiet_hours.unwrap_or_else(|| json!({}));
     let settings = req.settings.unwrap_or_else(|| json!({}));
-    let label = optional_trim(req.label.as_deref())
+    let label = optional_trimmed_owned(req.label.as_deref())
         .unwrap_or_else(|| default_label(&destination_type, &destination_ref));
 
     validate_destination(&channel, &destination_type, &severity_min, &mode)?;
@@ -149,27 +151,27 @@ pub async fn update(
     let destination_type = req
         .destination_type
         .as_deref()
-        .map(|value| normalize_required("destination_type", value))
+        .map(|value| required_trimmed("destination_type", value))
         .transpose()?;
     let destination_ref = req
         .destination_ref
         .as_deref()
-        .map(|value| normalize_required("destination_ref", value))
+        .map(|value| required_trimmed("destination_ref", value))
         .transpose()?;
     let label = req
         .label
         .as_deref()
-        .map(|value| normalize_required("label", value))
+        .map(|value| required_trimmed("label", value))
         .transpose()?;
     let severity_min = req
         .severity_min
         .as_deref()
-        .map(|value| normalize_required("severity_min", value))
+        .map(|value| required_trimmed("severity_min", value))
         .transpose()?;
     let mode = req
         .mode
         .as_deref()
-        .map(|value| normalize_required("mode", value))
+        .map(|value| required_trimmed("mode", value))
         .transpose()?;
 
     if let Some(value) = destination_type.as_deref() {
@@ -249,13 +251,13 @@ pub async fn active_telegram_destinations_for_event(
     Ok(preferences
         .telegram_chat_id
         .as_deref()
-        .filter(|chat_id| !chat_id.trim().is_empty())
+        .and_then(|chat_id| optional_trimmed(Some(chat_id)))
         .filter(|_| severity_allows("info", severity))
         .map(|chat_id| {
             vec![ResolvedDeliveryDestination {
                 id: None,
                 destination_type: "owner_chat".to_string(),
-                destination_ref: chat_id.trim().to_string(),
+                destination_ref: chat_id.to_string(),
                 label: "Legacy Telegram chat".to_string(),
                 is_legacy: true,
             }]
@@ -297,18 +299,6 @@ fn resolved_destination(record: DeliveryDestinationRecord) -> ResolvedDeliveryDe
             .and_then(Value::as_bool)
             .unwrap_or(false),
     }
-}
-
-fn normalize_required(field: &str, value: &str) -> Result<String, ApiError> {
-    optional_trim(Some(value))
-        .ok_or_else(|| ApiError::invalid_request(format!("{field} cannot be empty.")))
-}
-
-fn optional_trim(value: Option<&str>) -> Option<String> {
-    value
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
 }
 
 fn default_label(destination_type: &str, destination_ref: &str) -> String {
