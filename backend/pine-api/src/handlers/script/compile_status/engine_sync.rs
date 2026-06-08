@@ -7,19 +7,7 @@ fn millis_to_datetime(value: Option<i64>) -> Option<DateTime<Utc>> {
 }
 
 pub(in crate::handlers::script) fn compile_kernel_summary(status: &ScriptCompileStatus) -> String {
-    [
-        gpu_service::native_cuda_kernel_outcome(
-            "exact",
-            status.cuda_ready,
-            status.cuda_reason.as_deref(),
-        ),
-        gpu_service::native_cuda_kernel_outcome(
-            "fast",
-            status.cuda_fast_ready,
-            status.cuda_fast_reason.as_deref(),
-        ),
-    ]
-    .join(" | ")
+    native_cuda_status_from_compile_status(status).summary()
 }
 
 fn compile_status_needs_engine_debug(status: &ScriptCompileStatus) -> bool {
@@ -43,19 +31,7 @@ fn compile_status_is_expected_non_engine_cuda_gap(status: &ScriptCompileStatus) 
         return false;
     }
 
-    let has_cuda_gap = status.cuda_reason.is_some()
-        || status.cuda_fast_reason.is_some()
-        || !status.cuda_ready
-        || !status.cuda_fast_ready;
-    has_cuda_gap
-        && gpu_service::native_cuda_gap_is_expected(
-            status.cuda_ready,
-            status.cuda_reason.as_deref(),
-        )
-        && gpu_service::native_cuda_gap_is_expected(
-            status.cuda_fast_ready,
-            status.cuda_fast_reason.as_deref(),
-        )
+    native_cuda_status_from_compile_status(status).gaps_are_expected_non_engine()
 }
 
 fn compile_status_is_expected_non_engine_failure(status: &ScriptCompileStatus) -> bool {
@@ -101,6 +77,7 @@ pub(in crate::handlers::script) async fn sync_script_engine_status(
         return;
     };
     let updated_at = millis_to_datetime(Some(status.updated_at)).unwrap_or_else(Utc::now);
+    let cuda_status = native_cuda_status_from_compile_status(status);
     let needs_engine_debug = compile_status_needs_engine_debug(status);
     let failure_at = if needs_engine_debug {
         millis_to_datetime(status.finished_at)
@@ -142,6 +119,15 @@ pub(in crate::handlers::script) async fn sync_script_engine_status(
         engine_debug_required: needs_engine_debug,
     };
 
+    tracing::debug!(
+        script_id = %status.script_id,
+        status = %status.status,
+        exact_ready = cuda_status.exact.ready,
+        fast_ready = cuda_status.fast.ready,
+        cuda_expected_non_engine_gap = cuda_status.gaps_are_expected_non_engine(),
+        "syncing script engine status from compile CUDA summary"
+    );
+
     if let Err(error) = state
         .script_engine_status_repo()
         .upsert_compile_status(request)
@@ -153,6 +139,17 @@ pub(in crate::handlers::script) async fn sync_script_engine_status(
             "failed to sync script engine status"
         );
     }
+}
+
+fn native_cuda_status_from_compile_status(
+    status: &ScriptCompileStatus,
+) -> gpu_service::NativeCudaKernelsStatus {
+    gpu_service::native_cuda_kernels_status(
+        status.cuda_ready,
+        status.cuda_reason.as_deref(),
+        status.cuda_fast_ready,
+        status.cuda_fast_reason.as_deref(),
+    )
 }
 
 #[cfg(test)]

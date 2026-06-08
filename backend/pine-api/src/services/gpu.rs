@@ -5,6 +5,7 @@ use axum::http::StatusCode;
 use pine_compiler::CompilerConfig;
 use pine_ir::program::PineVersion;
 use pine_ir::{ErrorCode, ErrorMetadata};
+use serde::Serialize;
 
 use crate::api_models::gpu::{ExtractInputsResponse, InputSchemaItem};
 use crate::compiler_cache::compile_cached;
@@ -19,6 +20,46 @@ const LEGACY_GPU_STATUS_DISABLED_MESSAGE: &str =
 const LEGACY_GPU_OPTIMIZE_DISABLED_MESSAGE: &str =
     "Legacy /v1/gpu/optimize endpoint is disabled. CUDA execution is exposed through /v1/backtest and optimizer workers.";
 const NON_STRATEGY_NATIVE_CUDA_GAP: &str = "native codegen supports strategy programs only";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct NativeCudaKernelStatus {
+    pub label: String,
+    pub ready: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    pub expected_non_engine_gap: bool,
+}
+
+impl NativeCudaKernelStatus {
+    pub(crate) fn outcome(&self) -> String {
+        native_cuda_kernel_outcome(&self.label, self.ready, self.reason.as_deref())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct NativeCudaKernelsStatus {
+    pub exact: NativeCudaKernelStatus,
+    pub fast: NativeCudaKernelStatus,
+}
+
+impl NativeCudaKernelsStatus {
+    pub(crate) fn summary(&self) -> String {
+        [self.exact.outcome(), self.fast.outcome()].join(" | ")
+    }
+
+    pub(crate) fn has_gap(&self) -> bool {
+        !self.exact.ready
+            || !self.fast.ready
+            || self.exact.reason.is_some()
+            || self.fast.reason.is_some()
+    }
+
+    pub(crate) fn gaps_are_expected_non_engine(&self) -> bool {
+        self.has_gap()
+            && (self.exact.ready || self.exact.expected_non_engine_gap)
+            && (self.fast.ready || self.fast.expected_non_engine_gap)
+    }
+}
 
 pub(crate) fn compiler_config_from_state(state: &AppState) -> CompilerConfig {
     CompilerConfig {
@@ -63,6 +104,18 @@ pub(crate) fn native_cuda_gap_is_expected(ready: bool, reason: Option<&str>) -> 
         || reason
             .map(native_cuda_error_is_expected_non_engine_gap)
             .unwrap_or(false)
+}
+
+pub(crate) fn native_cuda_kernels_status(
+    exact_ready: bool,
+    exact_reason: Option<&str>,
+    fast_ready: bool,
+    fast_reason: Option<&str>,
+) -> NativeCudaKernelsStatus {
+    NativeCudaKernelsStatus {
+        exact: native_cuda_status("exact", exact_ready, exact_reason),
+        fast: native_cuda_status("fast", fast_ready, fast_reason),
+    }
 }
 
 pub(crate) async fn extract_inputs_for_code(
@@ -119,6 +172,18 @@ fn native_cuda_error_is_expected_non_engine_gap(reason: &str) -> bool {
     reason.contains(NON_STRATEGY_NATIVE_CUDA_GAP)
 }
 
+fn native_cuda_status(label: &str, ready: bool, reason: Option<&str>) -> NativeCudaKernelStatus {
+    NativeCudaKernelStatus {
+        label: label.to_string(),
+        ready,
+        reason: reason.map(str::to_string),
+        expected_non_engine_gap: !ready
+            && reason
+                .map(native_cuda_error_is_expected_non_engine_gap)
+                .unwrap_or(false),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,6 +237,23 @@ mod tests {
             false,
             Some("GPU IR boundary rejected program contract")
         ));
+    }
+
+    #[test]
+    fn native_cuda_status_dto_summarizes_and_classifies_gaps() {
+        let status = native_cuda_kernels_status(
+            false,
+            Some("native codegen supports strategy programs only"),
+            true,
+            None,
+        );
+
+        assert!(status.has_gap());
+        assert!(status.gaps_are_expected_non_engine());
+        assert_eq!(
+            status.summary(),
+            "exact: native codegen supports strategy programs only | fast: ready"
+        );
     }
 
     #[test]
