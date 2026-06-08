@@ -5,7 +5,6 @@ import type {
   LoginAttemptResponse,
   PermissionDefinition,
   RoleDefinition,
-  SecurityTokenResponse,
   SessionResponse,
   UserAccessResponse,
   UserActionAnalyticsResponse,
@@ -33,39 +32,24 @@ import {
   type RoleDraft,
   type UserDraft,
 } from './types'
-
-const upsertUser = (users: UserAccessResponse[], next: UserAccessResponse) => {
-  const exists = users.some((item) => item.id === next.id)
-  if (!exists) return [next, ...users]
-  return users.map((item) => (item.id === next.id ? next : item))
-}
-
-const upsertRole = (roles: RoleDefinition[], next: RoleDefinition) => {
-  const exists = roles.some((item) => item.name === next.name)
-  const updated = exists
-    ? roles.map((item) => (item.name === next.name ? next : item))
-    : [...roles, next]
-  return [...updated].sort((left, right) => right.rank - left.rank || left.name.localeCompare(right.name))
-}
-
-const userLabel = (user: UserAccessResponse) =>
-  user.display_name || user.login_name || user.email || 'user'
-
-const defaultAnalytics = (): UserActionAnalyticsResponse => ({
-  active_users: 0,
-  avg_duration_ms: null,
-  categories: [],
-  daily: [],
-  failed: 0,
-  failure_rate: 0,
-  risk_levels: [],
-  since: new Date().toISOString(),
-  sources: [],
-  succeeded: 0,
-  top_actions: [],
-  top_users: [],
-  total_events: 0,
-})
+import {
+  buildAdminStats,
+  buildAuditCsv,
+  buildAuditCsvFilename,
+  defaultAnalytics,
+  filterAdminRoles,
+  filterAdminUsers,
+  inviteTokenInfo,
+  parseInviteExpiry,
+  parseRoleRank,
+  roleCloneDraftFromRole,
+  tokenInfo,
+  toggleSelectedValue,
+  upsertRole,
+  upsertUser,
+  userDraftFromUser,
+  userLabel,
+} from './adminWorkspaceControllerModel'
 
 export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   const auditAllowed = canReadAudit(viewer)
@@ -120,43 +104,11 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   const selectedAuditUserId = auditScope === 'selected' ? selectedUser?.id : undefined
   const roleMap = useMemo(() => new Map(roles.map((role) => [role.name, role])), [roles])
 
-  const filteredUsers = useMemo(() => {
-    const normalized = userQuery.trim().toLowerCase()
-    if (!normalized) return users
-    return users.filter((item) =>
-      [item.login_name ?? '', item.email ?? '', item.display_name ?? '', item.status, item.roles.join(' ')]
-        .join(' ')
-        .toLowerCase()
-        .includes(normalized),
-    )
-  }, [userQuery, users])
+  const filteredUsers = useMemo(() => filterAdminUsers(users, userQuery), [userQuery, users])
 
-  const filteredRoles = useMemo(() => {
-    const normalized = roleQuery.trim().toLowerCase()
-    if (!normalized) return roles
-    return roles.filter((item) =>
-      [item.name, item.display_name, item.description, item.permissions.join(' ')]
-        .join(' ')
-        .toLowerCase()
-        .includes(normalized),
-    )
-  }, [roleQuery, roles])
+  const filteredRoles = useMemo(() => filterAdminRoles(roles, roleQuery), [roleQuery, roles])
 
-  const stats = useMemo(() => {
-    const admins = users.filter((item) => item.is_admin).length
-    const active = users.filter((item) => item.status === 'active').length
-    const disabled = users.filter((item) => item.status !== 'active').length
-    const customRoles = roles.filter((item) => !item.system_role).length
-    return {
-      active,
-      admins,
-      customRoles,
-      disabled,
-      failedEvents: analytics.failed,
-      roles: roles.length,
-      total: users.length,
-    }
-  }, [analytics.failed, roles, users])
+  const stats = useMemo(() => buildAdminStats(users, roles, analytics), [analytics, roles, users])
 
   const loadUsersAndRoles = useCallback(async () => {
     setError(null)
@@ -299,14 +251,7 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
 
   const openEditUser = (item: UserAccessResponse) => {
     setFeedback(null)
-    setUserDraft({
-      loginName: item.login_name ?? '',
-      email: item.email ?? '',
-      password: '',
-      displayName: item.display_name ?? '',
-      status: item.status,
-      roles: item.roles.length > 0 ? item.roles : ['viewer'],
-    })
+    setUserDraft(userDraftFromUser(item))
     setUserModalMode('edit')
   }
 
@@ -316,11 +261,7 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
 
   const toggleUserRole = (roleName: string) => {
     setUserDraft((current) => {
-      const exists = current.roles.includes(roleName)
-      const roles = exists
-        ? current.roles.filter((item) => item !== roleName)
-        : [...current.roles, roleName]
-      return { ...current, roles: roles.length > 0 ? roles : current.roles }
+      return { ...current, roles: toggleSelectedValue(current.roles, roleName) }
     })
   }
 
@@ -406,11 +347,7 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
 
   const toggleInviteRole = (roleName: string) => {
     setInviteDraft((current) => {
-      const exists = current.roles.includes(roleName)
-      const roles = exists
-        ? current.roles.filter((item) => item !== roleName)
-        : [...current.roles, roleName]
-      return { ...current, roles: roles.length > 0 ? roles : current.roles }
+      return { ...current, roles: toggleSelectedValue(current.roles, roleName) }
     })
   }
 
@@ -422,12 +359,7 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
 
   const openCloneRole = (role: RoleDefinition) => {
     setFeedback(null)
-    setRoleDraft({
-      ...roleDraftFromRole(role),
-      displayName: `${role.display_name} copy`,
-      name: `${role.name}_copy`,
-      rank: String(Math.min(role.rank, 850)),
-    })
+    setRoleDraft(roleCloneDraftFromRole(role))
     setRoleModalMode('create')
   }
 
@@ -437,11 +369,7 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
 
   const toggleRolePermission = (permissionId: string) => {
     setRoleDraft((current) => {
-      const exists = current.permissions.includes(permissionId)
-      const permissions = exists
-        ? current.permissions.filter((item) => item !== permissionId)
-        : [...current.permissions, permissionId]
-      return { ...current, permissions: permissions.length > 0 ? permissions : current.permissions }
+      return { ...current, permissions: toggleSelectedValue(current.permissions, permissionId) }
     })
   }
 
@@ -450,8 +378,7 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     setError(null)
     setFeedback(null)
     try {
-      const rank = Number.parseInt(roleDraft.rank, 10)
-      if (Number.isNaN(rank)) throw new Error('Role rank must be a number')
+      const rank = parseRoleRank(roleDraft.rank)
       const saved =
         roleModalMode === 'create'
           ? await api.createRole({
@@ -512,10 +439,7 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
     setFeedback(null)
     setIssuedToken(null)
     try {
-      const expiresInDays = Number.parseInt(inviteDraft.expiresInDays, 10)
-      if (Number.isNaN(expiresInDays) || expiresInDays < 1 || expiresInDays > 90) {
-        throw new Error('Invite expiry must be 1-90 days')
-      }
+      const expiresInDays = parseInviteExpiry(inviteDraft.expiresInDays)
       const invite = await api.createInvite({
         display_name: inviteDraft.displayName.trim() || null,
         email: inviteDraft.email.trim(),
@@ -523,14 +447,7 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
         roles: inviteDraft.roles,
       })
       setInvites((current) => [invite, ...current.filter((item) => item.id !== invite.id)])
-      if (invite.invite_token && invite.invite_url) {
-        setIssuedToken({
-          expiresAt: invite.expires_at,
-          kind: 'invite',
-          token: invite.invite_token,
-          url: invite.invite_url,
-        })
-      }
+      setIssuedToken(inviteTokenInfo(invite))
       setInviteModalOpen(false)
       setFeedback('Invite created')
       await loadAudit()
@@ -558,16 +475,6 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
       setSaving(false)
     }
   }
-
-  const tokenInfo = (
-    kind: IssuedSecurityToken['kind'],
-    response: SecurityTokenResponse,
-  ): IssuedSecurityToken => ({
-    expiresAt: response.expires_at,
-    kind,
-    token: response.token,
-    url: response.url,
-  })
 
   const issuePasswordReset = async () => {
     if (!selectedUser) return
@@ -640,46 +547,12 @@ export function useAdminWorkspaceController(viewer: AdminViewer | null) {
   }
 
   const downloadAuditCsv = () => {
-    const escapeCsv = (value: unknown) => {
-      const text = value == null ? '' : String(value)
-      return `"${text.replace(/"/g, '""')}"`
-    }
-    const rows = [
-      [
-        'created_at',
-        'user_id',
-        'category',
-        'action',
-        'risk_level',
-        'success',
-        'method',
-        'path',
-        'status_code',
-        'target_kind',
-        'target_id',
-        'duration_ms',
-      ],
-      ...events.map((event) => [
-        event.created_at,
-        event.user_id ?? '',
-        event.category,
-        event.action,
-        event.risk_level,
-        event.success ? 'success' : 'failure',
-        event.method ?? '',
-        event.path ?? '',
-        event.status_code ?? '',
-        event.target_kind ?? '',
-        event.target_id ?? '',
-        event.duration_ms ?? '',
-      ]),
-    ]
-    const csv = rows.map((row) => row.map(escapeCsv).join(',')).join('\n')
+    const csv = buildAuditCsv(events)
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `audit-events-${new Date().toISOString().slice(0, 10)}.csv`
+    link.download = buildAuditCsvFilename()
     link.click()
     URL.revokeObjectURL(url)
   }
