@@ -1,6 +1,7 @@
 import type { InputSchemaItem, ParamRangeOverride } from '../../../lib/api'
+import { SMART_RUN_MAX_CONFIGS } from './strategySmartRunPlanning'
 
-export const SMART_RUN_MAX_CONFIGS = 180
+export { SMART_RUN_MAX_CONFIGS }
 const SMART_RUN_GRID_PARAM_LIMIT = 3
 const SMART_GRID_UTILITY_LABEL_PATTERN =
   /\b(back\s*test|backtest|from|to|start|end|month|day|year|date|config)\b/i

@@ -39,10 +39,30 @@ import {
   type OptimizerProgressLike,
 } from './strategySmartProgress'
 import {
-  SMART_RUN_MAX_CONFIGS,
   buildSmartParamOverrides,
   optimizerInputsForAiGrid,
 } from './strategySmartRunGrid'
+import {
+  DEEP_RUN_SYMBOL_LIMIT,
+  DEEP_RUN_SYMBOL_PRIORITY,
+  DEEP_RUN_TIMEFRAME_LIMIT,
+  DEEP_RUN_TIMEFRAME_PRIORITY,
+  MARKET_FIT_MIN_HEALTH_SCORE,
+  MARKET_FIT_MIN_MARKET_SLOTS,
+  MARKET_FIT_RUN_SYMBOL_LIMIT,
+  MARKET_FIT_RUN_TIMEFRAME_LIMIT,
+  MARKET_FIT_STRONG_HEALTH_SCORE,
+  MARKET_FIT_SYMBOL_PRIORITY,
+  MARKET_FIT_TIMEFRAME_PRIORITY,
+  adaptiveMaxEvals,
+  adaptiveScoutEvals,
+  lookbackForDepth,
+  selectSupportedMarkets,
+  topKForDepth,
+  type SmartRunDepth,
+} from './strategySmartRunPlanning'
+
+export type { SmartRunDepth } from './strategySmartRunPlanning'
 
 export type SmartRunStage =
   | 'opening'
@@ -86,8 +106,6 @@ type SmartRunCallbacks = {
   onUpdate?: (update: SmartRunUpdate) => void
 }
 
-export type SmartRunDepth = 'smart' | 'deep' | 'market_fit'
-
 type SmartRunOptions = {
   depth?: SmartRunDepth
   marketFitAttempted?: boolean
@@ -106,36 +124,6 @@ const SMART_RUN_POLL_MS = 1_200
 const SMART_RUN_COMPILE_POLLS = 300
 const SMART_RUN_OPTIMIZER_POLLS = 180
 const DEEP_RUN_OPTIMIZER_POLLS = 360
-const DEEP_RUN_MAX_EVALS = 600
-const DEEP_RUN_SCOUT_EVALS = 160
-const DEEP_RUN_TOP_K = 20
-const DEEP_RUN_SYMBOL_LIMIT = 4
-const DEEP_RUN_TIMEFRAME_LIMIT = 4
-const DEEP_RUN_SYMBOL_PRIORITY = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT']
-const DEEP_RUN_TIMEFRAME_PRIORITY = ['5m', '15m', '1h', '4h']
-const MARKET_FIT_RUN_MAX_EVALS = 1_200
-const MARKET_FIT_RUN_SCOUT_EVALS = 300
-const MARKET_FIT_RUN_SYMBOL_LIMIT = 12
-const MARKET_FIT_RUN_TIMEFRAME_LIMIT = 6
-const MARKET_FIT_RUN_TOP_K = 30
-const MARKET_FIT_MIN_HEALTH_SCORE = 0.76
-const MARKET_FIT_STRONG_HEALTH_SCORE = 0.86
-const MARKET_FIT_MIN_MARKET_SLOTS = 24
-const MARKET_FIT_SYMBOL_PRIORITY = [
-  'BTCUSDT',
-  'ETHUSDT',
-  'SOLUSDT',
-  'BNBUSDT',
-  'XRPUSDT',
-  'ADAUSDT',
-  'DOGEUSDT',
-  'LINKUSDT',
-  'AVAXUSDT',
-  'DOTUSDT',
-  'LTCUSDT',
-  'MATICUSDT',
-]
-const MARKET_FIT_TIMEFRAME_PRIORITY = ['5m', '15m', '30m', '1h', '4h', '1d']
 
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
 
@@ -162,39 +150,6 @@ const mergeLiveOptimizerUpdate = (run: OptimizerRunDetailResponse): OptimizerRun
     queue_position: update.queue_position ?? run.queue_position,
     eta_ms: update.eta_ms ?? run.eta_ms,
   }
-}
-
-const dedupeNonEmpty = (values: string[]) =>
-  values
-    .map((value) => value.trim())
-    .filter((value, index, all) => value.length > 0 && all.indexOf(value) === index)
-
-const selectSupportedMarkets = ({
-  available,
-  current,
-  fallback,
-  limit,
-  preferCurrent,
-  priority,
-}: {
-  available?: string[] | null
-  current: string
-  fallback: string[]
-  limit: number
-  preferCurrent?: boolean
-  priority: string[]
-}) => {
-  const supported = available && available.length > 0 ? new Set(available) : null
-  const candidates = dedupeNonEmpty(
-    preferCurrent === false
-      ? [...priority, current, ...fallback]
-      : [current, ...priority, ...fallback],
-  )
-  const selected = candidates
-    .filter((value) => !supported || supported.has(value))
-    .slice(0, limit)
-  if (selected.length > 0) return selected
-  return [current.trim() || fallback[0] || priority[0]]
 }
 
 const loadMarketUniverse = async (depth: SmartRunDepth) => {
@@ -256,36 +211,6 @@ const optimizerMarketScope = async (depth: SmartRunDepth) => {
       priority: timeframePriority,
     }),
   }
-}
-
-const adaptiveMaxEvals = (totalConfigs: number, depth: SmartRunDepth) => {
-  if (totalConfigs <= 1) return 1
-  if (depth === 'market_fit') return Math.min(Math.max(totalConfigs, 240), MARKET_FIT_RUN_MAX_EVALS)
-  if (depth === 'deep') return Math.min(Math.max(totalConfigs, 120), DEEP_RUN_MAX_EVALS)
-  return Math.min(Math.max(totalConfigs * 3, 48), SMART_RUN_MAX_CONFIGS)
-}
-
-const adaptiveScoutEvals = (totalConfigs: number, depth: SmartRunDepth) => {
-  if (totalConfigs <= 1) return 1
-  if (depth === 'market_fit') {
-    return Math.min(Math.max(Math.ceil(totalConfigs * 0.18), 80), MARKET_FIT_RUN_SCOUT_EVALS)
-  }
-  if (depth === 'deep') {
-    return Math.min(Math.max(Math.ceil(totalConfigs * 0.2), 40), DEEP_RUN_SCOUT_EVALS)
-  }
-  return Math.min(Math.max(totalConfigs, 24), 64)
-}
-
-const lookbackForDepth = (depth: SmartRunDepth) => {
-  if (depth === 'market_fit') return { amount: 540, unit: 'day' as const }
-  if (depth === 'deep') return { amount: 365, unit: 'day' as const }
-  return { amount: 180, unit: 'day' as const }
-}
-
-const topKForDepth = (depth: SmartRunDepth) => {
-  if (depth === 'market_fit') return MARKET_FIT_RUN_TOP_K
-  if (depth === 'deep') return DEEP_RUN_TOP_K
-  return 12
 }
 
 const buildOptimizerPlan = async ({
