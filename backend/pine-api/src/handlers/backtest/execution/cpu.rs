@@ -11,7 +11,7 @@ use std::{process::Stdio, time::Duration};
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
-use super::projection::{project_metrics, project_open_trades, project_trades};
+use super::projection::{project_optional_metrics, project_trade_sets};
 use super::*;
 use crate::services::query::{optional_trimmed, optional_trimmed_ascii_lowercase};
 
@@ -29,8 +29,7 @@ pub(crate) struct CpuBacktestWorkerInput {
     pub syminfo: Syminfo,
     pub mintick: Option<f64>,
     pub output: BacktestOutputSelection,
-    pub run_id: String,
-    pub run_hash: String,
+    pub identity: BacktestRunIdentity,
     pub engine_attempted: Option<String>,
     pub engine_fallback_reason: Option<String>,
     pub api_stages: Vec<PerformanceStageResponse>,
@@ -83,8 +82,7 @@ pub(crate) async fn run_cpu_backtest_worker(
     };
     let options = BacktestRunOptions::worker(
         input.output,
-        input.run_id,
-        input.run_hash,
+        input.identity,
         input.engine_attempted,
         input.engine_fallback_reason,
         input.api_stages,
@@ -105,8 +103,7 @@ async fn run_cpu_backtest_in_worker(
         syminfo: prepared.syminfo,
         mintick: prepared.mintick,
         output: options.output,
-        run_id: options.run_id,
-        run_hash: options.run_hash,
+        identity: options.identity,
         engine_attempted: options.engine_attempted,
         engine_fallback_reason: options.engine_fallback_reason,
         api_stages: options.api_stages,
@@ -282,9 +279,7 @@ async fn run_cpu_backtest_inline(
     let mut options = options;
     let output = options.output;
     let bars_len = bars.len();
-    let pine_version = format!("{:?}", program.pine_version);
-    let ir_version = program.ir_version.clone();
-    let builtins_version = program.builtins_version.clone();
+    let program_metadata = BacktestProgramMetadata::from_program(&program);
     let input_values = req
         .inputs
         .as_ref()
@@ -378,9 +373,8 @@ async fn run_cpu_backtest_inline(
     options.record_stage("compile_perf_lookup", stage_started);
 
     let stage_started = Instant::now();
-    let metrics = result.metrics.map(project_metrics);
-    let trades = project_trades(result.trades, mintick);
-    let open_trades = project_open_trades(result.open_trades, mintick);
+    let metrics = project_optional_metrics(result.metrics);
+    let projected_trades = project_trade_sets(result.trades, result.open_trades, mintick);
     let result_hash = None;
     options.ensure_not_cancelled()?;
     options.record_stage("result_projection", stage_started);
@@ -405,132 +399,44 @@ async fn run_cpu_backtest_inline(
     );
 
     Ok(BacktestResponse {
-        run_id: options.run_id,
-        run_hash: options.run_hash,
+        run_id: options.identity.run_id,
+        run_hash: options.identity.run_hash,
         result_hash,
         engine_version: env!("CARGO_PKG_VERSION").to_string(),
         engine_semantics_version: ENGINE_SEMANTICS_VERSION.to_string(),
-        pine_version,
-        ir_version,
-        builtins_version,
+        pine_version: program_metadata.pine_version,
+        ir_version: program_metadata.ir_version,
+        builtins_version: program_metadata.builtins_version,
         engine_used: "cpu".to_string(),
         syminfo,
         engine_attempted: options.engine_attempted,
         engine_fallback_reason: options.engine_fallback_reason,
         metrics,
-        trades,
-        open_trades,
+        trades: projected_trades.closed,
+        open_trades: projected_trades.open,
         equity_curve: result.equity_curve,
-        plots: if output.include_visuals {
-            result.plots
-        } else {
-            std::collections::HashMap::new()
-        },
-        table_plots: if output.include_visuals {
-            result.table_plots
-        } else {
-            std::collections::HashMap::new()
-        },
-        table_plot_order: if output.include_visuals {
-            result.table_plot_order
-        } else {
-            Vec::new()
-        },
-        plot_colors: if output.include_visuals {
-            result.plot_colors
-        } else {
-            std::collections::HashMap::new()
-        },
-        hlines: if output.include_visuals {
-            result.hlines
-        } else {
-            Vec::new()
-        },
-        fills: if output.include_visuals {
-            result.fills
-        } else {
-            Vec::new()
-        },
-        bgcolors: if output.include_visuals {
-            result.bgcolors
-        } else {
-            Vec::new()
-        },
-        barcolors: if output.include_visuals {
-            result.barcolors
-        } else {
-            Vec::new()
-        },
-        plot_candles: if output.include_visuals {
-            result.plot_candles
-        } else {
-            Vec::new()
-        },
-        plot_bars: if output.include_visuals {
-            result.plot_bars
-        } else {
-            Vec::new()
-        },
-        plot_definitions: if output.include_visuals {
-            result.plot_definitions
-        } else {
-            Vec::new()
-        },
-        logs: if output.include_logs {
-            result.logs
-        } else {
-            Vec::new()
-        },
-        log_entries: if output.include_logs {
-            result.log_entries
-        } else {
-            Vec::new()
-        },
-        lines: if output.include_visuals {
-            result.lines
-        } else {
-            Vec::new()
-        },
-        labels: if output.include_visuals {
-            result.labels
-        } else {
-            Vec::new()
-        },
-        boxes: if output.include_visuals {
-            result.boxes
-        } else {
-            Vec::new()
-        },
-        tables: if output.include_visuals {
-            result.tables
-        } else {
-            Vec::new()
-        },
-        polylines: if output.include_visuals {
-            result.polylines
-        } else {
-            Vec::new()
-        },
-        linefills: if output.include_visuals {
-            result.linefills
-        } else {
-            Vec::new()
-        },
-        alerts: if output.include_alerts {
-            result.alerts
-        } else {
-            Vec::new()
-        },
-        alert_definitions: if output.include_alerts {
-            result.alert_definitions
-        } else {
-            Vec::new()
-        },
-        alert_conditions: if output.include_alerts {
-            result.alert_conditions
-        } else {
-            Vec::new()
-        },
+        plots: selected_or_default(output.include_visuals, result.plots),
+        table_plots: selected_or_default(output.include_visuals, result.table_plots),
+        table_plot_order: selected_or_default(output.include_visuals, result.table_plot_order),
+        plot_colors: selected_or_default(output.include_visuals, result.plot_colors),
+        hlines: selected_or_default(output.include_visuals, result.hlines),
+        fills: selected_or_default(output.include_visuals, result.fills),
+        bgcolors: selected_or_default(output.include_visuals, result.bgcolors),
+        barcolors: selected_or_default(output.include_visuals, result.barcolors),
+        plot_candles: selected_or_default(output.include_visuals, result.plot_candles),
+        plot_bars: selected_or_default(output.include_visuals, result.plot_bars),
+        plot_definitions: selected_or_default(output.include_visuals, result.plot_definitions),
+        logs: selected_or_default(output.include_logs, result.logs),
+        log_entries: selected_or_default(output.include_logs, result.log_entries),
+        lines: selected_or_default(output.include_visuals, result.lines),
+        labels: selected_or_default(output.include_visuals, result.labels),
+        boxes: selected_or_default(output.include_visuals, result.boxes),
+        tables: selected_or_default(output.include_visuals, result.tables),
+        polylines: selected_or_default(output.include_visuals, result.polylines),
+        linefills: selected_or_default(output.include_visuals, result.linefills),
+        alerts: selected_or_default(output.include_alerts, result.alerts),
+        alert_definitions: selected_or_default(output.include_alerts, result.alert_definitions),
+        alert_conditions: selected_or_default(output.include_alerts, result.alert_conditions),
         performance,
     })
 }

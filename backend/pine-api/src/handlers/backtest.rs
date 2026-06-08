@@ -99,14 +99,10 @@ pub async fn backtest(
         )));
     }
 
-    if let Some(patch) = &req.strategy_settings {
-        if let Some(settings) = program.metadata.strategy.as_mut() {
-            patch.apply_to(settings);
-        }
-    }
+    req.apply_strategy_settings_patch(&mut program);
 
     let stage_started = Instant::now();
-    let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
+    let requested_engine = req.requested_engine_or("cpu");
     let run_id = Uuid::new_v4().to_string();
     let run_hash = build_run_hash(&req, &program, &requested_engine);
     let cancellation_guard =
@@ -203,7 +199,7 @@ pub async fn engine_compat(
         )
     })?;
 
-    let engine = req.engine.as_deref().unwrap_or("cuda").to_lowercase();
+    let engine = req.requested_engine_or("cuda");
     if engine == "cpu" {
         return Ok(Json(EngineCompatResponse {
             supported: true,

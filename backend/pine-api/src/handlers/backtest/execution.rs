@@ -6,6 +6,7 @@ mod cuda;
 mod external_provider;
 mod metadata;
 mod projection;
+mod response;
 
 use bars::{load_request_bars, sort_bars_if_needed};
 use cpu::run_cpu_backtest;
@@ -14,6 +15,8 @@ use cuda::run_cuda_backtest_if_requested;
 pub(crate) use external_provider::FrozenExternalBarsProvider;
 use metadata::load_backtest_syminfo;
 use pine_runtime::data_provider::{DataProvider as RuntimeDataProviderTrait, NoOpDataProvider};
+pub(crate) use response::{selected_or_default, BacktestProgramMetadata};
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -25,11 +28,22 @@ use crate::runtime_provider::RuntimeDataProvider;
 pub(crate) struct BacktestExecutionOptions {
     pub(crate) output: BacktestOutputSelection,
     pub(crate) syminfo_override: Option<pine_runtime::Syminfo>,
-    pub(crate) run_id: String,
-    pub(crate) run_hash: String,
+    pub(crate) identity: BacktestRunIdentity,
     pub(crate) progress_user_id: Option<Uuid>,
     pub(crate) cancellation: Option<BacktestCancellationToken>,
     pub(crate) api_stages: Vec<PerformanceStageResponse>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct BacktestRunIdentity {
+    pub(crate) run_id: String,
+    pub(crate) run_hash: String,
+}
+
+impl BacktestRunIdentity {
+    pub(crate) fn new(run_id: String, run_hash: String) -> Self {
+        Self { run_id, run_hash }
+    }
 }
 
 impl BacktestExecutionOptions {
@@ -37,8 +51,7 @@ impl BacktestExecutionOptions {
         Self {
             output,
             syminfo_override: None,
-            run_id,
-            run_hash,
+            identity: BacktestRunIdentity::new(run_id, run_hash),
             progress_user_id: None,
             cancellation: None,
             api_stages: Vec::new(),
@@ -84,8 +97,7 @@ impl PreparedBacktestRun {
 
 pub(super) struct BacktestRunOptions {
     pub(super) output: BacktestOutputSelection,
-    pub(super) run_id: String,
-    pub(super) run_hash: String,
+    pub(super) identity: BacktestRunIdentity,
     pub(super) engine_attempted: Option<String>,
     pub(super) engine_fallback_reason: Option<String>,
     pub(super) api_stages: Vec<PerformanceStageResponse>,
@@ -96,16 +108,14 @@ pub(super) struct BacktestRunOptions {
 impl BacktestRunOptions {
     fn new(
         output: BacktestOutputSelection,
-        run_id: String,
-        run_hash: String,
+        identity: BacktestRunIdentity,
         api_stages: Vec<PerformanceStageResponse>,
         progress: Option<BacktestProgressEmitter>,
         cancellation: Option<BacktestCancellationToken>,
     ) -> Self {
         Self {
             output,
-            run_id,
-            run_hash,
+            identity,
             engine_attempted: None,
             engine_fallback_reason: None,
             api_stages,
@@ -116,16 +126,14 @@ impl BacktestRunOptions {
 
     pub(super) fn worker(
         output: BacktestOutputSelection,
-        run_id: String,
-        run_hash: String,
+        identity: BacktestRunIdentity,
         engine_attempted: Option<String>,
         engine_fallback_reason: Option<String>,
         api_stages: Vec<PerformanceStageResponse>,
     ) -> Self {
         Self {
             output,
-            run_id,
-            run_hash,
+            identity,
             engine_attempted,
             engine_fallback_reason,
             api_stages,
@@ -169,16 +177,21 @@ pub(super) struct BacktestProgressEmitter {
     state: AppState,
     user_id: Uuid,
     client_run_id: Option<String>,
-    run_id: String,
+    identity: BacktestRunIdentity,
 }
 
 impl BacktestProgressEmitter {
-    fn new(state: &AppState, user_id: Uuid, client_run_id: Option<String>, run_id: String) -> Self {
+    fn new(
+        state: &AppState,
+        user_id: Uuid,
+        client_run_id: Option<String>,
+        identity: BacktestRunIdentity,
+    ) -> Self {
         Self {
             state: state.clone(),
             user_id,
             client_run_id,
-            run_id,
+            identity,
         }
     }
 
@@ -196,7 +209,7 @@ impl BacktestProgressEmitter {
             self.user_id,
             AppEventPayload::BacktestProgress {
                 client_run_id: self.client_run_id.clone(),
-                run_id: self.run_id.clone(),
+                run_id: self.identity.run_id.clone(),
                 status: status.to_string(),
                 stage: stage.to_string(),
                 stage_progress: progress,
@@ -261,25 +274,22 @@ fn merge_syminfo_override(
 pub(crate) async fn execute_backtest_response(
     state: &AppState,
     req: &BacktestRequest,
-    mut program: IrProgram,
+    program: IrProgram,
     options: BacktestExecutionOptions,
 ) -> Result<BacktestResponse, ApiError> {
-    apply_strategy_settings_patch(req, &mut program);
-
     let output = options.output;
-    let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
+    let requested_engine = req.requested_engine_or("cpu");
     let progress = options.progress_user_id.map(|user_id| {
         BacktestProgressEmitter::new(
             state,
             user_id,
             req.client_run_id.clone(),
-            options.run_id.clone(),
+            options.identity.clone(),
         )
     });
     let mut run_options = BacktestRunOptions::new(
         output,
-        options.run_id,
-        options.run_hash,
+        options.identity,
         options.api_stages,
         progress,
         options.cancellation,
@@ -358,12 +368,4 @@ pub(crate) async fn execute_backtest_response(
     run_options.engine_fallback_reason = cuda_attempt.engine_fallback_reason;
 
     run_cpu_backtest(state, req, prepared, run_options).await
-}
-
-fn apply_strategy_settings_patch(req: &BacktestRequest, program: &mut IrProgram) {
-    if let Some(patch) = &req.strategy_settings {
-        if let Some(settings) = program.metadata.strategy.as_mut() {
-            patch.apply_to(settings);
-        }
-    }
 }

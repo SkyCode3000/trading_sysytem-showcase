@@ -1,6 +1,4 @@
-use crate::performance::PerformanceStageResponse;
-
-use super::projection::{project_metrics, project_trades};
+use super::projection::{project_optional_metrics, project_trades};
 use super::*;
 
 pub(super) struct CudaBacktestAttempt {
@@ -105,17 +103,8 @@ pub(super) async fn run_cuda_backtest_if_requested(
                 Some(prepared.bars_len()),
                 Some("CUDA backtest kernel completed".to_string()),
             );
-            let response = build_cuda_backtest_response(
-                state,
-                req,
-                prepared,
-                cuda_result,
-                &options.run_id,
-                &options.run_hash,
-                options.output.include_visuals,
-                &mut options.api_stages,
-            )
-            .await;
+            let response =
+                build_cuda_backtest_response(state, req, prepared, cuda_result, options).await;
             Ok(CudaBacktestAttempt::success(response))
         }
         Err(err) => Ok(CudaBacktestAttempt::fallback(err.to_string())),
@@ -127,18 +116,16 @@ async fn build_cuda_backtest_response(
     req: &BacktestRequest,
     prepared: &PreparedBacktestRun,
     cuda_result: pine_gpu::CudaBacktestResult,
-    run_id: &str,
-    run_hash: &str,
-    include_visuals: bool,
-    api_stages: &mut Vec<PerformanceStageResponse>,
+    options: &mut BacktestRunOptions,
 ) -> BacktestResponse {
-    let metrics = cuda_result.metrics.map(project_metrics);
+    let program_metadata = BacktestProgramMetadata::from_program(&prepared.program);
+    let metrics = project_optional_metrics(cuda_result.metrics);
     let trades = project_trades(cuda_result.trades, prepared.mintick);
     let result_hash = None;
 
     let stage_started = Instant::now();
     let compile_perf = state.get_compile_perf(&req.ir_id).await;
-    record_elapsed_stage(api_stages, "compile_perf_lookup", stage_started);
+    options.record_stage("compile_perf_lookup", stage_started);
     let performance = Some(PerformanceResponse {
         compile: compile_perf
             .as_ref()
@@ -146,19 +133,19 @@ async fn build_cuda_backtest_response(
         runtime: Some(runtime_performance_response(
             &cuda_result.performance,
             Some(cuda_result.performance.bars_out),
-            api_stages.clone(),
+            options.api_stages.clone(),
         )),
     });
 
     BacktestResponse {
-        run_id: run_id.to_string(),
-        run_hash: run_hash.to_string(),
+        run_id: options.identity.run_id.clone(),
+        run_hash: options.identity.run_hash.clone(),
         result_hash,
         engine_version: env!("CARGO_PKG_VERSION").to_string(),
         engine_semantics_version: ENGINE_SEMANTICS_VERSION.to_string(),
-        pine_version: format!("{:?}", prepared.program.pine_version),
-        ir_version: prepared.program.ir_version.clone(),
-        builtins_version: prepared.program.builtins_version.clone(),
+        pine_version: program_metadata.pine_version,
+        ir_version: program_metadata.ir_version,
+        builtins_version: program_metadata.builtins_version,
         engine_used: "cuda".to_string(),
         syminfo: prepared.syminfo.clone(),
         engine_attempted: Some("cuda".to_string()),
@@ -167,29 +154,20 @@ async fn build_cuda_backtest_response(
         trades,
         open_trades: Vec::new(),
         equity_curve: cuda_result.equity_curve,
-        plots: if include_visuals {
-            cuda_result.plots
-        } else {
-            std::collections::HashMap::new()
-        },
+        plots: selected_or_default(options.output.include_visuals, cuda_result.plots),
         table_plots: std::collections::HashMap::new(),
         table_plot_order: Vec::new(),
-        plot_colors: if include_visuals {
-            cuda_result.plot_colors
-        } else {
-            std::collections::HashMap::new()
-        },
+        plot_colors: selected_or_default(options.output.include_visuals, cuda_result.plot_colors),
         hlines: Vec::new(),
         fills: Vec::new(),
         bgcolors: Vec::new(),
         barcolors: Vec::new(),
         plot_candles: Vec::new(),
         plot_bars: Vec::new(),
-        plot_definitions: if include_visuals {
-            cuda_result.plot_definitions
-        } else {
-            Vec::new()
-        },
+        plot_definitions: selected_or_default(
+            options.output.include_visuals,
+            cuda_result.plot_definitions,
+        ),
         logs: Vec::new(),
         log_entries: Vec::new(),
         lines: Vec::new(),

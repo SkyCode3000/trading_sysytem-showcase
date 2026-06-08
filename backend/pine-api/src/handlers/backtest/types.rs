@@ -1,6 +1,9 @@
 use crate::data::BarData;
 use crate::performance::PerformanceResponse;
-use pine_ir::program::{CommissionType, QtyType, StrategySettings};
+use pine_ir::{
+    program::{CommissionType, QtyType, StrategySettings},
+    IrProgram,
+};
 use pine_runtime::plots::{BarPlot, CandlePlot, FillDef, HlineDef, PlotDef};
 use pine_runtime::{
     AlertConditionDef, AlertConditionState, AlertEvent, Box as DrawingBox, Label, Line, LineFill,
@@ -55,8 +58,20 @@ impl BacktestRequest {
         self.external_data.unwrap_or(true)
     }
 
+    pub(crate) fn requested_engine_or(&self, default: &str) -> String {
+        normalized_engine_or(self.engine.as_deref(), default)
+    }
+
     pub(crate) fn output_selection(&self) -> BacktestOutputSelection {
         BacktestOutputSelection::from_request(self)
+    }
+
+    pub(crate) fn apply_strategy_settings_patch(&self, program: &mut IrProgram) {
+        if let Some(patch) = &self.strategy_settings {
+            if let Some(settings) = program.metadata.strategy.as_mut() {
+                patch.apply_to(settings);
+            }
+        }
     }
 }
 
@@ -172,6 +187,32 @@ mod output_options_tests {
         assert!(!selection.include_logs);
         assert!(selection.include_visuals);
     }
+
+    #[test]
+    fn requested_engine_defaults_and_normalizes() {
+        let mut req = BacktestRequest {
+            client_run_id: None,
+            ir_id: "ir".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            timeframe: "1".to_string(),
+            range: None,
+            bars: None,
+            bar_index_offset: None,
+            engine: None,
+            inputs: None,
+            strategy_settings: None,
+            execution_model: None,
+            realtime: false,
+            external_data: None,
+            external_bars: None,
+            output: None,
+        };
+
+        assert_eq!(req.requested_engine_or("cpu"), "cpu");
+
+        req.engine = Some(" CUDA ".to_string());
+        assert_eq!(req.requested_engine_or("cpu"), "cuda");
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -179,6 +220,20 @@ pub struct EngineCompatRequest {
     pub ir_id: String,
     #[serde(default)]
     pub engine: Option<String>,
+}
+
+impl EngineCompatRequest {
+    pub(crate) fn requested_engine_or(&self, default: &str) -> String {
+        normalized_engine_or(self.engine.as_deref(), default)
+    }
+}
+
+fn normalized_engine_or(engine: Option<&str>, default: &str) -> String {
+    engine
+        .map(str::trim)
+        .filter(|engine| !engine.is_empty())
+        .unwrap_or(default)
+        .to_ascii_lowercase()
 }
 
 #[derive(Debug, Serialize)]

@@ -8,6 +8,17 @@ fn finite_or_zero(value: f64) -> f64 {
     value.is_finite().then_some(value).unwrap_or(0.0)
 }
 
+pub(super) struct ProjectedTradeSets {
+    pub(super) closed: Vec<TradeResponse>,
+    pub(super) open: Vec<OpenTradeResponse>,
+}
+
+pub(super) fn project_optional_metrics(
+    metrics: Option<StrategyMetrics>,
+) -> Option<MetricsResponse> {
+    metrics.map(project_metrics)
+}
+
 pub(super) fn project_metrics(metrics: StrategyMetrics) -> MetricsResponse {
     MetricsResponse {
         net_profit: finite_or_zero(metrics.net_profit),
@@ -40,6 +51,17 @@ pub(super) fn project_open_trades(
         .into_iter()
         .map(|trade| project_open_trade(trade, mintick))
         .collect()
+}
+
+pub(super) fn project_trade_sets(
+    trades: Vec<Trade>,
+    open_trades: Vec<OpenTrade>,
+    mintick: Option<f64>,
+) -> ProjectedTradeSets {
+    ProjectedTradeSets {
+        closed: project_trades(trades, mintick),
+        open: project_open_trades(open_trades, mintick),
+    }
 }
 
 fn project_trade(trade: Trade, mintick: Option<f64>) -> TradeResponse {

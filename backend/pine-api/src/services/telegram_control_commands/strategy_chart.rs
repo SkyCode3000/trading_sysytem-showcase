@@ -464,7 +464,7 @@ pub(super) async fn render_strategy_visual_chart(
     let ir_id = compiled.response.ir_id.clone();
     let script_metadata = serde_json::to_value(&compiled.response.script_metadata)
         .map_err(|error| ApiError::internal(error.to_string()))?;
-    let program = state
+    let mut program = state
         .get_ir(&ir_id)
         .await
         .ok_or_else(|| ApiError::internal(format!("IR with id {ir_id} not found after compile")))?;
@@ -489,6 +489,7 @@ pub(super) async fn render_strategy_visual_chart(
             include_visuals: true,
         }),
     };
+    req.apply_strategy_settings_patch(&mut program);
     let run_hash = build_run_hash(&req, &program, "cpu");
     let backtest = if let Some(backtest) = load_cached_backtest(state, &run_hash).await {
         backtest
