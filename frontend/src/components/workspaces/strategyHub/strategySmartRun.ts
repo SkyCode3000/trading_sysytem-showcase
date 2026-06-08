@@ -61,55 +61,34 @@ import {
   topKForDepth,
   type SmartRunDepth,
 } from './strategySmartRunPlanning'
+import {
+  finalSmartRunMessage,
+  isSettledWatchlist,
+  needsExactFollowup,
+  needsRescanFollowup,
+  needsScanFollowup,
+  optimizerPlanDetail,
+  pausedSmartRunResult,
+  runningSmartRunResult,
+  scanLabelForDepth,
+  scanNamePrefixForDepth,
+  watchlistDetail,
+} from './strategySmartRunResult'
+import type {
+  SmartRunCallbacks,
+  SmartRunOptions,
+  SmartRunResult,
+  SmartRunStage,
+  SmartRunStatus,
+} from './strategySmartRunTypes'
 
 export type { SmartRunDepth } from './strategySmartRunPlanning'
-
-export type SmartRunStage =
-  | 'opening'
-  | 'compile'
-  | 'baseline'
-  | 'passport'
-  | 'scan_prepare'
-  | 'scan_running'
-  | 'verify_exact'
-  | 'bot_draft'
-  | 'done'
-  | 'blocked'
-  | 'error'
-
-export type SmartRunStatus = 'running' | 'done' | 'error' | 'paused'
-
-export type SmartRunUpdate = {
-  status?: SmartRunStatus
-  stage: SmartRunStage
-  label: string
-  message: string
-  detail?: string
-  marketFitAttempted?: boolean
-  progress?: number
-  runId?: string | null
-  snapshot?: StrategyControlSnapshot
-}
-
-export type SmartRunResult = {
-  status: SmartRunStatus
-  message: string
-  stage: SmartRunStage
-  label: string
-  detail?: string
-  progress: number
-  runId?: string | null
-  snapshot: StrategyControlSnapshot
-}
-
-type SmartRunCallbacks = {
-  onUpdate?: (update: SmartRunUpdate) => void
-}
-
-type SmartRunOptions = {
-  depth?: SmartRunDepth
-  marketFitAttempted?: boolean
-}
+export type {
+  SmartRunResult,
+  SmartRunStage,
+  SmartRunStatus,
+  SmartRunUpdate,
+} from './strategySmartRunTypes'
 
 type SmartOptimizerPlan = {
   gridDetails: string[]
@@ -489,107 +468,8 @@ const maybeRunControlAction = async (
   return response.snapshot
 }
 
-const finalSmartRunMessage = (snapshot: StrategyControlSnapshot) => {
-  if (snapshot.decision.action === 'create_bot') {
-    return 'Strategy checked. Paper bot draft is ready to create.'
-  }
-  if (snapshot.decision.action === 'start_bot') {
-    return 'Strategy checked. Existing bot is ready to start.'
-  }
-  if (snapshot.decision.state === 'blocked') {
-    return snapshot.decision.reason
-  }
-  if (snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)) {
-    return 'Smart scan is running. Passport will update as results arrive.'
-  }
-  return snapshot.decision.reason || 'Strategy check completed.'
-}
-
-const needsScanFollowup = (snapshot: StrategyControlSnapshot) =>
-  snapshot.decision.state === 'needs_optimization' ||
-  snapshot.decision.state === 'needs_health_scan' ||
-  snapshot.decision.action === 'enable_radar' ||
-  snapshot.decision.action === 'optimize'
-
-const needsExactFollowup = (snapshot: StrategyControlSnapshot) =>
-  snapshot.decision.action === 'verify_exact'
-
-const needsRescanFollowup = (snapshot: StrategyControlSnapshot) =>
-  snapshot.decision.action === 'rescan'
-
-const isSettledWatchlist = (snapshot: StrategyControlSnapshot) =>
-  snapshot.decision.state === 'watchlist' &&
-  snapshot.decision.action === 'rescan' &&
-  snapshot.passport.metrics.exact_verified
-
-const watchlistDetail = (snapshot: StrategyControlSnapshot) =>
-  [
-    snapshot.passport.metrics.exact_verified ? 'exact verified' : null,
-    typeof snapshot.latest_health?.health_score === 'number'
-      ? `health ${Math.round(snapshot.latest_health.health_score * 100)}%`
-      : null,
-    'forward shadow pending',
-    'open Scan for a deeper rescan',
-  ]
-    .filter(Boolean)
-    .join(' / ')
-
-const pausedSmartRunResult = (
-  snapshot: StrategyControlSnapshot,
-  label: string,
-  progress: number,
-  detail?: string,
-  stage: SmartRunStage = 'scan_prepare',
-): SmartRunResult => ({
-  status: 'paused',
-  message: snapshot.decision.reason || label,
-  stage,
-  label,
-  detail: detail ?? snapshot.decision.label,
-  progress,
-  snapshot,
-})
-
-const runningSmartRunResult = (
-  snapshot: StrategyControlSnapshot,
-  run?: OptimizerProgressLike | null,
-): SmartRunResult => {
-  const sourceRun = (run ?? snapshot.latest_optimizer_run) as OptimizerProgressLike | null
-  return {
-    status: 'running',
-    message: optimizerRunMessage(sourceRun ?? { status: 'running' }),
-    stage: 'scan_running',
-    label: optimizerRunLabel(sourceRun),
-    detail: sourceRun ? optimizerRunDetail(sourceRun) : undefined,
-    progress: smartRunProgressFromOptimizer(sourceRun),
-    runId: sourceRun?.id ?? sourceRun?.run_id ?? null,
-    snapshot,
-  }
-}
-
-const scanLabelForDepth = (depth: SmartRunDepth) => {
-  if (depth === 'market_fit') return 'Market fit'
-  if (depth === 'deep') return 'Deep scan'
-  return 'Smart scan'
-}
-
-const scanNamePrefixForDepth = (depth: SmartRunDepth) => {
-  if (depth === 'market_fit') return 'Market fit'
-  if (depth === 'deep') return 'Deep import check'
-  return 'Smart check'
-}
-
 const optimizerPollLimitForDepth = (depth: SmartRunDepth) =>
   depth === 'smart' ? SMART_RUN_OPTIMIZER_POLLS : DEEP_RUN_OPTIMIZER_POLLS
-
-const optimizerPlanDetail = (plan: SmartOptimizerPlan) =>
-  [
-    `${plan.request.symbols.join(', ')} / ${plan.request.timeframes.join(', ')}`,
-    `${plan.gridSource === 'ai' ? 'AI grid' : 'auto grid'} ${Object.keys(plan.request.param_overrides ?? {}).length} params`,
-    `${plan.totalConfigs} configs`,
-    plan.request.execution_mode,
-    ...plan.gridDetails,
-  ].join(' / ')
 
 const runOptimizerPlanAndWait = async ({
   callbacks,
