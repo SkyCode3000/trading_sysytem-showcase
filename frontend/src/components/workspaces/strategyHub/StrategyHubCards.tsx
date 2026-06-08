@@ -11,7 +11,6 @@ import {
   Radar,
   Trash2,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
 import type { StrategyControlSnapshot } from '../../../lib/api'
 import { cn } from '../../../lib/cn'
 import type { SavedScriptListItem } from '../../../lib/scriptCatalog'
@@ -27,19 +26,17 @@ import {
   type StrategyHubTone,
 } from './strategyHubModel'
 import {
+  formatOpportunityMetric,
+  formatRadarTiming,
+  radarToneForStatus,
+} from './strategyHubRadarModel'
+import {
   ACTIVE_SCAN_STATUSES,
   optimizerProgressFromSnapshot,
   progressPct,
   progressDetailParts,
 } from './strategySmartProgress'
-
-type StrategyCardActionConfig = {
-  key: string
-  icon: ReactNode
-  label: string
-  onClick: () => void
-  primary?: boolean
-}
+import { StrategyCardAction, type StrategyCardActionConfig } from './StrategyHubCardAction'
 
 export function HubStat({
   label,
@@ -666,85 +663,4 @@ export function PassportListCard({
       </div>
     </article>
   )
-}
-
-function StrategyCardAction({
-  icon,
-  label,
-  onClick,
-  primary = false,
-}: {
-  icon: ReactNode
-  label: string
-  onClick: () => void
-  primary?: boolean
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition',
-        primary
-          ? 'border-[hsl(var(--primary)/0.24)] bg-[hsl(var(--primary)/0.10)] font-semibold text-[hsl(var(--primary)/0.95)] hover:bg-[hsl(var(--primary)/0.16)]'
-          : 'border-border/65 bg-[hsl(var(--surface-soft)/0.20)] text-foreground hover:border-[hsl(var(--primary)/0.28)] hover:bg-[hsl(var(--surface-soft)/0.42)]',
-      )}
-    >
-      {icon}
-      {label}
-    </button>
-  )
-}
-
-const radarToneForStatus = (status?: string | null): StrategyHubTone => {
-  if (status === 'running') return 'running'
-  if (status === 'observing' || status === 'scheduled') return 'good'
-  if (status === 'error') return 'bad'
-  if (status === 'paused' || status === 'missing') return 'warn'
-  return 'neutral'
-}
-
-const formatRadarTiming = (value?: number | null) => {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return null
-  const diffMs = value - Date.now()
-  const absMs = Math.abs(diffMs)
-  const suffix = diffMs < 0 ? ' ago' : ''
-  const prefix = diffMs >= 0 ? 'in ' : ''
-  if (absMs < 60_000) return diffMs >= 0 ? 'soon' : 'now'
-  if (absMs < 3_600_000) return `${prefix}${Math.max(1, Math.round(absMs / 60_000))}m${suffix}`
-  if (absMs < 86_400_000) return `${prefix}${Math.round(absMs / 3_600_000)}h${suffix}`
-  return `${prefix}${Math.round(absMs / 86_400_000)}d${suffix}`
-}
-
-const formatOpportunityMetric = (value: number, metric: string) => {
-  const label = metricLabel(metric)
-  if (!Number.isFinite(value)) return `${label} -`
-  if (metric === 'win_rate') {
-    return `${label} ${(value > 1 ? value : value * 100).toFixed(1)}%`
-  }
-  if (metric === 'total_return' || metric === 'total_return_pct') {
-    return `${label} ${value.toFixed(1)}%`
-  }
-  if (metric === 'min_drawdown') {
-    return `${label} ${Math.abs(value).toFixed(1)}%`
-  }
-  return `${label} ${value.toFixed(2)}`
-}
-
-const metricLabel = (metric: string) => {
-  switch (metric) {
-    case 'sharpe':
-      return 'Sharpe'
-    case 'profit_factor':
-      return 'PF'
-    case 'win_rate':
-      return 'Win'
-    case 'min_drawdown':
-      return 'Drawdown'
-    case 'total_return':
-    case 'total_return_pct':
-      return 'Return'
-    default:
-      return metric
-  }
 }
