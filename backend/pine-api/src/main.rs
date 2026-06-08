@@ -98,7 +98,7 @@ fn run_backtest_worker_on_large_stack() -> anyhow::Result<()> {
                 .thread_stack_size(BACKTEST_WORKER_STACK_SIZE)
                 .enable_all()
                 .build()?;
-            runtime.block_on(handlers::run_backtest_worker_stdio())
+            runtime.block_on(services::backtest::run_backtest_worker_stdio())
         })?;
     handle
         .join()

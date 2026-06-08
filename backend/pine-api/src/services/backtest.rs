@@ -1,22 +1,34 @@
-use std::time::Instant;
+use std::{io::Read, time::Instant};
 
 use serde_json::Value;
 use uuid::Uuid;
 
 use crate::backtest_cancellation::{BacktestCancellationToken, BacktestRunGuard};
+use crate::config::AppConfig;
 use crate::error::ApiError;
 use crate::handlers::{
     backtest_cache_key, build_run_hash, cache_backtest_response, execute_backtest_response,
-    BacktestCancelRequest, BacktestCancelResponse, BacktestExecutionOptions,
-    BacktestOutputSelection, BacktestRequest, BacktestResponse, BacktestRunIdentity,
-    EngineCompatRequest, EngineCompatResponse,
+    run_cpu_backtest_worker, BacktestCancelRequest, BacktestCancelResponse,
+    BacktestExecutionOptions, BacktestOutputSelection, BacktestRequest, BacktestResponse,
+    BacktestRunIdentity, CpuBacktestWorkerInput, CpuBacktestWorkerOutput, EngineCompatRequest,
+    EngineCompatResponse,
 };
 use crate::performance::{record_elapsed_stage, PerformanceStageResponse};
-use crate::state::AppState;
+use crate::state::{AppState, AppStateInitOptions};
 
 pub(crate) enum BacktestRunOutcome {
     Cached(Value),
     Executed(BacktestResponse),
+}
+
+pub(crate) async fn run_backtest_worker_stdio() -> anyhow::Result<()> {
+    let input = read_worker_input()?;
+    let config = AppConfig::from_env();
+    let state =
+        AppState::new_with_options(&config, AppStateInitOptions::collector_service()).await?;
+    let output = run_cpu_worker_with_envelope(&state, input).await;
+    serde_json::to_writer(std::io::stdout(), &output)?;
+    Ok(())
 }
 
 struct PreparedBacktestRequest {
@@ -56,6 +68,25 @@ pub(crate) async fn run_backtest(
     drop(cancellation_guard);
     cache_backtest_response(state.clone(), response.run_hash.clone(), response.clone());
     Ok(BacktestRunOutcome::Executed(response))
+}
+
+fn read_worker_input() -> anyhow::Result<CpuBacktestWorkerInput> {
+    let mut input_bytes = Vec::new();
+    std::io::stdin().read_to_end(&mut input_bytes)?;
+    Ok(serde_json::from_slice(&input_bytes)?)
+}
+
+async fn run_cpu_worker_with_envelope(
+    state: &AppState,
+    input: CpuBacktestWorkerInput,
+) -> CpuBacktestWorkerOutput {
+    match run_cpu_backtest_worker(state, input).await {
+        Ok(response) => CpuBacktestWorkerOutput::Ok { response },
+        Err(error) => CpuBacktestWorkerOutput::Err {
+            status_code: error.status.as_u16(),
+            message: error.message,
+        },
+    }
 }
 
 pub(crate) async fn check_engine_compat(

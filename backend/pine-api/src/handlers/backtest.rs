@@ -6,14 +6,13 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use std::{io::Read, time::Instant};
+use std::time::Instant;
 
 use pine_runtime::interpreter::Bar;
 
 use super::common::{debug_log, error_response, ErrorResponse};
 use crate::auth::OptionalAuthUser;
 use crate::compiler_cache::ENGINE_SEMANTICS_VERSION;
-use crate::config::AppConfig;
 use crate::data::SymbolMetadata;
 use crate::error::ApiError;
 use crate::performance::{
@@ -23,7 +22,7 @@ use crate::services::backtest::{
     cancel_backtest as cancel_backtest_service, check_engine_compat,
     run_backtest as run_backtest_service, BacktestRunOutcome,
 };
-use crate::state::{AppState, AppStateInitOptions};
+use crate::state::AppState;
 use pine_ir::IrProgram;
 
 mod execution;
@@ -31,7 +30,8 @@ mod support;
 mod types;
 
 pub(crate) use execution::{
-    execute_backtest_response, BacktestExecutionOptions, BacktestRunIdentity,
+    execute_backtest_response, run_cpu_backtest_worker, BacktestExecutionOptions,
+    BacktestRunIdentity, CpuBacktestWorkerInput, CpuBacktestWorkerOutput,
     FrozenExternalBarsProvider,
 };
 pub(crate) use support::{backtest_cache_key, build_run_hash, cache_backtest_response};
@@ -45,24 +45,6 @@ pub use types::{
 };
 
 // ============ Handlers ============
-
-pub async fn run_backtest_worker_stdio() -> anyhow::Result<()> {
-    let mut input_bytes = Vec::new();
-    std::io::stdin().read_to_end(&mut input_bytes)?;
-    let input: execution::CpuBacktestWorkerInput = serde_json::from_slice(&input_bytes)?;
-    let config = AppConfig::from_env();
-    let state =
-        AppState::new_with_options(&config, AppStateInitOptions::collector_service()).await?;
-    let output = match execution::run_cpu_backtest_worker(&state, input).await {
-        Ok(response) => execution::CpuBacktestWorkerOutput::Ok { response },
-        Err(error) => execution::CpuBacktestWorkerOutput::Err {
-            status_code: error.status.as_u16(),
-            message: error.message,
-        },
-    };
-    serde_json::to_writer(std::io::stdout(), &output)?;
-    Ok(())
-}
 
 /// Run backtest
 pub async fn backtest(
