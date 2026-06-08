@@ -17,7 +17,9 @@ use crate::repositories::optimizer_health_policy_repo::{
     OptimizerHealthPolicyRepository, UpsertOptimizerHealthPolicy,
 };
 use crate::repositories::optimizer_schedule_repo::OptimizerScheduleRecord;
-use crate::services::query::optional_trimmed_owned;
+use crate::services::query::{
+    optional_trimmed, optional_trimmed_ascii_lowercase, optional_trimmed_owned,
+};
 use crate::state::AppState;
 
 const RADAR_NAME_PREFIX: &str = "Opportunity radar";
@@ -314,19 +316,14 @@ fn radar_schedule_name(script_name: &str) -> String {
 }
 
 fn radar_sort_by() -> String {
-    match std::env::var("PINE_OPPORTUNITY_RADAR_SORT_BY")
+    let Some(value) = std::env::var("PINE_OPPORTUNITY_RADAR_SORT_BY")
         .ok()
-        .map(|value| value.trim().to_lowercase())
-        .as_deref()
-    {
-        Some("total_return")
-        | Some("sharpe")
-        | Some("profit_factor")
-        | Some("win_rate")
-        | Some("min_drawdown") => std::env::var("PINE_OPPORTUNITY_RADAR_SORT_BY")
-            .unwrap_or_else(|_| DEFAULT_RADAR_SORT_BY.to_string())
-            .trim()
-            .to_lowercase(),
+        .and_then(|value| optional_trimmed_ascii_lowercase(Some(&value)))
+    else {
+        return DEFAULT_RADAR_SORT_BY.to_string();
+    };
+    match value.as_str() {
+        "total_return" | "sharpe" | "profit_factor" | "win_rate" | "min_drawdown" => value,
         _ => DEFAULT_RADAR_SORT_BY.to_string(),
     }
 }
@@ -334,7 +331,7 @@ fn radar_sort_by() -> String {
 fn radar_action_mode() -> String {
     match std::env::var("PINE_OPPORTUNITY_RADAR_ACTION_MODE")
         .ok()
-        .map(|value| value.trim().to_lowercase())
+        .and_then(|value| optional_trimmed_ascii_lowercase(Some(&value)))
         .as_deref()
     {
         Some("notify") => "notify".to_string(),
@@ -346,21 +343,27 @@ fn radar_action_mode() -> String {
 fn env_i64(name: &str, default_value: i64) -> i64 {
     std::env::var(name)
         .ok()
-        .and_then(|value| value.trim().parse::<i64>().ok())
+        .and_then(|value| {
+            optional_trimmed(Some(&value)).and_then(|value| value.parse::<i64>().ok())
+        })
         .unwrap_or(default_value)
 }
 
 fn env_usize(name: &str, default_value: usize) -> usize {
     std::env::var(name)
         .ok()
-        .and_then(|value| value.trim().parse::<usize>().ok())
+        .and_then(|value| {
+            optional_trimmed(Some(&value)).and_then(|value| value.parse::<usize>().ok())
+        })
         .unwrap_or(default_value)
 }
 
 fn env_f64(name: &str, default_value: f64) -> f64 {
     std::env::var(name)
         .ok()
-        .and_then(|value| value.trim().parse::<f64>().ok())
+        .and_then(|value| {
+            optional_trimmed(Some(&value)).and_then(|value| value.parse::<f64>().ok())
+        })
         .filter(|value| value.is_finite())
         .unwrap_or(default_value)
 }

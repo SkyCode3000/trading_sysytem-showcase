@@ -27,6 +27,7 @@ use crate::repositories::script_repo::ScriptWithCode;
 use crate::repositories::strategy_control_action_repo::{
     StrategyControlActionRecord, StrategyControlActionRepository,
 };
+use crate::services::query::optional_trimmed;
 use crate::state::AppState;
 
 pub(super) struct ControlContext {
@@ -484,9 +485,12 @@ fn radar_best_opportunity_summary(
 }
 
 fn normalized_radar_score_metric(sort_by: &str) -> String {
-    match sort_by.trim() {
+    let Some(sort_by) = optional_trimmed(Some(sort_by)) else {
+        return "total_return".to_string();
+    };
+    match sort_by {
         "sharpe" | "profit_factor" | "win_rate" | "min_drawdown" | "total_return"
-        | "total_return_pct" => sort_by.trim().to_string(),
+        | "total_return_pct" => sort_by.to_string(),
         _ => "total_return".to_string(),
     }
 }

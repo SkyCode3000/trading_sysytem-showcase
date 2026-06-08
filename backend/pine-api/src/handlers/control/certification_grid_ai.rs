@@ -5,6 +5,7 @@ use uuid::Uuid;
 use super::certification_grid::CertificationScanDepth;
 use crate::handlers::gpu::{InputSchemaItem, ParamRangeOverride};
 use crate::services::ai as ai_service;
+use crate::services::query::optional_trimmed;
 use crate::state::AppState;
 
 const AI_GRID_MAX_NUMERIC_POINTS: usize = 41;
@@ -305,8 +306,7 @@ fn normalize_ai_grid(
     let summary = suggestion
         .get("summary")
         .and_then(Value::as_str)
-        .filter(|value| !value.trim().is_empty())
-        .map(str::trim)
+        .and_then(|value| optional_trimmed(Some(value)))
         .unwrap_or("AI selected certification grid parameters.");
     Some(AiGridPlan {
         overrides,

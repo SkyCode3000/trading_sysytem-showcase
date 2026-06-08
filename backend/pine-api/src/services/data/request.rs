@@ -1,5 +1,6 @@
 use crate::data::normalize_binance_symbol;
 use crate::error::ApiError;
+use crate::services::query::optional_trimmed_owned;
 
 use super::{DataQuery, MarketTicksQuery};
 
@@ -82,12 +83,8 @@ impl MarketTicksRequest {
 }
 
 fn normalize_required_path_param(field: &str, value: String) -> Result<String, ApiError> {
-    let normalized = value.trim().to_string();
-    if normalized.is_empty() {
-        return Err(ApiError::invalid_request(format!(
-            "{field} cannot be empty"
-        )));
-    }
+    let normalized = optional_trimmed_owned(Some(&value))
+        .ok_or_else(|| ApiError::invalid_request(format!("{field} cannot be empty")))?;
     if normalized.chars().any(char::is_control) {
         return Err(ApiError::invalid_request(format!(
             "{field} cannot contain control characters"

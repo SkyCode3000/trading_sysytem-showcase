@@ -35,7 +35,7 @@ use response::to_response;
 use timing::{compute_next_schedule_run_at, materialize_schedule_request};
 pub use types::*;
 use validation::{
-    ensure_visible_script, normalize_name, parse_timezone, parse_uuid, summarize_request,
+    ensure_visible_script, normalize_name, normalize_timezone, parse_uuid, summarize_request,
     validate_cadence, validate_lookback,
 };
 
@@ -65,8 +65,7 @@ pub async fn optimizer_create_schedule(
     let script_id = parse_uuid(&body.script_id, "script_id")?;
     ensure_visible_script(&state, &auth, script_id).await?;
     let name = normalize_name(&body.name)?;
-    let timezone = body.timezone.trim().to_string();
-    let _tz = parse_timezone(&timezone)?;
+    let timezone = normalize_timezone(&body.timezone)?;
     validate_cadence(&body.cadence)?;
     validate_lookback(body.request.lookback)?;
     let next_run_at = if body.enabled {
@@ -118,8 +117,7 @@ pub async fn optimizer_update_schedule(
     let script_id = parse_uuid(&body.script_id, "script_id")?;
     ensure_visible_script(&state, &auth, script_id).await?;
     let name = normalize_name(&body.name)?;
-    let timezone = body.timezone.trim().to_string();
-    let _tz = parse_timezone(&timezone)?;
+    let timezone = normalize_timezone(&body.timezone)?;
     validate_cadence(&body.cadence)?;
     validate_lookback(body.request.lookback)?;
     let next_run_at = if body.enabled {

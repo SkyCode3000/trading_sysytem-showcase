@@ -40,6 +40,10 @@ pub(crate) fn optional_trimmed_owned(value: Option<&str>) -> Option<String> {
     optional_trimmed(value).map(ToOwned::to_owned)
 }
 
+pub(crate) fn optional_trimmed_ascii_lowercase(value: Option<&str>) -> Option<String> {
+    optional_trimmed(value).map(str::to_ascii_lowercase)
+}
+
 pub(crate) fn required_trimmed(field: &str, value: &str) -> Result<String, ApiError> {
     optional_trimmed_owned(Some(value))
         .ok_or_else(|| ApiError::invalid_request(format!("{field} cannot be empty.")))
@@ -88,6 +92,16 @@ mod tests {
         assert_eq!(optional_trimmed(None), None);
         assert_eq!(optional_trimmed(Some("   ")), None);
         assert_eq!(optional_trimmed(Some("  failed  ")), Some("failed"));
+    }
+
+    #[test]
+    fn optional_trimmed_ascii_lowercase_filters_blank_values() {
+        assert_eq!(optional_trimmed_ascii_lowercase(None), None);
+        assert_eq!(optional_trimmed_ascii_lowercase(Some("   ")), None);
+        assert_eq!(
+            optional_trimmed_ascii_lowercase(Some("  TrUe  ")),
+            Some("true".to_string())
+        );
     }
 
     #[test]

@@ -13,6 +13,7 @@ use crate::repositories::strategy_control_action_repo::{
     NewStrategyControlAction, StrategyControlActionRecord, StrategyControlActionRepository,
     StrategyControlCandidateRecord,
 };
+use crate::services::query::{optional_trimmed, optional_trimmed_ascii_lowercase};
 use crate::state::AppState;
 
 const DEFAULT_AUTOPILOT_INTERVAL_SECS: u64 = 60;
@@ -59,17 +60,18 @@ pub async fn autopilot_dry_run_scan(
 pub fn autopilot_dry_run_interval_secs() -> u64 {
     std::env::var("PINE_AUTOPILOT_DRY_RUN_INTERVAL_SECS")
         .ok()
-        .and_then(|value| value.parse::<u64>().ok())
+        .and_then(|value| {
+            optional_trimmed(Some(&value)).and_then(|value| value.parse::<u64>().ok())
+        })
         .filter(|value| *value >= 10)
         .unwrap_or(DEFAULT_AUTOPILOT_INTERVAL_SECS)
 }
 
 pub fn autopilot_dry_run_enabled() -> bool {
     std::env::var("PINE_AUTOPILOT_DRY_RUN_ENABLED")
-        .map(|value| {
-            let normalized = value.trim().to_lowercase();
-            !matches!(normalized.as_str(), "0" | "false" | "off" | "no")
-        })
+        .ok()
+        .and_then(|value| optional_trimmed_ascii_lowercase(Some(&value)))
+        .map(|value| !matches!(value.as_str(), "0" | "false" | "off" | "no"))
         .unwrap_or(true)
 }
 
@@ -208,7 +210,9 @@ fn dry_run_action_name(decision_action: &str) -> Option<&'static str> {
 fn autopilot_dry_run_cooldown_minutes() -> i64 {
     std::env::var("PINE_AUTOPILOT_DRY_RUN_COOLDOWN_MINUTES")
         .ok()
-        .and_then(|value| value.parse::<i64>().ok())
+        .and_then(|value| {
+            optional_trimmed(Some(&value)).and_then(|value| value.parse::<i64>().ok())
+        })
         .filter(|value| *value >= 1)
         .unwrap_or(DEFAULT_AUTOPILOT_COOLDOWN_MINUTES)
 }

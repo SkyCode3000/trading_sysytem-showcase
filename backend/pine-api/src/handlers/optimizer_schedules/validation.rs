@@ -1,4 +1,5 @@
 use super::*;
+use crate::services::query::optional_trimmed_owned;
 
 pub(super) fn parse_uuid(
     value: &str,
@@ -44,6 +45,12 @@ pub(super) fn parse_timezone(value: &str) -> Result<Tz, (StatusCode, Json<ErrorR
             ErrorMetadata::default(),
         )
     })
+}
+
+pub(super) fn normalize_timezone(value: &str) -> Result<String, (StatusCode, Json<ErrorResponse>)> {
+    let timezone = optional_trimmed_owned(Some(value)).unwrap_or_default();
+    parse_timezone(&timezone)?;
+    Ok(timezone)
 }
 
 pub(super) fn validate_cadence(

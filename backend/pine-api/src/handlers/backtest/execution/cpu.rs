@@ -14,6 +14,7 @@ use tokio::process::Command;
 
 use super::projection::{project_metrics, project_open_trades, project_trades};
 use super::*;
+use crate::services::query::{optional_trimmed, optional_trimmed_ascii_lowercase};
 
 const BACKTEST_WORKER_CHILD_ENV: &str = "PINE_BACKTEST_WORKER_CHILD";
 const BACKTEST_ISOLATE_ENV: &str = "PINE_BACKTEST_ISOLATE";
@@ -114,9 +115,7 @@ fn should_run_in_worker() -> bool {
     matches!(
         std::env::var(BACKTEST_ISOLATE_ENV)
             .ok()
-            .as_deref()
-            .map(str::trim)
-            .map(str::to_ascii_lowercase),
+            .and_then(|value| optional_trimmed_ascii_lowercase(Some(&value))),
         Some(value) if matches!(value.as_str(), "1" | "true" | "yes" | "on")
     )
 }
@@ -205,7 +204,9 @@ async fn run_cpu_backtest_in_worker(
 
     let timeout_secs = std::env::var(BACKTEST_WORKER_TIMEOUT_SECS_ENV)
         .ok()
-        .and_then(|value| value.parse::<u64>().ok())
+        .and_then(|value| {
+            optional_trimmed(Some(&value)).and_then(|value| value.parse::<u64>().ok())
+        })
         .filter(|value| *value > 0)
         .unwrap_or(DEFAULT_BACKTEST_WORKER_TIMEOUT_SECS);
     let output = tokio::time::timeout(Duration::from_secs(timeout_secs), child.wait_with_output())
