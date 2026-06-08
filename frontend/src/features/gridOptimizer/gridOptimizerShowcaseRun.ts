@@ -13,6 +13,10 @@ import {
 } from './demoMode'
 import { normalizeRunSummaryForDisplay } from './runStatus'
 import type { OptimizerPreparedOverrides } from './types'
+import {
+  formatGridOptimizerCount,
+  formatGridOptimizerScopeList,
+} from './gridOptimizerFormatters'
 
 type ShowcaseRunPatch = Partial<OptimizerRunSummary> & {
   fraction: number
@@ -59,12 +63,7 @@ const setShowcaseGpuActive = (active: boolean) => {
 }
 
 const formatShowcaseCount = (value: number) =>
-  new Intl.NumberFormat('en-US').format(Math.max(0, Math.floor(value)))
-
-const formatShowcaseList = (items: string[]) => {
-  if (items.length <= 3) return items.join(', ')
-  return `${items.slice(0, 3).join(', ')} +${items.length - 3}`
-}
+  formatGridOptimizerCount(value, { rounding: 'floor' })
 
 const buildShowcaseScope = (request: GridOptimizeRequest): ShowcaseScope => {
   const marketSlotCount = Math.max(1, request.symbols.length * request.timeframes.length)
@@ -72,8 +71,8 @@ const buildShowcaseScope = (request: GridOptimizeRequest): ShowcaseScope => {
     inputCombinationCount: Math.round(DEMO_SCAN_TOTAL_CONFIGS / marketSlotCount),
     marketSlotCount,
     preparedMarketSlotLabel: (value) => formatShowcaseCount(Math.min(value, marketSlotCount)),
-    symbolScopeLabel: formatShowcaseList(request.symbols),
-    timeframeScopeLabel: formatShowcaseList(request.timeframes),
+    symbolScopeLabel: formatGridOptimizerScopeList(request.symbols),
+    timeframeScopeLabel: formatGridOptimizerScopeList(request.timeframes),
   }
 }
 

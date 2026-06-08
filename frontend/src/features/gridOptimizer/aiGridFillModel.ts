@@ -16,6 +16,7 @@ import {
   normalizeSelectOption,
   optionValueKey,
 } from './utils'
+import { formatGridOptimizerCount } from './gridOptimizerFormatters'
 
 export type { AiGridFillTarget } from './aiGridFillDensity'
 export {
@@ -77,9 +78,6 @@ const toFiniteNumber = (value: unknown): number | null => {
 
 const asBoolean = (value: unknown, fallback = true) =>
   typeof value === 'boolean' ? value : fallback
-
-const formatCount = (value: number) =>
-  Number.isFinite(value) ? new Intl.NumberFormat('en-US').format(Math.max(0, Math.round(value))) : 'many'
 
 const DEFAULT_AI_GRID_FILL_TARGET = buildAiGridFillTarget({ symbols: [], timeframes: [] })
 
@@ -595,9 +593,9 @@ export function applyAiGridFillSuggestion(
     isRecord(suggestion) && typeof suggestion.summary === 'string' && suggestion.summary.trim()
       ? suggestion.summary.trim()
       : `AI filled ${enabledCount} scan parameter${enabledCount === 1 ? '' : 's'}.`
-  const densitySummary = `Grid: ${formatCount(inputCombinations)} input combinations (target ${formatCount(
+  const densitySummary = `Grid: ${formatGridOptimizerCount(inputCombinations)} input combinations (target ${formatGridOptimizerCount(
     target.minInputCombinations
-  )}-${formatCount(target.maxInputCombinations)}).`
+  )}-${formatGridOptimizerCount(target.maxInputCombinations)}).`
 
   return {
     enabledCount,
