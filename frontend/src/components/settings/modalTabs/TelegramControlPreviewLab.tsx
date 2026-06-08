@@ -4,6 +4,15 @@ import Input from '../../ui/Input'
 import Select from '../../ui/Select'
 import Textarea from '../../ui/Textarea'
 import { StatusPill } from '../SettingsModalLayout'
+import {
+  TelegramPreviewErrorBox,
+  TelegramPreviewJsonBlock,
+  TelegramPreviewRow,
+} from './TelegramControlPreviewLabBlocks'
+import {
+  formatTelegramLatency,
+  formatTelegramPreviewDate,
+} from './telegramControlPreviewLabModel'
 import type { TelegramSettingsController } from './telegramSettingsController'
 
 type TelegramControlPreviewLabProps = {
@@ -46,18 +55,18 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
         </Button>
 
         {controller.aiPreviewError ? (
-          <ErrorBox message={controller.aiPreviewError} />
+          <TelegramPreviewErrorBox message={controller.aiPreviewError} />
         ) : null}
 
         {controller.aiPreview ? (
           <div className="mt-3 space-y-2 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs leading-5">
-            <PreviewRow label="Source" value={controller.aiPreview.source} />
-            <PreviewRow label="Mode" value={controller.aiPreview.intent.mode} />
-            <PreviewRow
+            <TelegramPreviewRow label="Source" value={controller.aiPreview.source} />
+            <TelegramPreviewRow label="Mode" value={controller.aiPreview.intent.mode} />
+            <TelegramPreviewRow
               label="Capability"
               value={controller.aiPreview.intent.proposed_capability_id ?? 'answer only'}
             />
-            <PreviewRow
+            <TelegramPreviewRow
               label="Confirm"
               value={controller.aiPreview.intent.requires_confirmation ? 'required' : 'not required'}
             />
@@ -86,7 +95,9 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
           </Button>
         </div>
 
-        {controller.aiRunsError ? <ErrorBox message={controller.aiRunsError} /> : null}
+        {controller.aiRunsError ? (
+          <TelegramPreviewErrorBox message={controller.aiRunsError} />
+        ) : null}
 
         <div className="mt-3 grid gap-2 md:grid-cols-3">
           <Select
@@ -142,9 +153,9 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
                 <span className="truncate">provider: {run.provider}</span>
                 <span className="truncate">source: {run.source}</span>
                 <span className="truncate">model: {run.model ?? 'none'}</span>
-                <span className="truncate">latency: {formatLatency(run.latency_ms)}</span>
+                <span className="truncate">latency: {formatTelegramLatency(run.latency_ms)}</span>
                 <span className="truncate">capability: {run.proposed_capability_id ?? 'answer only'}</span>
-                <span className="truncate">created: {formatDate(run.created_at)}</span>
+                <span className="truncate">created: {formatTelegramPreviewDate(run.created_at)}</span>
               </div>
               {run.error ? (
                 <div className="mt-2 border-t border-border/50 pt-2 text-[hsl(var(--tv-red))]">
@@ -200,22 +211,25 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
         </Button>
 
         {controller.inboundPreviewError ? (
-          <ErrorBox message={controller.inboundPreviewError} />
+          <TelegramPreviewErrorBox message={controller.inboundPreviewError} />
         ) : null}
 
         {controller.inboundPreview ? (
           <div className="mt-3 space-y-2 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs leading-5">
-            <PreviewRow label="Kind" value={controller.inboundPreview.kind} />
-            <PreviewRow
+            <TelegramPreviewRow label="Kind" value={controller.inboundPreview.kind} />
+            <TelegramPreviewRow
               label="Capability"
               value={controller.inboundPreview.command?.capability_id ?? 'none'}
             />
-            <PreviewRow
+            <TelegramPreviewRow
               label="Status"
               value={controller.inboundPreview.command?.status ?? 'previewed'}
             />
             {controller.inboundPreview.voice?.transcription ? (
-              <JsonBlock label="Voice transcript" value={controller.inboundPreview.voice.transcription} />
+              <TelegramPreviewJsonBlock
+                label="Voice transcript"
+                value={controller.inboundPreview.voice.transcription}
+              />
             ) : null}
             <div className="max-h-40 overflow-y-auto border-t border-border/50 pt-2 text-muted-foreground">
               {controller.inboundPreview.reply_text ?? controller.inboundPreview.text ?? 'No reply'}
@@ -243,7 +257,7 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
         </div>
 
         {controller.inboundEventsError ? (
-          <ErrorBox message={controller.inboundEventsError} />
+          <TelegramPreviewErrorBox message={controller.inboundEventsError} />
         ) : null}
 
         <div className="mt-3 grid gap-2 md:grid-cols-[1fr_1fr_minmax(0,1.4fr)]">
@@ -311,7 +325,7 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
         </div>
 
         {controller.inboundEventDetailError ? (
-          <ErrorBox message={controller.inboundEventDetailError} />
+          <TelegramPreviewErrorBox message={controller.inboundEventDetailError} />
         ) : null}
 
         {controller.loadingInboundEventDetail ? (
@@ -322,60 +336,25 @@ export default function TelegramControlPreviewLab({ controller }: TelegramContro
 
         {controller.inboundEventDetail ? (
           <div className="mt-3 space-y-2 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs leading-5">
-            <PreviewRow label="Event" value={controller.inboundEventDetail.id} />
-            <PreviewRow label="Chat" value={controller.inboundEventDetail.chat_id ?? 'none'} />
-            <PreviewRow label="Update" value={String(controller.inboundEventDetail.update_id)} />
-            <PreviewRow label="Updated" value={formatDate(controller.inboundEventDetail.updated_at)} />
+            <TelegramPreviewRow label="Event" value={controller.inboundEventDetail.id} />
+            <TelegramPreviewRow label="Chat" value={controller.inboundEventDetail.chat_id ?? 'none'} />
+            <TelegramPreviewRow label="Update" value={String(controller.inboundEventDetail.update_id)} />
+            <TelegramPreviewRow
+              label="Updated"
+              value={formatTelegramPreviewDate(controller.inboundEventDetail.updated_at)}
+            />
             {controller.inboundEventDetail.error_message ? (
               <div className="border-t border-border/50 pt-2 text-[hsl(var(--tv-red))]">
                 {controller.inboundEventDetail.error_message}
               </div>
             ) : null}
-            <JsonBlock label="Payload" value={controller.inboundEventDetail.payload_preview} />
-            <JsonBlock label="Command" value={controller.inboundEventDetail.command_preview} />
-            <JsonBlock label="AI" value={controller.inboundEventDetail.ai_preview} />
-            <JsonBlock label="Voice" value={controller.inboundEventDetail.voice_preview} />
+            <TelegramPreviewJsonBlock label="Payload" value={controller.inboundEventDetail.payload_preview} />
+            <TelegramPreviewJsonBlock label="Command" value={controller.inboundEventDetail.command_preview} />
+            <TelegramPreviewJsonBlock label="AI" value={controller.inboundEventDetail.ai_preview} />
+            <TelegramPreviewJsonBlock label="Voice" value={controller.inboundEventDetail.voice_preview} />
           </div>
         ) : null}
       </div>
     </div>
   )
-}
-
-function PreviewRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="min-w-0 truncate font-mono text-foreground">{value}</span>
-    </div>
-  )
-}
-
-function ErrorBox({ message }: { message: string }) {
-  return (
-    <div className="mt-3 rounded-[12px] border border-[hsl(var(--tv-red)/0.35)] bg-[hsl(var(--tv-red)/0.08)] px-3 py-2 text-xs leading-5 text-[hsl(var(--tv-red))]">
-      {message}
-    </div>
-  )
-}
-
-function JsonBlock({ label, value }: { label: string; value?: Record<string, unknown> | null }) {
-  if (!value) return null
-  return (
-    <details className="rounded-[10px] border border-border/50 bg-background/30 px-2 py-1">
-      <summary className="cursor-pointer text-muted-foreground">{label}</summary>
-      <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-foreground">
-        {JSON.stringify(value, null, 2)}
-      </pre>
-    </details>
-  )
-}
-
-function formatDate(value: string) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
-}
-
-function formatLatency(value?: number | null) {
-  return typeof value === 'number' ? `${value} ms` : 'none'
 }
