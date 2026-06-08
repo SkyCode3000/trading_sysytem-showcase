@@ -12,7 +12,7 @@ mod syminfo;
 #[cfg(test)]
 mod tests;
 
-pub(super) use crate::performance::elapsed_stage;
+pub(super) use crate::performance::record_elapsed_stage;
 pub(crate) use cache::{backtest_cache_key, cache_backtest_response};
 pub(crate) use hashing::build_run_hash;
 pub use inputs::json_to_ir_value;

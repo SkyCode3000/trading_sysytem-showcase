@@ -92,10 +92,10 @@ pub(crate) async fn execute_backtest_response(
     run_hash: String,
     progress_user_id: Option<Uuid>,
     cancellation: Option<BacktestCancellationToken>,
+    mut api_stages: Vec<crate::performance::PerformanceStageResponse>,
 ) -> Result<BacktestResponse, ApiError> {
     apply_strategy_settings_patch(req, &mut program);
 
-    let mut api_stages = Vec::new();
     let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
     let progress = progress_user_id.map(|user_id| {
         BacktestProgressEmitter::new(state, user_id, req.client_run_id.clone(), run_id.clone())
@@ -119,7 +119,7 @@ pub(crate) async fn execute_backtest_response(
     }
     let mut bars = load_request_bars(state, req).await?;
     ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    api_stages.push(elapsed_stage("bars_load", stage_started));
+    record_elapsed_stage(&mut api_stages, "bars_load", stage_started);
     if let Some(progress) = progress.as_ref() {
         progress.emit_stage(
             "running",
@@ -134,7 +134,7 @@ pub(crate) async fn execute_backtest_response(
     let stage_started = Instant::now();
     sort_bars_if_needed(&mut bars);
     ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    api_stages.push(elapsed_stage("bars_sort", stage_started));
+    record_elapsed_stage(&mut api_stages, "bars_sort", stage_started);
 
     let stage_started = Instant::now();
     let mut syminfo = load_backtest_syminfo(state, req, &bars).await;
@@ -155,7 +155,7 @@ pub(crate) async fn execute_backtest_response(
     }
     let mintick = syminfo.resolve_mintick();
     ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    api_stages.push(elapsed_stage("metadata", stage_started));
+    record_elapsed_stage(&mut api_stages, "metadata", stage_started);
     if let Some(progress) = progress.as_ref() {
         progress.emit_stage(
             "running",

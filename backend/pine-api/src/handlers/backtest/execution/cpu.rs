@@ -374,7 +374,7 @@ async fn run_cpu_backtest_inline(
     let stage_started = Instant::now();
     let mut interpreter = Interpreter::new(program);
     ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    api_stages.push(elapsed_stage("interpreter_new", stage_started));
+    record_elapsed_stage(&mut api_stages, "interpreter_new", stage_started);
 
     let stage_started = Instant::now();
     let data_provider: Arc<dyn RuntimeDataProviderTrait> =
@@ -387,7 +387,7 @@ async fn run_cpu_backtest_inline(
         };
     interpreter.set_data_provider(data_provider);
     ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    api_stages.push(elapsed_stage("interpreter_provider", stage_started));
+    record_elapsed_stage(&mut api_stages, "interpreter_provider", stage_started);
 
     let stage_started = Instant::now();
     interpreter.set_syminfo(syminfo.clone());
@@ -399,12 +399,12 @@ async fn run_cpu_backtest_inline(
         interpreter.set_output_policy(ExecutionOutputPolicy::MetricsOnly);
     }
     ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    api_stages.push(elapsed_stage("interpreter_syminfo", stage_started));
+    record_elapsed_stage(&mut api_stages, "interpreter_syminfo", stage_started);
 
     let stage_started = Instant::now();
     apply_inputs_and_execution_model(&mut interpreter, req, input_values);
     ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    api_stages.push(elapsed_stage("input_and_exec_config", stage_started));
+    record_elapsed_stage(&mut api_stages, "input_and_exec_config", stage_started);
 
     let stage_started = Instant::now();
     let is_realtime = req.realtime;
@@ -439,7 +439,7 @@ async fn run_cpu_backtest_inline(
         }
     })?;
     ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    api_stages.push(elapsed_stage("interpreter_run", stage_started));
+    record_elapsed_stage(&mut api_stages, "interpreter_run", stage_started);
     if let Some(progress) = progress.as_ref() {
         progress.emit_stage(
             "running",
@@ -454,13 +454,15 @@ async fn run_cpu_backtest_inline(
     let stage_started = Instant::now();
     let compile_perf = state.get_compile_perf(&req.ir_id).await;
     ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    api_stages.push(elapsed_stage("compile_perf_lookup", stage_started));
+    record_elapsed_stage(&mut api_stages, "compile_perf_lookup", stage_started);
+
+    let stage_started = Instant::now();
     let metrics = result.metrics.map(project_metrics);
     let trades = project_trades(result.trades, mintick);
     let open_trades = project_open_trades(result.open_trades, mintick);
     let result_hash = None;
     ensure_backtest_not_cancelled(cancellation.as_ref())?;
-    api_stages.push(elapsed_stage("result_projection", stage_started));
+    record_elapsed_stage(&mut api_stages, "result_projection", stage_started);
 
     let performance = Some(PerformanceResponse {
         compile: compile_perf

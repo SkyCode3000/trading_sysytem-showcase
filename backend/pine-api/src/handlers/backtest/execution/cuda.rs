@@ -163,7 +163,7 @@ async fn build_cuda_backtest_response(
 
     let stage_started = Instant::now();
     let compile_perf = state.get_compile_perf(&req.ir_id).await;
-    api_stages.push(elapsed_stage("compile_perf_lookup", stage_started));
+    record_elapsed_stage(api_stages, "compile_perf_lookup", stage_started);
     let performance = Some(PerformanceResponse {
         compile: compile_perf
             .as_ref()

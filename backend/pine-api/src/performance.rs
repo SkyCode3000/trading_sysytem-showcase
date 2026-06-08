@@ -135,6 +135,14 @@ pub(crate) fn elapsed_stage(
     PerformanceStageResponse::elapsed(name, started_at)
 }
 
+pub(crate) fn record_elapsed_stage(
+    stages: &mut Vec<PerformanceStageResponse>,
+    name: impl Into<String>,
+    started_at: Instant,
+) {
+    stages.push(elapsed_stage(name, started_at));
+}
+
 pub fn performance_response_if_present(
     compile: Option<CompilePerformanceResponse>,
     runtime: Option<RuntimePerformanceResponse>,

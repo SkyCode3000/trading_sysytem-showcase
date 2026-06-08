@@ -31,7 +31,7 @@ mod types;
 pub(crate) use execution::{execute_backtest_response, FrozenExternalBarsProvider};
 pub(crate) use support::{backtest_cache_key, build_run_hash, cache_backtest_response};
 pub use support::{build_syminfo, json_to_ir_value};
-use support::{elapsed_stage, round_to_mintick, trade_percent_of_notional};
+use support::{record_elapsed_stage, round_to_mintick, trade_percent_of_notional};
 pub use types::{
     BacktestCancelRequest, BacktestCancelResponse, BacktestExternalBars, BacktestOutputOptions,
     BacktestRequest, BacktestResponse, EngineCompatRequest, EngineCompatResponse, ExecutionModel,
@@ -98,7 +98,7 @@ pub async fn backtest(
             ErrorMetadata::default(),
         )
     })?;
-    api_stages.push(elapsed_stage("ir_load", stage_started));
+    record_elapsed_stage(&mut api_stages, "ir_load", stage_started);
 
     debug_log(&format!(
         "Program loaded: {} instructions",
@@ -130,7 +130,7 @@ pub async fn backtest(
                     .start_user_run(user_id, client_run_id)
             });
     let cancellation = cancellation_guard.as_ref().map(|guard| guard.token());
-    api_stages.push(elapsed_stage("request_prep", stage_started));
+    record_elapsed_stage(&mut api_stages, "request_prep", stage_started);
     let backtest_cache_ttl = state.cache_config().backtest_ttl_secs;
     let stage_started = Instant::now();
     if !req.realtime && backtest_cache_ttl > 0 {
@@ -146,10 +146,32 @@ pub async fn backtest(
                 );
             }
             debug_log("Backtest cache hit");
+            tracing::debug!(
+                target: "pine_api::backtest",
+                run_hash = %run_hash,
+                symbol = %req.symbol,
+                timeframe = %req.timeframe,
+                "backtest cache hit"
+            );
             return Ok(([(CONTENT_TYPE, "application/json")], Json(cached)).into_response());
         }
     }
-    api_stages.push(elapsed_stage("cache_lookup", stage_started));
+    record_elapsed_stage(&mut api_stages, "cache_lookup", stage_started);
+    let cache_status = if req.realtime {
+        "skipped_realtime"
+    } else if backtest_cache_ttl == 0 {
+        "disabled"
+    } else {
+        "miss"
+    };
+    tracing::debug!(
+        target: "pine_api::backtest",
+        run_hash = %run_hash,
+        symbol = %req.symbol,
+        timeframe = %req.timeframe,
+        cache_status,
+        "backtest cache lookup"
+    );
 
     let response = execute_backtest_response(
         &state,
@@ -163,6 +185,7 @@ pub async fn backtest(
         run_hash,
         auth.id,
         cancellation,
+        api_stages,
     )
     .await
     .map_err(error_response)?;
