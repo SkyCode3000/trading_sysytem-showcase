@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type RealtimeSnapshot } from '../lib/api'
 import { runBacktest } from '../lib/backtestRunner'
 import { mergePrependedHistory } from '../lib/historyPaging'
+import { buildRealtimeHistoryRequest } from '../lib/realtimeRequests'
 import { timeframeToMs } from '../lib/timeframe'
 import { useAppStore, type OhlcvBar } from '../store/appStore'
 import type { HistoryLoadResult, HistoryRequest } from './chartCanvas/types'
@@ -166,10 +167,9 @@ export function useChartHistoryPaging({
             return { kind: 'exhausted' }
           }
 
-          const historyRes = await api.realtimeHistory({
-            session_id: realtimeSessionId,
-            history: mergeResult.merged,
-          })
+          const historyRes = await api.realtimeHistory(
+            buildRealtimeHistoryRequest(realtimeSessionId, mergeResult.merged),
+          )
           const afterHistoryState = useAppStore.getState()
           if (
             historyContextVersionRef.current !== contextVersion ||

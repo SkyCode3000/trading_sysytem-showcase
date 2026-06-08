@@ -4,8 +4,12 @@ import type {
   BarData,
   CompileResponse,
   EngineCompatResponse,
+  RealtimeHistoryRequest,
   RealtimeHistoryResponse,
+  RealtimeStartRequest,
   RealtimeStartResponse,
+  RealtimeTickRequest,
+  RealtimeUpdateRequest,
   RealtimeUpdateResponse,
 } from '../apiTypes'
 
@@ -58,58 +62,22 @@ export const runtimeApi = {
     return res.data
   },
 
-  async realtimeStart(request: {
-    ir_id: string
-    symbol: string
-    timeframe: string
-    range?: { from: number; to: number }
-    history?: BarData[]
-    history_limit?: number
-    inputs?: Record<string, unknown>
-    strategy_settings?: Record<string, unknown>
-  }): Promise<RealtimeStartResponse> {
+  async realtimeStart(request: RealtimeStartRequest): Promise<RealtimeStartResponse> {
     const res = await client.post<RealtimeStartResponse>('/v1/realtime/start', request)
     return res.data
   },
 
-  async realtimeUpdate(request: {
-    session_id: string
-    bar: BarData
-    is_new_bar: boolean
-    is_confirmed: boolean
-    bid?: number
-    ask?: number
-    chart_left_visible_bar_time?: number
-    chart_right_visible_bar_time?: number
-    include_snapshot?: boolean
-  }): Promise<RealtimeUpdateResponse> {
+  async realtimeUpdate(request: RealtimeUpdateRequest): Promise<RealtimeUpdateResponse> {
     const res = await client.post<RealtimeUpdateResponse>('/v1/realtime/update', request)
     return res.data
   },
 
-  async realtimeTick(request: {
-    session_id: string
-    time: number
-    price: number
-    volume?: number
-    bid?: number
-    ask?: number
-    is_confirmed?: boolean
-    chart_left_visible_bar_time?: number
-    chart_right_visible_bar_time?: number
-    include_snapshot?: boolean
-  }): Promise<RealtimeUpdateResponse> {
+  async realtimeTick(request: RealtimeTickRequest): Promise<RealtimeUpdateResponse> {
     const res = await client.post<RealtimeUpdateResponse>('/v1/realtime/tick', request)
     return res.data
   },
 
-  async realtimeHistory(request: {
-    session_id: string
-    start_time?: number
-    end_time?: number
-    limit?: number
-    history?: BarData[]
-  }): Promise<RealtimeHistoryResponse> {
+  async realtimeHistory(request: RealtimeHistoryRequest): Promise<RealtimeHistoryResponse> {
     const res = await client.post<RealtimeHistoryResponse>('/v1/realtime/history', request)
     return res.data
   },

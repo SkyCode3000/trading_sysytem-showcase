@@ -325,8 +325,12 @@ export type {
   IndexedValue,
   ObjectDelta,
   RealtimeDelta,
+  RealtimeHistoryRequest,
   RealtimeHistoryResponse,
   RealtimeSnapshot,
+  RealtimeStartRequest,
   RealtimeStartResponse,
+  RealtimeTickRequest,
+  RealtimeUpdateRequest,
   RealtimeUpdateResponse,
 } from './apiTypes/realtimeTypes'

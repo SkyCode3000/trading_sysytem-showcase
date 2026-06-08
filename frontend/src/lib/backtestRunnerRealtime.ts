@@ -1,6 +1,7 @@
 import { api } from './api'
 import { getTimeframeMs } from './backtestRunnerHistory'
 import { mergePerformance } from './backtestRunnerResult'
+import { buildRealtimeStartRequest } from './realtimeRequests'
 import { useAppStore } from '../store/appStore'
 import type { AppState } from '../store/appStore.state'
 import type { OhlcvBar } from '../store/appStore.types'
@@ -77,15 +78,15 @@ export const startRealtimeAfterBacktest = async ({
   }
   if (!isCurrentRun()) return false
 
-  const realtimeRes = await api.realtimeStart({
-    ir_id: irId,
+  const realtimeRes = await api.realtimeStart(buildRealtimeStartRequest({
+    irId,
     symbol,
     timeframe,
     range: backtestRange,
-    history_limit: realtimeHistoryBars.length,
+    historyLimit: realtimeHistoryBars.length,
     inputs,
-    strategy_settings: strategySettings,
-  })
+    strategySettings,
+  }))
   if (!isCurrentRun()) {
     api.realtimeStop(realtimeRes.session_id).catch(() => {})
     return false

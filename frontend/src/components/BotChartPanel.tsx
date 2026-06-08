@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import { shallow } from 'zustand/shallow'
 import { api } from '../lib/api'
 import { mergePrependedHistory } from '../lib/historyPaging'
+import { buildRealtimeHistoryRequest } from '../lib/realtimeRequests'
 import { timeframeToMs } from '../lib/timeframe'
 import { useBotChartStore } from '../store/botChartStore'
 import { useBotWorkspaceStore } from '../store/botWorkspaceStore'
@@ -277,10 +278,9 @@ export default function BotChartPanel() {
           if (mergeResult.status === 'empty') {
             return { kind: 'exhausted' }
           }
-          const historyRes = await api.realtimeHistory({
-            session_id: realtimeSessionId,
-            history: mergeResult.merged,
-          })
+          const historyRes = await api.realtimeHistory(
+            buildRealtimeHistoryRequest(realtimeSessionId, mergeResult.merged),
+          )
           setBars(mergeResult.merged)
           applyRealtimeSnapshot(historyRes.snapshot)
           return { kind: 'loaded', added: mergeResult.added }

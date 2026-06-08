@@ -41,6 +41,50 @@ export interface RealtimeHistoryResponse {
   performance?: PerformanceSummary
 }
 
+export interface RealtimeStartRequest {
+  ir_id: string
+  symbol: string
+  timeframe: string
+  range?: { from: number; to: number }
+  history?: BarData[]
+  history_limit?: number
+  inputs?: Record<string, unknown>
+  strategy_settings?: Record<string, unknown>
+}
+
+export interface RealtimeUpdateRequest {
+  session_id: string
+  bar: BarData
+  is_new_bar: boolean
+  is_confirmed: boolean
+  bid?: number
+  ask?: number
+  chart_left_visible_bar_time?: number
+  chart_right_visible_bar_time?: number
+  include_snapshot?: boolean
+}
+
+export interface RealtimeTickRequest {
+  session_id: string
+  time: number
+  price: number
+  volume?: number
+  bid?: number
+  ask?: number
+  is_confirmed?: boolean
+  chart_left_visible_bar_time?: number
+  chart_right_visible_bar_time?: number
+  include_snapshot?: boolean
+}
+
+export interface RealtimeHistoryRequest {
+  session_id: string
+  start_time?: number
+  end_time?: number
+  limit?: number
+  history?: BarData[]
+}
+
 export interface IndexedValue<T> {
   index: number
   value?: T | null

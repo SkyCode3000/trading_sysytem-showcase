@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type MutableRefObject } from 'react'
 import { api } from '../lib/api'
+import { buildRealtimeHistoryRequest } from '../lib/realtimeRequests'
 import { timeframeToMs } from '../lib/timeframe'
 import { mergeBars } from '../store/botChartStore.bars'
 import { useBotChartStore } from '../store/botChartStore'
@@ -99,10 +100,9 @@ export function useBotVisibleDataSync({
         }
 
         if (afterState.realtimeSessionId && mergedBars.length > 0) {
-          const historyRes = await api.realtimeHistory({
-            session_id: afterState.realtimeSessionId,
-            history: mergedBars,
-          })
+          const historyRes = await api.realtimeHistory(
+            buildRealtimeHistoryRequest(afterState.realtimeSessionId, mergedBars),
+          )
           if (stoppedRef.current || useBotWorkspaceStore.getState().selectedBotId !== botId) return
           const latestState = useBotChartStore.getState()
           if (

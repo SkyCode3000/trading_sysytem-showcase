@@ -10,6 +10,7 @@ import { mergeBars } from '../store/botChartStore.bars'
 import { shallow } from 'zustand/shallow'
 import { normalizeTimeframe } from '../lib/timeframe'
 import { loadSymbolMarketStats } from '../lib/marketMetadata'
+import { buildRealtimeStartRequest } from '../lib/realtimeRequests'
 import {
   INITIAL_HISTORY_LIMIT,
   buildExecutionHistoryOptions,
@@ -259,13 +260,13 @@ export default function BotMarketDataController() {
       }
       setLoadState('realtime', 'Starting realtime monitor')
       try {
-        const realtimeRes = await api.realtimeStart({
-          ir_id: compileRes.ir_id,
+        const realtimeRes = await api.realtimeStart(buildRealtimeStartRequest({
+          irId: compileRes.ir_id,
           symbol: botSymbol,
           timeframe: botTimeframe,
           history: historyBars,
           inputs,
-        })
+        }))
         if (!isCurrentLoad()) {
           stopRealtimeSessionInBackground(realtimeRes.session_id)
           return { completed: false, warning: null, staleCompile: false }
