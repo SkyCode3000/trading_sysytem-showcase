@@ -1,25 +1,19 @@
 use super::*;
 
+use crate::services::gpu as gpu_service;
+
 fn millis_to_datetime(value: Option<i64>) -> Option<DateTime<Utc>> {
     value.and_then(DateTime::<Utc>::from_timestamp_millis)
 }
 
-fn compile_kernel_outcome(label: &str, ready: bool, reason: Option<&str>) -> String {
-    if ready {
-        format!("{label}: ready")
-    } else if let Some(reason) = reason {
-        format!("{label}: {reason}")
-    } else {
-        format!("{label}: unavailable")
-    }
-}
-
-const NON_STRATEGY_NATIVE_CUDA_GAP: &str = "native codegen supports strategy programs only";
-
 pub(in crate::handlers::script) fn compile_kernel_summary(status: &ScriptCompileStatus) -> String {
     [
-        compile_kernel_outcome("exact", status.cuda_ready, status.cuda_reason.as_deref()),
-        compile_kernel_outcome(
+        gpu_service::native_cuda_kernel_outcome(
+            "exact",
+            status.cuda_ready,
+            status.cuda_reason.as_deref(),
+        ),
+        gpu_service::native_cuda_kernel_outcome(
             "fast",
             status.cuda_fast_ready,
             status.cuda_fast_reason.as_deref(),
@@ -54,15 +48,14 @@ fn compile_status_is_expected_non_engine_cuda_gap(status: &ScriptCompileStatus) 
         || !status.cuda_ready
         || !status.cuda_fast_ready;
     has_cuda_gap
-        && compile_cuda_gap_is_expected(status.cuda_ready, status.cuda_reason.as_deref())
-        && compile_cuda_gap_is_expected(status.cuda_fast_ready, status.cuda_fast_reason.as_deref())
-}
-
-fn compile_cuda_gap_is_expected(ready: bool, reason: Option<&str>) -> bool {
-    ready
-        || reason
-            .map(|reason| reason.contains(NON_STRATEGY_NATIVE_CUDA_GAP))
-            .unwrap_or(false)
+        && gpu_service::native_cuda_gap_is_expected(
+            status.cuda_ready,
+            status.cuda_reason.as_deref(),
+        )
+        && gpu_service::native_cuda_gap_is_expected(
+            status.cuda_fast_ready,
+            status.cuda_fast_reason.as_deref(),
+        )
 }
 
 fn compile_status_is_expected_non_engine_failure(status: &ScriptCompileStatus) -> bool {
@@ -225,8 +218,9 @@ mod tests {
         status.cuda_ready = false;
         status.cuda_fast_ready = false;
         status.cuda_supported = Some(false);
-        status.cuda_reason = Some(NON_STRATEGY_NATIVE_CUDA_GAP.to_string());
-        status.cuda_fast_reason = Some(NON_STRATEGY_NATIVE_CUDA_GAP.to_string());
+        status.cuda_reason = Some("native codegen supports strategy programs only".to_string());
+        status.cuda_fast_reason =
+            Some("native codegen supports strategy programs only".to_string());
 
         assert!(!compile_status_needs_engine_debug(&status));
         assert_eq!(compile_failure_stage(&status), None);

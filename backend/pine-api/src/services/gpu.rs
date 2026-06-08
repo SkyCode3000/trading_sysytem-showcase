@@ -18,6 +18,7 @@ const LEGACY_GPU_STATUS_DISABLED_MESSAGE: &str =
     "Legacy /v1/gpu/status endpoint is disabled. Use /v1/engine/compat with engine=cuda.";
 const LEGACY_GPU_OPTIMIZE_DISABLED_MESSAGE: &str =
     "Legacy /v1/gpu/optimize endpoint is disabled. CUDA execution is exposed through /v1/backtest and optimizer workers.";
+const NON_STRATEGY_NATIVE_CUDA_GAP: &str = "native codegen supports strategy programs only";
 
 pub(crate) fn compiler_config_from_state(state: &AppState) -> CompilerConfig {
     CompilerConfig {
@@ -45,6 +46,23 @@ pub(crate) fn legacy_gpu_status_payload() -> serde_json::Value {
         "disabled": true,
         "message": LEGACY_GPU_STATUS_DISABLED_MESSAGE,
     })
+}
+
+pub(crate) fn native_cuda_kernel_outcome(label: &str, ready: bool, reason: Option<&str>) -> String {
+    if ready {
+        format!("{label}: ready")
+    } else if let Some(reason) = reason {
+        format!("{label}: {reason}")
+    } else {
+        format!("{label}: unavailable")
+    }
+}
+
+pub(crate) fn native_cuda_gap_is_expected(ready: bool, reason: Option<&str>) -> bool {
+    ready
+        || reason
+            .map(native_cuda_error_is_expected_non_engine_gap)
+            .unwrap_or(false)
 }
 
 pub(crate) async fn extract_inputs_for_code(
@@ -97,6 +115,10 @@ fn legacy_gpu_endpoint_error(message: &'static str) -> ApiError {
     )
 }
 
+fn native_cuda_error_is_expected_non_engine_gap(reason: &str) -> bool {
+    reason.contains(NON_STRATEGY_NATIVE_CUDA_GAP)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,6 +143,35 @@ mod tests {
         assert_eq!(optimize.status, StatusCode::GONE);
         assert_eq!(optimize.code, ErrorCode::ApiInvalidRequest);
         assert_eq!(optimize.message, LEGACY_GPU_OPTIMIZE_DISABLED_MESSAGE);
+    }
+
+    #[test]
+    fn native_cuda_kernel_outcome_formats_status() {
+        assert_eq!(
+            native_cuda_kernel_outcome("exact", true, None),
+            "exact: ready"
+        );
+        assert_eq!(
+            native_cuda_kernel_outcome("fast", false, Some("unsupported feature")),
+            "fast: unsupported feature"
+        );
+        assert_eq!(
+            native_cuda_kernel_outcome("fast", false, None),
+            "fast: unavailable"
+        );
+    }
+
+    #[test]
+    fn native_cuda_gap_classifier_keeps_known_non_engine_gaps_quiet() {
+        assert!(native_cuda_gap_is_expected(true, None));
+        assert!(native_cuda_gap_is_expected(
+            false,
+            Some("native codegen supports strategy programs only")
+        ));
+        assert!(!native_cuda_gap_is_expected(
+            false,
+            Some("GPU IR boundary rejected program contract")
+        ));
     }
 
     #[test]
