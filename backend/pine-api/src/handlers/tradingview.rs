@@ -32,6 +32,7 @@ use crate::repositories::script_source_metadata_repo::{
 use crate::repositories::tradingview_ignored_attempt_repo::{
     TradingViewIgnoredAttemptSummary, TradingViewIgnoredAttemptUpsertRequest,
 };
+use crate::services::query::optional_trimmed_owned;
 use crate::state::AppState;
 use crate::tradingview_collector::{
     append_log, TradingViewCollectorConfig, TradingViewCollectorFeedCursor,
@@ -152,8 +153,8 @@ fn import_artifact_path_and_content_type(
         _ => return None,
     };
 
-    path.filter(|value| !value.trim().is_empty())
-        .map(|value| (value.to_string(), content_type))
+    path.and_then(|value| optional_trimmed_owned(Some(value)))
+        .map(|value| (value, content_type))
 }
 
 fn normalize_collector_config(req: TradingViewCollectorStartRequest) -> TradingViewCollectorConfig {
