@@ -38,6 +38,7 @@ use crate::repositories::script_engine_status_repo::{
     ScriptEngineStatusUpsertRequest, StrategyEngineDebugArtifactsUpsertRequest,
     StrategyEngineDebugDimensionsUpsertRequest, StrategyEngineTableParityUpsertRequest,
 };
+use crate::services::query::{optional_trimmed_ascii_lowercase, optional_trimmed_owned};
 use crate::state::AppState;
 use crate::tradingview_runner::{
     append_run_log, TradingViewRunArtifact, TradingViewRunSnapshot, TradingViewRunStartConfig,
@@ -51,8 +52,7 @@ fn env_flag_disabled(name: &str) -> bool {
     matches!(
         std::env::var(name)
             .ok()
-            .as_deref()
-            .map(|value| value.trim().to_ascii_lowercase()),
+            .and_then(|value| optional_trimmed_ascii_lowercase(Some(&value))),
         Some(value) if matches!(value.as_str(), "0" | "false" | "no" | "off")
     )
 }
@@ -173,32 +173,11 @@ pub async fn start_tradingview_run_job(
         .into());
     }
 
-    let requested_symbol = req
-        .symbol
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string);
-    let symbol = req
-        .symbol
-        .unwrap_or_else(|| DEFAULT_RUN_SYMBOL.to_string())
-        .trim()
-        .to_string();
-    let symbol = if symbol.is_empty() {
-        DEFAULT_RUN_SYMBOL.to_string()
-    } else {
-        symbol
-    };
-    let timeframe = req
-        .timeframe
-        .unwrap_or_else(|| DEFAULT_RUN_TIMEFRAME.to_string())
-        .trim()
-        .to_string();
-    let timeframe = if timeframe.is_empty() {
-        DEFAULT_RUN_TIMEFRAME.to_string()
-    } else {
-        timeframe
-    };
+    let requested_symbol = optional_trimmed_owned(req.symbol.as_deref());
+    let symbol = optional_trimmed_owned(req.symbol.as_deref())
+        .unwrap_or_else(|| DEFAULT_RUN_SYMBOL.to_string());
+    let timeframe = optional_trimmed_owned(req.timeframe.as_deref())
+        .unwrap_or_else(|| DEFAULT_RUN_TIMEFRAME.to_string());
     let allow_login = req.allow_login;
     let require_auth = req.require_auth;
     let force_capture = req.force_capture;
