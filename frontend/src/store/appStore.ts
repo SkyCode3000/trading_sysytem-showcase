@@ -35,7 +35,6 @@ import {
   persistStrategySettings,
 } from './strategySettings'
 import {
-  buildMarketContextResetPatch,
   buildStrategySettingsResetPatch,
   mergePlotStylePatch,
   mergeStrategyPropertyPatch,
@@ -46,6 +45,13 @@ import {
   resolveInputsSchemaPatch,
   restoreStrategySettingsPatch,
 } from './appStore.strategySettingsState'
+import {
+  buildInputValuePatch,
+  buildInputValuesPatch,
+  buildSymbolPatch,
+  buildTimeframePatch,
+  normalizeSymbolInput,
+} from './appStore.actions'
 
 export type { BacktestResult, ChartViewRange, EditorDialog, OhlcvBar, SavedScript }
 export type { BacktestRunProgress, BacktestRunProgressStage } from './appStore.state'
@@ -75,16 +81,9 @@ export const useAppStore = create<AppState>((set) => ({
   symbol: DEFAULT_SYMBOL,
   setSymbol: (symbol) =>
     set((state) => {
-      const nextSymbol = symbol.trim()
+      const nextSymbol = normalizeSymbolInput(symbol)
       updateUserSettings({ symbol: nextSymbol })
-      if (state.symbol === nextSymbol) {
-        return { symbol: nextSymbol }
-      }
-      return {
-        symbol: nextSymbol,
-        strategyXRay: null,
-        ...buildMarketContextResetPatch(),
-      }
+      return buildSymbolPatch(state, nextSymbol)
     }),
   
   timeframe: DEFAULT_TIMEFRAME,
@@ -92,14 +91,7 @@ export const useAppStore = create<AppState>((set) => ({
     set((state) => {
       const nextTimeframe = normalizeTimeframe(timeframe)
       updateUserSettings({ timeframe: nextTimeframe })
-      if (state.timeframe === nextTimeframe) {
-        return { timeframe: nextTimeframe }
-      }
-      return {
-        timeframe: nextTimeframe,
-        strategyXRay: null,
-        ...buildMarketContextResetPatch(),
-      }
+      return buildTimeframePatch(state, nextTimeframe)
     }),
   
   bars: [],
@@ -156,16 +148,15 @@ export const useAppStore = create<AppState>((set) => ({
   inputValues: {},
   setInputValue: (id, value) =>
     set((state) => {
-      const inputValues = { ...state.inputValues, [id]: value }
-      persistStrategySettingsPatch(state, { inputValues })
-      return { inputValues }
+      const patch = buildInputValuePatch(state, id, value)
+      persistStrategySettingsPatch(state, patch)
+      return patch
     }),
   setInputValues: (values) =>
     set((state) => {
-      const nextValues =
-        typeof values === 'function' ? values(state.inputValues) : values
-      persistStrategySettingsPatch(state, { inputValues: nextValues })
-      return { inputValues: nextValues }
+      const patch = buildInputValuesPatch(state, values)
+      persistStrategySettingsPatch(state, patch)
+      return patch
     }),
   autoRecalculateInputs: DEFAULT_AUTO_RECALCULATE_INPUTS,
   setAutoRecalculateInputs: (autoRecalculateInputs) =>
