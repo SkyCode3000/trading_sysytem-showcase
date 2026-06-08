@@ -15,6 +15,7 @@ use tokio::sync::{Mutex, Semaphore};
 use uuid::Uuid;
 
 use crate::error::ApiError;
+use crate::services::query::{optional_trimmed, optional_trimmed_owned};
 
 const CACHE_VERSION: &str = "chart-render-service-v1";
 
@@ -269,7 +270,7 @@ impl ChartRenderService {
 
         let ready: WorkerReady =
             serde_json::from_str(&line).map_err(|err| ApiError::internal(err.to_string()))?;
-        if !ready.ready || ready.url.trim().is_empty() {
+        if !ready.ready || optional_trimmed(Some(&ready.url)).is_none() {
             let _ = child.kill().await;
             return Err(ApiError::internal(
                 "Chart renderer worker returned invalid readiness payload",
@@ -424,8 +425,7 @@ fn resolve_renderer_paths() -> Result<RendererPaths, String> {
     let script = resolve_renderer_script()?;
     let url = std::env::var("PINE_RENDER_URL")
         .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty());
+        .and_then(|value| optional_trimmed_owned(Some(&value)));
     let dist = if url.is_some() {
         resolve_frontend_dist().ok()
     } else {
@@ -433,8 +433,7 @@ fn resolve_renderer_paths() -> Result<RendererPaths, String> {
     };
     let channel = std::env::var("PINE_RENDER_BROWSER_CHANNEL")
         .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty());
+        .and_then(|value| optional_trimmed_owned(Some(&value)));
 
     Ok(RendererPaths {
         script,

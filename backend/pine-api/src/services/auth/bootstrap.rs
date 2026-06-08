@@ -11,6 +11,7 @@ use crate::error::ApiError;
 use crate::repositories::session_repo::SessionRepository;
 use crate::repositories::user_action_log_repo::UserActionLogParams;
 use crate::services::auth::types::{BootstrapStatusResponse, BootstrapSuperAdminRequest};
+use crate::services::query::optional_trimmed;
 use crate::state::AppState;
 
 const BOOTSTRAP_ADMIN_LOCK_KEY: i64 = 0x5059_4E45_424F_4F54;
@@ -90,8 +91,7 @@ pub async fn bootstrap_super_admin(
         .passwords()
         .hash_password(&request.password)
         .map_err(|error| ApiError::internal(error.to_string()))?;
-    let display_name = request.display_name.as_deref().map(str::trim);
-    let display_name = display_name.filter(|value| !value.is_empty());
+    let display_name = optional_trimmed(request.display_name.as_deref());
     let outcome =
         create_or_promote_workspace_owner(state, &email, &password_hash, display_name).await?;
 

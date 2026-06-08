@@ -4,6 +4,7 @@ use crate::error::ApiError;
 use crate::services::ai::intent::{
     AiContextScope, AiGatewayRequest, AiIntentMode, AiIntentResult, AiSourceRef, AiSurface,
 };
+use crate::services::query::optional_trimmed_owned;
 use crate::services::speech_transcription::SpeechTranscriptionResult;
 
 #[derive(Debug, Clone)]
@@ -38,10 +39,8 @@ pub enum ControlInputDecision<C> {
 
 impl ControlInputRequest {
     pub fn gateway_request(self) -> Result<AiGatewayRequest, ApiError> {
-        let text = self.text.trim().to_string();
-        if text.is_empty() {
-            return Err(ApiError::invalid_request("text is required"));
-        }
+        let text = optional_trimmed_owned(Some(&self.text))
+            .ok_or_else(|| ApiError::invalid_request("text is required"))?;
 
         Ok(AiGatewayRequest {
             surface: self.surface,
@@ -60,10 +59,8 @@ pub fn resolve_control_input<C>(
     input: ControlInputRequest,
     parse_command: impl FnOnce(&str) -> Option<C>,
 ) -> Result<ControlInputDecision<C>, ApiError> {
-    let text = input.text.trim().to_string();
-    if text.is_empty() {
-        return Err(ApiError::invalid_request("text is required"));
-    }
+    let text = optional_trimmed_owned(Some(&input.text))
+        .ok_or_else(|| ApiError::invalid_request("text is required"))?;
     if let Some(command) = parse_command(&text) {
         return Ok(ControlInputDecision::Command { text, command });
     }
@@ -93,9 +90,7 @@ pub fn ai_intent_reply_text(intent: &AiIntentResult) -> Option<String> {
             )
             .then_some(intent.redacted_preview.as_str())
         })
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .and_then(|value| optional_trimmed_owned(Some(value)))
 }
 
 pub fn control_next_step<C>(decision: &ControlInputDecision<C>) -> &'static str {
