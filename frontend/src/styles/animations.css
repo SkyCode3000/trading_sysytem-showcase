@@ -1,0 +1,78 @@
+@keyframes settings-about-scan {
+  0% {
+    transform: translateX(-130%);
+    opacity: 0.16;
+  }
+  45%,
+  55% {
+    opacity: 0.78;
+  }
+  100% {
+    transform: translateX(430%);
+    opacity: 0.16;
+  }
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(8px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+.msg-fadein {
+  animation: fadeSlideIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes chunkFade {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(5px);
+  }
+  65% {
+    opacity: 0.86;
+    filter: blur(1.5px);
+    transform: translateY(1px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+.chunk-fadein {
+  animation: chunkFade 0.68s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, filter, transform;
+}
+
+@keyframes toolbarProgressIndeterminate {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.toolbar-progress-indeterminate {
+  animation: toolbarProgressIndeterminate 1.15s ease-in-out infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-fadein,
+  .chunk-fadein,
+  .toolbar-progress-indeterminate {
+    animation-duration: 1ms;
+    filter: none;
+    transform: none;
+  }
+}
