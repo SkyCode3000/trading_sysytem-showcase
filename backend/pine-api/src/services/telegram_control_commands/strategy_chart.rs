@@ -13,6 +13,7 @@ use crate::handlers::{
 use crate::services::chart_snapshots;
 use crate::services::compile::{compile_script, CompileRequest};
 use crate::services::ops::{self as ops_service, OpsExecuteRequest};
+use crate::services::query::{optional_trimmed, optional_trimmed_owned};
 use crate::services::telegram_control::ui_preferences::{
     load_ui_preferences, ui_preferences_payload, TelegramChartTheme,
 };
@@ -747,8 +748,7 @@ fn strategy_best_inputs(status: &Value) -> Option<Value> {
         let Some(id) = input
             .get("id")
             .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
+            .and_then(|value| optional_trimmed(Some(value)))
         else {
             continue;
         };
@@ -810,8 +810,8 @@ fn resolve_strategy_chart_market(
         .filter(|value| !value.is_empty())
         .or_else(|| symbols.first().cloned());
     let timeframe = requested_timeframe
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
+        .as_deref()
+        .and_then(|value| optional_trimmed_owned(Some(value)))
         .or_else(|| timeframes.first().cloned());
 
     StrategyChartMarketSelection {
@@ -871,17 +871,13 @@ fn strategy_chart_timeframes(result: &Value, preferred: Vec<String>) -> Vec<Stri
     if let Some(timeframe) = result
         .pointer("/opportunity_radar/best_opportunity/timeframe")
         .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .and_then(|value| optional_trimmed(Some(value)))
     {
         values.push(timeframe.to_string());
     }
     if let Some(bots) = result.get("bots").and_then(Value::as_array) {
         for bot in bots {
-            if let Some(timeframe) = str_value(bot.get("timeframe"))
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-            {
+            if let Some(timeframe) = str_value(bot.get("timeframe")) {
                 values.push(timeframe.to_string());
             }
         }
@@ -903,9 +899,7 @@ fn preferred_market_values(params: &Value, key: &str) -> Vec<String> {
             items
                 .iter()
                 .filter_map(Value::as_str)
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .map(ToOwned::to_owned)
+                .filter_map(|value| optional_trimmed_owned(Some(value)))
                 .collect()
         })
         .unwrap_or_default()

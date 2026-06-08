@@ -6,6 +6,7 @@ use crate::data::normalize_binance_symbol;
 use crate::error::ApiError;
 use crate::repositories::telegram_control_context_repo::TelegramControlContextRepository;
 use crate::runtime_provider::supported_timeframes_list;
+use crate::services::query::optional_trimmed_owned;
 use crate::services::telegram_control::ui_preferences::{
     load_ui_preferences, toggle_hints_preference, ui_preferences_payload,
 };
@@ -452,16 +453,14 @@ fn render_market_list(preview: &mut TelegramControlCommandPreview, list: &str) {
 fn parse_market_list(list: &str, value: &str) -> Vec<String> {
     let values = value
         .split([',', '\n', ';'])
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(|value| {
+        .filter_map(|value| {
             if list == "timeframes" {
-                value.to_string()
+                optional_trimmed_owned(Some(value))
             } else {
-                normalize_binance_symbol(value)
+                let symbol = normalize_binance_symbol(value);
+                (!symbol.is_empty()).then_some(symbol)
             }
         })
-        .filter(|value| !value.is_empty())
         .collect::<Vec<_>>();
     dedupe_strings(values)
 }
@@ -528,9 +527,7 @@ fn string_array_from_params(params: &Value, key: &str) -> Vec<String> {
         .unwrap_or(&[])
         .iter()
         .filter_map(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .filter_map(|value| optional_trimmed_owned(Some(value)))
         .collect()
 }
 

@@ -7,6 +7,7 @@ use crate::handlers::save_owned_script_and_queue_compile;
 use crate::repositories::script_repo::ScriptSaveRequest;
 use crate::repositories::telegram_control_context_repo::TelegramControlContextRepository;
 use crate::services::compile::{compile_script, CompileRequest};
+use crate::services::query::optional_trimmed_owned;
 use crate::services::telegram_control::TelegramControlMessage;
 use crate::state::AppState;
 
@@ -303,9 +304,7 @@ fn imported_strategy_name(
         .title
         .as_deref()
         .or(metadata.shorttitle.as_deref())
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .and_then(|value| optional_trimmed_owned(Some(value)))
         .unwrap_or_else(|| format!("Telegram import {}", Utc::now().format("%Y-%m-%d %H%M")))
         .chars()
         .take(120)
