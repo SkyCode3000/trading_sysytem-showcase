@@ -8,29 +8,15 @@ use crate::error::ApiError;
 use crate::services::syminfo::build_syminfo;
 use crate::state::AppState;
 
-type OhlcvResult = Result<OhlcvResponse, ApiError>;
+use super::request::{OhlcvDataRequest, OhlcvRequestKey};
 
-#[derive(Debug, Clone, Hash, PartialEq, Eq)]
-pub(super) struct OhlcvRequestKey {
-    pub(super) symbol: String,
-    pub(super) timeframe: String,
-    pub(super) start_time: Option<i64>,
-    pub(super) end_time: Option<i64>,
-    pub(super) limit: Option<u32>,
-}
+type OhlcvResult = Result<OhlcvResponse, ApiError>;
 
 static OHLVC_INFLIGHT: Lazy<Mutex<HashMap<OhlcvRequestKey, Vec<oneshot::Sender<OhlcvResult>>>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
 
-pub(super) async fn coalesce_ohlcv(
-    state: AppState,
-    key: OhlcvRequestKey,
-    symbol: String,
-    timeframe: String,
-    start_time: Option<i64>,
-    end_time: Option<i64>,
-    limit: Option<u32>,
-) -> OhlcvResult {
+pub(super) async fn coalesce_ohlcv(state: AppState, request: OhlcvDataRequest) -> OhlcvResult {
+    let key = request.key();
     let (tx, rx) = oneshot::channel();
     let should_spawn = {
         let mut inflight = OHLVC_INFLIGHT.lock().await;
@@ -46,9 +32,7 @@ pub(super) async fn coalesce_ohlcv(
     if should_spawn {
         let state = state.clone();
         tokio::spawn(async move {
-            let result =
-                fetch_ohlcv_response(&state, &symbol, &timeframe, start_time, end_time, limit)
-                    .await;
+            let result = fetch_ohlcv_response(&state, &request).await;
             let waiters = {
                 let mut inflight = OHLVC_INFLIGHT.lock().await;
                 inflight.remove(&key).unwrap_or_default()
@@ -63,17 +47,16 @@ pub(super) async fn coalesce_ohlcv(
         .unwrap_or_else(|_| Err(ApiError::internal("Request coalescing failed")))
 }
 
-async fn fetch_ohlcv_response(
-    state: &AppState,
-    symbol: &str,
-    timeframe: &str,
-    start_time: Option<i64>,
-    end_time: Option<i64>,
-    limit: Option<u32>,
-) -> OhlcvResult {
+async fn fetch_ohlcv_response(state: &AppState, request: &OhlcvDataRequest) -> OhlcvResult {
     let bars = state
         .data_provider()
-        .get_ohlcv(symbol, timeframe, start_time, end_time, limit)
+        .get_ohlcv(
+            &request.symbol,
+            &request.timeframe,
+            request.start_time,
+            request.end_time,
+            request.limit,
+        )
         .await
         .map_err(ApiError::from)?;
 
@@ -89,7 +72,11 @@ async fn fetch_ohlcv_response(
         })
         .collect();
 
-    let metadata = state.data_provider().get_symbol_metadata(symbol).await.ok();
+    let metadata = state
+        .data_provider()
+        .get_symbol_metadata(&request.symbol)
+        .await
+        .ok();
     let inferred = SymbolMetadata::infer_from_bar_data(&bar_data);
     let metadata = match (metadata, inferred) {
         (Some(mut meta), Some(inferred)) => {
@@ -102,11 +89,11 @@ async fn fetch_ohlcv_response(
     };
     let syminfo = metadata
         .as_ref()
-        .map(|meta| build_syminfo(symbol, timeframe, Some(meta)));
+        .map(|meta| build_syminfo(&request.symbol, &request.timeframe, Some(meta)));
 
     Ok(OhlcvResponse {
-        symbol: symbol.to_string(),
-        timeframe: timeframe.to_string(),
+        symbol: request.symbol.clone(),
+        timeframe: request.timeframe.clone(),
         bars: bar_data,
         syminfo,
     })

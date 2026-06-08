@@ -52,6 +52,7 @@ mod context_delivery;
 mod decision_flow;
 use context_delivery::{ensure_control_reply_keyboard, record_active_delivery_message_id};
 use decision_flow::*;
+#[cfg(test)]
 pub(crate) use decision_flow::{
     callback_message_is_stale, friendly_ai_error_reply, pending_input_expired,
     voice_answer_reply_text, voice_command_reply_text,

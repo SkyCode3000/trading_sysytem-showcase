@@ -1,13 +1,15 @@
 use serde::{Deserialize, Serialize};
 
-use crate::data::{normalize_binance_symbol, MarketTick, OhlcvResponse, SymbolMarketStat};
+use crate::data::{MarketTick, OhlcvResponse, SymbolMarketStat};
 use crate::error::ApiError;
 use crate::runtime_provider::supported_timeframes_list;
 use crate::state::AppState;
 
 mod ohlcv_cache;
+mod request;
 
-use ohlcv_cache::{coalesce_ohlcv, OhlcvRequestKey};
+use ohlcv_cache::coalesce_ohlcv;
+use request::{MarketTicksRequest, OhlcvDataRequest};
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 pub struct DataQuery {
@@ -72,24 +74,8 @@ pub async fn load_ohlcv(
     timeframe: String,
     query: DataQuery,
 ) -> Result<OhlcvResponse, ApiError> {
-    let key = OhlcvRequestKey {
-        symbol: normalize_binance_symbol(&symbol),
-        timeframe: timeframe.trim().to_string(),
-        start_time: query.start_time,
-        end_time: query.end_time,
-        limit: query.limit,
-    };
-
-    coalesce_ohlcv(
-        state,
-        key,
-        symbol,
-        timeframe,
-        query.start_time,
-        query.end_time,
-        query.limit,
-    )
-    .await
+    let request = OhlcvDataRequest::from_parts(symbol, timeframe, query)?;
+    coalesce_ohlcv(state, request).await
 }
 
 pub async fn load_market_ticks(
@@ -97,10 +83,19 @@ pub async fn load_market_ticks(
     symbol: String,
     query: MarketTicksQuery,
 ) -> Result<MarketTicksResponse, ApiError> {
+    let request = MarketTicksRequest::from_parts(symbol, query)?;
     let ticks = state
         .data_provider()
-        .get_market_ticks(&symbol, query.start_time, query.end_time, query.limit)
+        .get_market_ticks(
+            &request.symbol,
+            request.start_time,
+            request.end_time,
+            request.limit,
+        )
         .await?;
 
-    Ok(MarketTicksResponse { symbol, ticks })
+    Ok(MarketTicksResponse {
+        symbol: request.symbol,
+        ticks,
+    })
 }
