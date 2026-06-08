@@ -1,4 +1,5 @@
 import { History, RefreshCw } from 'lucide-react'
+import { useI18n } from '../../../i18n'
 import Button from '../../ui/Button'
 import Input from '../../ui/Input'
 import Select from '../../ui/Select'
@@ -15,12 +16,13 @@ export function TelegramControlInboundAuditSection({
 }: {
   controller: TelegramSettingsController
 }) {
+  const { t } = useI18n()
   return (
     <div className="rounded-[14px] border border-border/60 bg-[hsl(var(--surface-soft)/0.14)] p-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <History size={15} className="text-primary" />
-          Recent inbound audit
+          {t('settings.telegram.control.inboundAudit.title')}
         </div>
         <Button
           type="button"
@@ -30,7 +32,7 @@ export function TelegramControlInboundAuditSection({
           disabled={controller.loadingInboundEvents}
         >
           <RefreshCw size={12} />
-          {controller.loadingInboundEvents ? 'Loading...' : 'Refresh'}
+          {controller.loadingInboundEvents ? t('common.loading') : t('common.refresh')}
         </Button>
       </div>
 
@@ -42,42 +44,42 @@ export function TelegramControlInboundAuditSection({
         <Select
           value={controller.inboundEventStatusFilter}
           onChange={(event) => controller.setInboundEventStatusFilter(event.target.value)}
-          aria-label="Inbound status filter"
+          aria-label={t('settings.telegram.control.inboundAudit.statusFilterAria')}
         >
-          <option value="all">All statuses</option>
-          <option value="queued">Queued</option>
-          <option value="processed">Processed</option>
-          <option value="processing">Processing</option>
-          <option value="failed">Failed</option>
-          <option value="queue_full">Queue full</option>
-          <option value="rate_limited">Rate limited</option>
-          <option value="duplicate_processing">Duplicate processing</option>
-          <option value="disabled">Disabled</option>
-          <option value="unlinked">Unlinked</option>
+          <option value="all">{t('settings.telegram.control.filter.allStatuses')}</option>
+          <option value="queued">{t('settings.telegram.control.status.queued')}</option>
+          <option value="processed">{t('settings.telegram.control.status.processed')}</option>
+          <option value="processing">{t('settings.telegram.control.status.processing')}</option>
+          <option value="failed">{t('settings.telegram.control.status.failed')}</option>
+          <option value="queue_full">{t('settings.telegram.control.status.queueFull')}</option>
+          <option value="rate_limited">{t('settings.telegram.control.status.rateLimited')}</option>
+          <option value="duplicate_processing">{t('settings.telegram.control.status.duplicateProcessing')}</option>
+          <option value="disabled">{t('settings.telegram.control.status.disabled')}</option>
+          <option value="unlinked">{t('settings.telegram.control.status.unlinked')}</option>
         </Select>
         <Select
           value={controller.inboundEventKindFilter}
           onChange={(event) => controller.setInboundEventKindFilter(event.target.value)}
-          aria-label="Inbound kind filter"
+          aria-label={t('settings.telegram.control.inboundAudit.kindFilterAria')}
         >
-          <option value="all">All kinds</option>
-          <option value="text">Text</option>
-          <option value="voice">Voice</option>
-          <option value="callback">Callback</option>
-          <option value="ignored">Ignored</option>
+          <option value="all">{t('settings.telegram.control.filter.allKinds')}</option>
+          <option value="text">{t('settings.telegram.control.kind.text')}</option>
+          <option value="voice">{t('settings.telegram.control.kind.voice')}</option>
+          <option value="callback">{t('settings.telegram.control.kind.callback')}</option>
+          <option value="ignored">{t('settings.telegram.control.kind.ignored')}</option>
         </Select>
         <Input
           value={controller.inboundEventChatFilter}
           onChange={(event) => controller.setInboundEventChatFilter(event.target.value)}
-          placeholder="Chat id"
-          aria-label="Inbound chat filter"
+          placeholder={t('settings.telegram.control.inboundAudit.chatPlaceholder')}
+          aria-label={t('settings.telegram.control.inboundAudit.chatFilterAria')}
         />
       </div>
 
       <div className="mt-3 space-y-2">
         {controller.inboundEvents.length === 0 && !controller.loadingInboundEvents ? (
           <div className="rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs text-muted-foreground">
-            No Telegram Control inbound events yet.
+            {t('settings.telegram.control.inboundAudit.empty')}
           </div>
         ) : null}
         {controller.inboundEvents.slice(0, 8).map((event) => (
@@ -108,17 +110,17 @@ export function TelegramControlInboundAuditSection({
 
       {controller.loadingInboundEventDetail ? (
         <div className="mt-3 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs text-muted-foreground">
-          Loading event detail...
+          {t('settings.telegram.control.inboundAudit.loadingDetail')}
         </div>
       ) : null}
 
       {controller.inboundEventDetail ? (
         <div className="mt-3 space-y-2 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2 text-xs leading-5">
-          <TelegramPreviewRow label="Event" value={controller.inboundEventDetail.id} />
-          <TelegramPreviewRow label="Chat" value={controller.inboundEventDetail.chat_id ?? 'none'} />
-          <TelegramPreviewRow label="Update" value={String(controller.inboundEventDetail.update_id)} />
+          <TelegramPreviewRow label={t('settings.telegram.control.inboundAudit.event')} value={controller.inboundEventDetail.id} />
+          <TelegramPreviewRow label={t('settings.telegram.control.inboundAudit.chat')} value={controller.inboundEventDetail.chat_id ?? t('common.none')} />
+          <TelegramPreviewRow label={t('settings.telegram.control.inboundAudit.update')} value={String(controller.inboundEventDetail.update_id)} />
           <TelegramPreviewRow
-            label="Updated"
+            label={t('settings.telegram.control.inboundAudit.updated')}
             value={formatTelegramPreviewDate(controller.inboundEventDetail.updated_at)}
           />
           {controller.inboundEventDetail.error_message ? (
@@ -126,10 +128,10 @@ export function TelegramControlInboundAuditSection({
               {controller.inboundEventDetail.error_message}
             </div>
           ) : null}
-          <TelegramPreviewJsonBlock label="Payload" value={controller.inboundEventDetail.payload_preview} />
-          <TelegramPreviewJsonBlock label="Command" value={controller.inboundEventDetail.command_preview} />
-          <TelegramPreviewJsonBlock label="AI" value={controller.inboundEventDetail.ai_preview} />
-          <TelegramPreviewJsonBlock label="Voice" value={controller.inboundEventDetail.voice_preview} />
+          <TelegramPreviewJsonBlock label={t('settings.telegram.control.inboundAudit.payload')} value={controller.inboundEventDetail.payload_preview} />
+          <TelegramPreviewJsonBlock label={t('settings.telegram.control.inboundAudit.command')} value={controller.inboundEventDetail.command_preview} />
+          <TelegramPreviewJsonBlock label={t('settings.telegram.control.inboundAudit.ai')} value={controller.inboundEventDetail.ai_preview} />
+          <TelegramPreviewJsonBlock label={t('settings.telegram.control.inboundAudit.voice')} value={controller.inboundEventDetail.voice_preview} />
         </div>
       ) : null}
     </div>

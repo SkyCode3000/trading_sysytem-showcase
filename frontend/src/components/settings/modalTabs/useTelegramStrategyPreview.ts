@@ -18,11 +18,13 @@ export type TelegramTemplateStudioPreviewState = StrategyPreviewRunState & {
 type UseTelegramStrategyPreviewOptions = {
   selectedStrategyId: string
   studioPreviewState: TelegramTemplateStudioPreviewState
+  previewErrorMessage: string
 }
 
 export function useTelegramStrategyPreview({
   selectedStrategyId,
   studioPreviewState,
+  previewErrorMessage,
 }: UseTelegramStrategyPreviewOptions) {
   const [strategyCatalog, setStrategyCatalog] = useState<SavedScript[]>([])
   const [previewRunState, setPreviewRunState] = useState<StrategyPreviewRunState | null>(null)
@@ -74,7 +76,7 @@ export function useTelegramStrategyPreview({
         if (isAbortLike(nextError)) return
         setPreviewRunState(null)
         setPreviewRunError(
-          nextError instanceof Error ? nextError.message : 'Failed to render selected strategy preview.',
+          nextError instanceof Error ? nextError.message : previewErrorMessage,
         )
       })
       .finally(() => {
@@ -87,6 +89,7 @@ export function useTelegramStrategyPreview({
     studioPreviewState.currentScript?.id,
     studioPreviewState.symbol,
     studioPreviewState.timeframe,
+    previewErrorMessage,
   ])
 
   const selectedStrategy = useMemo(

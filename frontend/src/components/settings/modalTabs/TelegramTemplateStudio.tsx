@@ -88,6 +88,7 @@ export default function TelegramTemplateStudio({ canSendTest = true }: { canSend
   } = useTelegramStrategyPreview({
     selectedStrategyId,
     studioPreviewState,
+    previewErrorMessage: t('settings.telegram.templates.strategyPreviewError'),
   })
   const preview = useTelegramTemplateRenderedPreview({
     draft,
@@ -130,9 +131,9 @@ export default function TelegramTemplateStudio({ canSendTest = true }: { canSend
     [draft.buttons, t],
   )
   const compactTabs: AdaptivePaneTabItem<TemplateStudioView>[] = [
-    { id: 'templates', label: 'Templates', icon: <List size={14} /> },
-    { id: 'editor', label: 'Editor', icon: <FileText size={14} /> },
-    { id: 'preview', label: 'Preview', icon: <MessageSquareText size={14} /> },
+    { id: 'templates', label: t('settings.telegram.templates.title'), icon: <List size={14} /> },
+    { id: 'editor', label: t('settings.telegram.templates.editor'), icon: <FileText size={14} /> },
+    { id: 'preview', label: t('settings.telegram.templates.preview'), icon: <MessageSquareText size={14} /> },
   ]
 
   const handleSelect = (key: string) => {
@@ -175,11 +176,11 @@ export default function TelegramTemplateStudio({ canSendTest = true }: { canSend
 
   const handleSendTestPreview = async () => {
     if (!telegramChatId) {
-      setError('Telegram chat_id is not configured. Link a bot chat first.')
+      setError(t('settings.telegram.templates.chatRequired'))
       return
     }
     if (!previewRunReady) {
-      setError('Selected strategy preview is still rendering. Try again in a moment.')
+      setError(t('settings.telegram.templates.strategyPreviewPending'))
       return
     }
     setSendingTest(true)
@@ -201,9 +202,9 @@ export default function TelegramTemplateStudio({ canSendTest = true }: { canSend
         chart_render_payload: chartRenderPayload ?? undefined,
         chart_snapshot_filename: chartRenderPayload ? 'pine-telegram-preview.png' : undefined,
       })
-      setNotice('Telegram preview test message sent.')
+      setNotice(t('settings.telegram.templates.testSent'))
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : 'Failed to send Telegram preview test.')
+      setError(nextError instanceof Error ? nextError.message : t('settings.telegram.templates.testError'))
     } finally {
       setSendingTest(false)
     }
@@ -269,7 +270,7 @@ export default function TelegramTemplateStudio({ canSendTest = true }: { canSend
             items={compactTabs}
             value={compactView}
             onChange={setCompactView}
-            ariaLabel="Telegram template studio sections"
+            ariaLabel={t('settings.telegram.templates.sectionsAria')}
           />
         </div>
       ) : null}
@@ -360,18 +361,20 @@ export default function TelegramTemplateStudio({ canSendTest = true }: { canSend
                   value={draft.parseMode}
                   onChange={(event) => setDraft((current) => ({ ...current, parseMode: event.target.value }))}
                 >
-                  <option value="plain">Plain text</option>
+                  <option value="plain">{t('settings.telegram.templates.parseModePlain')}</option>
                   <option value="markdown">Markdown</option>
                   <option value="html">HTML</option>
                 </Select>
               </Field>
-              <Field label="Preview strategy">
+              <Field label={t('settings.telegram.templates.previewStrategy')}>
                 <Select
                   value={selectedStrategyId}
                   onChange={(event) => setSelectedStrategyId(event.target.value)}
                 >
                   <option value="auto">
-                    Auto: {studioPreviewState.currentScript?.name || 'current Studio strategy'}
+                    {t('settings.telegram.templates.previewStrategyAuto', {
+                      name: studioPreviewState.currentScript?.name || t('settings.telegram.templates.currentStudioStrategy'),
+                    })}
                   </option>
                   {strategyCatalog.map((script) => (
                     <option key={script.id} value={script.id}>
@@ -383,7 +386,7 @@ export default function TelegramTemplateStudio({ canSendTest = true }: { canSend
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground">
               <span>{templateStateCopy}</span>
-              <span>{previewRunLoading ? 'Rendering selected strategy...' : workspacePreview.detail}</span>
+              <span>{previewRunLoading ? t('settings.telegram.templates.strategyRendering') : workspacePreview.detail}</span>
             </div>
           </div>
 
@@ -478,7 +481,9 @@ export default function TelegramTemplateStudio({ canSendTest = true }: { canSend
             <div className="rounded-[16px] border border-border/60 bg-[hsl(var(--surface-soft)/0.16)] px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 text-xs leading-5 text-muted-foreground">
-                  {telegramChatId ? `Will send to chat ${telegramChatId}.` : 'Link a Telegram chat before sending tests.'}
+                  {telegramChatId
+                    ? t('settings.telegram.templates.willSendToChat', { chatId: telegramChatId })
+                    : t('settings.telegram.templates.linkChatBeforeTest')}
                 </div>
                 <Button
                   variant="primary"
@@ -487,7 +492,7 @@ export default function TelegramTemplateStudio({ canSendTest = true }: { canSend
                   disabled={sendingTest || !telegramChatId || !previewRunReady}
                 >
                   <Send size={14} />
-                  {sendingTest ? 'Sending...' : 'Send to Telegram'}
+                  {sendingTest ? t('settings.telegram.templates.sending') : t('settings.telegram.templates.sendToTelegram')}
                 </Button>
               </div>
             </div>
