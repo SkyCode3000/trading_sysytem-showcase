@@ -21,6 +21,7 @@ use crate::handlers::control::types::{
 use crate::repositories::strategy_control_action_repo::{
     NewStrategyControlAction, StrategyControlActionRepository,
 };
+use crate::services::query::{optional_trimmed, optional_trimmed_ascii_lowercase};
 use crate::state::AppState;
 
 pub async fn strategy_control_action(
@@ -41,20 +42,15 @@ pub async fn execute_strategy_control_action(
     body: StrategyControlActionRequest,
 ) -> Result<StrategyControlActionResponse, (StatusCode, Json<ErrorResponse>)> {
     let context = load_control_context(state, user_id, script_id).await?;
-    let requested_action = body
-        .action
-        .as_deref()
-        .unwrap_or(&context.decision.action)
-        .trim()
-        .to_lowercase();
-    if requested_action.is_empty() {
-        return Err(invalid_request("Control action is required"));
-    }
+    let requested_action = optional_trimmed_ascii_lowercase(Some(
+        body.action.as_deref().unwrap_or(&context.decision.action),
+    ))
+    .ok_or_else(|| invalid_request("Control action is required"))?;
 
     let selected_bot_id = match body
         .bot_id
         .as_deref()
-        .filter(|value| !value.trim().is_empty())
+        .and_then(|value| optional_trimmed(Some(value)))
     {
         Some(value) => Some(parse_uuid(value, "bot_id")?),
         None => None,

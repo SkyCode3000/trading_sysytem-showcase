@@ -11,7 +11,7 @@ use super::openrouter;
 use crate::authorization::permissions;
 use crate::error::ApiError;
 use crate::repositories::user_repo::UserRepository;
-use crate::services::query::{optional_trimmed, optional_trimmed_owned};
+use crate::services::query::{has_trimmed_value, optional_trimmed, optional_trimmed_owned};
 use crate::state::AppState;
 
 pub const DEFAULT_OPENROUTER_MODEL: &str = "google/gemini-2.5-pro-exp-03-25";
@@ -378,11 +378,7 @@ fn settings_response(
     project: ProjectAiSettings,
     can_use_project_gateway: bool,
 ) -> AiSettingsResponse {
-    let personal_token_configured = ai
-        .openrouter_token
-        .as_ref()
-        .map(|value| !value.trim().is_empty())
-        .unwrap_or(false);
+    let personal_token_configured = has_trimmed_value(ai.openrouter_token.as_deref());
     let project_gateway_available = project.openrouter_token.is_some();
     let using_project_gateway = can_use_project_gateway && project_gateway_available;
     let personal_model = ai.selected_model.clone();

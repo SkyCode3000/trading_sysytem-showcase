@@ -19,7 +19,7 @@ use crate::error::ApiError;
 use crate::handlers::common::{error_response, ErrorResponse};
 use crate::repositories::global_settings_repo::GlobalSettingRecord;
 use crate::repositories::user_action_log_repo::UserActionLogParams;
-use crate::services::query::optional_trimmed_owned;
+use crate::services::query::{has_trimmed_value, optional_trimmed_owned};
 use crate::state::AppState;
 
 #[derive(Debug, Serialize)]
@@ -211,7 +211,7 @@ fn visible_value(spec: &GlobalSettingSpec, value: &Value) -> Value {
 fn value_configured(value: &Value) -> bool {
     match value {
         Value::Null => false,
-        Value::String(value) => !value.trim().is_empty(),
+        Value::String(value) => has_trimmed_value(Some(value)),
         Value::Array(items) => !items.is_empty(),
         Value::Object(items) => !items.is_empty(),
         _ => true,

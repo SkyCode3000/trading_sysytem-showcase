@@ -284,7 +284,7 @@ async fn transcribe_with_sidecar(
     if let Some(language) = input
         .language
         .or_else(|| config.language.clone())
-        .filter(|value| !value.trim().is_empty())
+        .and_then(|value| optional_trimmed_owned(Some(&value)))
     {
         form = form.text("language", language);
     }

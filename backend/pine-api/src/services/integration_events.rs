@@ -1,6 +1,7 @@
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::services::query::has_trimmed_value;
 use crate::services::telegram_control::{
     TelegramControlCallbackQuery, TelegramControlMessage, TelegramControlUpdate,
 };
@@ -167,11 +168,7 @@ pub fn discord_input_to_inbound_event(input: DiscordInboundEventInput) -> Inboun
         InboundIntegrationKind::Callback
     } else if input.has_voice_attachment {
         InboundIntegrationKind::Voice
-    } else if input
-        .content
-        .as_deref()
-        .is_some_and(|value| !value.trim().is_empty())
-    {
+    } else if has_trimmed_value(input.content.as_deref()) {
         InboundIntegrationKind::Text
     } else {
         InboundIntegrationKind::Ignored

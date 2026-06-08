@@ -36,6 +36,10 @@ pub(crate) fn optional_trimmed(value: Option<&str>) -> Option<&str> {
     value.map(str::trim).filter(|value| !value.is_empty())
 }
 
+pub(crate) fn has_trimmed_value(value: Option<&str>) -> bool {
+    optional_trimmed(value).is_some()
+}
+
 pub(crate) fn optional_trimmed_owned(value: Option<&str>) -> Option<String> {
     optional_trimmed(value).map(ToOwned::to_owned)
 }
@@ -92,6 +96,13 @@ mod tests {
         assert_eq!(optional_trimmed(None), None);
         assert_eq!(optional_trimmed(Some("   ")), None);
         assert_eq!(optional_trimmed(Some("  failed  ")), Some("failed"));
+    }
+
+    #[test]
+    fn has_trimmed_value_matches_optional_trimmed_presence() {
+        assert!(!has_trimmed_value(None));
+        assert!(!has_trimmed_value(Some(" \t ")));
+        assert!(has_trimmed_value(Some(" value ")));
     }
 
     #[test]

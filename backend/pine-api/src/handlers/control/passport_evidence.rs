@@ -9,6 +9,7 @@ use super::types::{
 };
 use crate::handlers::gpu::{GridOptimizeApiRequest, ParamRangeOverride};
 use crate::repositories::optimizer_repo::OptimizerRunRecord;
+use crate::services::query::optional_trimmed_owned;
 
 pub(super) const PASSPORT_EVIDENCE_VERSION: &str = "passport_v2_evidence_ledger";
 pub(super) const HEALTH_FORMULA_VERSION: &str = "strategy_health_v2_market_coverage";
@@ -620,8 +621,7 @@ fn string_field(value: &Value, field: &str) -> Option<String> {
     value
         .get(field)
         .and_then(Value::as_str)
-        .filter(|value| !value.trim().is_empty())
-        .map(str::to_string)
+        .and_then(|value| optional_trimmed_owned(Some(value)))
 }
 
 fn display_optional_usize(value: Option<usize>) -> String {

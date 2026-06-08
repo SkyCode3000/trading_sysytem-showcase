@@ -8,6 +8,7 @@ use super::input_schema::{infer_program_input_kinds, resolved_input_kind};
 use crate::compiler_cache::{compile_cached, Diagnostic, ENGINE_SEMANTICS_VERSION};
 use crate::error::ApiError;
 use crate::performance::{compile_performance_response, CompilePerformanceResponse};
+use crate::services::query::optional_trimmed;
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -166,10 +167,11 @@ fn build_compiler_config(state: &AppState, req: &CompileRequest) -> CompilerConf
 
     let mut library_paths = state.compiler_config().library_paths.clone();
     if let Some(paths) = req.library_paths.as_ref() {
-        for path in paths {
-            if !path.trim().is_empty() {
-                library_paths.push(PathBuf::from(path));
-            }
+        for path in paths
+            .iter()
+            .filter_map(|path| optional_trimmed(Some(path.as_str())))
+        {
+            library_paths.push(PathBuf::from(path));
         }
     }
 
