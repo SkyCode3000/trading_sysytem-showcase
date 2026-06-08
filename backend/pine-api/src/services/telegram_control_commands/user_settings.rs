@@ -11,6 +11,7 @@ use crate::services::notifications::{
     UpdateNotificationGroupsRequest, UpdateNotificationSettingsRequest,
 };
 use crate::services::ops::OpsExecuteResponse;
+use crate::services::query::optional_trimmed_owned;
 use crate::services::telegram_control::display_preferences::{
     load_display_preferences, normalize_display_screen, save_display_mode, TelegramDisplayMode,
     TelegramDisplayPreferences, DISPLAY_SCREEN_OPTIONS,
@@ -924,9 +925,7 @@ fn settings_string_array(params: &Value, key: &str, fallback: &[&str]) -> Vec<St
         .unwrap_or(&[])
         .iter()
         .filter_map(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .filter_map(|value| optional_trimmed_owned(Some(value)))
         .collect::<Vec<_>>();
     if values.is_empty() {
         fallback.iter().map(|value| value.to_string()).collect()

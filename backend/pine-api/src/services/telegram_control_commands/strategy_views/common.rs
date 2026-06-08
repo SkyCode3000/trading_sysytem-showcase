@@ -5,6 +5,7 @@ use crate::data::normalize_binance_symbol;
 use crate::error::ApiError;
 use crate::repositories::telegram_control_context_repo::TelegramControlContextRepository;
 use crate::services::ops::{self as ops_service, OpsExecuteRequest, OpsExecuteResponse};
+use crate::services::query::{optional_trimmed, optional_trimmed_owned};
 use crate::state::AppState;
 
 use super::super::buttons::response_buttons;
@@ -117,8 +118,8 @@ pub(in crate::services::telegram_control_commands) fn select_timeframe(
     requested: Option<String>,
 ) -> Option<String> {
     requested
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
+        .as_deref()
+        .and_then(|value| optional_trimmed_owned(Some(value)))
         .or_else(|| {
             first_string(result.pointer("/passport/evidence/timeframes")).map(ToOwned::to_owned)
         })
@@ -139,8 +140,7 @@ fn first_string(value: Option<&Value>) -> Option<&str> {
         .as_array()?
         .iter()
         .filter_map(Value::as_str)
-        .map(str::trim)
-        .find(|value| !value.is_empty())
+        .find_map(|value| optional_trimmed(Some(value)))
 }
 
 pub(in crate::services::telegram_control_commands) async fn load_param_context(

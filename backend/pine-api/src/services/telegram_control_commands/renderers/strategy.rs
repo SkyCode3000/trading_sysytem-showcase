@@ -50,7 +50,7 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_list_resul
         String::new(),
         format!("Showing {}", html_code(&format!("{start}-{end}"))),
     ];
-    if let Some(query) = query.filter(|value| !value.is_empty()) {
+    if let Some(query) = query {
         lines.push(html_line("Filter", query));
     }
     lines.push(String::new());
@@ -383,10 +383,8 @@ pub(in crate::services::telegram_control_commands) fn render_strategy_trades_res
             DOT,
             html_escape(&bars)
         ));
-        if let Some(comment) = str_value(trade.get("exit_comment"))
-            .or_else(|| str_value(trade.get("entry_comment")))
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
+        if let Some(comment) =
+            str_value(trade.get("exit_comment")).or_else(|| str_value(trade.get("entry_comment")))
         {
             lines.push(format!(
                 "Note  {}",
@@ -984,13 +982,8 @@ fn strategy_param_label<'a>(param: &'a Value, input_schema: Option<&'a Value>) -
     let id = str_value(param.get("id")).unwrap_or("");
     let label = schema_param(input_schema, id)
         .and_then(|input| str_value(input.get("title")))
-        .map(str::trim)
-        .filter(|value| !value.is_empty() && !is_generic_input_label(value))
-        .or_else(|| {
-            str_value(param.get("label"))
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-        });
+        .filter(|value| !is_generic_input_label(value))
+        .or_else(|| str_value(param.get("label")));
     if label.is_some() {
         return label;
     }

@@ -651,8 +651,6 @@ fn strategy_name(params: &Value, bot: &Value) -> Option<String> {
     str_value(params.get("strategy_name"))
         .or_else(|| str_value(bot.get("strategy_name")))
         .or_else(|| str_value(bot.pointer("/config/script_name")))
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
         .map(ToOwned::to_owned)
 }
 

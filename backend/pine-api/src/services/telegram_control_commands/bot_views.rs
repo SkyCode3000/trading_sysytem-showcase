@@ -417,10 +417,7 @@ async fn load_bot_strategy_info(
     bot: &Value,
 ) -> Result<(Option<String>, Option<Value>), ApiError> {
     let script_id = str_value(bot.get("script_id")).filter(|value| is_uuid(value));
-    let config_name = str_value(bot.pointer("/config/script_name"))
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned);
+    let config_name = str_value(bot.pointer("/config/script_name")).map(ToOwned::to_owned);
     let Some(script_id) = script_id else {
         return Ok((config_name, None));
     };

@@ -1,4 +1,5 @@
 use super::*;
+use crate::services::query::{optional_trimmed, optional_trimmed_owned};
 
 pub(crate) async fn execute_ai_intent_command(
     state: &AppState,
@@ -11,12 +12,7 @@ pub(crate) async fn execute_ai_intent_command(
     if !matches!(intent.mode, AiIntentMode::Route | AiIntentMode::Draft) {
         return Ok(None);
     }
-    let Some(capability_id) = intent
-        .proposed_capability_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    else {
+    let Some(capability_id) = optional_trimmed(intent.proposed_capability_id.as_deref()) else {
         return Ok(None);
     };
 
@@ -493,10 +489,7 @@ pub(super) async fn execute_market_symbol_command(
     missing_params_message: &'static str,
     render: fn(&OpsExecuteResponse) -> String,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
-    let Some(symbol) = symbol
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-    else {
+    let Some(symbol) = optional_trimmed_owned(symbol.as_deref()) else {
         return Ok(render_static_command(
             command,
             "missing_params",
@@ -527,8 +520,7 @@ pub(super) async fn market_nav_timeframe(state: &AppState, user_id: Uuid, chat_i
         .ok()
         .flatten()
         .and_then(|context| context.active_timeframe)
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
+        .and_then(|value| optional_trimmed_owned(Some(&value)))
         .unwrap_or_else(|| "1h".to_string())
 }
 
@@ -540,10 +532,7 @@ pub(super) async fn execute_market_symbol_search_command(
     message_id: i64,
     query: Option<String>,
 ) -> Result<TelegramControlCommandPreview, ApiError> {
-    let Some(query) = query
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-    else {
+    let Some(query) = optional_trimmed_owned(query.as_deref()) else {
         return Ok(render_static_command(
             "symbol_search",
             "missing_params",

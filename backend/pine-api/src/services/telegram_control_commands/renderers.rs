@@ -8,6 +8,7 @@ mod telegram;
 use serde_json::{json, Value};
 
 use crate::services::ops::OpsExecuteResponse;
+use crate::services::query::optional_trimmed;
 
 use super::helpers::str_value;
 
@@ -119,8 +120,7 @@ fn string_array_label(value: Option<&Value>, limit: usize) -> String {
         .unwrap_or(&[])
         .iter()
         .filter_map(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .filter_map(|value| optional_trimmed(Some(value)))
         .take(limit)
         .collect::<Vec<_>>();
     if items.is_empty() {

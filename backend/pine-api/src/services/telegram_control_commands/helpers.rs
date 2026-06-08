@@ -1,6 +1,8 @@
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
+use crate::services::query::optional_trimmed;
+
 pub(super) fn command_request_id(update_id: i64, message_id: i64, command: &str) -> String {
     format!("telegram-command-{update_id}-{message_id}-{command}")
 }
@@ -19,13 +21,12 @@ pub(super) fn request_key_part(value: &str) -> String {
 pub(super) fn str_value(value: Option<&Value>) -> Option<&str> {
     value
         .and_then(Value::as_str)
-        .filter(|value| !value.is_empty())
+        .and_then(|value| optional_trimmed(Some(value)))
 }
 
 pub(super) fn short_value(value: Option<&Value>) -> String {
     str_value(value)
         .map(|value| value.chars().take(8).collect::<String>())
-        .filter(|value| !value.is_empty())
         .unwrap_or_else(|| "-".to_string())
 }
 

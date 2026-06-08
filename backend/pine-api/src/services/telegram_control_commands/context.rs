@@ -7,6 +7,7 @@ use crate::repositories::telegram_control_context_repo::{
     TelegramActivePanelRoute, TelegramControlContextRecord, TelegramControlContextRepository,
     UpsertTelegramControlContextParams,
 };
+use crate::services::query::optional_trimmed_owned;
 use crate::state::AppState;
 
 use super::types::{TelegramControlCommandPreview, TelegramParsedCommand};
@@ -782,9 +783,7 @@ fn string_param(params: &Value, key: &str) -> Option<String> {
     params
         .get(key)
         .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .and_then(|value| optional_trimmed_owned(Some(value)))
 }
 
 fn int_param(params: &Value, key: &str) -> Option<i64> {

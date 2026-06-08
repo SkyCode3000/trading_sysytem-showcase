@@ -7,6 +7,7 @@ use crate::delivery::DeliveryPhoto;
 use crate::error::ApiError;
 use crate::services::chart_snapshots;
 use crate::services::ops::{self as ops_service, OpsExecuteRequest};
+use crate::services::query::optional_trimmed_owned;
 use crate::services::telegram_control::ui_preferences::{
     load_ui_preferences, ui_preferences_payload,
 };
@@ -170,9 +171,7 @@ fn select_market_symbol(params: &Value, requested: Option<String>) -> String {
 fn select_market_timeframe(params: &Value, requested: Option<String>) -> String {
     requested
         .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .and_then(|value| optional_trimmed_owned(Some(value)))
         .or_else(|| first_setting_value(params, "market_timeframes"))
         .unwrap_or_else(|| DEFAULT_MARKET_TIMEFRAME.to_string())
 }
@@ -183,7 +182,5 @@ fn first_setting_value(params: &Value, key: &str) -> Option<String> {
         .and_then(Value::as_array)?
         .iter()
         .filter_map(Value::as_str)
-        .map(str::trim)
-        .find(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .find_map(|value| optional_trimmed_owned(Some(value)))
 }
