@@ -108,10 +108,6 @@ fn market_bars_request(
     let timeframe = optional_param(params, "timeframe")
         .or_else(|| optional_param(params, "interval"))
         .unwrap_or_else(|| default_timeframe.to_string());
-    let timeframe = timeframe.trim().to_string();
-    if timeframe.is_empty() {
-        return Err(ApiError::invalid_request("timeframe is empty."));
-    }
     let limit = u32_param(params, "limit")
         .or_else(|| u32_param(params, "bars"))
         .unwrap_or(default_limit)

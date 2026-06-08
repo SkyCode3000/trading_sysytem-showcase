@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use thiserror::Error;
 
 use crate::config::{SpeechTranscriptionConfig, SpeechTranscriptionProvider};
+use crate::services::query::optional_trimmed_owned;
 
 #[derive(Debug, Clone)]
 pub struct SpeechTranscriptionInput {
@@ -422,12 +423,8 @@ fn normalize_sidecar_response(
     config: &SpeechTranscriptionConfig,
     source: SpeechAudioSource,
 ) -> Result<SpeechTranscriptionResult, SpeechTranscriptionError> {
-    let text = body.text.trim().to_string();
-    if text.is_empty() {
-        return Err(SpeechTranscriptionError::InvalidResponse(
-            "empty transcript".to_string(),
-        ));
-    }
+    let text = optional_trimmed_owned(Some(&body.text))
+        .ok_or_else(|| SpeechTranscriptionError::InvalidResponse("empty transcript".to_string()))?;
 
     Ok(SpeechTranscriptionResult {
         text,
