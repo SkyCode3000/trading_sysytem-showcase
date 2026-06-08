@@ -37,6 +37,7 @@ function App() {
   const { route, navigateToPath } = useRootRoute()
   const params = new URLSearchParams(window.location.search)
   const isVisualTestMode = params.get('visualtest') === '1'
+  const isMarketingPreviewMode = params.get('marketingPreview') === '1'
   const isBootstrapRoute = route.kind === 'auth' && route.mode === 'bootstrap'
   const isAuthOnlyFrontend = isAuthOnlyFrontendPort()
 
@@ -55,11 +56,11 @@ function App() {
       isReady &&
       user &&
       ((route.kind === 'auth' && !isBootstrapRoute) ||
-        (isAuthOnlyFrontend && route.kind === 'marketing'))
+        (isAuthOnlyFrontend && !isMarketingPreviewMode && route.kind === 'marketing'))
     ) {
       navigateToPath(workspaceHomePath, { replace: true })
     }
-  }, [isAuthOnlyFrontend, isBootstrapRoute, isReady, navigateToPath, route.kind, user])
+  }, [isAuthOnlyFrontend, isBootstrapRoute, isMarketingPreviewMode, isReady, navigateToPath, route.kind, user])
 
   if (isVisualTestMode) {
     return <VisualTestApp />
@@ -70,7 +71,7 @@ function App() {
   }
 
   if (route.kind === 'marketing') {
-    if (isAuthOnlyFrontend) {
+    if (isAuthOnlyFrontend && !isMarketingPreviewMode) {
       if (user) {
         return (
           <AppBootScreen
