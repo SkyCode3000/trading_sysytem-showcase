@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { useI18n } from '../../../i18n'
 import { api, type StrategyControlSnapshot } from '../../../lib/api'
@@ -22,21 +22,9 @@ import {
   scriptMatchesQuery,
   summarizeHub,
 } from './strategyHubModel'
-import {
-  applyWorkspaceSmartRunPatch,
-  removeWorkspaceSmartRun,
-  type WorkspaceSmartRunState,
-  type WorkspaceSmartRuns,
-} from './strategyHubWorkspaceSmartRuns'
-import {
-  runStrategyCertificationCheck,
-  type SmartRunDepth,
-  type SmartRunUpdate,
-} from './strategyCertificationRun'
-import {
-  persistWorkspaceSmartRuns,
-  readWorkspaceSmartRuns,
-} from './strategyWorkspaceSettings'
+import { removeWorkspaceSmartRun } from './strategyHubWorkspaceSmartRuns'
+import { persistWorkspaceSmartRuns } from './strategyWorkspaceSettings'
+import { useStrategyHubSmartRunsController } from './useStrategyHubSmartRunsController'
 
 type StrategyHubWorkspaceControllerOptions = {
   selectedScriptId?: string | null
@@ -77,10 +65,6 @@ export function useStrategyHubWorkspaceController({
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false)
   const [deletingScriptIds, setDeletingScriptIds] = useState<Set<string>>(() => new Set())
   const [error, setError] = useState<string | null>(null)
-  const [smartRuns, setSmartRuns] = useState<WorkspaceSmartRuns>(() =>
-    readWorkspaceSmartRuns() as WorkspaceSmartRuns,
-  )
-  const resumedSmartRunIdsRef = useRef(new Set<string>())
   const workspaceScripts = scripts
   const canOpenStudio = canAccessWorkspace(viewer, 'studio')
   const canOpenScan = canAccessWorkspace(viewer, 'scan')
@@ -89,6 +73,12 @@ export function useStrategyHubWorkspaceController({
   const canDeleteStrategy = hasPermission(viewer, appPermissions.strategy.delete)
   const canOpenLibraryWorkspace = canAccessWorkspace(viewer, 'library')
   const canRunSmartCheck = hasPermission(viewer, appPermissions.strategy.certify)
+  const { handleSmartRun, setSmartRuns, smartRuns } = useStrategyHubSmartRunsController({
+    canRunSmartCheck,
+    setError,
+    setSnapshots,
+    workspaceScripts,
+  })
 
   useGlobalErrorBridge(error, () => setError(null))
 
@@ -216,125 +206,6 @@ export function useStrategyHubWorkspaceController({
   )
   const summary = useMemo(() => summarizeHub(loadedSnapshots), [loadedSnapshots])
 
-  const handleSmartRun = useCallback(
-    async (
-      scriptId: string,
-      options: {
-        depth?: SmartRunDepth
-        force?: boolean
-        importRun?: boolean
-        resume?: boolean
-        marketFitAttempted?: boolean
-      } = {},
-    ) => {
-      if (!canRunSmartCheck) {
-        setError(permissionDeniedMessage(appPermissions.strategy.certify))
-        return
-      }
-      const depth = options.depth ?? 'deep'
-      resumedSmartRunIdsRef.current.add(scriptId)
-      const writeSmartRun = (patch: Partial<WorkspaceSmartRunState>) => {
-        setSmartRuns((current) => {
-          const next = applyWorkspaceSmartRunPatch(current, scriptId, patch)
-          persistWorkspaceSmartRuns(next)
-          return next
-        })
-      }
-
-      writeSmartRun({
-        status: 'running',
-        depth,
-        stage: 'opening',
-        label: options.resume
-          ? 'Resuming'
-          : options.importRun
-            ? 'Import passport'
-            : depth === 'deep'
-              ? 'Full check'
-              : 'Starting',
-        message: options.resume
-          ? 'Restoring strategy check after page refresh...'
-          : options.importRun
-            ? 'Import completed. Building passport and launching the automatic deep scan...'
-            : depth === 'deep'
-              ? 'Starting automatic full strategy check...'
-              : 'Starting automatic strategy check...',
-        progress: 0.03,
-        marketFitAttempted: options.marketFitAttempted ?? false,
-      })
-      try {
-        const result = await runStrategyCertificationCheck(
-          scriptId,
-          {
-            onUpdate: (update: SmartRunUpdate) => {
-              writeSmartRun({
-                status: update.status ?? 'running',
-                stage: update.stage,
-                label: update.label,
-                message: update.message,
-                detail: update.detail,
-                progress: update.progress,
-                runId: update.runId,
-                timeline: update.timeline,
-                ...(update.marketFitAttempted === undefined
-                  ? {}
-                  : { marketFitAttempted: update.marketFitAttempted }),
-                error: undefined,
-              })
-
-              const snapshot = update.snapshot
-              if (snapshot) {
-                setSnapshots((current) => ({ ...current, [scriptId]: snapshot }))
-              }
-            },
-          },
-          {
-            depth,
-            force: options.force,
-            marketFitAttempted: options.marketFitAttempted,
-            resume: options.resume,
-          },
-        )
-        setSnapshots((current) => ({ ...current, [scriptId]: result.snapshot }))
-        writeSmartRun({
-          status: result.status,
-          stage: result.stage,
-          label: result.label,
-          message: result.message,
-          detail: result.detail ?? result.snapshot.decision.reason,
-          progress: result.progress,
-          runId: result.runId,
-          timeline: result.timeline,
-          error: undefined,
-        })
-      } catch (err) {
-        writeSmartRun({
-          status: 'error',
-          stage: 'error',
-          label: 'Error',
-          error: err instanceof Error ? err.message : 'Smart check failed',
-          progress: 1,
-        })
-      }
-    },
-    [canRunSmartCheck],
-  )
-
-  useEffect(() => {
-    for (const script of workspaceScripts) {
-      if (!canRunSmartCheck) continue
-      const state = smartRuns[script.id]
-      if (state?.status !== 'running') continue
-      if (resumedSmartRunIdsRef.current.has(script.id)) continue
-      resumedSmartRunIdsRef.current.add(script.id)
-      void handleSmartRun(script.id, {
-        depth: state.depth === 'market_fit' ? 'market_fit' : 'deep',
-        marketFitAttempted: state.marketFitAttempted ?? false,
-        resume: true,
-      })
-    }
-  }, [canRunSmartCheck, handleSmartRun, smartRuns, workspaceScripts])
-
   const deleteFromWorkspace = useCallback(
     async (script: SavedScriptListItem) => {
       if (!canDeleteStrategy) {
@@ -393,6 +264,7 @@ export function useStrategyHubWorkspaceController({
       scripts,
       selectedScriptId,
       setScripts,
+      setSmartRuns,
       t,
     ],
   )
