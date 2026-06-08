@@ -3,8 +3,10 @@ import { Box } from 'lucide-react'
 import type { GridResult } from '../../lib/api'
 import { useI18n } from '../../i18n'
 import {
+  buildRobustnessCubeLensModel,
   buildRobustnessCubeModel,
   buildRobustnessCubeParamOptions,
+  selectRobustnessCubePointKey,
   type RobustnessCubeMetricId,
 } from './gridOptimizerRobustnessCubeModel'
 import { GridOptimizerRobustnessCubeHeader } from './GridOptimizerRobustnessCubeHeader'
@@ -56,7 +58,7 @@ export default function GridOptimizerRobustnessCube({
       return
     }
     setSelectedKey((current) => (
-      current && model.pointByKey.has(current) ? current : model.stablePoint?.key ?? model.points[0]?.key ?? null
+      selectRobustnessCubePointKey(model, current)
     ))
   }, [model])
 
@@ -74,26 +76,14 @@ export default function GridOptimizerRobustnessCube({
     )
   }
 
-  const selectedPoint = selectedKey ? model.pointByKey.get(selectedKey) ?? null : null
-  const activePoint = selectedPoint ?? model.stablePoint ?? model.bestReturnPoint
-  const activeIsBestSpike = Boolean(
-    activePoint &&
-      activePoint.key === model.bestReturnPoint?.key &&
-      activePoint.key !== model.stablePoint?.key,
-  )
-  const rankedVolumes = [...model.volumes].sort((lhs, rhs) => rhs.volumeScore - lhs.volumeScore)
-  const activeVolume =
-    activePoint
-      ? model.volumes.find((volume) => volume.xKey === activePoint.xKey && volume.yKey === activePoint.yKey) ?? null
-      : null
-  const activeCluster =
-    activeVolume
-      ? model.clusters.find((cluster) => cluster.volumeKeys.includes(activeVolume.key)) ?? model.stableCluster
-      : model.stableCluster
-  const bestReturnDelta =
-    model.bestReturnPoint && model.stablePoint
-      ? model.bestReturnPoint.totalReturn - model.stablePoint.totalReturn
-      : null
+  const {
+    activeCluster,
+    activeIsBestSpike,
+    activePoint,
+    activeVolume,
+    bestReturnDelta,
+    rankedVolumes,
+  } = buildRobustnessCubeLensModel(model, selectedKey)
 
   return (
     <section className="flex min-h-[560px] w-full flex-1 flex-col overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.09)] shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)]">

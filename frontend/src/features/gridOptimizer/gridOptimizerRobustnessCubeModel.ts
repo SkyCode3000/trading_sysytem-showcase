@@ -103,6 +103,16 @@ export interface RobustnessCubeModel {
   coverageRatio: number
 }
 
+export interface RobustnessCubeLensModel {
+  selectedPoint: RobustnessCubePoint | null
+  activePoint: RobustnessCubePoint | null
+  activeIsBestSpike: boolean
+  activeVolume: RobustnessCubeVolume | null
+  activeCluster: RobustnessCubeCluster | null
+  rankedVolumes: RobustnessCubeVolume[]
+  bestReturnDelta: number | null
+}
+
 const clamp = (value: number, min = 0, max = 100) => Math.max(min, Math.min(max, value))
 
 const isFiniteNumber = (value: unknown): value is number =>
@@ -228,6 +238,51 @@ const metricScore = (metric: RobustnessCubeMetricId, value: number, min: number,
 export const canBuildRobustnessCube = (results: GridResult[], paramColumns: OptimizerParamColumn[]) => {
   const layers = new Set(results.map(layerKey))
   return results.length >= 4 && layers.size >= 2 && buildRobustnessCubeParamOptions(results, paramColumns).length >= 2
+}
+
+export const selectRobustnessCubePointKey = (
+  model: RobustnessCubeModel,
+  currentKey: string | null,
+) => (
+  currentKey && model.pointByKey.has(currentKey)
+    ? currentKey
+    : model.stablePoint?.key ?? model.points[0]?.key ?? null
+)
+
+export const buildRobustnessCubeLensModel = (
+  model: RobustnessCubeModel,
+  selectedKey: string | null,
+): RobustnessCubeLensModel => {
+  const selectedPoint = selectedKey ? model.pointByKey.get(selectedKey) ?? null : null
+  const activePoint = selectedPoint ?? model.stablePoint ?? model.bestReturnPoint
+  const activeIsBestSpike = Boolean(
+    activePoint &&
+      activePoint.key === model.bestReturnPoint?.key &&
+      activePoint.key !== model.stablePoint?.key,
+  )
+  const rankedVolumes = [...model.volumes].sort((lhs, rhs) => rhs.volumeScore - lhs.volumeScore)
+  const activeVolume =
+    activePoint
+      ? model.volumes.find((volume) => volume.xKey === activePoint.xKey && volume.yKey === activePoint.yKey) ?? null
+      : null
+  const activeCluster =
+    activeVolume
+      ? model.clusters.find((cluster) => cluster.volumeKeys.includes(activeVolume.key)) ?? model.stableCluster
+      : model.stableCluster
+  const bestReturnDelta =
+    model.bestReturnPoint && model.stablePoint
+      ? model.bestReturnPoint.totalReturn - model.stablePoint.totalReturn
+      : null
+
+  return {
+    activeCluster,
+    activeIsBestSpike,
+    activePoint,
+    activeVolume,
+    bestReturnDelta,
+    rankedVolumes,
+    selectedPoint,
+  }
 }
 
 export const buildRobustnessCubeModel = ({
