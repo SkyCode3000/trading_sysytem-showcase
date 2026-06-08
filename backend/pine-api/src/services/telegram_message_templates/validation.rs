@@ -2,12 +2,13 @@ use serde_json::Value;
 
 use crate::delivery::DeliveryButton;
 use crate::error::ApiError;
+use crate::services::query::required_trimmed;
 
 use super::constants::{MAX_BUTTONS, MAX_TEMPLATE_BODY_CHARS};
 use super::types::TelegramMessageTemplateButton;
 
 pub(super) fn normalize_body(value: &str) -> Result<String, ApiError> {
-    let body = normalize_required("body", value)?;
+    let body = required_trimmed("body", value)?;
     if body.chars().count() > MAX_TEMPLATE_BODY_CHARS {
         return Err(ApiError::invalid_request(format!(
             "Telegram template body cannot be longer than {MAX_TEMPLATE_BODY_CHARS} characters."
@@ -28,8 +29,8 @@ pub(super) fn normalize_buttons(
     buttons
         .into_iter()
         .map(|button| {
-            let label = normalize_required("button.label", &button.label)?;
-            let url = normalize_required("button.url", &button.url)?;
+            let label = required_trimmed("button.label", &button.label)?;
+            let url = required_trimmed("button.url", &button.url)?;
             if !is_absolute_url(&url) {
                 return Err(ApiError::invalid_request(
                     "Telegram template button URLs must be absolute.".to_string(),
@@ -74,18 +75,6 @@ pub(super) fn validate_settings(value: &Value) -> Result<(), ApiError> {
             "Telegram template settings must be a JSON object.".to_string(),
         ))
     }
-}
-
-pub(super) fn normalize_required(field: &str, value: &str) -> Result<String, ApiError> {
-    optional_trim(Some(value))
-        .ok_or_else(|| ApiError::invalid_request(format!("{field} cannot be empty.")))
-}
-
-pub(super) fn optional_trim(value: Option<&str>) -> Option<String> {
-    value
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
 }
 
 pub(super) fn is_absolute_url(value: &str) -> bool {

@@ -9,6 +9,9 @@ use crate::repositories::telegram_message_template_repo::{
 };
 use crate::repositories::user_repo::UserRepository;
 use crate::services::chart_snapshots;
+use crate::services::query::{
+    optional_trimmed_owned as optional_trim, required_trimmed as normalize_required,
+};
 use crate::state::AppState;
 
 mod constants;
@@ -35,8 +38,8 @@ pub use types::{
     TelegramRenderedMessagePreview, TelegramTemplateMacro, UpdateTelegramMessageTemplateRequest,
 };
 use validation::{
-    normalize_body, normalize_buttons, normalize_required, optional_trim, telegram_parse_mode,
-    validate_parse_mode, validate_settings, validate_template_kind,
+    normalize_body, normalize_buttons, telegram_parse_mode, validate_parse_mode, validate_settings,
+    validate_template_kind,
 };
 
 pub async fn list(
