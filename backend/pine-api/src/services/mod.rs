@@ -19,6 +19,7 @@ pub mod integration_events;
 pub mod notifications;
 pub mod ops;
 pub mod profile;
+pub(crate) mod query;
 pub mod speech_transcription;
 pub(crate) mod syminfo;
 pub mod telegram;

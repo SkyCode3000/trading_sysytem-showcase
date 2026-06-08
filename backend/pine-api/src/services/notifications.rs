@@ -10,6 +10,7 @@ use crate::notification_types::{
 use crate::repositories::notification_repo::{NotificationRecord, NotificationRepository};
 use crate::repositories::user_repo::UserRepository;
 use crate::services::delivery_routes::resolve_telegram_destinations_for_event;
+use crate::services::query::bounded_limit;
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize, Default)]
@@ -78,7 +79,7 @@ pub async fn list(
     limit: Option<i64>,
 ) -> Result<NotificationsResponse, ApiError> {
     let repo = notification_repo(state);
-    let limit = limit.unwrap_or(50).clamp(1, 200);
+    let limit = bounded_limit(limit, 50, 200);
     let notifications = repo
         .list_for_user(user_id, limit)
         .await

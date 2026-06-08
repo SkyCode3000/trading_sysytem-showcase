@@ -6,6 +6,7 @@ use crate::error::ApiError;
 use crate::repositories::outbound_delivery_repo::{
     ListOutboundDeliveryEventsParams, OutboundDeliveryEventRecord, OutboundDeliveryRepository,
 };
+use crate::services::query::bounded_limit;
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize, Default)]
@@ -72,7 +73,7 @@ pub async fn list_events(
     let events = repo
         .list_for_user(ListOutboundDeliveryEventsParams {
             user_id,
-            limit: query.limit.unwrap_or(25).clamp(1, 100),
+            limit: bounded_limit(query.limit, 25, 100),
             channel: channel.as_deref(),
             status: status.as_deref(),
             source_kind: source_kind.as_deref(),

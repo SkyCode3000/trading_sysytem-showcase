@@ -9,6 +9,7 @@ use crate::error::ApiError;
 use crate::repositories::authz_repo::{RoleAccessRecord, UserAccessRecord};
 use crate::repositories::user_action_log_repo::UserActionLogParams;
 use crate::repositories::user_repo::UserRepository;
+use crate::services::query::BoundedPagination;
 use crate::state::AppState;
 
 #[derive(Debug, Serialize)]
@@ -113,11 +114,10 @@ pub async fn list_users(
     state: &AppState,
     query: ListUsersQuery,
 ) -> Result<UsersListResponse, ApiError> {
-    let limit = query.limit.unwrap_or(50).clamp(1, 200);
-    let offset = query.offset.unwrap_or(0).max(0);
+    let pagination = BoundedPagination::from_query(query.limit, query.offset, 50, 200);
     let users = state
         .authorization_repo()
-        .list_user_access(limit, offset)
+        .list_user_access(pagination.limit, pagination.offset)
         .await
         .map_err(|error| ApiError::internal(error.to_string()))?
         .into_iter()

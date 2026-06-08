@@ -16,6 +16,7 @@ use crate::services::auth::{
     CompletePasswordResetRequest, GenericSecurityResponse, PasswordResetRequest,
     VerifyEmailRequest,
 };
+use crate::services::query::{bounded_days, bounded_limit};
 use crate::state::AppState;
 
 const DEFAULT_INVITE_DAYS: i64 = 7;
@@ -238,7 +239,7 @@ pub async fn list_invites(
     let repo = AccountSecurityRepository::new(state.db().pool().clone());
     let invites = repo
         .list_invites(
-            query.limit.unwrap_or(100).clamp(1, 200),
+            bounded_limit(query.limit, 100, 200),
             query.include_closed.unwrap_or(false),
         )
         .await
@@ -262,10 +263,11 @@ pub async fn create_invite(
             .unwrap_or_else(|| vec![crate::authorization::roles::VIEWER.to_string()]),
     )
     .await?;
-    let expires_in_days = request
-        .expires_in_days
-        .unwrap_or(DEFAULT_INVITE_DAYS)
-        .clamp(1, MAX_INVITE_DAYS);
+    let expires_in_days = bounded_days(
+        request.expires_in_days,
+        DEFAULT_INVITE_DAYS,
+        MAX_INVITE_DAYS,
+    );
     let token = state.auth().new_refresh_token();
     let token_hash = state.auth().hash_refresh_token(&token);
     let expires_at = Utc::now() + Duration::days(expires_in_days);

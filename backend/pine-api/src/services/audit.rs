@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::repositories::user_action_log_repo::{UserActionEventRecord, UserActionSummaryRecord};
+use crate::services::query::{bounded_days, BoundedPagination};
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -121,8 +122,7 @@ pub async fn list_user_action_events(
     state: &AppState,
     query: UserActionEventsQuery,
 ) -> Result<UserActionEventsResponse, ApiError> {
-    let limit = query.limit.unwrap_or(100).clamp(1, 500);
-    let offset = query.offset.unwrap_or(0).max(0);
+    let pagination = BoundedPagination::from_query(query.limit, query.offset, 100, 500);
     let category = query
         .category
         .as_deref()
@@ -140,12 +140,12 @@ pub async fn list_user_action_events(
         .filter(|value| !value.is_empty());
     let since = query
         .days
-        .map(|days| Utc::now() - Duration::days(days.clamp(1, 365)));
+        .map(|days| Utc::now() - Duration::days(bounded_days(Some(days), 7, 365)));
     let events = state
         .user_action_log_repo()
         .list(
-            limit,
-            offset,
+            pagination.limit,
+            pagination.offset,
             query.user_id,
             category,
             action,
@@ -165,7 +165,7 @@ pub async fn user_action_summary(
     state: &AppState,
     query: UserActionSummaryQuery,
 ) -> Result<UserActionSummaryResponse, ApiError> {
-    let days = query.days.unwrap_or(7).clamp(1, 365);
+    let days = bounded_days(query.days, 7, 365);
     let since = Utc::now() - Duration::days(days);
     let actions = state
         .user_action_log_repo()
@@ -182,7 +182,7 @@ pub async fn user_action_analytics(
     state: &AppState,
     query: UserActionAnalyticsQuery,
 ) -> Result<UserActionAnalyticsResponse, ApiError> {
-    let days = query.days.unwrap_or(14).clamp(1, 365);
+    let days = bounded_days(query.days, 14, 365);
     let since = Utc::now() - Duration::days(days);
     let repo = state.user_action_log_repo();
     let totals = repo
