@@ -2,6 +2,7 @@ use serde_json::{json, Value};
 use thiserror::Error;
 
 use crate::ops::{capability_catalog, OpsRiskLevel, OpsSurface};
+use crate::services::query::optional_trimmed;
 
 use super::intent::{AiGatewayRequest, AiIntentMode, AiIntentResult, AiSurface};
 
@@ -789,8 +790,7 @@ fn asks_for_market_price(text: &str) -> bool {
 
 fn extract_timeframe(text: &str) -> Option<String> {
     text.split(|ch: char| !ch.is_ascii_alphanumeric())
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .filter_map(|value| optional_trimmed(Some(value)))
         .map(|value| value.to_ascii_lowercase())
         .find_map(|token| match token.as_str() {
             "1m" | "3m" | "5m" | "15m" | "30m" | "1h" | "2h" | "4h" | "6h" | "8h" | "12h"
@@ -803,8 +803,7 @@ fn extract_timeframe(text: &str) -> Option<String> {
 fn extract_market_symbol(text: &str) -> Option<String> {
     let tokens = text
         .split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == ':' || ch == '@'))
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .filter_map(|value| optional_trimmed(Some(value)))
         .map(normalize_symbol_token)
         .filter(|value| !value.is_empty())
         .collect::<Vec<_>>();

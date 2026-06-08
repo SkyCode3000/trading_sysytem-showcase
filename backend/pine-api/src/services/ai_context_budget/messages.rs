@@ -1,5 +1,7 @@
 use serde_json::{json, Value};
 
+use crate::services::query::optional_trimmed;
+
 use super::tools::compact_tool_calls_for_context;
 use super::{
     char_len, clip_text, normalize_text, DEFAULT_MAX_COMPLETION_TOKENS, MAX_COMPLETION_TOKENS,
@@ -33,14 +35,14 @@ fn compact_message(message: &Value) -> Value {
     if let Some(tool_call_id) = message
         .get("tool_call_id")
         .and_then(Value::as_str)
-        .filter(|value| !value.is_empty())
+        .and_then(|value| optional_trimmed(Some(value)))
     {
         compact["tool_call_id"] = Value::String(tool_call_id.to_string());
     }
     if let Some(name) = message
         .get("name")
         .and_then(Value::as_str)
-        .filter(|value| !value.is_empty())
+        .and_then(|value| optional_trimmed(Some(value)))
     {
         compact["name"] = Value::String(name.to_string());
     }
@@ -200,11 +202,12 @@ mod tests {
     }
 
     #[test]
-    fn removes_empty_and_unknown_message_fields() {
+    fn compacts_text_and_trims_message_metadata() {
         let messages = vec![json!({
             "role": "user",
             "content": "  hello\n\n\nworld  ",
-            "name": "",
+            "name": "  trader_bot  ",
+            "tool_call_id": "  call_1  ",
             "unused_frontend_state": "drop me",
             "tool_calls": null,
         })];
@@ -214,7 +217,8 @@ mod tests {
 
         assert_eq!(message["content"], "  hello\n\nworld");
         assert!(message.get("unused_frontend_state").is_none());
-        assert!(message.get("name").is_none());
+        assert_eq!(message["name"], "trader_bot");
+        assert_eq!(message["tool_call_id"], "call_1");
         assert!(message.get("tool_calls").is_none());
     }
 

@@ -11,6 +11,7 @@ use super::openrouter;
 use crate::authorization::permissions;
 use crate::error::ApiError;
 use crate::repositories::user_repo::UserRepository;
+use crate::services::query::{optional_trimmed, optional_trimmed_owned};
 use crate::state::AppState;
 
 pub const DEFAULT_OPENROUTER_MODEL: &str = "google/gemini-2.5-pro-exp-03-25";
@@ -432,29 +433,24 @@ fn empty_settings() -> serde_json::Value {
 }
 
 fn trimmed_optional(value: String) -> Option<String> {
-    let trimmed = value.trim();
-    (!trimmed.is_empty()).then(|| trimmed.to_string())
+    optional_trimmed_owned(Some(&value))
 }
 
 fn trimmed_str(value: &str) -> Option<&str> {
-    let trimmed = value.trim();
-    (!trimmed.is_empty()).then_some(trimmed)
+    optional_trimmed(Some(value))
 }
 
 fn string_from_json(value: &Value) -> Option<String> {
     value
         .as_str()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .and_then(|value| optional_trimmed_owned(Some(value)))
 }
 
 fn first_env_value(env_vars: &[&str]) -> Option<String> {
     env_vars.iter().find_map(|name| {
         env::var(name)
             .ok()
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
+            .and_then(|value| optional_trimmed_owned(Some(&value)))
     })
 }
 
