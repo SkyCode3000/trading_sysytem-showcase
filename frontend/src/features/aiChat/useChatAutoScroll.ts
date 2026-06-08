@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import {
+  resolveBottomScrollTop,
+  shouldKeepAutoScrollPinned,
+} from './aiChatAutoScrollModel'
 import type { LocalMessage } from './types'
 
 const BOTTOM_LOCK_THRESHOLD_PX = 160
@@ -28,7 +32,11 @@ export function useChatAutoScroll(messages: LocalMessage[]) {
     const container = messagesContainerRef.current
     if (!container) return
 
-    const top = Math.max(0, container.scrollHeight - container.clientHeight)
+    const top = resolveBottomScrollTop({
+      scrollHeight: container.scrollHeight,
+      scrollTop: container.scrollTop,
+      clientHeight: container.clientHeight,
+    })
     programmaticScrollUntilRef.current = performance.now() + (
       behavior === 'smooth' ? PROGRAMMATIC_SCROLL_GUARD_MS : 120
     )
@@ -43,7 +51,16 @@ export function useChatAutoScroll(messages: LocalMessage[]) {
   const isNearBottom = useCallback(() => {
     const container = messagesContainerRef.current
     if (!container) return true
-    return container.scrollHeight - container.scrollTop - container.clientHeight < BOTTOM_LOCK_THRESHOLD_PX
+    return shouldKeepAutoScrollPinned({
+      metrics: {
+        scrollHeight: container.scrollHeight,
+        scrollTop: container.scrollTop,
+        clientHeight: container.clientHeight,
+      },
+      thresholdPx: BOTTOM_LOCK_THRESHOLD_PX,
+      now: performance.now(),
+      programmaticScrollUntil: programmaticScrollUntilRef.current,
+    })
   }, [])
 
   const schedulePinnedScroll = useCallback((behavior: ScrollBehavior = 'instant') => {
@@ -71,10 +88,6 @@ export function useChatAutoScroll(messages: LocalMessage[]) {
     const container = messagesContainerRef.current
     if (!container) return
     const updatePinned = () => {
-      if (performance.now() < programmaticScrollUntilRef.current) {
-        autoScrollRef.current = true
-        return
-      }
       autoScrollRef.current = isNearBottom()
     }
     const releaseForUserIntent = () => {

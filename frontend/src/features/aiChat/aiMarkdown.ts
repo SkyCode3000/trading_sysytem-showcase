@@ -1,4 +1,8 @@
 import { hideInternalAiToolNames } from './aiToolNames'
+import {
+  extractMarkdownTables,
+  stripMarkdownTablesFromText,
+} from './aiMarkdownTables'
 
 export type AiMarkdownPart =
   | { kind: 'html'; html: string }
@@ -56,18 +60,6 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;')
 }
 
-const splitMarkdownTableRow = (line: string) => {
-  const trimmed = line.trim()
-  const withoutLeading = trimmed.startsWith('|') ? trimmed.slice(1) : trimmed
-  const withoutTrailing = withoutLeading.endsWith('|') ? withoutLeading.slice(0, -1) : withoutLeading
-  return withoutTrailing.split('|').map((cell) => cell.trim())
-}
-
-const isMarkdownTableSeparator = (line: string) => {
-  const cells = splitMarkdownTableRow(line)
-  return cells.length >= 2 && cells.every((cell) => /^:?-{3,}:?$/.test(cell.replace(/\s/g, '')))
-}
-
 const renderInlineTokens = (html: string): string =>
   html
     .replace(/`([^`]+)`/g, '<code class="ai-inline-code">$1</code>')
@@ -78,77 +70,14 @@ const renderInlineTokens = (html: string): string =>
       '<a href="$1" target="_blank" rel="noopener" class="text-primary/80 underline underline-offset-2 hover:text-primary break-all">$1</a>',
     )
 
-const renderMarkdownTable = (headers: string[], rows: string[][]) => {
-  const headerHtml = headers
-    .map((header) => `<th>${renderInlineTokens(header)}</th>`)
-    .join('')
-  const rowsHtml = rows
-    .map((row) =>
-      `<tr>${row.map((cell) => `<td>${renderInlineTokens(cell)}</td>`).join('')}</tr>`,
-    )
-    .join('')
-  return `<div class="ai-table-wrap"><table class="ai-markdown-table"><thead><tr>${headerHtml}</tr></thead><tbody>${rowsHtml}</tbody></table></div>`
-}
-
-const extractMarkdownTables = (html: string) => {
-  const placeholders: string[] = []
-  const lines = html.split('\n')
-  const out: string[] = []
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const current = lines[index]
-    const next = lines[index + 1]
-    if (current?.includes('|') && next && isMarkdownTableSeparator(next)) {
-      const headers = splitMarkdownTableRow(current)
-      const rows: string[][] = []
-      index += 2
-      while (index < lines.length && lines[index].includes('|')) {
-        const row = splitMarkdownTableRow(lines[index])
-        if (row.length !== headers.length) break
-        rows.push(row)
-        index += 1
-      }
-      index -= 1
-      if (headers.length >= 2 && rows.length > 0) {
-        const placeholder = `@@AI_TABLE_${placeholders.length}@@`
-        placeholders.push(renderMarkdownTable(headers, rows))
-        out.push(placeholder)
-        continue
-      }
-      out.push(current)
-      out.push(next)
-      continue
-    }
-    out.push(current)
-  }
-
-  return { html: out.join('\n'), placeholders }
-}
-
 export function stripMarkdownTables(text: string): string {
-  const lines = stripAttachmentMarkdownReferences(text).split(/\r?\n/)
-  const out: string[] = []
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const current = lines[index]
-    const next = lines[index + 1]
-    if (current?.includes('|') && next && isMarkdownTableSeparator(next)) {
-      index += 2
-      while (index < lines.length && lines[index].includes('|')) {
-        index += 1
-      }
-      index -= 1
-      continue
-    }
-    out.push(current)
-  }
-
-  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+  return stripMarkdownTablesFromText(stripAttachmentMarkdownReferences(text))
 }
 
 export function renderInlineAiMarkdown(text: string): string {
   const { html, placeholders } = extractMarkdownTables(
     escapeHtml(hideInternalAiToolNames(stripInternalAiMessageWrappers(text))),
+    renderInlineTokens,
   )
   const rendered = renderInlineTokens(html)
     .replace(/^### (.+)$/gm, '<h3 class="ai-h3">$1</h3>')

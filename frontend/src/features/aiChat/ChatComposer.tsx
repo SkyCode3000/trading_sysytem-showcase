@@ -53,7 +53,7 @@ export function ChatComposer({
             }`}
           >
             <ScanSearch size={12} />
-            <span>X-Ray</span>
+            <span>{t('aiChat.action.xray')}</span>
           </button>
           <button
             type="button"
@@ -70,7 +70,7 @@ export function ChatComposer({
             }`}
           >
             <Activity size={12} />
-            <span>Cockpit</span>
+            <span>{t('aiChat.action.cockpit')}</span>
           </button>
         </div>
       </div>

@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { shallow } from 'zustand/shallow'
 import { gatewaySocket } from '../../lib/wsGatewaySocket'
+import { useI18n } from '../../i18n'
 import {
   buildStrategyXRaySnapshot,
   buildStrategyXRaySourceKey,
@@ -39,6 +40,7 @@ const readDemoCockpitDefault = () =>
   localStorage.getItem(DEMO_COCKPIT_STORAGE_KEY) !== 'false'
 
 export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChatPanelProps) {
+  const { t } = useI18n()
   const {
     aiBacktestContext,
     aiCodeReview,
@@ -288,8 +290,8 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
           id: `local-review-assistant-${now}`,
           role: 'assistant',
           content: reviewCommand === 'rollback'
-            ? 'Rolled back AI changes: restored the code from before the last edit.'
-            : 'Accepted AI changes: kept the current editor code and closed review mode.',
+            ? t('aiChat.review.rollbackAccepted')
+            : t('aiChat.review.accepted'),
         },
       ])
       setTimeout(() => scrollToBottom('smooth'), 0)
@@ -317,6 +319,7 @@ export default function AiChatPanel({ onOpenSettings, settingsRevision }: AiChat
     setCode,
     setDemoCockpitMode,
     setMessages,
+    t,
   ])
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
