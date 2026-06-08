@@ -7,6 +7,7 @@ use crate::error::ApiError;
 use crate::repositories::telegram_control_inbound_repo::{
     TelegramControlInboundEventRecord, TelegramControlInboundRepository,
 };
+use crate::services::query::optional_trimmed_owned;
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -141,7 +142,7 @@ fn detail_from_record(
 
 fn clean_plain_filter(value: Option<String>) -> Option<String> {
     value
-        .map(|value| value.trim().to_string())
+        .and_then(|value| optional_trimmed_owned(Some(&value)))
         .filter(|value| !value.is_empty() && value != "all")
 }
 

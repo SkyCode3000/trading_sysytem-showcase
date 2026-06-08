@@ -20,6 +20,7 @@ use crate::services::control_input::{
     ControlInputDecision, ControlInputRequest, SpeechCommandInput,
 };
 use crate::services::integration_events::telegram_update_to_inbound_event;
+use crate::services::query::{optional_trimmed, optional_trimmed_owned};
 use crate::services::speech_transcription::{
     check_transcription_health, transcribe_audio, transcription_audit_preview, SpeechAudioSource,
     SpeechTranscriptionInput, SpeechTranscriptionResult,
@@ -715,12 +716,7 @@ async fn preview_inbound_message(
         });
     }
 
-    if let Some(text) = message
-        .text
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
+    if let Some(text) = optional_trimmed(message.text.as_deref()) {
         if !text.starts_with('/') {
             if let Some(pending) =
                 pending_exact_param_command(state, user_id, &chat_id, text).await?
@@ -1045,10 +1041,7 @@ async fn preview_inbound_message(
 }
 
 fn settings_for_received_bot(settings: &Value, bot_token_override: Option<&str>) -> Value {
-    let Some(bot_token) = bot_token_override
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    else {
+    let Some(bot_token) = optional_trimmed(bot_token_override) else {
         return settings.clone();
     };
 
@@ -1101,15 +1094,10 @@ fn synthetic_voice_result(
     synthetic_voice_transcript: Option<String>,
     synthetic_voice_language: Option<String>,
 ) -> Option<SpeechTranscriptionResult> {
-    let text = synthetic_voice_transcript?.trim().to_string();
-    if text.is_empty() {
-        return None;
-    }
+    let text = optional_trimmed_owned(synthetic_voice_transcript.as_deref())?;
     Some(SpeechTranscriptionResult {
         text,
-        language: synthetic_voice_language
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty()),
+        language: optional_trimmed_owned(synthetic_voice_language.as_deref()),
         duration_seconds: message
             .voice
             .as_ref()

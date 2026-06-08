@@ -4,6 +4,7 @@ use uuid::Uuid;
 use crate::error::ApiError;
 use crate::notification_types::parse_notification_preferences;
 use crate::repositories::telegram_control_context_repo::TelegramControlContextRepository;
+use crate::services::query::optional_trimmed_owned;
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -32,10 +33,7 @@ pub async fn clear_control_context(
     let preferences = parse_notification_preferences(&profile.settings);
     let chat_id = req
         .chat_id
-        .and_then(|value| {
-            let trimmed = value.trim().to_string();
-            (!trimmed.is_empty()).then_some(trimmed)
-        })
+        .and_then(|value| optional_trimmed_owned(Some(&value)))
         .or(preferences.telegram_chat_id)
         .ok_or_else(|| ApiError::invalid_request("Telegram chat is not linked"))?;
 

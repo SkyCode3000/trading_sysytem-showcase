@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::repositories::telegram_control_user_settings_repo::TelegramControlUserSettingsRepository;
+use crate::services::query::optional_trimmed_owned;
 use crate::services::telegram_control::i18n::reply_keyboard_label;
 use crate::state::AppState;
 
@@ -1886,15 +1887,11 @@ fn parse_custom_reply_keyboard_item(value: &Value) -> Option<TelegramReplyKeyboa
     let key = value
         .get("key")
         .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())?
-        .to_string();
+        .and_then(|value| optional_trimmed_owned(Some(value)))?;
     let label = value
         .get("label")
         .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())?
-        .to_string();
+        .and_then(|value| optional_trimmed_owned(Some(value)))?;
     Some(TelegramReplyKeyboardItemPreference {
         callback_key: key.clone(),
         key,
