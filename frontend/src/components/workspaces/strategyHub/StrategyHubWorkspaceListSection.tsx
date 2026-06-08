@@ -4,11 +4,10 @@ import type { SavedScriptListItem } from '../../../lib/scriptCatalog'
 import { useI18n } from '../../../i18n'
 import Button from '../../ui/Button'
 import { PassportListCard } from './StrategyHubCards'
-import type { StrategyHubSmartRunState } from './StrategyHubSmartRunProgressPanel'
-
-type WorkspaceSmartRunState = Omit<StrategyHubSmartRunState, 'isRunning'> & {
-  marketFitAttempted?: boolean
-}
+import {
+  toStrategyHubCardSmartRun,
+  type WorkspaceSmartRunState,
+} from './strategyHubWorkspaceSmartRuns'
 
 type SmartRunStartOptions = {
   force: boolean
@@ -113,18 +112,7 @@ export function StrategyHubWorkspaceListSection({
       >
         {visibleScripts.map((script) => {
           const smartRun = smartRuns[script.id]
-          const cardSmartRun = smartRun
-            ? {
-                isRunning: smartRun.status === 'running',
-                status: smartRun.status,
-                label: smartRun.label,
-                message: smartRun.message,
-                detail: smartRun.detail,
-                error: smartRun.error,
-                progress: smartRun.progress,
-                timeline: smartRun.timeline,
-              }
-            : undefined
+          const cardSmartRun = toStrategyHubCardSmartRun(smartRun)
 
           return (
             <PassportListCard

@@ -28,32 +28,21 @@ import {
 import {
   runStrategyCertificationCheck,
   type SmartRunDepth,
-  type SmartRunStage,
-  type SmartRunStatus,
-  type SmartRunTimelineItem,
   type SmartRunUpdate,
 } from './strategyHub/strategyCertificationRun'
 import {
   persistWorkspaceSmartRuns,
   readWorkspaceSmartRuns,
 } from './strategyHub/strategyWorkspaceSettings'
+import {
+  applyWorkspaceSmartRunPatch,
+  removeWorkspaceSmartRun,
+  type WorkspaceSmartRunState,
+  type WorkspaceSmartRuns,
+} from './strategyHub/strategyHubWorkspaceSmartRuns'
 import { useAuthStore } from '../../store/authStore'
 
 const STRATEGY_MODAL_KINDS = ['strategy'] as const
-type SmartRunState = {
-  status: SmartRunStatus
-  depth?: SmartRunDepth
-  stage?: SmartRunStage | string
-  label?: string
-  message?: string
-  detail?: string
-  error?: string
-  progress?: number
-  runId?: string | null
-  timeline?: SmartRunTimelineItem[]
-  marketFitAttempted?: boolean
-  updatedAt?: number
-}
 
 type StrategyHubWorkspaceProps = {
   selectedScriptId?: string | null
@@ -102,8 +91,8 @@ export default function StrategyHubWorkspace({
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false)
   const [deletingScriptIds, setDeletingScriptIds] = useState<Set<string>>(() => new Set())
   const [error, setError] = useState<string | null>(null)
-  const [smartRuns, setSmartRuns] = useState<Record<string, SmartRunState>>(() =>
-    readWorkspaceSmartRuns() as Record<string, SmartRunState>,
+  const [smartRuns, setSmartRuns] = useState<WorkspaceSmartRuns>(() =>
+    readWorkspaceSmartRuns() as WorkspaceSmartRuns,
   )
   const resumedSmartRunIdsRef = useRef(new Set<string>())
   const workspaceScripts = scripts
@@ -245,16 +234,9 @@ export default function StrategyHubWorkspace({
       }
       const depth = options.depth ?? 'deep'
       resumedSmartRunIdsRef.current.add(scriptId)
-      const writeSmartRun = (patch: Partial<SmartRunState>) => {
+      const writeSmartRun = (patch: Partial<WorkspaceSmartRunState>) => {
         setSmartRuns((current) => {
-          const next = {
-            ...current,
-            [scriptId]: {
-              ...current[scriptId],
-              ...patch,
-              updatedAt: Date.now(),
-            },
-          }
+          const next = applyWorkspaceSmartRunPatch(current, scriptId, patch)
           persistWorkspaceSmartRuns(next)
           return next
         })
@@ -394,8 +376,7 @@ export default function StrategyHubWorkspace({
         return next
       })
       setSmartRuns((current) => {
-        const next = { ...current }
-        delete next[script.id]
+        const next = removeWorkspaceSmartRun(current, script.id)
         persistWorkspaceSmartRuns(next)
         return next
       })
