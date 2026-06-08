@@ -97,17 +97,20 @@ export const applyCandleDeltas = (plots: CandlePlot[], deltas: CandleDelta[]): C
   const map = new Map<string, CandlePlot>()
   plots.forEach((plot) => map.set(plot.id, plot))
   deltas.forEach((delta) => {
-    const plot = map.get(delta.id) ?? {
-      id: delta.id,
-      title: delta.id,
-      open: [],
-      high: [],
-      low: [],
-      close: [],
-      color: [],
-      wickcolor: [],
-      bordercolor: [],
-    }
+    const existingPlot = map.get(delta.id)
+    const plot = existingPlot
+      ? { ...existingPlot }
+      : {
+          id: delta.id,
+          title: delta.id,
+          open: [],
+          high: [],
+          low: [],
+          close: [],
+          color: [],
+          wickcolor: [],
+          bordercolor: [],
+        }
     const index = delta.index
     plot.open = applyIndexedValues(plot.open, [{ index, value: delta.open ?? null }])
     plot.high = applyIndexedValues(plot.high, [{ index, value: delta.high ?? null }])
@@ -128,15 +131,18 @@ export const applyBarDeltas = (plots: BarPlot[], deltas: BarDelta[]): BarPlot[] 
   const map = new Map<string, BarPlot>()
   plots.forEach((plot) => map.set(plot.id, plot))
   deltas.forEach((delta) => {
-    const plot = map.get(delta.id) ?? {
-      id: delta.id,
-      title: delta.id,
-      open: [],
-      high: [],
-      low: [],
-      close: [],
-      color: [],
-    }
+    const existingPlot = map.get(delta.id)
+    const plot = existingPlot
+      ? { ...existingPlot }
+      : {
+          id: delta.id,
+          title: delta.id,
+          open: [],
+          high: [],
+          low: [],
+          close: [],
+          color: [],
+        }
     const index = delta.index
     plot.open = applyIndexedValues(plot.open, [{ index, value: delta.open ?? null }])
     plot.high = applyIndexedValues(plot.high, [{ index, value: delta.high ?? null }])
