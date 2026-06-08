@@ -1,25 +1,10 @@
-import {
-  AlertTriangle,
-  Bot,
-  Clock3,
-  Code2,
-  FileText,
-  Gauge,
-  Loader2,
-  MoreHorizontal,
-  Trash2,
-} from 'lucide-react'
+import { Bot, Code2, FileText, Gauge } from 'lucide-react'
 import type { StrategyControlSnapshot } from '../../../lib/api'
 import { cn } from '../../../lib/cn'
-import type { SavedScriptListItem } from '../../../lib/scriptCatalog'
 import {
   decisionTone,
   formatCount,
-  formatPercent,
-  formatRelativeTime,
   passportTone,
-  riskTone,
-  stageTone,
   toneClassName,
   type StrategyHubTone,
 } from './strategyHubModel'
@@ -28,12 +13,16 @@ import {
   optimizerProgressFromSnapshot,
   progressDetailParts,
 } from './strategySmartProgress'
-import { StrategyCardAction, type StrategyCardActionConfig } from './StrategyHubCardAction'
-import { StrategyHubRadarPanel } from './StrategyHubRadarPanel'
+import type { StrategyCardActionConfig } from './StrategyHubCardAction'
+import { StrategyHubPassportActionsBar } from './StrategyHubPassportActionsBar'
+import { StrategyHubPassportBody } from './StrategyHubPassportBody'
+import { StrategyHubPassportCardHeader } from './StrategyHubPassportCardHeader'
+import { StrategyHubPassportMetricStrip } from './StrategyHubPassportMetricStrip'
 import {
   StrategyHubSmartRunProgressPanel,
   type StrategyHubSmartRunState,
 } from './StrategyHubSmartRunProgressPanel'
+import type { SavedScriptListItem } from '../../../lib/scriptCatalog'
 
 export function HubStat({
   label,
@@ -243,152 +232,33 @@ export function PassportListCard({
           : 'border-border/65 bg-[hsl(var(--surface-soft)/0.14)] hover:border-[hsl(var(--primary)/0.18)] hover:bg-[hsl(var(--surface-soft)/0.24)]',
       )}
     >
-      <div className="flex items-start justify-between gap-4 px-4 py-4">
-        <div className="min-w-0">
-          <button
-            type="button"
-            onClick={onOpen}
-            className="block max-w-full truncate text-left text-base font-semibold text-foreground transition hover:text-[hsl(var(--primary)/0.95)]"
-            title={script.name}
-          >
-            {script.name}
-          </button>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <span
-              className={cn(
-                'inline-flex max-w-full rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.10em]',
-                toneClassName[activeTone],
-              )}
-            >
-              <span className="truncate">
-                {passport?.readiness_label ?? decision?.label ?? (error ? 'unavailable' : 'checking')}
-              </span>
-            </span>
-            <span
-              className={cn(
-                'inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize',
-                toneClassName[riskTone(passport?.risk_level)],
-              )}
-            >
-              {passport?.risk_level ?? 'risk'}
-            </span>
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <Clock3 size={11} />
-              {formatRelativeTime(script.updatedAt)}
-            </span>
-            <span>v{script.version}</span>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-start gap-2">
-          <div className="rounded-lg border border-border/60 bg-[hsl(var(--surface-soft)/0.24)] px-3 py-2 text-right">
-            <div className="text-xl font-semibold text-foreground">
-              {formatPercent(passport?.trust_score)}
-            </div>
-            <div className="mt-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-              Trust
-            </div>
-          </div>
-          {canDelete ? (
-            <button
-              type="button"
-              onClick={onRemoveFromWorkspace}
-              disabled={isRemovingFromWorkspace}
-              aria-label="Delete from workspace"
-              title="Delete from workspace"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition hover:border-[hsl(var(--tv-red)/0.30)] hover:bg-[hsl(var(--tv-red)/0.10)] hover:text-destructive disabled:pointer-events-none disabled:opacity-60"
-            >
-              {isRemovingFromWorkspace ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : (
-                <Trash2 size={13} />
-              )}
-            </button>
-          ) : null}
-        </div>
-      </div>
+      <StrategyHubPassportCardHeader
+        activeTone={activeTone}
+        canDelete={canDelete}
+        error={error}
+        isRemovingFromWorkspace={isRemovingFromWorkspace}
+        onOpen={onOpen}
+        onRemoveFromWorkspace={onRemoveFromWorkspace}
+        readinessLabel={passport?.readiness_label ?? decision?.label}
+        riskLevel={passport?.risk_level}
+        script={script}
+        trustScore={passport?.trust_score}
+      />
 
-      <div className="grid grid-cols-2 gap-px border-y border-border/45 bg-border/35 text-xs min-[520px]:grid-cols-4">
-        <div className="bg-[hsl(var(--surface)/0.74)] px-4 py-3">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            Health
-          </div>
-          <div className="mt-1 font-semibold text-foreground">
-            {formatPercent(latestHealth?.health_score)}
-          </div>
-        </div>
-        <div className="bg-[hsl(var(--surface)/0.74)] px-4 py-3">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            Scan
-          </div>
-          <div className="mt-1 truncate font-semibold text-foreground">
-            {latestRun?.status ?? '-'}
-          </div>
-        </div>
-        <div className="bg-[hsl(var(--surface)/0.74)] px-4 py-3">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            Evidence
-          </div>
-          <div className="mt-1 font-semibold text-foreground">
-            {formatCount(evidence?.market_slots)}
-          </div>
-        </div>
-        <div className="bg-[hsl(var(--surface)/0.74)] px-4 py-3">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            Bots
-          </div>
-          <div className="mt-1 font-semibold text-foreground">
-            {runningBots}/{snapshot?.bots.length ?? 0}
-          </div>
-        </div>
-      </div>
+      <StrategyHubPassportMetricStrip
+        botsTotal={snapshot?.bots.length ?? 0}
+        evidenceSlots={evidence?.market_slots}
+        healthScore={latestHealth?.health_score}
+        runningBots={runningBots}
+        scanStatus={latestRun?.status}
+      />
 
-      <div className="flex flex-1 flex-col gap-3 px-4 py-4">
-        <div className="grid grid-cols-5 gap-1.5">
-          {(passport?.stages ?? []).slice(0, 5).map((stage) => (
-            <div
-              key={stage.id}
-              className={cn(
-                'min-h-14 rounded-lg border px-2 py-2 text-center',
-                toneClassName[stageTone(stage.status)],
-              )}
-              title={stage.detail}
-            >
-              <div className="truncate text-[11px] font-semibold">{stage.label}</div>
-              <div className="mt-1 truncate text-[10px] uppercase tracking-[0.08em] opacity-75">
-                {stage.status}
-              </div>
-            </div>
-          ))}
-          {!passport ? (
-            <div className="col-span-5 rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.18)] px-3 py-3 text-xs text-muted-foreground">
-              Checking passport state...
-            </div>
-          ) : null}
-        </div>
-
-        <div className="min-h-10 text-xs leading-5 text-muted-foreground">
-          {passport?.reason ?? decision?.reason ?? 'Strategy passport is being prepared.'}
-        </div>
-
-        {reasons.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {reasons.map((reason) => (
-              <span
-                key={reason}
-                className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/60 bg-[hsl(var(--surface-soft)/0.24)] px-2 py-1 text-[11px] text-muted-foreground"
-                title={reason}
-              >
-                <AlertTriangle size={11} className="shrink-0" />
-                <span className="truncate">{reason}</span>
-              </span>
-            ))}
-          </div>
-        ) : null}
-
-        {radar ? <StrategyHubRadarPanel radar={radar} /> : null}
-      </div>
+      <StrategyHubPassportBody
+        decisionReason={decision?.reason}
+        passport={passport}
+        radar={radar}
+        reasons={reasons}
+      />
 
       {error ? (
         <div className="border-t border-[hsl(var(--tv-red)/0.24)] px-3 py-2 text-[11px] text-destructive">
@@ -410,49 +280,11 @@ export function PassportListCard({
         timelineItems={timelineItems}
       />
 
-      <div className="border-t border-border/45 px-4 py-3">
-        <div
-          className={cn(
-            'grid gap-2 min-[520px]:hidden',
-            secondaryActions.length > 0 ? 'grid-cols-2' : 'grid-cols-1',
-          )}
-        >
-          <StrategyCardAction icon={<FileText size={12} />} label="Passport" onClick={onOpenPassport} />
-          {secondaryActions.length > 0 ? (
-            <details className="group">
-              <summary className="inline-flex min-h-9 w-full cursor-pointer list-none items-center justify-center gap-1.5 rounded-lg border border-border/65 bg-[hsl(var(--surface-soft)/0.20)] px-2 text-xs font-medium text-foreground transition hover:border-[hsl(var(--primary)/0.28)] hover:bg-[hsl(var(--surface-soft)/0.42)] [&::-webkit-details-marker]:hidden">
-                <MoreHorizontal size={12} />
-                More
-              </summary>
-              <div className="mt-2 grid gap-2 rounded-lg border border-border/55 bg-[hsl(var(--surface-soft)/0.16)] p-2">
-                {secondaryActions.map((action) => (
-                  <StrategyCardAction
-                    key={action.key}
-                    icon={action.icon}
-                    label={action.label}
-                    onClick={action.onClick}
-                    primary={action.primary}
-                  />
-                ))}
-              </div>
-            </details>
-          ) : null}
-        </div>
-        <div
-          className="hidden gap-2 min-[520px]:grid"
-          style={{ gridTemplateColumns: `repeat(${desktopActions.length}, minmax(0, 1fr))` }}
-        >
-          {desktopActions.map((action) => (
-            <StrategyCardAction
-              key={action.key}
-              icon={action.icon}
-              label={action.label}
-              onClick={action.onClick}
-              primary={action.primary}
-            />
-          ))}
-        </div>
-      </div>
+      <StrategyHubPassportActionsBar
+        desktopActions={desktopActions}
+        onOpenPassport={onOpenPassport}
+        secondaryActions={secondaryActions}
+      />
     </article>
   )
 }
