@@ -8,6 +8,7 @@ use crate::repositories::ops_confirmation_repo::{
     CreateOpsConfirmationParams, OpsConfirmationRecord, OpsConfirmationRepository,
 };
 use crate::repositories::ops_execution_repo::OpsExecutionRecord;
+use crate::services::query::{optional_trimmed, optional_trimmed_owned};
 use crate::state::AppState;
 
 use super::types::OpsExecuteResponse;
@@ -27,10 +28,7 @@ pub(super) async fn ensure_confirmed(
     let repo = OpsConfirmationRepository::new(state.db().pool().clone());
     let params_hash = confirmation_params_hash(params_preview);
     let confirmation_chat_id = clean_confirmation_chat_id(confirmation_chat_id);
-    if let Some(token) = confirmation_token
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
+    if let Some(token) = optional_trimmed(confirmation_token) {
         let Some(_record) = repo
             .consume_pending(
                 user_id,
@@ -91,10 +89,7 @@ pub(super) fn confirmation_params_hash(params_preview: &Value) -> String {
 }
 
 fn clean_confirmation_chat_id(value: Option<&str>) -> Option<String> {
-    value
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+    optional_trimmed_owned(value)
 }
 
 fn validate_confirmation_binding(

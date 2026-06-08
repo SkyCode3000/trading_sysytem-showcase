@@ -8,6 +8,7 @@ use crate::repositories::bot_repo::BotRecord;
 use crate::repositories::ops_execution_repo::OpsExecutionRecord;
 use crate::repositories::script_repo::SavedScriptSummary;
 use crate::repositories::strategy_certification_job_repo::StrategyCertificationJobRecord;
+use crate::services::query::optional_trimmed_owned;
 
 pub(super) fn bot_json(
     bot: BotRecord,
@@ -121,9 +122,7 @@ pub(super) fn optional_param(params: &Value, key: &str) -> Option<String> {
     params
         .get(key)
         .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .and_then(|value| optional_trimmed_owned(Some(value)))
 }
 
 pub(super) fn required_string_param(params: &Value, key: &str) -> Result<String, ApiError> {

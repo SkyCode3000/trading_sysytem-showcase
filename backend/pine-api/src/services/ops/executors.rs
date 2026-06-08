@@ -12,6 +12,7 @@ use crate::repositories::ops_execution_repo::OpsExecutionRepository;
 use crate::repositories::strategy_certification_job_repo::StrategyCertificationJobRepository;
 use crate::repositories::telegram_control_inbound_repo::TelegramControlInboundRepository;
 use crate::services::delivery_audit::{self, DeliveryEventsQuery};
+use crate::services::query::optional_trimmed_owned;
 use crate::state::AppState;
 
 use super::helpers::{
@@ -25,14 +26,9 @@ pub(super) async fn execute_strategy_status(
     user_id: Uuid,
     params: &Value,
 ) -> Result<Value, ApiError> {
-    let script_id = params
-        .get("script_id")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .ok_or_else(|| ApiError::invalid_request("script_id is required."))?;
+    let script_id = required_string_param(params, "script_id")?;
 
-    load_strategy_control_snapshot(state, user_id, script_id)
+    load_strategy_control_snapshot(state, user_id, &script_id)
         .await
         .map_err(|(_status, axum::Json(error))| ApiError::invalid_request(error.message))
         .and_then(|snapshot| {
@@ -573,9 +569,7 @@ pub(super) async fn load_bot_strategy_name(
         .config
         .pointer("/script_name")
         .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned);
+        .and_then(|value| optional_trimmed_owned(Some(value)));
     let Some(script_id) = bot.script_id else {
         return Ok(config_name);
     };

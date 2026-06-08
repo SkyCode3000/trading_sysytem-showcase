@@ -5,6 +5,7 @@ use crate::ops::capability_catalog;
 use crate::repositories::ops_execution_repo::{
     CompleteOpsExecutionParams, CreateOpsExecutionParams, OpsExecutionRepository,
 };
+use crate::services::query::optional_trimmed;
 use crate::state::AppState;
 
 mod confirmation;
@@ -44,19 +45,10 @@ pub async fn execute(
         )));
     }
 
-    let surface = request
-        .surface
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .unwrap_or("api");
+    let surface = optional_trimmed(request.surface.as_deref()).unwrap_or("api");
     ensure_surface_allowed(&capability, surface)?;
 
-    let request_id = request
-        .request_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty());
+    let request_id = optional_trimmed(request.request_id.as_deref());
     let params_preview = preview_value(&request.params);
     let repo = OpsExecutionRepository::new(state.db().pool().clone());
 
