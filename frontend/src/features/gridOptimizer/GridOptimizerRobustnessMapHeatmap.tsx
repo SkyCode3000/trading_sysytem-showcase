@@ -6,29 +6,7 @@ import {
   type RobustnessMapModel,
   type RobustnessMetricId,
 } from './gridOptimizerRobustnessMapModel'
-
-const getCellTone = (score: number) => {
-  if (score >= 72) return 'good'
-  if (score >= 48) return 'warning'
-  return 'danger'
-}
-
-const cellStyle = (score: number, selected: boolean) => {
-  const tone = getCellTone(score)
-  const alpha = 0.09 + (Math.max(0, Math.min(100, score)) / 100) * 0.27
-  const colorVar =
-    tone === 'good'
-      ? '--tv-green'
-      : tone === 'warning'
-        ? '--tv-amber'
-        : '--tv-red'
-  return {
-    background: `linear-gradient(135deg, hsl(var(${colorVar}) / ${alpha}), hsl(var(${colorVar}) / ${alpha * 0.42}))`,
-    boxShadow: selected
-      ? `0 0 0 1px hsl(var(--primary) / 0.55), inset 0 1px 0 hsl(0 0% 100% / 0.08)`
-      : 'inset 0 1px 0 hsl(0 0% 100% / 0.04)',
-  }
-}
+import { robustnessHeatmapCellStyle } from './gridOptimizerRobustnessScale'
 
 function RobustnessHeatmapCell({
   bestCell,
@@ -64,7 +42,7 @@ function RobustnessHeatmapCell({
       type="button"
       onClick={() => onSelectCell(keyValue)}
       className="group relative h-14 rounded-lg border border-border/35 px-1.5 py-1 text-left transition hover:-translate-y-px hover:border-primary/30"
-      style={cellStyle(cell.metricScore, selected)}
+      style={robustnessHeatmapCellStyle(cell.metricScore, selected)}
       title={`${model.xParam.label}: ${cell.xLabel}, ${model.yParam.label}: ${cell.yLabel}`}
     >
       <span className="block truncate font-mono text-[12px] font-semibold tabular-nums text-foreground">

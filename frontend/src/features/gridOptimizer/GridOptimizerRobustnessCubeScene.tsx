@@ -5,12 +5,7 @@ import type {
   RobustnessCubeCluster,
   RobustnessCubeModel,
 } from './gridOptimizerRobustnessCubeModel'
-
-const metricColor = (score: number) => {
-  if (score >= 72) return new THREE.Color('#34d399')
-  if (score >= 48) return new THREE.Color('#f6c35b')
-  return new THREE.Color('#f87171')
-}
+import { robustnessMetricColorHex } from './gridOptimizerRobustnessScale'
 
 const axisPosition = (index: number, count: number, span: number) => {
   if (count <= 1) return 0
@@ -157,7 +152,7 @@ export function GridOptimizerRobustnessCubeScene({
     model.points.forEach((point) => {
       const radius = 0.08 + (point.metricScore / 100) * 0.14
       const material = new THREE.MeshStandardMaterial({
-        color: metricColor(point.metricScore),
+        color: new THREE.Color(robustnessMetricColorHex(point.metricScore)),
         roughness: 0.45,
         metalness: 0.1,
         transparent: true,
