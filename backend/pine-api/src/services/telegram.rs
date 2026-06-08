@@ -10,6 +10,7 @@ use crate::repositories::telegram_bot_link_session_repo::{
     TelegramBotLinkSessionRecord, TelegramBotLinkSessionRepository,
 };
 use crate::repositories::user_repo::{UserProfileRecord, UserRepository};
+use crate::services::query::{optional_trimmed, optional_trimmed_owned};
 use crate::services::telegram_control::{TelegramControlMessage, TelegramControlUpdate};
 use crate::services::telegram_control_commands::telegram_menu_photo;
 use crate::state::AppState;
@@ -236,13 +237,7 @@ pub async fn check_setup(
         telegram.bot_mode.as_deref(),
         workspace_bot_available(state),
     );
-    let chat_id = req
-        .chat_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
-        .or(preferences.telegram_chat_id);
+    let chat_id = optional_trimmed_owned(req.chat_id.as_deref()).or(preferences.telegram_chat_id);
     let mut steps = Vec::new();
     let mut bot = None;
     let mut chat = None;
@@ -639,9 +634,8 @@ async fn build_bot_link_status(
     next_preferences.telegram_chat_id = Some(update.chat.id.clone());
 
     let mut merged = merge_notification_preferences(&profile.settings, &next_preferences);
-    if let Some(override_token) = bot_token_override
-        .map(str::trim)
-        .filter(|value| !value.is_empty() && !value.starts_with("***"))
+    if let Some(override_token) =
+        optional_trimmed(bot_token_override).filter(|value| !value.starts_with("***"))
     {
         let mut next_telegram = telegram;
         next_telegram.bot_token = Some(override_token.to_string());
@@ -775,12 +769,7 @@ pub async fn update_settings(
 
     let mut telegram = parse_telegram_settings(&current_settings);
     if let Some(token) = req.bot_token {
-        let trimmed = token.trim();
-        telegram.bot_token = if trimmed.is_empty() {
-            None
-        } else {
-            Some(trimmed.to_string())
-        };
+        telegram.bot_token = trimmed_optional(token);
     }
     if let Some(mode) = req.bot_mode {
         telegram.bot_mode = Some(normalize_bot_mode(Some(&mode)));
@@ -811,8 +800,7 @@ pub async fn get_admin_settings(
         .telegram_config()
         .bot_token
         .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty());
+        .and_then(|value| optional_trimmed(Some(value)));
     let source = if override_token.is_some() {
         "override"
     } else if config_token.is_some() {
@@ -903,10 +891,7 @@ fn resolve_setup_token(
     bot_mode: Option<&str>,
     workspace_default_available: bool,
 ) -> ResolvedSetupToken {
-    if let Some(token) = request_token
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
+    if let Some(token) = optional_trimmed(request_token) {
         return ResolvedSetupToken {
             available: true,
             source: "request_override".to_string(),
@@ -914,9 +899,7 @@ fn resolve_setup_token(
             override_token: Some(token.to_string()),
         };
     }
-    let personal_token = personal_token
-        .map(str::trim)
-        .filter(|value| !value.is_empty());
+    let personal_token = optional_trimmed(personal_token);
     let mode = normalize_bot_mode(bot_mode);
     let source = effective_bot_source(&mode, personal_token.is_some(), workspace_default_available);
     if source == "personal_bot" {
@@ -944,16 +927,13 @@ fn resolve_setup_token(
 }
 
 fn trimmed_optional(value: String) -> Option<String> {
-    let trimmed = value.trim();
-    (!trimmed.is_empty()).then(|| trimmed.to_string())
+    optional_trimmed_owned(Some(&value))
 }
 
 fn string_from_json(value: &serde_json::Value) -> Option<String> {
     value
         .as_str()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
+        .and_then(|value| optional_trimmed_owned(Some(value)))
 }
 
 async fn create_bot_link_session(
@@ -990,14 +970,11 @@ fn update_matches_link_code(text: Option<&str>, code: &str) -> bool {
 }
 
 fn extract_link_code_candidate(text: Option<&str>) -> Option<&str> {
-    let text = text.map(str::trim).filter(|value| !value.is_empty())?;
+    let text = optional_trimmed(text)?;
     let mut parts = text.split_whitespace();
     let first = parts.next()?;
     if first == "/start" || first.starts_with("/start@") {
-        return parts
-            .next()
-            .map(str::trim)
-            .filter(|value| !value.is_empty());
+        return parts.next().and_then(|value| optional_trimmed(Some(value)));
     }
     Some(text)
 }
