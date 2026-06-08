@@ -4,7 +4,6 @@ import type {
   TelegramControlAiRunSummary,
   TelegramControlInboundEventDetail,
   TelegramControlInboundEventSummary,
-  TelegramControlInboundPreviewRequest,
   TelegramControlInboundPreviewResponse,
   TelegramControlAiPreviewResponse,
   TelegramControlSettingsResponse,
@@ -13,8 +12,23 @@ import type {
 } from '../../../lib/api'
 import { api } from '../../../lib/api'
 import { useNotificationsStore } from '../../../store/notificationsStore'
-
-type TelegramBotMode = 'auto' | 'workspace_default' | 'personal_bot'
+import {
+  buildAiRunFilters,
+  buildInboundEventFilters,
+  buildInboundPreviewPayload,
+  buildTelegramBotTokenOverride,
+  buildTelegramInboundPreviewMessage,
+  buildTelegramSettingsUpdatePayload,
+  canTestTelegramBot,
+  formatTelegramBotLabel,
+  getTelegramBotTokenOverrideValue,
+  normalizeTelegramBotMode,
+  parseContextTtlDraft,
+  toggleAllowedAiMode,
+  toggleAllowedCommandGroup,
+  type InboundPreviewKind,
+  type TelegramBotMode,
+} from './telegramSettingsModel'
 
 export function useTelegramSettingsController() {
   const refreshNotificationSettings = useNotificationsStore((state) => state.initialize)
@@ -45,7 +59,7 @@ export function useTelegramSettingsController() {
   const [aiRunSourceFilter, setAiRunSourceFilter] = useState('all')
   const [aiRunProviderFilter, setAiRunProviderFilter] = useState('all')
   const [inboundPreviewText, setInboundPreviewText] = useState('/help')
-  const [inboundPreviewKind, setInboundPreviewKind] = useState<'text' | 'voice' | 'callback'>('text')
+  const [inboundPreviewKind, setInboundPreviewKind] = useState<InboundPreviewKind>('text')
   const [previewingInbound, setPreviewingInbound] = useState(false)
   const [inboundPreview, setInboundPreview] = useState<TelegramControlInboundPreviewResponse | null>(null)
   const [inboundPreviewError, setInboundPreviewError] = useState<string | null>(null)
@@ -78,7 +92,7 @@ export function useTelegramSettingsController() {
     setBotLinkSessionId(link.session_id ?? null)
     setBotLinkExpiresAt(link.code_expires_at ?? null)
     setLinkedChatId(link.chat_id ?? null)
-    setLinkedBotLabel(formatBotLabel(link.bot))
+    setLinkedBotLabel(formatTelegramBotLabel(link.bot))
   }, [])
 
   useEffect(() => {
@@ -89,7 +103,7 @@ export function useTelegramSettingsController() {
         if (cancelled) return
         setSettings(response)
         setToken(response.bot_token ?? '')
-        setBotMode(normalizeBotMode(response.bot_mode))
+        setBotMode(normalizeTelegramBotMode(response.bot_mode))
         if (response.delivery_available) {
           api
             .getTelegramBotLink()
@@ -123,15 +137,10 @@ export function useTelegramSettingsController() {
   const persistTelegramSettings = useCallback(
     async (nextMode: TelegramBotMode = botMode) => {
       const trimmed = token.trim()
-      const response = await api.updateTelegramSettings({
-        bot_mode: nextMode,
-        ...(nextMode === 'personal_bot' && trimmed && !isRedactedToken(trimmed)
-          ? { bot_token: trimmed }
-          : {}),
-      })
+      const response = await api.updateTelegramSettings(buildTelegramSettingsUpdatePayload(nextMode, trimmed))
       setSettings(response)
       setToken(response.bot_token ?? '')
-      setBotMode(normalizeBotMode(response.bot_mode))
+      setBotMode(normalizeTelegramBotMode(response.bot_mode))
       return response
     },
     [botMode, token],
@@ -160,11 +169,8 @@ export function useTelegramSettingsController() {
     setError(null)
     setBotTestMessage(null)
     try {
-      const trimmed = token.trim()
       const response = await api.checkTelegramSetup(
-        nextMode === 'personal_bot' && trimmed && !isRedactedToken(trimmed)
-          ? { bot_token: trimmed }
-          : {},
+        buildTelegramBotTokenOverride(nextMode, token),
       )
       const tokenStep = response.steps.find((step) => step.id === 'bot_token')
       if (tokenStep?.status === 'ok') {
@@ -189,11 +195,8 @@ export function useTelegramSettingsController() {
     try {
       setBotMode(nextMode)
       await persistTelegramSettings(nextMode)
-      const trimmed = token.trim()
       const link = await api.refreshTelegramBotLink(
-        nextMode === 'personal_bot' && trimmed && !isRedactedToken(trimmed)
-          ? { bot_token: trimmed }
-          : {},
+        buildTelegramBotTokenOverride(nextMode, token),
       )
       applyBotLink(link)
       setBotTestMessage(link.message)
@@ -209,9 +212,7 @@ export function useTelegramSettingsController() {
     setError(null)
     setBotTestMessage(null)
     try {
-      const trimmed = token.trim()
-      const tokenOverride =
-        nextMode === 'personal_bot' && trimmed && !isRedactedToken(trimmed) ? trimmed : null
+      const tokenOverride = getTelegramBotTokenOverrideValue(nextMode, token)
       setBotMode(nextMode)
       await persistTelegramSettings(nextMode)
       const link = await api.completeTelegramBotLink(
@@ -289,20 +290,7 @@ export function useTelegramSettingsController() {
     setInboundPreviewError(null)
     try {
       const now = Date.now()
-      const chat = {
-        id: linkedChatId ?? 'preview-chat',
-        type: 'private',
-      }
-      const from = {
-        id: 1,
-        username: 'preview_user',
-        first_name: 'Preview',
-      }
-      const message = {
-        message_id: now % 1_000_000,
-        chat,
-        from,
-      }
+      const message = buildTelegramInboundPreviewMessage(linkedChatId, now)
       const response = await api.previewTelegramControlInbound({
         ...buildInboundPreviewPayload(inboundPreviewKind, now, message, text),
       })
@@ -321,9 +309,11 @@ export function useTelegramSettingsController() {
     setInboundEventsError(null)
     try {
       const response = await api.listTelegramControlInboundEvents(20, {
-        status: inboundEventStatusFilter,
-        event_kind: inboundEventKindFilter,
-        chat_id: inboundEventChatFilter.trim(),
+        ...buildInboundEventFilters(
+          inboundEventStatusFilter,
+          inboundEventKindFilter,
+          inboundEventChatFilter,
+        ),
       })
       setInboundEvents(response.events)
       if (selectedInboundEventId && !response.events.some((event) => event.id === selectedInboundEventId)) {
@@ -344,10 +334,7 @@ export function useTelegramSettingsController() {
     setAiRunsError(null)
     try {
       const response = await api.listTelegramControlAiRuns(20, {
-        status: aiRunStatusFilter,
-        source: aiRunSourceFilter,
-        provider: aiRunProviderFilter,
-        surface: 'telegram_control',
+        ...buildAiRunFilters(aiRunStatusFilter, aiRunSourceFilter, aiRunProviderFilter),
       })
       setAiRuns(response.runs)
     } catch (error) {
@@ -395,12 +382,12 @@ export function useTelegramSettingsController() {
   )
 
   const saveControlContextTtl = useCallback(async () => {
-    const context_ttl_hours = Number(contextTtlDraft)
-    if (!Number.isFinite(context_ttl_hours)) {
-      setControlSettingsError('Context TTL must be a number')
+    const result = parseContextTtlDraft(contextTtlDraft)
+    if (!result.ok) {
+      setControlSettingsError(result.message)
       return
     }
-    await updateControlSettings({ context_ttl_hours })
+    await updateControlSettings(result.patch)
   }, [contextTtlDraft, updateControlSettings])
 
   const clearControlContext = useCallback(async () => {
@@ -424,10 +411,7 @@ export function useTelegramSettingsController() {
   const toggleCommandGroup = useCallback(
     (groupId: string, enabled: boolean) => {
       const current = controlSettings?.settings.allowed_command_groups ?? []
-      const next = enabled
-        ? Array.from(new Set([...current.filter((item) => item !== '*'), groupId]))
-        : current.filter((item) => item !== groupId && item !== '*')
-      void updateControlSettings({ allowed_command_groups: next })
+      void updateControlSettings({ allowed_command_groups: toggleAllowedCommandGroup(current, groupId, enabled) })
     },
     [controlSettings?.settings.allowed_command_groups, updateControlSettings],
   )
@@ -435,21 +419,12 @@ export function useTelegramSettingsController() {
   const toggleAiMode = useCallback(
     (mode: string, enabled: boolean) => {
       const current = controlSettings?.settings.allowed_ai_modes ?? []
-      const next = enabled
-        ? Array.from(new Set([...current, mode]))
-        : current.filter((item) => item !== mode && item !== '*')
-      void updateControlSettings({ allowed_ai_modes: next })
+      void updateControlSettings({ allowed_ai_modes: toggleAllowedAiMode(current, mode, enabled) })
     },
     [controlSettings?.settings.allowed_ai_modes, updateControlSettings],
   )
 
-  const canTestBot = Boolean(
-    botMode === 'personal_bot'
-      ? token.trim() || settings?.personal_bot_configured
-      : botMode === 'workspace_default'
-        ? settings?.default_bot_available
-        : settings?.default_bot_available || settings?.personal_bot_configured,
-  )
+  const canTestBot = canTestTelegramBot(botMode, token, settings)
   const canPreviewAi = aiPreviewText.trim().length > 0
   const canPreviewInbound = inboundPreviewText.trim().length > 0
 
@@ -550,69 +525,3 @@ export function useTelegramSettingsController() {
 }
 
 export type TelegramSettingsController = ReturnType<typeof useTelegramSettingsController>
-
-function isRedactedToken(value: string) {
-  return value.startsWith('***')
-}
-
-function normalizeBotMode(value: string | undefined): TelegramBotMode {
-  if (value === 'workspace_default' || value === 'personal_bot') return value
-  return 'auto'
-}
-
-function formatBotLabel(bot: TelegramBotLinkResponse['bot']) {
-  if (!bot) return null
-  return bot.username ? `@${bot.username}` : bot.first_name
-}
-
-type InboundPreviewKind = 'text' | 'voice' | 'callback'
-type PreviewMessage = NonNullable<TelegramControlInboundPreviewRequest['update']['message']>
-
-function buildInboundPreviewPayload(
-  kind: InboundPreviewKind,
-  updateId: number,
-  message: PreviewMessage,
-  text: string,
-): TelegramControlInboundPreviewRequest {
-  if (kind === 'callback') {
-    return {
-      update: {
-        update_id: updateId,
-        callback_query: {
-          id: `preview-callback-${updateId}`,
-          from: message.from,
-          data: text,
-          message,
-        },
-      },
-    }
-  }
-
-  if (kind === 'voice') {
-    return {
-      update: {
-        update_id: updateId,
-        message: {
-          ...message,
-          voice: {
-            file_id: `preview-voice-${updateId}`,
-            duration: 3,
-            mime_type: 'audio/ogg',
-            file_size: 0,
-          },
-        },
-      },
-      synthetic_voice_transcript: text,
-    }
-  }
-
-  return {
-    update: {
-      update_id: updateId,
-      message: {
-        ...message,
-        text,
-      },
-    },
-  }
-}
