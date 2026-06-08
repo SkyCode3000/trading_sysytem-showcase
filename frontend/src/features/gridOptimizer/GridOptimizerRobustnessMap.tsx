@@ -4,8 +4,10 @@ import type { GridResult } from '../../lib/api'
 import { useI18n } from '../../i18n'
 import GridOptimizerRobustnessSurface from './GridOptimizerRobustnessSurface'
 import {
+  buildRobustnessMapLensModel,
   buildRobustnessMapModel,
   buildRobustnessParamOptions,
+  selectRobustnessMapCellKey,
   type RobustnessMetricId,
 } from './gridOptimizerRobustnessMapModel'
 import { GridOptimizerRobustnessMapHeader, type RobustnessVisualMode } from './GridOptimizerRobustnessMapHeader'
@@ -55,7 +57,7 @@ export default function GridOptimizerRobustnessMap({
       return
     }
     setSelectedKey((current) => (
-      current && model.cellByKey.has(current) ? current : model.stableCell?.key ?? model.cells[0]?.key ?? null
+      selectRobustnessMapCellKey(model, current)
     ))
   }, [model])
 
@@ -75,10 +77,7 @@ export default function GridOptimizerRobustnessMap({
     )
   }
 
-  const selectedCell = selectedKey ? model.cellByKey.get(selectedKey) ?? null : null
-  const stableCell = model.stableCell
-  const bestCell = model.bestReturnCell
-  const selectedOrStable = selectedCell ?? stableCell ?? bestCell
+  const { bestCell, selectedOrStable, stableCell } = buildRobustnessMapLensModel(model, selectedKey)
 
   return (
     <section className="mx-3 mb-3 flex min-h-[520px] flex-col overflow-hidden rounded-[18px] border border-border/70 bg-[hsl(var(--surface-soft)/0.09)] shadow-[inset_0_1px_0_hsl(0_0%_100%/0.03)]">

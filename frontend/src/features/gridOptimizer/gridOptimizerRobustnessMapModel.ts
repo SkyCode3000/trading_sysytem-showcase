@@ -53,6 +53,13 @@ export interface RobustnessMapModel {
   coverageRatio: number
 }
 
+export interface RobustnessMapLensModel {
+  selectedCell: RobustnessMapCell | null
+  stableCell: RobustnessMapCell | null
+  bestCell: RobustnessMapCell | null
+  selectedOrStable: RobustnessMapCell | null
+}
+
 const clamp = (value: number, min = 0, max = 100) => Math.max(min, Math.min(max, value))
 
 export const buildRobustnessCellKey = (xKey: string, yKey: string) => JSON.stringify([xKey, yKey])
@@ -148,6 +155,30 @@ export const buildRobustnessParamOptions = (
       if (lhs.isNumeric !== rhs.isNumeric) return lhs.isNumeric ? -1 : 1
       return rhs.distinctCount - lhs.distinctCount || lhs.label.localeCompare(rhs.label)
     })
+}
+
+export const selectRobustnessMapCellKey = (
+  model: RobustnessMapModel,
+  currentKey: string | null,
+) => (
+  currentKey && model.cellByKey.has(currentKey)
+    ? currentKey
+    : model.stableCell?.key ?? model.cells[0]?.key ?? null
+)
+
+export const buildRobustnessMapLensModel = (
+  model: RobustnessMapModel,
+  selectedKey: string | null,
+): RobustnessMapLensModel => {
+  const selectedCell = selectedKey ? model.cellByKey.get(selectedKey) ?? null : null
+  const stableCell = model.stableCell
+  const bestCell = model.bestReturnCell
+  return {
+    bestCell,
+    selectedCell,
+    selectedOrStable: selectedCell ?? stableCell ?? bestCell,
+    stableCell,
+  }
 }
 
 const average = (values: number[]) => {
