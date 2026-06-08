@@ -14,6 +14,7 @@ use crate::repositories::outbound_delivery_repo::{
 };
 use crate::repositories::user_repo::UserRepository;
 use crate::services::delivery_audit::{delivery_event_summary, DeliveryEventSummary};
+use crate::services::query::{optional_trimmed, optional_trimmed_owned, required_trimmed};
 use crate::state::AppState;
 
 const SIGNAL_EVENT_KIND: &str = "signal";
@@ -170,9 +171,9 @@ pub async fn update_signal_lifecycle(
 fn build_lifecycle_card(
     req: TelegramSignalLifecycleUpdateRequest,
 ) -> Result<LifecycleCard, ApiError> {
-    let signal_id = normalize_required("signal_id", &req.signal_id)?;
+    let signal_id = required_trimmed("signal_id", &req.signal_id)?;
     let status = SignalLifecycleStatus::parse(&req.lifecycle_status)?;
-    let lifecycle_event_id = optional_trim(req.lifecycle_event_id.as_deref())
+    let lifecycle_event_id = optional_trimmed_owned(req.lifecycle_event_id.as_deref())
         .unwrap_or_else(|| status.as_str().to_string());
     let dedupe_key = format!("signal:{signal_id}:lifecycle:{lifecycle_event_id}");
     let buttons = build_buttons(&signal_id, &req);
@@ -211,30 +212,30 @@ fn render_lifecycle_text(
 ) -> String {
     let mut lines = Vec::new();
     lines.push("Signal lifecycle".to_string());
-    if let Some(symbol) = optional_trim(req.symbol.as_deref()) {
-        let timeframe = optional_trim(req.timeframe.as_deref());
+    if let Some(symbol) = optional_trimmed(req.symbol.as_deref()) {
+        let timeframe = optional_trimmed(req.timeframe.as_deref());
         lines.push(match timeframe {
             Some(timeframe) => format!("{} / {}", symbol.to_ascii_uppercase(), timeframe),
             None => symbol.to_ascii_uppercase(),
         });
     }
-    if let Some(signal) = optional_trim(req.signal.as_deref()) {
+    if let Some(signal) = optional_trimmed(req.signal.as_deref()) {
         lines.push(format!("Signal: {}", signal.to_ascii_uppercase()));
     }
-    if let Some(strategy_name) = optional_trim(req.strategy_name.as_deref()) {
+    if let Some(strategy_name) = optional_trimmed(req.strategy_name.as_deref()) {
         lines.push(format!("Strategy: {strategy_name}"));
     }
     lines.push(format!("Lifecycle: {}", status.as_str()));
     if let Some(price) = req.price {
         lines.push(format!("Price: {price}"));
     }
-    if let Some(signal_time) = optional_trim(req.signal_time.as_deref()) {
+    if let Some(signal_time) = optional_trimmed(req.signal_time.as_deref()) {
         lines.push(format!("Time: {signal_time}"));
     }
-    if let Some(result_summary) = optional_trim(req.result_summary.as_deref()) {
+    if let Some(result_summary) = optional_trimmed(req.result_summary.as_deref()) {
         lines.push(format!("Result: {result_summary}"));
     }
-    if let Some(notes) = optional_trim(req.notes.as_deref()) {
+    if let Some(notes) = optional_trimmed(req.notes.as_deref()) {
         lines.push(format!("Notes: {notes}"));
     }
     lines.push(format!("Signal ID: {signal_id}"));
@@ -259,11 +260,11 @@ fn build_buttons(
                 urlencoding::encode(signal_id)
             )),
         );
-        if let Some(bot_id) = optional_trim(req.bot_id.as_deref()) {
+        if let Some(bot_id) = optional_trimmed(req.bot_id.as_deref()) {
             push_button(
                 &mut buttons,
                 "Bot Status",
-                Some(&format!("{base}/bots/{}", urlencoding::encode(&bot_id))),
+                Some(&format!("{base}/bots/{}", urlencoding::encode(bot_id))),
             );
         }
     }
@@ -360,10 +361,10 @@ impl SignalLifecycleStatus {
 }
 
 fn push_button(buttons: &mut Vec<DeliveryButton>, label: &str, url: Option<&str>) {
-    let Some(url) = optional_trim(url) else {
+    let Some(url) = optional_trimmed(url) else {
         return;
     };
-    if !is_absolute_url(&url) {
+    if !is_absolute_url(url) {
         return;
     }
     buttons.push(DeliveryButton::url(label, url));
@@ -376,18 +377,6 @@ fn normalize_base_url(value: &str) -> Option<String> {
 
 fn is_absolute_url(value: &str) -> bool {
     value.starts_with("https://") || value.starts_with("http://")
-}
-
-fn normalize_required(field: &str, value: &str) -> Result<String, ApiError> {
-    optional_trim(Some(value))
-        .ok_or_else(|| ApiError::invalid_request(format!("{field} cannot be empty.")))
-}
-
-fn optional_trim(value: Option<&str>) -> Option<String> {
-    value
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
 }
 
 #[cfg(test)]

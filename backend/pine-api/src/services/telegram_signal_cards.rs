@@ -12,6 +12,7 @@ use crate::services::delivery_audit::{delivery_event_summary, DeliveryEventSumma
 use crate::services::delivery_routes::{
     resolve_telegram_destinations_for_event, route_idempotency_key,
 };
+use crate::services::query::{optional_trimmed, optional_trimmed_owned, required_trimmed};
 use crate::state::AppState;
 
 const SIGNAL_EVENT_KIND: &str = "signal";
@@ -103,7 +104,7 @@ pub async fn send_signal_card(
     let mut card = build_signal_card(req.clone())?;
     if card.photo.is_none() {
         if let Some(payload) = req.chart_render_payload {
-            let filename = optional_trim(req.chart_snapshot_filename.as_deref())
+            let filename = optional_trimmed_owned(req.chart_snapshot_filename.as_deref())
                 .unwrap_or_else(|| "stratix-signal-chart.png".to_string());
             card.photo = Some(DeliveryPhoto {
                 bytes_base64: chart_snapshots::render_chart_payload_base64(payload).await?,
@@ -183,16 +184,16 @@ pub async fn send_signal_card(
 }
 
 fn build_signal_card(req: TelegramSignalCardRequest) -> Result<SignalCard, ApiError> {
-    let signal_id = normalize_required("signal_id", &req.signal_id)?;
-    let symbol = normalize_required("symbol", &req.symbol)?.to_ascii_uppercase();
-    let timeframe = normalize_required("timeframe", &req.timeframe)?;
-    let signal = normalize_required("signal", &req.signal)?.to_ascii_uppercase();
-    let strategy_name = normalize_required("strategy_name", &req.strategy_name)?;
+    let signal_id = required_trimmed("signal_id", &req.signal_id)?;
+    let symbol = required_trimmed("symbol", &req.symbol)?.to_ascii_uppercase();
+    let timeframe = required_trimmed("timeframe", &req.timeframe)?;
+    let signal = required_trimmed("signal", &req.signal)?.to_ascii_uppercase();
+    let strategy_name = required_trimmed("strategy_name", &req.strategy_name)?;
     let template = SignalCardTemplate::parse(req.template.as_deref())?;
     let severity = template.severity();
     let buttons = build_buttons(&req);
-    let photo = optional_trim(req.chart_snapshot_base64.as_deref()).map(|bytes_base64| {
-        let filename = optional_trim(req.chart_snapshot_filename.as_deref())
+    let photo = optional_trimmed_owned(req.chart_snapshot_base64.as_deref()).map(|bytes_base64| {
+        let filename = optional_trimmed_owned(req.chart_snapshot_filename.as_deref())
             .unwrap_or_else(|| "stratix-signal-chart.png".to_string());
         DeliveryPhoto {
             bytes_base64,
@@ -262,20 +263,20 @@ fn render_text(template: SignalCardTemplate, ctx: SignalCardText<'_>) -> String 
     if let Some(price) = ctx.price {
         lines.push(format!("Price: {price}"));
     }
-    if let Some(signal_time) = optional_trim(ctx.signal_time) {
+    if let Some(signal_time) = optional_trimmed(ctx.signal_time) {
         lines.push(format!("Time: {signal_time}"));
     }
     if matches!(
         template,
         SignalCardTemplate::Detailed | SignalCardTemplate::Urgent
     ) {
-        if let Some(mode) = optional_trim(ctx.mode) {
+        if let Some(mode) = optional_trimmed(ctx.mode) {
             lines.push(format!("Mode: {mode}"));
         }
         if let Some(confidence) = ctx.confidence {
             lines.push(format!("Confidence: {:.1}%", confidence * 100.0));
         }
-        if let Some(notes) = optional_trim(ctx.notes) {
+        if let Some(notes) = optional_trimmed(ctx.notes) {
             lines.push(format!("Notes: {notes}"));
         }
     }
@@ -303,11 +304,11 @@ fn build_buttons(req: &TelegramSignalCardRequest) -> Vec<DeliveryButton> {
             "Mute",
             Some(&format!("{base}/delivery/routes?event_kind=signal")),
         );
-        if let Some(bot_id) = optional_trim(req.bot_id.as_deref()) {
+        if let Some(bot_id) = optional_trimmed(req.bot_id.as_deref()) {
             push_button(
                 &mut buttons,
                 "Bot Status",
-                Some(&format!("{base}/bots/{}", urlencoding::encode(&bot_id))),
+                Some(&format!("{base}/bots/{}", urlencoding::encode(bot_id))),
             );
         }
     }
@@ -315,10 +316,10 @@ fn build_buttons(req: &TelegramSignalCardRequest) -> Vec<DeliveryButton> {
 }
 
 fn push_button(buttons: &mut Vec<DeliveryButton>, label: &str, url: Option<&str>) {
-    let Some(url) = optional_trim(url) else {
+    let Some(url) = optional_trimmed(url) else {
         return;
     };
-    if !is_absolute_url(&url) {
+    if !is_absolute_url(url) {
         return;
     }
     buttons.push(DeliveryButton::url(label, url));
@@ -385,18 +386,6 @@ impl SignalCardTemplate {
             Self::Compact | Self::Detailed => "info",
         }
     }
-}
-
-fn normalize_required(field: &str, value: &str) -> Result<String, ApiError> {
-    optional_trim(Some(value))
-        .ok_or_else(|| ApiError::invalid_request(format!("{field} cannot be empty.")))
-}
-
-fn optional_trim(value: Option<&str>) -> Option<String> {
-    value
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
 }
 
 #[cfg(test)]
