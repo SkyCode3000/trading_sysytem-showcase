@@ -1,4 +1,3 @@
-import type { StrategyControlSnapshot } from '../../../lib/api'
 import { api } from '../../../lib/api'
 import { runBacktest } from '../../../lib/backtestRunner'
 import { loadScript, toScriptListItem } from '../../../lib/scriptCatalog'
@@ -9,7 +8,6 @@ import {
   smartRunProgressFromOptimizer,
 } from './strategySmartProgress'
 import {
-  isActiveStatus,
   isTerminalOptimizerRun,
   maybeRunControlAction,
   optimizerPollLimitForDepth,
@@ -18,11 +16,12 @@ import {
   waitForOptimizerRun,
 } from './strategySmartRunExecution'
 import {
-  MARKET_FIT_MIN_HEALTH_SCORE,
-  MARKET_FIT_MIN_MARKET_SLOTS,
-  MARKET_FIT_STRONG_HEALTH_SCORE,
-  type SmartRunDepth,
-} from './strategySmartRunPlanning'
+  activeOptimizerRunFromSnapshot,
+  activeOptimizerRunIdFromSnapshot,
+  marketFitFollowupDetail,
+  needsMarketFitFollowup,
+  isActiveOptimizerStatus,
+} from './strategySmartRunFlow'
 import { buildSmartOptimizerRequest } from './strategySmartRunRequest'
 import {
   finalSmartRunMessage,
@@ -50,41 +49,6 @@ export type {
   SmartRunStatus,
   SmartRunUpdate,
 } from './strategySmartRunTypes'
-
-const needsMarketFitFollowup = (
-  snapshot: StrategyControlSnapshot,
-  depth: SmartRunDepth,
-  marketFitAttempted: boolean,
-) => {
-  if (depth !== 'deep' || marketFitAttempted) return false
-  if (snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)) return false
-  const health = snapshot.latest_health?.health_score
-  const hasFiniteHealth = typeof health === 'number' && Number.isFinite(health)
-  const request = snapshot.latest_optimizer_run?.request
-  const marketSlots =
-    request && request.symbols.length > 0 && request.timeframes.length > 0
-      ? request.symbols.length * request.timeframes.length
-      : 0
-  const scopeIsStillCompact = marketSlots > 0 && marketSlots < MARKET_FIT_MIN_MARKET_SLOTS
-  if (
-    scopeIsStillCompact &&
-    (!snapshot.passport.metrics.exact_verified ||
-      !hasFiniteHealth ||
-      health < MARKET_FIT_STRONG_HEALTH_SCORE)
-  ) {
-    return true
-  }
-  if (
-    snapshot.decision.state === 'blocked' ||
-    snapshot.decision.state === 'watchlist' ||
-    snapshot.decision.state === 'needs_health_scan' ||
-    snapshot.decision.state === 'needs_optimization'
-  ) {
-    return true
-  }
-  if (['verify_exact', 'rescan', 'optimize'].includes(snapshot.decision.action)) return true
-  return hasFiniteHealth && health < MARKET_FIT_MIN_HEALTH_SCORE
-}
 
 export const runStrategySmartCheck = async (
   scriptId: string,
@@ -117,7 +81,7 @@ export const runStrategySmartCheck = async (
   }
 
   if (snapshot.compile.status !== 'completed') {
-    if (!isActiveStatus(snapshot.compile.status)) {
+    if (!isActiveOptimizerStatus(snapshot.compile.status)) {
       snapshot = await maybeRunControlAction(scriptId, 'compile', callbacks)
     }
     snapshot = await waitForCompile(scriptId, callbacks)
@@ -150,9 +114,7 @@ export const runStrategySmartCheck = async (
   }
 
   const existingActiveRunId =
-    snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
-      ? snapshot.latest_optimizer_run.id
-      : null
+    activeOptimizerRunIdFromSnapshot(snapshot)
 
   if (existingActiveRunId) {
     callbacks.onUpdate?.({
@@ -191,9 +153,7 @@ export const runStrategySmartCheck = async (
   snapshot = await api.strategyControlStatus(scriptId)
 
   const activeRunId =
-    snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
-      ? snapshot.latest_optimizer_run.id
-      : null
+    activeOptimizerRunIdFromSnapshot(snapshot)
   if (activeRunId) {
     const run = await waitForOptimizerRun(
       activeRunId,
@@ -213,9 +173,7 @@ export const runStrategySmartCheck = async (
       marketFitAttempted = true
       snapshot = await maybeRunControlAction(scriptId, 'enable_radar', callbacks)
       const radarRunId =
-        snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
-          ? snapshot.latest_optimizer_run.id
-          : null
+        activeOptimizerRunIdFromSnapshot(snapshot)
       if (radarRunId) {
         const run = await waitForOptimizerRun(
           radarRunId,
@@ -261,9 +219,7 @@ export const runStrategySmartCheck = async (
   } else if (snapshot.decision.action === 'rescan') {
     snapshot = await maybeRunControlAction(scriptId, 'rescan', callbacks)
     const rescanRunId =
-      snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
-        ? snapshot.latest_optimizer_run.id
-        : null
+      activeOptimizerRunIdFromSnapshot(snapshot)
     if (rescanRunId) {
       const run = await waitForOptimizerRun(
         rescanRunId,
@@ -283,12 +239,7 @@ export const runStrategySmartCheck = async (
       stage: 'scan_prepare',
       label: 'Market fit',
       message: 'Initial passport needs a wider market-fit check before the final health decision...',
-      detail: [
-        snapshot.decision.reason,
-        snapshot.latest_optimizer_run?.request
-          ? `${snapshot.latest_optimizer_run.request.symbols.join(', ')} / ${snapshot.latest_optimizer_run.request.timeframes.join(', ')}`
-          : null,
-      ].filter(Boolean).join(' / '),
+      detail: marketFitFollowupDetail(snapshot),
       marketFitAttempted: true,
       progress: 0.74,
       snapshot,
@@ -325,9 +276,7 @@ export const runStrategySmartCheck = async (
   if (snapshot.decision.action === 'verify_exact') {
     snapshot = await maybeRunControlAction(scriptId, 'verify_exact', callbacks)
     const verifyRunId =
-      snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
-        ? snapshot.latest_optimizer_run.id
-        : null
+      activeOptimizerRunIdFromSnapshot(snapshot)
     if (verifyRunId) {
       const run = await waitForOptimizerRun(
         verifyRunId,
@@ -347,10 +296,7 @@ export const runStrategySmartCheck = async (
   }
 
   snapshot = await api.strategyControlStatus(scriptId)
-  const activeFinalRun =
-    snapshot.latest_optimizer_run && isActiveStatus(snapshot.latest_optimizer_run.status)
-      ? snapshot.latest_optimizer_run
-      : null
+  const activeFinalRun = activeOptimizerRunFromSnapshot(snapshot)
   if (!activeFinalRun && needsScanFollowup(snapshot)) {
     const result = pausedSmartRunResult(
       snapshot,
