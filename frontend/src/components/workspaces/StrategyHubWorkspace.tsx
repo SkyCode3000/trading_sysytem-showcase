@@ -1,11 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Globe2,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  Sparkles,
-} from 'lucide-react'
 import { shallow } from 'zustand/shallow'
 import { useI18n } from '../../i18n'
 import { api, type StrategyControlSnapshot } from '../../lib/api'
@@ -21,13 +14,9 @@ import {
 } from '../../lib/scriptCatalog'
 import { useAppStore } from '../../store/appStore'
 import ScriptSearchModal from '../ScriptSearchModal'
-import Button from '../ui/Button'
-import Input from '../ui/Input'
-import {
-  HubStat,
-  PassportListCard,
-} from './strategyHub/StrategyHubCards'
 import StrategyPassportArtifactModal from './strategyHub/StrategyPassportArtifactModal'
+import { StrategyHubWorkspaceHeaderSection } from './strategyHub/StrategyHubWorkspaceHeaderSection'
+import { StrategyHubWorkspaceListSection } from './strategyHub/StrategyHubWorkspaceListSection'
 import {
   PASSPORT_STATUS_LIMIT,
   STRATEGY_LIMIT,
@@ -126,6 +115,14 @@ export default function StrategyHubWorkspace({
   const canRunSmartCheck = hasPermission(viewer, appPermissions.strategy.certify)
 
   useGlobalErrorBridge(error, () => setError(null))
+
+  const openStrategyImport = useCallback(() => {
+    if (canOpenLibraryWorkspace) {
+      onOpenLibrary()
+      return
+    }
+    setIsOpenStrategyModalOpen(true)
+  }, [canOpenLibraryWorkspace, onOpenLibrary])
 
   const loadStatuses = useCallback(
     async (items: SavedScriptListItem[]) => {
@@ -423,160 +420,50 @@ export default function StrategyHubWorkspace({
   return (
     <main className="flex-1 overflow-hidden px-3 pb-3 sm:px-4 sm:pb-4">
       <div className="flex h-full min-h-0 flex-col gap-4">
-        <section className="shell-panel rounded-lg px-4 py-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <ShieldCheck size={17} className="text-[hsl(var(--primary)/0.92)]" />
-                <h2 className="text-base font-semibold text-foreground">
-                  {t('strategyHub.title')}
-                </h2>
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground">
-                {t('strategyHub.count', {
-                  shown: visibleScripts.length,
-                  total: workspaceScripts.length,
-                })}
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => void loadWorkspace()} disabled={isLoading || isRefreshingStatus}>
-                <RefreshCw
-                  size={14}
-                  className={isLoading || isRefreshingStatus ? 'animate-spin' : undefined}
-                />
-                {t('common.refresh')}
-              </Button>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => {
-                  if (canOpenLibraryWorkspace) {
-                    onOpenLibrary()
-                  } else {
-                    setIsOpenStrategyModalOpen(true)
-                  }
-                }}
-              >
-                <Globe2 size={14} />
-                {canOpenLibraryWorkspace
-                  ? t('strategyHub.importStrategy')
-                  : t('strategyHub.openStrategy')}
-              </Button>
-            </div>
-          </div>
+        <StrategyHubWorkspaceHeaderSection
+          canOpenLibraryWorkspace={canOpenLibraryWorkspace}
+          isLoading={isLoading}
+          isRefreshingStatus={isRefreshingStatus}
+          onImportStrategy={openStrategyImport}
+          onQueryChange={setQuery}
+          onRefresh={() => void loadWorkspace()}
+          query={query}
+          shownCount={visibleScripts.length}
+          summary={summary}
+          totalCount={workspaceScripts.length}
+        />
 
-          <div className="mt-4 grid gap-2 min-[520px]:grid-cols-2 xl:grid-cols-4">
-            <HubStat label={t('strategyHub.ready')} value={summary.ready} tone="good" />
-            <HubStat label={t('strategyHub.blocked')} value={summary.blocked} tone={summary.blocked > 0 ? 'bad' : 'neutral'} />
-            <HubStat label={t('strategyHub.activeScans')} value={summary.activeScans} tone={summary.activeScans > 0 ? 'running' : 'neutral'} />
-            <HubStat label={t('strategyHub.liveBots')} value={summary.runningBots} tone={summary.runningBots > 0 ? 'good' : 'neutral'} />
-          </div>
-
-          <div className="mt-4 flex items-center gap-2">
-            <div className="relative min-w-0 flex-1">
-              <Search
-                size={14}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t('strategyHub.searchPlaceholder')}
-                className="pl-9"
-              />
-            </div>
-          </div>
-        </section>
-
-        <section className="min-h-0 flex-1 overflow-y-auto">
-          {isLoading && scripts.length === 0 ? (
-            <div className="shell-panel flex min-h-[360px] items-center justify-center rounded-lg text-sm text-muted-foreground">
-              {t('strategyHub.loading')}
-            </div>
-          ) : visibleScripts.length === 0 ? (
-            <div className="shell-panel flex min-h-[420px] items-center justify-center rounded-lg px-6 text-center">
-              <div>
-                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-border/70 bg-[hsl(var(--surface-soft)/0.34)] text-[hsl(var(--primary)/0.92)]">
-                  <Sparkles size={20} />
-                </div>
-                <div className="text-lg font-semibold text-foreground">
-                  {scripts.length === 0
-                    ? t('strategyHub.noStrategiesYet')
-                    : workspaceScripts.length === 0
-                      ? t('strategyHub.noStrategiesWorkspace')
-                      : t('strategyHub.noMatchingStrategies')}
-                </div>
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  <Button
-                    size="md"
-                    variant="primary"
-                    onClick={() => {
-                      if (canOpenLibraryWorkspace) {
-                        onOpenLibrary()
-                      } else {
-                        setIsOpenStrategyModalOpen(true)
-                      }
-                    }}
-                  >
-                    <Globe2 size={15} />
-                    {canOpenLibraryWorkspace
-                      ? t('strategyHub.importStrategy')
-                      : t('strategyHub.openStrategy')}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div
-              className="grid gap-4 pb-1"
-              style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))' }}
-            >
-              {visibleScripts.map((script) => (
-                <PassportListCard
-                  key={script.id}
-                  active={script.id === activeScriptId}
-                  error={snapshotErrors[script.id]}
-                  onOpen={() => onOpenStrategy(script.id)}
-                  onOpenBots={() => onOpenBots(script.id)}
-                  onOpenPassport={() => setPassportArtifactScript(script)}
-                  onOpenScan={() => onOpenScan(script.id)}
-                  onOpenStudio={() => onOpenStudio(script.id)}
-                  onRemoveFromWorkspace={() => void deleteFromWorkspace(script)}
-                  onSmartRun={() =>
-                    void handleSmartRun(script.id, {
-                      depth: 'deep',
-                      force: ['done', 'error'].includes(smartRuns[script.id]?.status ?? ''),
-                      marketFitAttempted: smartRuns[script.id]?.marketFitAttempted ?? false,
-                    })
-                  }
-                  canCreateBot={canCreateBot}
-                  canDelete={canDeleteStrategy}
-                  canOpenScan={canOpenScan}
-                  canOpenStudio={canOpenStudio}
-                  canRunSmartCheck={canRunSmartCheck}
-                  isRemovingFromWorkspace={deletingScriptIds.has(script.id)}
-                  script={script}
-                  smartRun={
-                    smartRuns[script.id]
-                      ? {
-                          isRunning: smartRuns[script.id].status === 'running',
-                          status: smartRuns[script.id].status,
-                          label: smartRuns[script.id].label,
-                          message: smartRuns[script.id].message,
-                          detail: smartRuns[script.id].detail,
-                          error: smartRuns[script.id].error,
-                          progress: smartRuns[script.id].progress,
-                          timeline: smartRuns[script.id].timeline,
-                        }
-                      : undefined
-                  }
-                  snapshot={snapshots[script.id]}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+        <StrategyHubWorkspaceListSection
+          activeScriptId={activeScriptId}
+          canCreateBot={canCreateBot}
+          canDeleteStrategy={canDeleteStrategy}
+          canOpenLibraryWorkspace={canOpenLibraryWorkspace}
+          canOpenScan={canOpenScan}
+          canOpenStudio={canOpenStudio}
+          canRunSmartCheck={canRunSmartCheck}
+          deletingScriptIds={deletingScriptIds}
+          isLoading={isLoading}
+          onDeleteScript={(script) => void deleteFromWorkspace(script)}
+          onImportStrategy={openStrategyImport}
+          onOpenBots={onOpenBots}
+          onOpenPassport={setPassportArtifactScript}
+          onOpenScan={onOpenScan}
+          onOpenStrategy={onOpenStrategy}
+          onOpenStudio={onOpenStudio}
+          onRunSmartCheck={(scriptId, options) =>
+            void handleSmartRun(scriptId, {
+              depth: 'deep',
+              force: options.force,
+              marketFitAttempted: options.marketFitAttempted,
+            })
+          }
+          scripts={scripts}
+          snapshotErrors={snapshotErrors}
+          snapshots={snapshots}
+          smartRuns={smartRuns}
+          visibleScripts={visibleScripts}
+          workspaceScriptCount={workspaceScripts.length}
+        />
       </div>
 
       <ScriptSearchModal
