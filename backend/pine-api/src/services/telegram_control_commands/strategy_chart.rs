@@ -8,7 +8,8 @@ use crate::delivery::DeliveryPhoto;
 use crate::error::ApiError;
 use crate::handlers::{
     backtest_cache_key, build_run_hash, cache_backtest_response, execute_backtest_response,
-    BacktestOutputOptions, BacktestRequest, BacktestResponse, TradeResponse,
+    BacktestExecutionOptions, BacktestOutputOptions, BacktestRequest, BacktestResponse,
+    TradeResponse,
 };
 use crate::services::chart_snapshots;
 use crate::services::compile::{compile_script, CompileRequest};
@@ -492,21 +493,12 @@ pub(super) async fn render_strategy_visual_chart(
     let backtest = if let Some(backtest) = load_cached_backtest(state, &run_hash).await {
         backtest
     } else {
-        let backtest = execute_backtest_response(
-            state,
-            &req,
-            program,
-            false,
-            false,
-            true,
-            None,
+        let execution_options = BacktestExecutionOptions::new(
+            req.output_selection(),
             Uuid::new_v4().to_string(),
             run_hash,
-            None,
-            None,
-            Vec::new(),
-        )
-        .await?;
+        );
+        let backtest = execute_backtest_response(state, &req, program, execution_options).await?;
         cache_backtest_response(state.clone(), backtest.run_hash.clone(), backtest.clone());
         backtest
     };

@@ -54,6 +54,10 @@ impl BacktestRequest {
     pub(crate) fn use_external_data(&self) -> bool {
         self.external_data.unwrap_or(true)
     }
+
+    pub(crate) fn output_selection(&self) -> BacktestOutputSelection {
+        BacktestOutputSelection::from_request(self)
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -83,6 +87,38 @@ impl Default for BacktestOutputOptions {
     }
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
+pub(crate) struct BacktestOutputSelection {
+    pub(crate) include_alerts: bool,
+    pub(crate) include_logs: bool,
+    pub(crate) include_visuals: bool,
+}
+
+impl BacktestOutputSelection {
+    pub(crate) fn api_default() -> Self {
+        Self {
+            include_alerts: true,
+            include_logs: false,
+            include_visuals: true,
+        }
+    }
+
+    pub(crate) fn from_request(req: &BacktestRequest) -> Self {
+        req.output
+            .as_ref()
+            .map(Self::from_options)
+            .unwrap_or_else(Self::api_default)
+    }
+
+    pub(crate) fn from_options(options: &BacktestOutputOptions) -> Self {
+        Self {
+            include_alerts: options.include_alerts,
+            include_logs: options.include_logs,
+            include_visuals: options.include_visuals,
+        }
+    }
+}
+
 fn default_true() -> bool {
     true
 }
@@ -108,6 +144,33 @@ mod output_options_tests {
                 .expect("output options should parse");
 
         assert!(!options.include_visuals);
+    }
+
+    #[test]
+    fn output_selection_preserves_legacy_request_defaults() {
+        let req = BacktestRequest {
+            client_run_id: None,
+            ir_id: "ir".to_string(),
+            symbol: "BTCUSDT".to_string(),
+            timeframe: "1".to_string(),
+            range: None,
+            bars: None,
+            bar_index_offset: None,
+            engine: None,
+            inputs: None,
+            strategy_settings: None,
+            execution_model: None,
+            realtime: false,
+            external_data: None,
+            external_bars: None,
+            output: None,
+        };
+
+        let selection = req.output_selection();
+
+        assert!(selection.include_alerts);
+        assert!(!selection.include_logs);
+        assert!(selection.include_visuals);
     }
 }
 

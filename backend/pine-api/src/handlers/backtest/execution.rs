@@ -17,6 +17,54 @@ use uuid::Uuid;
 
 use crate::backtest_cancellation::BacktestCancellationToken;
 use crate::events::{AppEvent, AppEventPayload};
+use crate::performance::PerformanceStageResponse;
+
+pub(crate) struct BacktestExecutionOptions {
+    pub(crate) output: BacktestOutputSelection,
+    pub(crate) syminfo_override: Option<pine_runtime::Syminfo>,
+    pub(crate) run_id: String,
+    pub(crate) run_hash: String,
+    pub(crate) progress_user_id: Option<Uuid>,
+    pub(crate) cancellation: Option<BacktestCancellationToken>,
+    pub(crate) api_stages: Vec<PerformanceStageResponse>,
+}
+
+impl BacktestExecutionOptions {
+    pub(crate) fn new(output: BacktestOutputSelection, run_id: String, run_hash: String) -> Self {
+        Self {
+            output,
+            syminfo_override: None,
+            run_id,
+            run_hash,
+            progress_user_id: None,
+            cancellation: None,
+            api_stages: Vec::new(),
+        }
+    }
+
+    pub(crate) fn with_syminfo_override(mut self, syminfo: Option<pine_runtime::Syminfo>) -> Self {
+        self.syminfo_override = syminfo;
+        self
+    }
+
+    pub(crate) fn with_progress_user_id(mut self, user_id: Option<Uuid>) -> Self {
+        self.progress_user_id = user_id;
+        self
+    }
+
+    pub(crate) fn with_cancellation(
+        mut self,
+        cancellation: Option<BacktestCancellationToken>,
+    ) -> Self {
+        self.cancellation = cancellation;
+        self
+    }
+
+    pub(crate) fn with_api_stages(mut self, api_stages: Vec<PerformanceStageResponse>) -> Self {
+        self.api_stages = api_stages;
+        self
+    }
+}
 
 #[derive(Clone)]
 pub(super) struct BacktestProgressEmitter {
@@ -84,20 +132,17 @@ pub(crate) async fn execute_backtest_response(
     state: &AppState,
     req: &BacktestRequest,
     mut program: IrProgram,
-    include_alerts: bool,
-    include_logs: bool,
-    include_visuals: bool,
-    syminfo_override: Option<pine_runtime::Syminfo>,
-    run_id: String,
-    run_hash: String,
-    progress_user_id: Option<Uuid>,
-    cancellation: Option<BacktestCancellationToken>,
-    mut api_stages: Vec<crate::performance::PerformanceStageResponse>,
+    options: BacktestExecutionOptions,
 ) -> Result<BacktestResponse, ApiError> {
     apply_strategy_settings_patch(req, &mut program);
 
+    let output = options.output;
+    let mut api_stages = options.api_stages;
+    let cancellation = options.cancellation;
+    let run_id = options.run_id;
+    let run_hash = options.run_hash;
     let requested_engine = req.engine.as_deref().unwrap_or("cpu").to_lowercase();
-    let progress = progress_user_id.map(|user_id| {
+    let progress = options.progress_user_id.map(|user_id| {
         BacktestProgressEmitter::new(state, user_id, req.client_run_id.clone(), run_id.clone())
     });
 
@@ -138,7 +183,7 @@ pub(crate) async fn execute_backtest_response(
 
     let stage_started = Instant::now();
     let mut syminfo = load_backtest_syminfo(state, req, &bars).await;
-    if let Some(mut override_syminfo) = syminfo_override {
+    if let Some(mut override_syminfo) = options.syminfo_override {
         if override_syminfo.mintick.is_some() {
             syminfo.mintick = override_syminfo.mintick.take();
         }
@@ -177,7 +222,7 @@ pub(crate) async fn execute_backtest_response(
         &requested_engine,
         &run_id,
         &run_hash,
-        include_visuals,
+        output.include_visuals,
         &mut api_stages,
         progress.clone(),
         cancellation.clone(),
@@ -205,9 +250,7 @@ pub(crate) async fn execute_backtest_response(
         &bars,
         syminfo,
         mintick,
-        include_alerts,
-        include_logs,
-        include_visuals,
+        output,
         run_id,
         run_hash,
         cuda_attempt.engine_attempted,

@@ -28,10 +28,13 @@ mod execution;
 mod support;
 mod types;
 
-pub(crate) use execution::{execute_backtest_response, FrozenExternalBarsProvider};
+pub(crate) use execution::{
+    execute_backtest_response, BacktestExecutionOptions, FrozenExternalBarsProvider,
+};
 pub(crate) use support::{backtest_cache_key, build_run_hash, cache_backtest_response};
 pub use support::{build_syminfo, json_to_ir_value};
 use support::{record_elapsed_stage, round_to_mintick, trade_percent_of_notional};
+pub(crate) use types::BacktestOutputSelection;
 pub use types::{
     BacktestCancelRequest, BacktestCancelResponse, BacktestExternalBars, BacktestOutputOptions,
     BacktestRequest, BacktestResponse, EngineCompatRequest, EngineCompatResponse, ExecutionModel,
@@ -70,21 +73,7 @@ pub async fn backtest(
         "Symbol: {}, Timeframe: {}",
         req.symbol, req.timeframe
     ));
-    let include_alerts = req
-        .output
-        .as_ref()
-        .map(|options| options.include_alerts)
-        .unwrap_or(true);
-    let include_logs = req
-        .output
-        .as_ref()
-        .map(|options| options.include_logs)
-        .unwrap_or(false);
-    let include_visuals = req
-        .output
-        .as_ref()
-        .map(|options| options.include_visuals)
-        .unwrap_or(true);
+    let output = req.output_selection();
 
     let mut api_stages = Vec::new();
 
@@ -173,22 +162,13 @@ pub async fn backtest(
         "backtest cache lookup"
     );
 
-    let response = execute_backtest_response(
-        &state,
-        &req,
-        program,
-        include_alerts,
-        include_logs,
-        include_visuals,
-        None,
-        run_id,
-        run_hash,
-        auth.id,
-        cancellation,
-        api_stages,
-    )
-    .await
-    .map_err(error_response)?;
+    let execution_options = BacktestExecutionOptions::new(output, run_id, run_hash)
+        .with_progress_user_id(auth.id)
+        .with_cancellation(cancellation)
+        .with_api_stages(api_stages);
+    let response = execute_backtest_response(&state, &req, program, execution_options)
+        .await
+        .map_err(error_response)?;
     cache_backtest_response(state.clone(), response.run_hash.clone(), response.clone());
     Ok(Json(response).into_response())
 }

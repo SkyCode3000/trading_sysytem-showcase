@@ -29,9 +29,7 @@ pub(crate) struct CpuBacktestWorkerInput {
     pub bars: Vec<Bar>,
     pub syminfo: Syminfo,
     pub mintick: Option<f64>,
-    pub include_alerts: bool,
-    pub include_logs: bool,
-    pub include_visuals: bool,
+    pub output: BacktestOutputSelection,
     pub run_id: String,
     pub run_hash: String,
     pub engine_attempted: Option<String>,
@@ -54,9 +52,7 @@ pub(super) async fn run_cpu_backtest(
     bars: &[Bar],
     syminfo: Syminfo,
     mintick: Option<f64>,
-    include_alerts: bool,
-    include_logs: bool,
-    include_visuals: bool,
+    output: BacktestOutputSelection,
     run_id: String,
     run_hash: String,
     engine_attempted: Option<String>,
@@ -75,9 +71,7 @@ pub(super) async fn run_cpu_backtest(
             bars,
             syminfo,
             mintick,
-            include_alerts,
-            include_logs,
-            include_visuals,
+            output,
             run_id,
             run_hash,
             engine_attempted,
@@ -94,9 +88,7 @@ pub(super) async fn run_cpu_backtest(
         bars,
         syminfo,
         mintick,
-        include_alerts,
-        include_logs,
-        include_visuals,
+        output,
         run_id,
         run_hash,
         engine_attempted,
@@ -131,9 +123,7 @@ pub(crate) async fn run_cpu_backtest_worker(
         &input.bars,
         input.syminfo,
         input.mintick,
-        input.include_alerts,
-        input.include_logs,
-        input.include_visuals,
+        input.output,
         input.run_id,
         input.run_hash,
         input.engine_attempted,
@@ -152,9 +142,7 @@ async fn run_cpu_backtest_in_worker(
     bars: &[Bar],
     syminfo: Syminfo,
     mintick: Option<f64>,
-    include_alerts: bool,
-    include_logs: bool,
-    include_visuals: bool,
+    output: BacktestOutputSelection,
     run_id: String,
     run_hash: String,
     engine_attempted: Option<String>,
@@ -167,9 +155,7 @@ async fn run_cpu_backtest_in_worker(
         bars: bars.to_vec(),
         syminfo,
         mintick,
-        include_alerts,
-        include_logs,
-        include_visuals,
+        output,
         run_id,
         run_hash,
         engine_attempted,
@@ -340,9 +326,7 @@ async fn run_cpu_backtest_inline(
     bars: &[Bar],
     syminfo: Syminfo,
     mintick: Option<f64>,
-    include_alerts: bool,
-    include_logs: bool,
-    include_visuals: bool,
+    output: BacktestOutputSelection,
     run_id: String,
     run_hash: String,
     engine_attempted: Option<String>,
@@ -394,8 +378,8 @@ async fn run_cpu_backtest_inline(
     if let Some(offset) = req.bar_index_offset {
         interpreter.set_bar_index_offset(offset);
     }
-    interpreter.set_logs_enabled(include_logs);
-    if !include_visuals && !include_alerts {
+    interpreter.set_logs_enabled(output.include_logs);
+    if !output.include_visuals && !output.include_alerts {
         interpreter.set_output_policy(ExecutionOutputPolicy::MetricsOnly);
     }
     ensure_backtest_not_cancelled(cancellation.as_ref())?;
@@ -502,112 +486,112 @@ async fn run_cpu_backtest_inline(
         trades,
         open_trades,
         equity_curve: result.equity_curve,
-        plots: if include_visuals {
+        plots: if output.include_visuals {
             result.plots
         } else {
             std::collections::HashMap::new()
         },
-        table_plots: if include_visuals {
+        table_plots: if output.include_visuals {
             result.table_plots
         } else {
             std::collections::HashMap::new()
         },
-        table_plot_order: if include_visuals {
+        table_plot_order: if output.include_visuals {
             result.table_plot_order
         } else {
             Vec::new()
         },
-        plot_colors: if include_visuals {
+        plot_colors: if output.include_visuals {
             result.plot_colors
         } else {
             std::collections::HashMap::new()
         },
-        hlines: if include_visuals {
+        hlines: if output.include_visuals {
             result.hlines
         } else {
             Vec::new()
         },
-        fills: if include_visuals {
+        fills: if output.include_visuals {
             result.fills
         } else {
             Vec::new()
         },
-        bgcolors: if include_visuals {
+        bgcolors: if output.include_visuals {
             result.bgcolors
         } else {
             Vec::new()
         },
-        barcolors: if include_visuals {
+        barcolors: if output.include_visuals {
             result.barcolors
         } else {
             Vec::new()
         },
-        plot_candles: if include_visuals {
+        plot_candles: if output.include_visuals {
             result.plot_candles
         } else {
             Vec::new()
         },
-        plot_bars: if include_visuals {
+        plot_bars: if output.include_visuals {
             result.plot_bars
         } else {
             Vec::new()
         },
-        plot_definitions: if include_visuals {
+        plot_definitions: if output.include_visuals {
             result.plot_definitions
         } else {
             Vec::new()
         },
-        logs: if include_logs {
+        logs: if output.include_logs {
             result.logs
         } else {
             Vec::new()
         },
-        log_entries: if include_logs {
+        log_entries: if output.include_logs {
             result.log_entries
         } else {
             Vec::new()
         },
-        lines: if include_visuals {
+        lines: if output.include_visuals {
             result.lines
         } else {
             Vec::new()
         },
-        labels: if include_visuals {
+        labels: if output.include_visuals {
             result.labels
         } else {
             Vec::new()
         },
-        boxes: if include_visuals {
+        boxes: if output.include_visuals {
             result.boxes
         } else {
             Vec::new()
         },
-        tables: if include_visuals {
+        tables: if output.include_visuals {
             result.tables
         } else {
             Vec::new()
         },
-        polylines: if include_visuals {
+        polylines: if output.include_visuals {
             result.polylines
         } else {
             Vec::new()
         },
-        linefills: if include_visuals {
+        linefills: if output.include_visuals {
             result.linefills
         } else {
             Vec::new()
         },
-        alerts: if include_alerts {
+        alerts: if output.include_alerts {
             result.alerts
         } else {
             Vec::new()
         },
-        alert_definitions: if include_alerts {
+        alert_definitions: if output.include_alerts {
             result.alert_definitions
         } else {
             Vec::new()
         },
-        alert_conditions: if include_alerts {
+        alert_conditions: if output.include_alerts {
             result.alert_conditions
         } else {
             Vec::new()
