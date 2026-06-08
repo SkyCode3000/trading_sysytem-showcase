@@ -10,13 +10,13 @@ use tokio::sync::{mpsc, Mutex};
 use tokio::time::{Duration, Instant};
 use uuid::Uuid;
 
-use crate::api_models::gpu::{GridOptimizeApiRequest, GridOptimizeApiResponse};
+use crate::api_models::gpu::{
+    grid_optimize_checkpoint_from_value, GridOptimizeApiRequest, GridOptimizeApiResponse,
+    GridOptimizeCheckpoint, GridOptimizeHooks, GridOptimizeResumeState, ProgressUpdate,
+};
 use crate::config::AppConfig;
 use crate::events::{AppEvent, AppEventPayload};
-use crate::handlers::{
-    grid_optimize_checkpoint_from_value, run_grid_optimize_with_hooks, GridOptimizeCheckpoint,
-    GridOptimizeHooks, GridOptimizeResumeState, ProgressUpdate,
-};
+use crate::handlers::run_grid_optimize_with_hooks;
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::runtime_safety;
 use crate::state::{AppState, AppStateInitOptions};

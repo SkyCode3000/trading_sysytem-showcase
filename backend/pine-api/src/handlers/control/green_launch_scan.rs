@@ -15,11 +15,11 @@ use super::certification_grid::{
 use super::context::load_control_context;
 use super::passport::latest_exact_run_completed;
 use crate::api_models::gpu::{
-    GridOptimizeApiRequest, GridOptimizeApiResponse, GridResultApi, OptimizerAdaptiveQualityPolicy,
-    RelativeTimeRange, RelativeTimeRangeUnit,
+    GridOptimizeApiRequest, GridOptimizeApiResponse, GridOptimizeHooks, GridResultApi,
+    OptimizerAdaptiveQualityPolicy, ProgressUpdate, RelativeTimeRange, RelativeTimeRangeUnit,
 };
 use crate::handlers::common::ErrorResponse;
-use crate::handlers::gpu::{run_grid_optimize_with_hooks, GridOptimizeHooks, ProgressUpdate};
+use crate::handlers::gpu::run_grid_optimize_with_hooks;
 use crate::optimizer_health::record_optimizer_health_snapshot;
 use crate::repositories::optimizer_health_repo::OptimizerHealthRepository;
 use crate::repositories::optimizer_repo::OptimizerRepository;

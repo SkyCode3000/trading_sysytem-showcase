@@ -10,12 +10,11 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::api_models::gpu::GridOptimizeApiRequest;
+use crate::api_models::gpu::{grid_optimize_checkpoint_from_value, GridOptimizeApiRequest};
 use crate::auth::AuthUser;
 use crate::error::ApiError;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
-use crate::handlers::gpu::grid_optimize_checkpoint_from_value;
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::repositories::user_action_log_repo::UserActionLogParams;
 use crate::runtime_safety;
