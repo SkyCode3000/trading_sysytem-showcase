@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use super::certification_grid::CertificationScanDepth;
-use crate::handlers::gpu::{InputSchemaItem, ParamRangeOverride};
+use crate::api_models::gpu::{InputSchemaItem, ParamRangeOverride};
 use crate::services::ai as ai_service;
 use crate::services::query::optional_trimmed;
 use crate::state::AppState;

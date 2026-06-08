@@ -1,6 +1,6 @@
 //! Optimizer endpoint DTOs.
 
-use crate::handlers::gpu::{
+use crate::api_models::gpu::{
     GridOptimizeApiRequest, GridOptimizeApiResponse, GridResultApi, OptimizerAdaptiveDiagnostics,
     OptimizerStrategyHealthDiagnostics, RelativeTimeRange, TimeRange,
 };

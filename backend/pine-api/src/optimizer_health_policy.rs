@@ -4,11 +4,11 @@ use chrono::{Duration as ChronoDuration, Utc};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::events::{AppEvent, AppEventPayload};
-use crate::handlers::{
-    run_grid_optimize, GridOptimizeApiRequest, GridResultApi, OptimizerAdaptiveQualityPolicy,
-    ParamRangeOverride,
+use crate::api_models::gpu::{
+    GridOptimizeApiRequest, GridResultApi, OptimizerAdaptiveQualityPolicy, ParamRangeOverride,
 };
+use crate::events::{AppEvent, AppEventPayload};
+use crate::handlers::run_grid_optimize;
 use crate::repositories::bot_repo::BotRepository;
 use crate::repositories::optimizer_health_policy_repo::{
     NewOptimizerHealthPolicyAction, OptimizerHealthPolicyRecord, OptimizerHealthPolicyRepository,

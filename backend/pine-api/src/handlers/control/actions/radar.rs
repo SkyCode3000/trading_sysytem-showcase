@@ -3,15 +3,15 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::types::ActionExecution;
+use crate::api_models::gpu::{
+    GridOptimizeApiRequest, OptimizerAdaptiveQualityPolicy, RelativeTimeRange,
+    RelativeTimeRangeUnit,
+};
 use crate::handlers::control::certification_grid::{
     build_certification_scan_request, CertificationScanDepth,
 };
 use crate::handlers::control::context::ControlContext;
 use crate::handlers::enqueue_schedule_run;
-use crate::handlers::gpu::{
-    GridOptimizeApiRequest, OptimizerAdaptiveQualityPolicy, RelativeTimeRange,
-    RelativeTimeRangeUnit,
-};
 use crate::handlers::OptimizerScheduleCadence;
 use crate::repositories::optimizer_health_policy_repo::{
     OptimizerHealthPolicyRepository, UpsertOptimizerHealthPolicy,

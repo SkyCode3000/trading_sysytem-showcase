@@ -3,12 +3,13 @@ use uuid::Uuid;
 
 use super::certification_grid_ai::{maybe_build_ai_grid_plan, AiGridPlan};
 use super::context::ControlContext;
-use crate::error::ApiError;
-use crate::handlers::gpu::{
-    extract_inputs_for_code, GridOptimizeApiRequest, GridResultApi, InputSchemaItem,
-    OptimizerAdaptiveQualityPolicy, ParamRangeOverride, RelativeTimeRange, RelativeTimeRangeUnit,
+use crate::api_models::gpu::{
+    GridOptimizeApiRequest, GridResultApi, InputSchemaItem, OptimizerAdaptiveQualityPolicy,
+    ParamRangeOverride, RelativeTimeRange, RelativeTimeRangeUnit,
 };
+use crate::error::ApiError;
 use crate::services::data as data_service;
+use crate::services::gpu as gpu_service;
 use crate::state::AppState;
 
 const DEEP_SYMBOL_PRIORITY: &[&str] = &["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT"];
@@ -77,7 +78,7 @@ pub(in crate::handlers::control) async fn build_certification_scan_request(
     context: &ControlContext,
     depth: CertificationScanDepth,
 ) -> Result<CertificationScanPlan, String> {
-    let extracted = extract_inputs_for_code(state, &context.script.code)
+    let extracted = gpu_service::extract_inputs_for_code(state, &context.script.code)
         .await
         .map_err(ai_or_compile_error)?;
     if !extracted.is_strategy {

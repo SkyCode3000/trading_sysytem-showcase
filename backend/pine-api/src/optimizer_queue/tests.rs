@@ -1,7 +1,7 @@
 use super::*;
+use crate::api_models::gpu::{GridOptimizeApiResponse, GridResultApi};
 use crate::config::{AppConfig, DatabaseConfig};
 use crate::db::Database;
-use crate::handlers::GridResultApi;
 use crate::repositories::{optimizer_repo::OptimizerRunRecord, user_repo::UserRepository};
 use sqlx::Executor;
 use tokio::time::{sleep, Duration, Instant};
@@ -303,7 +303,7 @@ async fn test_optimizer_queue_completes_db_backed_run_end_to_end() {
     let result = run
         .result
         .expect("completed run should have result payload");
-    let response: crate::handlers::GridOptimizeApiResponse =
+    let response: GridOptimizeApiResponse =
         serde_json::from_value(result).expect("result payload should deserialize");
     assert_eq!(response.total_configs, 2);
     assert_eq!(response.results.len(), 2);

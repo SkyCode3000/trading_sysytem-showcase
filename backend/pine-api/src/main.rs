@@ -7,6 +7,7 @@ mod admin_database;
 mod admin_observability;
 mod admin_resources;
 mod admin_terminal;
+mod api_models;
 mod auth;
 mod authorization;
 mod backtest_cancellation;

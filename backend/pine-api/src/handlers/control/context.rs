@@ -9,10 +9,10 @@ use super::decision::{
 };
 use super::passport::{build_strategy_passport, latest_exact_run_completed};
 use super::types::*;
+use crate::api_models::gpu::{GridOptimizeApiRequest, GridResultApi};
 use crate::compile_jobs::{ScriptCompileArtifact, ScriptCompileStatus};
 use crate::error::ApiError;
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
-use crate::handlers::gpu::{GridOptimizeApiRequest, GridResultApi};
 use crate::handlers::script::script_compile_status_or_default;
 use crate::repositories::bot_repo::{BotRecord, BotRepository};
 use crate::repositories::optimizer_health_policy_repo::{

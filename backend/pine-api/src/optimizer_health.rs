@@ -4,7 +4,7 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::handlers::{
+use crate::api_models::gpu::{
     GridOptimizeApiRequest, GridOptimizeApiResponse, OptimizerStrategyHealthState,
 };
 use crate::repositories::optimizer_health_repo::{

@@ -3,10 +3,10 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::types::ActionExecution;
+use crate::api_models::gpu::{GridOptimizeApiRequest, GridResultApi};
 use crate::events::{AppEvent, AppEventPayload};
 use crate::handlers::control::context::ControlContext;
 use crate::handlers::control::decision::is_running_bot;
-use crate::handlers::gpu::{GridOptimizeApiRequest, GridResultApi};
 use crate::repositories::bot_repo::{BotRecord, BotRepository};
 use crate::state::AppState;
 

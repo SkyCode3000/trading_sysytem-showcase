@@ -9,7 +9,7 @@ use super::types::{
     StrategyPassportEvidenceSummary, StrategyPassportMetricsSummary, StrategyPassportStageSummary,
     StrategyPassportSummary,
 };
-use crate::handlers::gpu::GridOptimizeApiRequest;
+use crate::api_models::gpu::GridOptimizeApiRequest;
 use crate::repositories::optimizer_health_repo::OptimizerHealthSnapshotRecord;
 
 pub(super) fn build_strategy_passport(context: &ControlContext) -> StrategyPassportSummary {

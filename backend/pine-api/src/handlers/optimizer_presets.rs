@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::api_models::gpu::{RelativeTimeRange, TimeRange};
 use crate::auth::AuthUser;
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
-use crate::handlers::gpu::{RelativeTimeRange, TimeRange};
 use crate::state::AppState;
 use pine_ir::{ErrorCode, ErrorMetadata};
 

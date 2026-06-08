@@ -1,5 +1,5 @@
 use super::*;
-use crate::handlers::OptimizerStrategyHealthDiagnostics;
+use crate::api_models::gpu::OptimizerStrategyHealthDiagnostics;
 use crate::repositories::bot_repo::BotRepository;
 use crate::repositories::optimizer_health_policy_repo::{
     OptimizerHealthPolicyActionRecord, OptimizerHealthPolicyRecord,

@@ -7,7 +7,7 @@ use super::types::{
     StrategyPassportGridParamSummary, StrategyPassportQualitySignalSummary,
     StrategyPassportValidationWindowSummary,
 };
-use crate::handlers::gpu::{GridOptimizeApiRequest, ParamRangeOverride};
+use crate::api_models::gpu::{GridOptimizeApiRequest, ParamRangeOverride};
 use crate::repositories::optimizer_repo::OptimizerRunRecord;
 use crate::services::query::optional_trimmed_owned;
 

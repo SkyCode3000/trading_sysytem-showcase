@@ -15,6 +15,7 @@ pub mod delivery_audit;
 pub mod delivery_destinations;
 pub mod delivery_retries;
 pub mod delivery_routes;
+pub(crate) mod gpu;
 pub(crate) mod input_schema;
 pub mod integration_events;
 pub mod notifications;

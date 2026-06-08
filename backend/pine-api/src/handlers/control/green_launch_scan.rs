@@ -14,11 +14,12 @@ use super::certification_grid::{
 };
 use super::context::load_control_context;
 use super::passport::latest_exact_run_completed;
-use crate::handlers::common::ErrorResponse;
-use crate::handlers::gpu::{
-    run_grid_optimize_with_hooks, GridOptimizeApiRequest, GridOptimizeApiResponse,
-    GridOptimizeHooks, GridResultApi, OptimizerAdaptiveQualityPolicy, ProgressUpdate,
+use crate::api_models::gpu::{
+    GridOptimizeApiRequest, GridOptimizeApiResponse, GridResultApi, OptimizerAdaptiveQualityPolicy,
+    RelativeTimeRange, RelativeTimeRangeUnit,
 };
+use crate::handlers::common::ErrorResponse;
+use crate::handlers::gpu::{run_grid_optimize_with_hooks, GridOptimizeHooks, ProgressUpdate};
 use crate::optimizer_health::record_optimizer_health_snapshot;
 use crate::repositories::optimizer_health_repo::OptimizerHealthRepository;
 use crate::repositories::optimizer_repo::OptimizerRepository;
@@ -1156,13 +1157,13 @@ fn apply_green_launch_defaults(request: &mut GridOptimizeApiRequest) {
     });
     request.symbols = select_existing_priority(&symbols, &request.symbols);
     request.timeframes = select_existing_priority(&timeframes, &request.timeframes);
-    request.lookback = Some(crate::handlers::gpu::RelativeTimeRange {
+    request.lookback = Some(RelativeTimeRange {
         amount: env_i64(
             "PINE_GREEN_LAUNCH_LOOKBACK_DAYS",
             GREEN_LAUNCH_DEFAULT_LOOKBACK_DAYS,
         )
         .clamp(30, 540),
-        unit: crate::handlers::gpu::RelativeTimeRangeUnit::Day,
+        unit: RelativeTimeRangeUnit::Day,
     });
     request.adaptive_max_evals = Some(
         env_usize(
@@ -1372,7 +1373,7 @@ mod tests {
             adaptive_max_evals: None,
             adaptive_scout_evals: None,
             adaptive_seed: None,
-            adaptive_quality: crate::handlers::gpu::OptimizerAdaptiveQualityPolicy::Auto,
+            adaptive_quality: OptimizerAdaptiveQualityPolicy::Auto,
             adaptive_profile: None,
         };
 
@@ -1398,7 +1399,7 @@ mod tests {
             adaptive_max_evals: None,
             adaptive_scout_evals: None,
             adaptive_seed: None,
-            adaptive_quality: crate::handlers::gpu::OptimizerAdaptiveQualityPolicy::Auto,
+            adaptive_quality: OptimizerAdaptiveQualityPolicy::Auto,
             adaptive_profile: None,
         };
 

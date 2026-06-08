@@ -2,12 +2,12 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::types::ActionExecution;
+use crate::api_models::gpu::{
+    GridOptimizeApiRequest, GridResultApi, OptimizerAdaptiveQualityPolicy, ParamRangeOverride,
+};
 use crate::events::{AppEvent, AppEventPayload};
 use crate::handlers::control::context::ControlContext;
 use crate::handlers::enqueue_schedule_run;
-use crate::handlers::gpu::{
-    GridOptimizeApiRequest, GridResultApi, OptimizerAdaptiveQualityPolicy, ParamRangeOverride,
-};
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::repositories::optimizer_schedule_repo::OptimizerScheduleRecord;
 use crate::state::AppState;

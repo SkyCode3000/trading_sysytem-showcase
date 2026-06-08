@@ -1,10 +1,8 @@
 //! Optimizer run timing, summaries, and repeat-resume helpers.
 
 use super::*;
-use crate::handlers::gpu::{
-    grid_optimize_checkpoint_from_value, GridOptimizeApiRequest, GridOptimizeApiResponse,
-    GridOptimizeCheckpoint,
-};
+use crate::api_models::gpu::{GridOptimizeApiRequest, GridOptimizeApiResponse};
+use crate::handlers::gpu::{grid_optimize_checkpoint_from_value, GridOptimizeCheckpoint};
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct OptimizeRunTiming {

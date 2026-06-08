@@ -20,11 +20,11 @@ use super::types::{
     StrategyCertificationResponse, StrategyCertificationStartRequest,
     StrategyPassportArtifactSummary,
 };
+use crate::api_models::gpu::GridOptimizeApiRequest;
 use crate::auth::AuthUser;
 use crate::error::ApiError;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::handlers::common::{error_response, ErrorResponse};
-use crate::handlers::gpu::GridOptimizeApiRequest;
 use crate::handlers::script::queue_owned_script_compile;
 use crate::repositories::optimizer_repo::{OptimizerRepository, OptimizerRunRecord};
 use crate::repositories::strategy_certification_event_repo::{

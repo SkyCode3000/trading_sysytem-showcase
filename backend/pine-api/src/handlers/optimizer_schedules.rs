@@ -11,13 +11,13 @@ use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::api_models::gpu::{
+    GridOptimizeApiRequest, RelativeTimeRange, RelativeTimeRangeUnit, TimeRange,
+};
 use crate::auth::AuthUser;
 use crate::error::ApiError;
 use crate::events::{AppEvent, AppEventPayload};
 use crate::handlers::common::{error_response, error_response_with_code, ErrorResponse};
-use crate::handlers::gpu::{
-    GridOptimizeApiRequest, RelativeTimeRange, RelativeTimeRangeUnit, TimeRange,
-};
 use crate::repositories::optimizer_repo::OptimizerRepository;
 use crate::repositories::optimizer_schedule_repo::OptimizerScheduleRecord;
 use crate::state::AppState;

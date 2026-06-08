@@ -1,5 +1,5 @@
 use super::*;
-use crate::handlers::gpu::OptimizerAdaptiveDiagnostics;
+use crate::api_models::gpu::OptimizerAdaptiveDiagnostics;
 use crate::repositories::optimizer_health_repo::OptimizerHealthRepository;
 
 pub(crate) async fn enqueue_schedule_run(
