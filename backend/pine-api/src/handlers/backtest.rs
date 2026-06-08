@@ -7,11 +7,10 @@ use axum::{
     Json,
 };
 use std::{io::Read, time::Instant};
-use uuid::Uuid;
 
 use pine_runtime::interpreter::Bar;
 
-use super::common::{debug_log, error_response, error_response_with_code, ErrorResponse};
+use super::common::{debug_log, error_response, ErrorResponse};
 use crate::auth::OptionalAuthUser;
 use crate::compiler_cache::ENGINE_SEMANTICS_VERSION;
 use crate::config::AppConfig;
@@ -20,15 +19,20 @@ use crate::error::ApiError;
 use crate::performance::{
     compile_performance_response, runtime_performance_response, PerformanceResponse,
 };
+use crate::services::backtest::{
+    cancel_backtest as cancel_backtest_service, check_engine_compat,
+    run_backtest as run_backtest_service, BacktestRunOutcome,
+};
 use crate::state::{AppState, AppStateInitOptions};
-use pine_ir::{ErrorCode, ErrorMetadata, IrProgram};
+use pine_ir::IrProgram;
 
 mod execution;
 mod support;
 mod types;
 
 pub(crate) use execution::{
-    execute_backtest_response, BacktestExecutionOptions, FrozenExternalBarsProvider,
+    execute_backtest_response, BacktestExecutionOptions, BacktestRunIdentity,
+    FrozenExternalBarsProvider,
 };
 pub(crate) use support::{backtest_cache_key, build_run_hash, cache_backtest_response};
 pub use support::{build_syminfo, json_to_ir_value};
@@ -72,100 +76,16 @@ pub async fn backtest(
         "Symbol: {}, Timeframe: {}",
         req.symbol, req.timeframe
     ));
-    let output = req.output_selection();
 
-    let mut api_stages = Vec::new();
-
-    let stage_started = Instant::now();
-    let mut program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
-        debug_log("ERROR: IR not found in cache!");
-        error_response_with_code(
-            StatusCode::NOT_FOUND,
-            ErrorCode::ApiInvalidRequest,
-            format!("IR with id {} not found. Compile first.", req.ir_id),
-            ErrorMetadata::default(),
-        )
-    })?;
-    record_elapsed_stage(&mut api_stages, "ir_load", stage_started);
-
-    debug_log(&format!(
-        "Program loaded: {} instructions",
-        program.instructions.len()
-    ));
-
-    if program.is_library() {
-        return Err(error_response(ApiError::invalid_request(
-            "Pine library scripts cannot be backtested.",
-        )));
-    }
-
-    req.apply_strategy_settings_patch(&mut program);
-
-    let stage_started = Instant::now();
-    let requested_engine = req.requested_engine_or("cpu");
-    let run_id = Uuid::new_v4().to_string();
-    let run_hash = build_run_hash(&req, &program, &requested_engine);
-    let cancellation_guard =
-        auth.id
-            .zip(req.client_run_id.clone())
-            .map(|(user_id, client_run_id)| {
-                state
-                    .backtest_cancellations()
-                    .start_user_run(user_id, client_run_id)
-            });
-    let cancellation = cancellation_guard.as_ref().map(|guard| guard.token());
-    record_elapsed_stage(&mut api_stages, "request_prep", stage_started);
-    let backtest_cache_ttl = state.cache_config().backtest_ttl_secs;
-    let stage_started = Instant::now();
-    if !req.realtime && backtest_cache_ttl > 0 {
-        if let Some(mut cached) = state
-            .cache()
-            .get_json::<serde_json::Value>(&backtest_cache_key(&run_hash), backtest_cache_ttl)
-            .await
-        {
-            if let Some(obj) = cached.as_object_mut() {
-                obj.insert(
-                    "run_id".to_string(),
-                    serde_json::Value::String(run_id.clone()),
-                );
-            }
-            debug_log("Backtest cache hit");
-            tracing::debug!(
-                target: "pine_api::backtest",
-                run_hash = %run_hash,
-                symbol = %req.symbol,
-                timeframe = %req.timeframe,
-                "backtest cache hit"
-            );
-            return Ok(([(CONTENT_TYPE, "application/json")], Json(cached)).into_response());
-        }
-    }
-    record_elapsed_stage(&mut api_stages, "cache_lookup", stage_started);
-    let cache_status = if req.realtime {
-        "skipped_realtime"
-    } else if backtest_cache_ttl == 0 {
-        "disabled"
-    } else {
-        "miss"
-    };
-    tracing::debug!(
-        target: "pine_api::backtest",
-        run_hash = %run_hash,
-        symbol = %req.symbol,
-        timeframe = %req.timeframe,
-        cache_status,
-        "backtest cache lookup"
-    );
-
-    let execution_options = BacktestExecutionOptions::new(output, run_id, run_hash)
-        .with_progress_user_id(auth.id)
-        .with_cancellation(cancellation)
-        .with_api_stages(api_stages);
-    let response = execute_backtest_response(&state, &req, program, execution_options)
+    let outcome = run_backtest_service(&state, auth.id, req)
         .await
         .map_err(error_response)?;
-    cache_backtest_response(state.clone(), response.run_hash.clone(), response.clone());
-    Ok(Json(response).into_response())
+    match outcome {
+        BacktestRunOutcome::Cached(cached) => {
+            Ok(([(CONTENT_TYPE, "application/json")], Json(cached)).into_response())
+        }
+        BacktestRunOutcome::Executed(response) => Ok(Json(response).into_response()),
+    }
 }
 
 /// Cancel an active user backtest.
@@ -174,15 +94,7 @@ pub async fn cancel_backtest(
     State(state): State<AppState>,
     Json(req): Json<BacktestCancelRequest>,
 ) -> Result<Json<BacktestCancelResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let canceled = auth
-        .id
-        .map(|user_id| {
-            state
-                .backtest_cancellations()
-                .cancel_user_runs(user_id, req.client_run_id.as_deref())
-        })
-        .unwrap_or(0);
-    Ok(Json(BacktestCancelResponse { canceled }))
+    Ok(Json(cancel_backtest_service(&state, auth.id, req)))
 }
 
 /// Check whether a given IR can run on a selected engine
@@ -190,42 +102,8 @@ pub async fn engine_compat(
     State(state): State<AppState>,
     Json(req): Json<EngineCompatRequest>,
 ) -> Result<Json<EngineCompatResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let program = state.get_ir(&req.ir_id).await.ok_or_else(|| {
-        error_response_with_code(
-            StatusCode::NOT_FOUND,
-            ErrorCode::ApiInvalidRequest,
-            format!("IR with id {} not found. Compile first.", req.ir_id),
-            ErrorMetadata::default(),
-        )
-    })?;
-
-    let engine = req.requested_engine_or("cuda");
-    if engine == "cpu" {
-        return Ok(Json(EngineCompatResponse {
-            supported: true,
-            engine,
-            reason: None,
-        }));
-    }
-
-    if !pine_gpu::is_gpu_available() {
-        return Ok(Json(EngineCompatResponse {
-            supported: false,
-            engine,
-            reason: Some("GPU adapter not available".to_string()),
-        }));
-    }
-
-    match pine_gpu::check_cuda_backtest_support(&program, None) {
-        Ok(_) => Ok(Json(EngineCompatResponse {
-            supported: true,
-            engine,
-            reason: None,
-        })),
-        Err(err) => Ok(Json(EngineCompatResponse {
-            supported: false,
-            engine,
-            reason: Some(err.to_string()),
-        })),
-    }
+    check_engine_compat(&state, req)
+        .await
+        .map(Json)
+        .map_err(error_response)
 }

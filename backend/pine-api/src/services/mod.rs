@@ -5,6 +5,7 @@ pub mod ai;
 pub(crate) mod ai_context_budget;
 pub mod audit;
 pub mod auth;
+pub(crate) mod backtest;
 pub mod chart_render;
 pub mod chart_snapshots;
 pub mod compile;

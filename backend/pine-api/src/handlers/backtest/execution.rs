@@ -48,10 +48,17 @@ impl BacktestRunIdentity {
 
 impl BacktestExecutionOptions {
     pub(crate) fn new(output: BacktestOutputSelection, run_id: String, run_hash: String) -> Self {
+        Self::from_identity(output, BacktestRunIdentity::new(run_id, run_hash))
+    }
+
+    pub(crate) fn from_identity(
+        output: BacktestOutputSelection,
+        identity: BacktestRunIdentity,
+    ) -> Self {
         Self {
             output,
             syminfo_override: None,
-            identity: BacktestRunIdentity::new(run_id, run_hash),
+            identity,
             progress_user_id: None,
             cancellation: None,
             api_stages: Vec::new(),
