@@ -36,7 +36,8 @@ use crate::data::{BarData, MarketTick, SymbolMetadata};
 use crate::error::ApiError;
 use crate::handlers::ws::build_ws_envelope;
 use crate::performance::{
-    compile_performance_response, runtime_performance_response, PerformanceResponse,
+    compile_performance_response, performance_response_if_present, runtime_performance_response,
+    PerformanceResponse,
 };
 use crate::realtime_support::{
     chart_suffix_from_timeframe, timeframe_close_time_ms, TickAggregation, TickAggregator,

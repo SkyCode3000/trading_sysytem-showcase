@@ -1,17 +1,9 @@
-use super::*;
+use crate::handlers::backtest::BacktestResponse;
+use crate::handlers::common::debug_log;
+use crate::state::AppState;
 
 pub(crate) fn backtest_cache_key(run_hash: &str) -> String {
     format!("backtest:{}", run_hash)
-}
-
-pub(in crate::handlers::backtest) fn elapsed_stage(
-    name: &str,
-    started_at: Instant,
-) -> PerformanceStageResponse {
-    PerformanceStageResponse {
-        name: name.to_string(),
-        duration_ms: started_at.elapsed().as_secs_f64() * 1000.0,
-    }
 }
 
 pub(crate) fn cache_backtest_response(

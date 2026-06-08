@@ -1,13 +1,8 @@
-use std::time::Instant;
-
 use pine_ir::IrProgram;
 use sha2::{Digest, Sha256};
 
-use super::types::{BacktestRequest, BacktestResponse};
+use super::types::BacktestRequest;
 use crate::compiler_cache::ENGINE_SEMANTICS_VERSION;
-use crate::handlers::common::debug_log;
-use crate::performance::PerformanceStageResponse;
-use crate::state::AppState;
 
 mod cache;
 mod hashing;
@@ -17,7 +12,7 @@ mod syminfo;
 #[cfg(test)]
 mod tests;
 
-pub(super) use cache::elapsed_stage;
+pub(super) use crate::performance::elapsed_stage;
 pub(crate) use cache::{backtest_cache_key, cache_backtest_response};
 pub(crate) use hashing::build_run_hash;
 pub use inputs::json_to_ir_value;

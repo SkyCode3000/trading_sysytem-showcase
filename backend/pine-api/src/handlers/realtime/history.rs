@@ -122,14 +122,8 @@ pub(crate) async fn realtime_history_inline(
         .get_compile_perf(&session.ir_id)
         .await
         .map(|perf| compile_performance_response(&perf, false));
-    let performance = if compile_perf.is_some() || session.runtime_performance.is_some() {
-        Some(PerformanceResponse {
-            compile: compile_perf,
-            runtime: session.runtime_performance.clone(),
-        })
-    } else {
-        None
-    };
+    let performance =
+        performance_response_if_present(compile_perf, session.runtime_performance.clone());
 
     Ok(RealtimeHistoryResponse {
         session_id: req.session_id,

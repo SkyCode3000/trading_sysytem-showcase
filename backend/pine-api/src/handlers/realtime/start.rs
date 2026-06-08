@@ -191,14 +191,7 @@ pub(crate) async fn start_realtime_session_inline(
         .get_compile_perf(&req.ir_id)
         .await
         .map(|perf| compile_performance_response(&perf, false));
-    let performance = if compile_perf.is_some() || runtime_performance.is_some() {
-        Some(PerformanceResponse {
-            compile: compile_perf,
-            runtime: runtime_performance,
-        })
-    } else {
-        None
-    };
+    let performance = performance_response_if_present(compile_perf, runtime_performance);
 
     Ok(RealtimeStartResponse {
         session_id,

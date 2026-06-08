@@ -1,7 +1,7 @@
 //! Performance response helpers.
 
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use pine_compiler::CompilePerformance;
 use pine_runtime::interpreter::ExecutionPerformance;
@@ -18,6 +18,26 @@ fn duration_to_ms(duration: Duration) -> f64 {
 pub struct PerformanceStageResponse {
     pub name: String,
     pub duration_ms: f64,
+}
+
+impl PerformanceStageResponse {
+    pub fn from_duration(name: impl Into<String>, duration: Duration) -> Self {
+        Self {
+            name: name.into(),
+            duration_ms: duration_to_ms(duration),
+        }
+    }
+
+    pub fn from_nanos(name: impl Into<String>, duration_ns: u128) -> Self {
+        Self {
+            name: name.into(),
+            duration_ms: nanos_to_ms(duration_ns),
+        }
+    }
+
+    pub fn elapsed(name: impl Into<String>, started_at: Instant) -> Self {
+        Self::from_duration(name, started_at.elapsed())
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -108,6 +128,24 @@ pub struct PerformanceResponse {
     pub runtime: Option<RuntimePerformanceResponse>,
 }
 
+pub(crate) fn elapsed_stage(
+    name: impl Into<String>,
+    started_at: Instant,
+) -> PerformanceStageResponse {
+    PerformanceStageResponse::elapsed(name, started_at)
+}
+
+pub fn performance_response_if_present(
+    compile: Option<CompilePerformanceResponse>,
+    runtime: Option<RuntimePerformanceResponse>,
+) -> Option<PerformanceResponse> {
+    if compile.is_none() && runtime.is_none() {
+        None
+    } else {
+        Some(PerformanceResponse { compile, runtime })
+    }
+}
+
 pub fn compile_performance_response(
     perf: &CompilePerformance,
     from_cache: bool,
@@ -115,13 +153,23 @@ pub fn compile_performance_response(
     let stages = perf
         .stages
         .iter()
-        .map(|stage| PerformanceStageResponse {
-            name: stage.name.clone(),
-            duration_ms: nanos_to_ms(stage.duration_ns),
-        })
-        .collect();
+        .map(|stage| PerformanceStageResponse::from_nanos(&stage.name, stage.duration_ns))
+        .collect::<Vec<_>>();
+    let total_ms = nanos_to_ms(perf.total_ns);
+    tracing::debug!(
+        target: "pine_api::performance",
+        total_ms,
+        stage_count = stages.len(),
+        from_cache,
+        tokens = perf.counts.tokens,
+        inputs = perf.counts.inputs,
+        instructions = perf.counts.instructions,
+        functions = perf.counts.functions,
+        "compile performance response"
+    );
+
     CompilePerformanceResponse {
-        total_ms: nanos_to_ms(perf.total_ns),
+        total_ms,
         stages,
         counts: CompileCountsResponse {
             tokens: perf.counts.tokens,
@@ -152,6 +200,20 @@ pub fn runtime_performance_response(
         0.0
     };
     let api_overhead_ms = api_stages.iter().map(|stage| stage.duration_ms).sum();
+    let api_stage_count = api_stages.len();
+    tracing::debug!(
+        target: "pine_api::performance",
+        total_ms,
+        bars,
+        bars_processed_total,
+        avg_bar_ms,
+        bars_per_sec,
+        api_overhead_ms,
+        api_stage_count,
+        is_realtime = perf.is_realtime,
+        "runtime performance response"
+    );
+
     RuntimePerformanceResponse {
         total_ms,
         setup_ms: duration_to_ms(perf.setup),
@@ -212,5 +274,32 @@ pub fn runtime_performance_response(
         bars_per_sec,
         api_stages,
         api_overhead_ms,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stage_from_duration_uses_milliseconds() {
+        let stage =
+            PerformanceStageResponse::from_duration("cache_lookup", Duration::from_micros(2_500));
+
+        assert_eq!(stage.name, "cache_lookup");
+        assert!((stage.duration_ms - 2.5).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn stage_from_nanos_uses_milliseconds() {
+        let stage = PerformanceStageResponse::from_nanos("compile", 1_250_000);
+
+        assert_eq!(stage.name, "compile");
+        assert!((stage.duration_ms - 1.25).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn performance_response_is_skipped_when_empty() {
+        assert!(performance_response_if_present(None, None).is_none());
     }
 }
