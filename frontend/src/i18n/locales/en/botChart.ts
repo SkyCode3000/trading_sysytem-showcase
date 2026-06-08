@@ -1,0 +1,20 @@
+export const botChartMessages = {
+  'botChart.empty.title': 'Select a bot to open the chart',
+  'botChart.empty.copy':
+    'Bot runtime, live candles and execution state will appear here once a bot is selected.',
+  'botChart.stage.idle': 'Idle',
+  'botChart.stage.loading': 'Preparing',
+  'botChart.stage.history': 'History',
+  'botChart.stage.backtest': 'Backtest',
+  'botChart.stage.realtime': 'Realtime',
+  'botChart.stage.running': 'Running',
+  'botChart.stage.error': 'Error',
+  'botChart.legend.backtest': 'Backtest',
+  'botChart.legend.botBuy': 'Bot buy',
+  'botChart.legend.botSell': 'Bot sell',
+  'botChart.loadingEngine': 'Loading chart engine...',
+  'botChart.level.modifyPending': '{label} modify pending',
+  'botChart.level.modifyAccepted': '{label} modify accepted',
+  'botChart.level.modifyFailed': 'Failed to modify order level',
+  'botChart.level.staleOrderRefreshed': 'Order was already refreshed by the bot, levels synced',
+} as const

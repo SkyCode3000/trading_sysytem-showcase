@@ -1,13 +1,23 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const localeDir = resolve(rootDir, 'src/i18n/locales')
 
-const readLocaleKeys = (fileName) => {
-  const source = readFileSync(resolve(localeDir, fileName), 'utf8')
-  const keys = [...source.matchAll(/^\s*'([^']+)'\s*:/gm)].map((match) => match[1])
+const keyPattern = /^\s*'([^']+)'\s*:/gm
+
+const readKeysFromSource = (source) => [...source.matchAll(keyPattern)].map((match) => match[1])
+
+const readLocaleKeys = (localeName) => {
+  const namespaceDir = resolve(localeDir, localeName)
+  const files = existsSync(namespaceDir)
+    ? readdirSync(namespaceDir)
+        .filter((fileName) => fileName.endsWith('.ts'))
+        .sort()
+        .map((fileName) => resolve(namespaceDir, fileName))
+    : [resolve(localeDir, `${localeName}.ts`)]
+  const keys = files.flatMap((filePath) => readKeysFromSource(readFileSync(filePath, 'utf8')))
   const seen = new Set()
   const duplicates = new Set()
   for (const key of keys) {
@@ -21,8 +31,8 @@ const namespaceOf = (key) => key.split('.')[0] ?? key
 
 const formatList = (items) => (items.length === 0 ? 'none' : items.map((item) => `  - ${item}`).join('\n'))
 
-const en = readLocaleKeys('en.ts')
-const ru = readLocaleKeys('ru.ts')
+const en = readLocaleKeys('en')
+const ru = readLocaleKeys('ru')
 
 const missingInRu = en.keys.filter((key) => !ru.keySet.has(key))
 const extraInRu = ru.keys.filter((key) => !en.keySet.has(key))

@@ -1,0 +1,20 @@
+export const botChartMessages = {
+  'botChart.empty.title': 'Выберите бота, чтобы открыть график',
+  'botChart.empty.copy':
+    'Рантайм бота, живые свечи и состояние исполнения появятся здесь после выбора бота.',
+  'botChart.stage.idle': 'Ожидание',
+  'botChart.stage.loading': 'Подготовка',
+  'botChart.stage.history': 'История',
+  'botChart.stage.backtest': 'Бэктест',
+  'botChart.stage.realtime': 'Реальное время',
+  'botChart.stage.running': 'Запуск',
+  'botChart.stage.error': 'Ошибка',
+  'botChart.legend.backtest': 'Бэктест',
+  'botChart.legend.botBuy': 'Покупка бота',
+  'botChart.legend.botSell': 'Продажа бота',
+  'botChart.loadingEngine': 'Загрузка графика...',
+  'botChart.level.modifyPending': '{label}: изменение ожидает подтверждения',
+  'botChart.level.modifyAccepted': '{label}: изменение принято',
+  'botChart.level.modifyFailed': 'Не удалось изменить уровень ордера',
+  'botChart.level.staleOrderRefreshed': 'Ордер уже обновился ботом, уровни синхронизированы',
+} as const
