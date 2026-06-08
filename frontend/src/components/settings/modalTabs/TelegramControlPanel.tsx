@@ -13,24 +13,19 @@ import {
 import Button from '../../ui/Button'
 import Checkbox from '../../ui/Checkbox'
 import Input from '../../ui/Input'
-import Switch from '../../ui/Switch'
 import { SettingsActionBar, SettingsCard, StatusPill } from '../SettingsModalLayout'
 import TelegramControlPreviewLab from './TelegramControlPreviewLab'
+import {
+  TELEGRAM_CONTROL_AI_MODES,
+  TELEGRAM_CONTROL_COMMANDS,
+  formatTelegramControlExpiry,
+} from './TelegramControlPanelModel'
+import { TelegramControlPolicySwitch } from './TelegramControlPolicySwitch'
 import type { TelegramSettingsController } from './telegramSettingsController'
 
 type TelegramControlPanelProps = {
   controller: TelegramSettingsController
 }
-
-const COMMANDS = [
-  '/help',
-  '/strategies',
-  '/status <strategy_id>',
-  '/bot_status <bot_id>',
-  '/scan_run <strategy_id>',
-  '/jobs',
-  '/confirm <id>',
-]
 
 const CAPABILITIES = [
   {
@@ -50,16 +45,8 @@ const CAPABILITIES = [
   },
 ]
 
-const AI_MODES = [
-  { id: 'answer', label: 'Answer' },
-  { id: 'summarize', label: 'Summarize' },
-  { id: 'explain', label: 'Explain' },
-  { id: 'route', label: 'Route' },
-  { id: 'draft', label: 'Draft' },
-]
-
 export default function TelegramControlPanel({ controller }: TelegramControlPanelProps) {
-  const expiryLabel = formatExpiry(controller.botLinkExpiresAt)
+  const expiryLabel = formatTelegramControlExpiry(controller.botLinkExpiresAt)
   const linked = Boolean(controller.linkedChatId)
 
   return (
@@ -209,25 +196,25 @@ export default function TelegramControlPanel({ controller }: TelegramControlPane
             ) : null}
 
             <div className="mt-3 grid gap-3 md:grid-cols-2">
-              <PolicySwitch
+              <TelegramControlPolicySwitch
                 label="Telegram Control"
                 checked={controller.controlSettings?.settings.enabled ?? true}
                 disabled={controller.savingControlSettings}
                 onChange={(enabled) => void controller.updateControlSettings({ enabled })}
               />
-              <PolicySwitch
+              <TelegramControlPolicySwitch
                 label="Telegram AI"
                 checked={controller.controlSettings?.settings.ai_enabled ?? true}
                 disabled={controller.savingControlSettings}
                 onChange={(ai_enabled) => void controller.updateControlSettings({ ai_enabled })}
               />
-              <PolicySwitch
+              <TelegramControlPolicySwitch
                 label="Voice commands"
                 checked={controller.controlSettings?.settings.voice_enabled ?? false}
                 disabled={controller.savingControlSettings}
                 onChange={(voice_enabled) => void controller.updateControlSettings({ voice_enabled })}
               />
-              <PolicySwitch
+              <TelegramControlPolicySwitch
                 label="Group chats read-only"
                 checked={controller.controlSettings?.settings.group_chats_read_only ?? true}
                 disabled={controller.savingControlSettings}
@@ -243,7 +230,7 @@ export default function TelegramControlPanel({ controller }: TelegramControlPane
                   AI modes
                 </div>
                 <div className="mt-2 flex flex-wrap gap-3">
-                  {AI_MODES.map((mode) => (
+                  {TELEGRAM_CONTROL_AI_MODES.map((mode) => (
                     <Checkbox
                       key={mode.id}
                       checked={Boolean(
@@ -323,7 +310,7 @@ export default function TelegramControlPanel({ controller }: TelegramControlPane
               MVP command set
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              {COMMANDS.map((command) => (
+              {TELEGRAM_CONTROL_COMMANDS.map((command) => (
                 <span
                   key={command}
                   className="rounded-md border border-border/65 bg-background/25 px-2 py-1 font-mono text-[11px] text-foreground"
@@ -344,32 +331,4 @@ export default function TelegramControlPanel({ controller }: TelegramControlPane
       />
     </SettingsCard>
   )
-}
-
-function PolicySwitch({
-  label,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string
-  checked: boolean
-  disabled: boolean
-  onChange: (checked: boolean) => void
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border/60 bg-background/25 px-3 py-2">
-      <span className="text-xs font-medium text-foreground">{label}</span>
-      <Switch checked={checked} disabled={disabled} onChange={onChange} />
-    </div>
-  )
-}
-
-function formatExpiry(seconds: number | null) {
-  if (!seconds) return 'no expiry'
-
-  const expiresAt = new Date(seconds * 1000)
-  if (Number.isNaN(expiresAt.getTime())) return 'invalid expiry'
-
-  return expiresAt.toLocaleString()
 }
