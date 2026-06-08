@@ -1678,7 +1678,7 @@ fn callback_query_id_for_update(update: &TelegramControlUpdate) -> Option<&str> 
         .callback_query
         .as_ref()
         .map(|callback| callback.id.as_str())
-        .filter(|value| !value.trim().is_empty())
+        .and_then(|value| optional_trimmed(Some(value)))
 }
 
 pub(super) fn redacted_preview(value: &str, max_chars: usize) -> String {

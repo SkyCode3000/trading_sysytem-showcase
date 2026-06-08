@@ -13,7 +13,7 @@ use crate::handlers::{
 use crate::services::chart_snapshots;
 use crate::services::compile::{compile_script, CompileRequest};
 use crate::services::ops::{self as ops_service, OpsExecuteRequest};
-use crate::services::query::{optional_trimmed, optional_trimmed_owned};
+use crate::services::query::{has_trimmed_value, optional_trimmed, optional_trimmed_owned};
 use crate::services::telegram_control::ui_preferences::{
     load_ui_preferences, ui_preferences_payload, TelegramChartTheme,
 };
@@ -327,7 +327,7 @@ pub(super) async fn chart_theme_settings_preview_photo(
         .cache()
         .get_json::<String>(&cache_key, CHART_THEME_PREVIEW_TTL_SECS)
         .await
-        .filter(|value| !value.trim().is_empty())
+        .and_then(|value| optional_trimmed_owned(Some(&value)))
     {
         return Some(DeliveryPhoto {
             bytes_base64,
@@ -339,11 +339,13 @@ pub(super) async fn chart_theme_settings_preview_photo(
         match chart_snapshots::render_chart_theme_preview_base64(selected_theme.render_theme_id())
             .await
         {
-            Ok(bytes_base64) if !bytes_base64.trim().is_empty() => bytes_base64,
-            Ok(_) => {
-                tracing::warn!("Chart theme preview renderer returned an empty image");
-                return None;
-            }
+            Ok(bytes_base64) => match optional_trimmed_owned(Some(&bytes_base64)) {
+                Some(bytes_base64) => bytes_base64,
+                None => {
+                    tracing::warn!("Chart theme preview renderer returned an empty image");
+                    return None;
+                }
+            },
             Err(error) => {
                 tracing::warn!(?error, "Failed to render chart theme settings preview");
                 return None;
@@ -367,13 +369,13 @@ pub(crate) fn warm_chart_theme_preview_cache(state: AppState) {
                 .cache()
                 .get_json::<String>(&cache_key, CHART_THEME_PREVIEW_TTL_SECS)
                 .await
-                .is_some_and(|value| !value.trim().is_empty())
+                .is_some_and(|value| has_trimmed_value(Some(&value)))
             {
                 continue;
             }
             match chart_snapshots::render_chart_theme_preview_base64(theme.render_theme_id()).await
             {
-                Ok(bytes_base64) if !bytes_base64.trim().is_empty() => {
+                Ok(bytes_base64) if has_trimmed_value(Some(&bytes_base64)) => {
                     state
                         .cache()
                         .set_json(&cache_key, &bytes_base64, CHART_THEME_PREVIEW_TTL_SECS)

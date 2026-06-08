@@ -13,7 +13,9 @@ use crate::repositories::strategy_control_action_repo::{
     NewStrategyControlAction, StrategyControlActionRecord, StrategyControlActionRepository,
     StrategyControlCandidateRecord,
 };
-use crate::services::query::{optional_trimmed, optional_trimmed_ascii_lowercase};
+use crate::services::query::{
+    optional_trimmed, optional_trimmed_ascii_lowercase, optional_trimmed_owned,
+};
 use crate::state::AppState;
 
 const DEFAULT_AUTOPILOT_INTERVAL_SECS: u64 = 60;
@@ -155,8 +157,7 @@ async fn process_candidate(
         .and_then(|health| health.schedule_id)
         .or_else(|| context.schedules.first().map(|schedule| schedule.id));
     let optimizer_run_id = context.latest_run.as_ref().map(|run| run.id);
-    let compile_job_id = (!context.compile_status.job_id.trim().is_empty())
-        .then(|| context.compile_status.job_id.clone());
+    let compile_job_id = optional_trimmed_owned(Some(&context.compile_status.job_id));
 
     repo.record(NewStrategyControlAction {
         user_id: candidate.user_id,

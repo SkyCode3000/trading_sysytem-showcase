@@ -7,6 +7,7 @@ use serde::Serialize;
 use crate::auth::AuthUser;
 use crate::error::ApiError;
 use crate::handlers::common::{error_response, HandlerError};
+use crate::services::query::optional_trimmed_owned;
 use crate::services::speech_transcription::{
     transcribe_audio, SpeechAudioSource, SpeechTranscriptionError, SpeechTranscriptionInput,
     SpeechTranscriptionResult,
@@ -86,7 +87,7 @@ async fn parse_speech_multipart(
             "audio" | "file" => {
                 file_name = Some(
                     part_file_name
-                        .filter(|value| !value.trim().is_empty())
+                        .and_then(|value| optional_trimmed_owned(Some(&value)))
                         .unwrap_or_else(|| "speech-audio".to_string()),
                 );
                 mime_type = part_mime_type;

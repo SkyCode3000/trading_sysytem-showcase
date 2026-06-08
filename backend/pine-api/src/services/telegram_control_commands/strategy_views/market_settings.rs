@@ -558,10 +558,13 @@ async fn market_context_array(
 }
 
 fn toggle_context_value(values: &mut Vec<String>, value: &str) {
-    if let Some(index) = values.iter().position(|item| item == value) {
+    let Some(value) = optional_trimmed_owned(Some(value)) else {
+        return;
+    };
+    if let Some(index) = values.iter().position(|item| item == &value) {
         values.remove(index);
-    } else if !value.trim().is_empty() {
-        values.push(value.to_string());
+    } else {
+        values.push(value);
     }
 }
 
