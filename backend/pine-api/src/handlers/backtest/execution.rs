@@ -28,6 +28,7 @@ use crate::runtime_provider::RuntimeDataProvider;
 pub(crate) struct BacktestExecutionOptions {
     pub(crate) output: BacktestOutputSelection,
     pub(crate) syminfo_override: Option<pine_runtime::Syminfo>,
+    pub(crate) timenow_override_ms: Option<i64>,
     pub(crate) identity: BacktestRunIdentity,
     pub(crate) progress_user_id: Option<Uuid>,
     pub(crate) cancellation: Option<BacktestCancellationToken>,
@@ -58,6 +59,7 @@ impl BacktestExecutionOptions {
         Self {
             output,
             syminfo_override: None,
+            timenow_override_ms: None,
             identity,
             progress_user_id: None,
             cancellation: None,
@@ -67,6 +69,11 @@ impl BacktestExecutionOptions {
 
     pub(crate) fn with_syminfo_override(mut self, syminfo: Option<pine_runtime::Syminfo>) -> Self {
         self.syminfo_override = syminfo;
+        self
+    }
+
+    pub(crate) fn with_timenow_override_ms(mut self, value: Option<i64>) -> Self {
+        self.timenow_override_ms = value;
         self
     }
 
@@ -107,6 +114,7 @@ pub(super) struct BacktestRunOptions {
     pub(super) identity: BacktestRunIdentity,
     pub(super) engine_attempted: Option<String>,
     pub(super) engine_fallback_reason: Option<String>,
+    pub(super) timenow_override_ms: Option<i64>,
     pub(super) api_stages: Vec<PerformanceStageResponse>,
     pub(super) progress: Option<BacktestProgressEmitter>,
     pub(super) cancellation: Option<BacktestCancellationToken>,
@@ -116,6 +124,7 @@ impl BacktestRunOptions {
     fn new(
         output: BacktestOutputSelection,
         identity: BacktestRunIdentity,
+        timenow_override_ms: Option<i64>,
         api_stages: Vec<PerformanceStageResponse>,
         progress: Option<BacktestProgressEmitter>,
         cancellation: Option<BacktestCancellationToken>,
@@ -125,6 +134,7 @@ impl BacktestRunOptions {
             identity,
             engine_attempted: None,
             engine_fallback_reason: None,
+            timenow_override_ms,
             api_stages,
             progress,
             cancellation,
@@ -136,6 +146,7 @@ impl BacktestRunOptions {
         identity: BacktestRunIdentity,
         engine_attempted: Option<String>,
         engine_fallback_reason: Option<String>,
+        timenow_override_ms: Option<i64>,
         api_stages: Vec<PerformanceStageResponse>,
     ) -> Self {
         Self {
@@ -143,6 +154,7 @@ impl BacktestRunOptions {
             identity,
             engine_attempted,
             engine_fallback_reason,
+            timenow_override_ms,
             api_stages,
             progress: None,
             cancellation: None,
@@ -297,6 +309,7 @@ pub(crate) async fn execute_backtest_response(
     let mut run_options = BacktestRunOptions::new(
         output,
         options.identity,
+        options.timenow_override_ms,
         options.api_stages,
         progress,
         options.cancellation,

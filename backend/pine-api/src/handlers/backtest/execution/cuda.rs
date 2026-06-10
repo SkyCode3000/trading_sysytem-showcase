@@ -64,7 +64,7 @@ pub(super) async fn run_cuda_backtest_if_requested(
         is_realtime: false,
         is_confirmed: true,
         is_new_bar: true,
-        timenow_ms: None,
+        timenow_ms: options.timenow_override_ms,
         ask: None,
         bid: None,
         data_provider: Some(runtime_provider),

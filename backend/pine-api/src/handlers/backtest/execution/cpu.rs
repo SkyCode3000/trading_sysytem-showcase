@@ -32,6 +32,7 @@ pub(crate) struct CpuBacktestWorkerInput {
     pub identity: BacktestRunIdentity,
     pub engine_attempted: Option<String>,
     pub engine_fallback_reason: Option<String>,
+    pub timenow_override_ms: Option<i64>,
     pub api_stages: Vec<PerformanceStageResponse>,
 }
 
@@ -85,6 +86,7 @@ pub(crate) async fn run_cpu_backtest_worker(
         input.identity,
         input.engine_attempted,
         input.engine_fallback_reason,
+        input.timenow_override_ms,
         input.api_stages,
     );
 
@@ -106,6 +108,7 @@ async fn run_cpu_backtest_in_worker(
         identity: options.identity,
         engine_attempted: options.engine_attempted,
         engine_fallback_reason: options.engine_fallback_reason,
+        timenow_override_ms: options.timenow_override_ms,
         api_stages: options.api_stages,
     };
     let payload = serde_json::to_vec(&input)
@@ -299,6 +302,7 @@ async fn run_cpu_backtest_inline(
 
     let stage_started = Instant::now();
     let mut interpreter = Interpreter::new(program);
+    interpreter.set_timenow_override_ms(options.timenow_override_ms);
     options.ensure_not_cancelled()?;
     options.record_stage("interpreter_new", stage_started);
 
