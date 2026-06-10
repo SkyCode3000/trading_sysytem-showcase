@@ -8,16 +8,37 @@ use pine_runtime::{interpreter::Bar, Syminfo};
 
 use super::super::types::BacktestRequest;
 
+const ECONOMIC_EXTERNAL_SYMBOL_PREFIX: &str = "ECON:";
+
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FrozenExternalBarsProvider {
     bars: HashMap<(String, String), Vec<Bar>>,
+    economic: HashMap<(String, String), Vec<TimeSeriesData>>,
 }
 
 impl FrozenExternalBarsProvider {
     pub(crate) fn from_request(req: &BacktestRequest) -> Option<Self> {
         let external = req.external_bars.as_ref()?;
         let mut bars = HashMap::new();
+        let mut economic = HashMap::new();
         for item in external {
+            if let Some((country_code, field)) = economic_key_from_external_symbol(&item.symbol) {
+                let series = item
+                    .bars
+                    .iter()
+                    .filter_map(|bar| {
+                        bar.close.is_finite().then_some(TimeSeriesData {
+                            time: bar.time,
+                            value: bar.close,
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                if !series.is_empty() {
+                    economic.insert((country_code, field), series);
+                }
+                continue;
+            }
+
             let timeframe = normalize_timeframe_key(&item.timeframe);
             let converted = item
                 .bars
@@ -41,7 +62,7 @@ impl FrozenExternalBarsProvider {
             }
         }
 
-        (!bars.is_empty()).then_some(Self { bars })
+        (!bars.is_empty() || !economic.is_empty()).then_some(Self { bars, economic })
     }
 
     fn lookup(&self, symbol: &str, timeframe: &str) -> Option<&Vec<Bar>> {
@@ -111,8 +132,12 @@ impl DataProvider for FrozenExternalBarsProvider {
         Err(DataProviderError::NotConfigured)
     }
 
-    fn fetch_economic(&self, _country_code: &str, _field: &str) -> DataResult<Vec<TimeSeriesData>> {
-        Err(DataProviderError::NotConfigured)
+    fn fetch_economic(&self, country_code: &str, field: &str) -> DataResult<Vec<TimeSeriesData>> {
+        let key = normalize_economic_key(country_code, field);
+        self.economic
+            .get(&key)
+            .cloned()
+            .ok_or(DataProviderError::NoDataAvailable)
     }
 
     fn fetch_quandl(&self, _ticker: &str, _index: i64) -> DataResult<Vec<TimeSeriesData>> {
@@ -222,6 +247,29 @@ impl FrozenExternalBarsProvider {
         }
         None
     }
+}
+
+pub(crate) fn economic_external_series_symbol(country_code: &str, field: &str) -> String {
+    let (country_code, field) = normalize_economic_key(country_code, field);
+    format!("{ECONOMIC_EXTERNAL_SYMBOL_PREFIX}{country_code}:{field}")
+}
+
+fn economic_key_from_external_symbol(symbol: &str) -> Option<(String, String)> {
+    let value = symbol.trim();
+    let (prefix, rest) = value.split_once(':')?;
+    if !prefix.eq_ignore_ascii_case("ECON") {
+        return None;
+    }
+    let (country_code, field) = rest.split_once(':')?;
+    let key = normalize_economic_key(country_code, field);
+    (!key.0.is_empty() && !key.1.is_empty()).then_some(key)
+}
+
+fn normalize_economic_key(country_code: &str, field: &str) -> (String, String) {
+    (
+        country_code.trim().to_ascii_uppercase(),
+        field.trim().to_ascii_uppercase(),
+    )
 }
 
 fn symbol_lookup_keys(symbol: &str) -> Vec<String> {
@@ -379,5 +427,56 @@ mod tests {
         let inverse = provider.fetch_currency_rate("USD", "GBP").unwrap();
         assert_eq!(inverse.len(), 1);
         assert!((inverse[0].value - 0.8).abs() < 1e-12);
+    }
+
+    #[test]
+    fn frozen_provider_replays_economic_series_from_external_marker() {
+        let request = BacktestRequest {
+            client_run_id: None,
+            ir_id: "ir".to_string(),
+            symbol: "BINANCE:SOLUSDT".to_string(),
+            timeframe: "1w".to_string(),
+            range: None,
+            bars: None,
+            bar_index_offset: None,
+            engine: None,
+            inputs: None,
+            strategy_settings: None,
+            execution_model: None,
+            realtime: false,
+            external_data: Some(false),
+            external_bars: Some(vec![BacktestExternalBars {
+                symbol: economic_external_series_symbol("US", "GDP"),
+                timeframe: "E".to_string(),
+                bars: vec![
+                    BarData {
+                        time: 1000,
+                        open: 21_000.0,
+                        high: 21_000.0,
+                        low: 21_000.0,
+                        close: 21_000.0,
+                        volume: 0.0,
+                    },
+                    BarData {
+                        time: 2000,
+                        open: 22_000.0,
+                        high: 22_000.0,
+                        low: 22_000.0,
+                        close: 22_000.0,
+                        volume: 0.0,
+                    },
+                ],
+            }]),
+            output: None,
+        };
+        let provider = FrozenExternalBarsProvider::from_request(&request).unwrap();
+
+        let series = provider.fetch_economic("us", "gdp").unwrap();
+
+        assert_eq!(series.len(), 2);
+        assert_eq!(series[0].time, 1000);
+        assert_eq!(series[0].value, 21_000.0);
+        assert_eq!(series[1].value, 22_000.0);
+        assert!(!provider.symbol_exists("ECON:US:GDP"));
     }
 }

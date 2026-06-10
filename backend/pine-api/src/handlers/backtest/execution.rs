@@ -12,7 +12,7 @@ use bars::{load_request_bars, sort_bars_if_needed};
 use cpu::run_cpu_backtest;
 pub(crate) use cpu::{run_cpu_backtest_worker, CpuBacktestWorkerInput, CpuBacktestWorkerOutput};
 use cuda::run_cuda_backtest_if_requested;
-pub(crate) use external_provider::FrozenExternalBarsProvider;
+pub(crate) use external_provider::{economic_external_series_symbol, FrozenExternalBarsProvider};
 use metadata::load_backtest_syminfo;
 use pine_runtime::data_provider::{DataProvider as RuntimeDataProviderTrait, NoOpDataProvider};
 pub(crate) use response::{selected_or_default, BacktestProgramMetadata};

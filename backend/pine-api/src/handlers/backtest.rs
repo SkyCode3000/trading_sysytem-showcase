@@ -30,8 +30,8 @@ mod support;
 mod types;
 
 pub(crate) use execution::{
-    execute_backtest_response, run_cpu_backtest_worker, BacktestExecutionOptions,
-    BacktestRunIdentity, CpuBacktestWorkerInput, CpuBacktestWorkerOutput,
+    economic_external_series_symbol, execute_backtest_response, run_cpu_backtest_worker,
+    BacktestExecutionOptions, BacktestRunIdentity, CpuBacktestWorkerInput, CpuBacktestWorkerOutput,
     FrozenExternalBarsProvider,
 };
 pub(crate) use support::{backtest_cache_key, build_run_hash, cache_backtest_response};
