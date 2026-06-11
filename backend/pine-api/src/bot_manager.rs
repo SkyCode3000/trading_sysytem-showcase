@@ -510,6 +510,7 @@ mod tests {
             immediate: false,
             defer_same_bar_fill: false,
             placed_after_explicit_market_close: false,
+            preserve_repriced_trailing_same_bar: false,
             trailing: None,
         }
     }
