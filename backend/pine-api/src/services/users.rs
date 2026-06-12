@@ -226,11 +226,16 @@ pub async fn update_user(
     target_user_id: Uuid,
     request: UpdateUserRequest,
 ) -> Result<UserAccessResponse, ApiError> {
-    let login_name = request
-        .login_name
-        .as_deref()
-        .map(normalize_login_name)
-        .transpose()?;
+    let user_repo = UserRepository::new(state.db().pool().clone());
+    let existing_user = user_repo
+        .get_by_id(target_user_id)
+        .await
+        .map_err(|error| ApiError::internal(error.to_string()))?
+        .ok_or_else(|| ApiError::not_found("User not found"))?;
+    let login_name = normalize_login_name_update(
+        existing_user.login_name.as_deref(),
+        request.login_name.as_deref(),
+    )?;
     let email = normalize_optional_email(request.email.as_deref())?;
     let status = request
         .status
@@ -266,7 +271,6 @@ pub async fn update_user(
         None => None,
     };
 
-    let user_repo = UserRepository::new(state.db().pool().clone());
     if let Some(login_name) = login_name.as_deref() {
         if let Some(existing) = user_repo
             .get_by_login_name(login_name)
@@ -650,6 +654,25 @@ fn normalize_login_name(login_name: &str) -> Result<String, ApiError> {
     Ok(login_name)
 }
 
+fn normalize_login_name_update(
+    current_login_name: Option<&str>,
+    requested_login_name: Option<&str>,
+) -> Result<Option<String>, ApiError> {
+    let Some(requested_login_name) = requested_login_name else {
+        return Ok(None);
+    };
+
+    let requested_login_name = requested_login_name.trim().to_ascii_lowercase();
+    if current_login_name
+        .map(|current| current.trim().eq_ignore_ascii_case(&requested_login_name))
+        .unwrap_or(false)
+    {
+        return Ok(None);
+    }
+
+    normalize_login_name(&requested_login_name).map(Some)
+}
+
 fn normalize_status(status: &str) -> Result<String, ApiError> {
     let status = status.trim().to_ascii_lowercase();
     if !matches!(status.as_str(), "active" | "disabled" | "suspended") {
@@ -658,6 +681,40 @@ fn normalize_status(status: &str) -> Result<String, ApiError> {
         ));
     }
     Ok(status)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unchanged_legacy_email_login_is_not_revalidated_on_update() {
+        let normalized =
+            normalize_login_name_update(Some("owner@example.com"), Some("owner@example.com"))
+                .expect("unchanged legacy login should be preserved");
+
+        assert_eq!(normalized, None);
+    }
+
+    #[test]
+    fn changed_login_still_rejects_email_values() {
+        let error =
+            normalize_login_name_update(Some("owner@example.com"), Some("other@example.com"))
+                .expect_err("changed login must still use login validation");
+
+        assert_eq!(
+            error.message,
+            "Login cannot contain '@'. Use the email field for emails."
+        );
+    }
+
+    #[test]
+    fn changed_legacy_email_login_can_be_migrated_to_plain_login() {
+        let normalized = normalize_login_name_update(Some("owner@example.com"), Some("owner"))
+            .expect("plain login should be accepted");
+
+        assert_eq!(normalized.as_deref(), Some("owner"));
+    }
 }
 
 async fn normalize_roles(state: &AppState, input: Vec<String>) -> Result<Vec<String>, ApiError> {
