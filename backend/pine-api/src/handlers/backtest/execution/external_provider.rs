@@ -2,7 +2,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use pine_runtime::data_provider::{
     DataProvider, DataProviderError, DataResult, DividendData, EarningsData, FinancialData,
-    SecurityRequest, SplitData, TimeSeriesData,
+    GapsFillMode, SecurityRequest, SplitData, TimeSeriesData,
 };
 use pine_runtime::{interpreter::Bar, Syminfo};
 
@@ -84,11 +84,30 @@ impl DataProvider for FrozenExternalBarsProvider {
 
         let start_time = request.start_time.unwrap_or(i64::MIN);
         let end_time = request.end_time.unwrap_or(i64::MAX);
-        let filtered = bars
-            .iter()
-            .filter(|bar| bar.time >= start_time && bar.time <= end_time)
-            .cloned()
-            .collect::<Vec<_>>();
+        let mut filtered = Vec::new();
+        let mut previous_before_start = None;
+        for bar in bars {
+            if bar.time < start_time {
+                if matches!(request.gaps, GapsFillMode::Off) && bar.time <= end_time {
+                    previous_before_start = Some(bar.clone());
+                }
+                continue;
+            }
+            if bar.time > end_time {
+                continue;
+            }
+            if filtered.is_empty() {
+                if let Some(previous) = previous_before_start.take() {
+                    filtered.push(previous);
+                }
+            }
+            filtered.push(bar.clone());
+        }
+        if filtered.is_empty() && matches!(request.gaps, GapsFillMode::Off) {
+            if let Some(previous) = previous_before_start {
+                filtered.push(previous);
+            }
+        }
         if filtered.is_empty() {
             Err(DataProviderError::NoDataAvailable)
         } else {
@@ -386,6 +405,65 @@ mod tests {
         assert_eq!(bars[0].close, 1.5);
         assert!(provider.symbol_exists("BINANCE:SOLUSDT"));
         assert_eq!(provider.supported_timeframes("SOLUSDT"), vec!["1"]);
+    }
+
+    #[test]
+    fn frozen_provider_includes_previous_bar_for_gaps_off_carry_forward() {
+        let request = BacktestRequest {
+            client_run_id: None,
+            ir_id: "ir".to_string(),
+            symbol: "AMEX:SPY".to_string(),
+            timeframe: "D".to_string(),
+            range: None,
+            bars: None,
+            bar_index_offset: None,
+            engine: None,
+            inputs: None,
+            strategy_settings: None,
+            execution_model: None,
+            realtime: false,
+            external_data: Some(false),
+            external_bars: Some(vec![BacktestExternalBars {
+                symbol: "PCTABOVEVWAP.US".to_string(),
+                timeframe: "D".to_string(),
+                bars: vec![
+                    BarData {
+                        time: 39_450_600_000,
+                        open: 0.0,
+                        high: 0.0,
+                        low: 0.0,
+                        close: 0.0,
+                        volume: 1.0,
+                    },
+                    BarData {
+                        time: 1_285_681_800_000,
+                        open: 93.35,
+                        high: 93.35,
+                        low: 93.35,
+                        close: 93.35,
+                        volume: 1.0,
+                    },
+                ],
+            }]),
+            output: None,
+        };
+        let provider = FrozenExternalBarsProvider::from_request(&request).unwrap();
+
+        let bars = provider
+            .fetch_bars(&SecurityRequest {
+                symbol: "PCTABOVEVWAP.US".to_string(),
+                timeframe: "D".to_string(),
+                gaps: GapsFillMode::Off,
+                start_time: Some(765_639_000_000),
+                end_time: Some(1_785_000_000_000),
+                ..SecurityRequest::default()
+            })
+            .unwrap();
+
+        assert_eq!(bars.len(), 2);
+        assert_eq!(bars[0].time, 39_450_600_000);
+        assert_eq!(bars[0].close, 0.0);
+        assert_eq!(bars[1].time, 1_285_681_800_000);
     }
 
     #[test]
