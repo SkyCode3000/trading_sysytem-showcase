@@ -9,5 +9,6 @@ pub(in crate::handlers::script) fn compiler_config_from_state(state: &AppState) 
         library_paths: state.compiler_config().library_paths.clone(),
         library_sources: Default::default(),
         source_path: None,
+        specialize_default_inputs: false,
     }
 }

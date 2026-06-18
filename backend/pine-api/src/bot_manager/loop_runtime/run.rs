@@ -91,6 +91,7 @@ pub(in crate::bot_manager) async fn run_bot_loop(
         library_paths: state.compiler_config().library_paths.clone(),
         library_sources: Default::default(),
         source_path: None,
+        specialize_default_inputs: false,
     };
 
     let run_id = bot_repo

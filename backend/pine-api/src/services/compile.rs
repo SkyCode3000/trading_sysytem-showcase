@@ -183,6 +183,7 @@ fn build_compiler_config(state: &AppState, req: &CompileRequest) -> CompilerConf
         library_paths,
         library_sources: Default::default(),
         source_path: req.source_path.as_ref().map(PathBuf::from),
+        specialize_default_inputs: false,
     }
 }
 

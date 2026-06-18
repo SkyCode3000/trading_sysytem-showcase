@@ -38,6 +38,7 @@ pub(super) async fn warm_runtime_engine(state: &AppState) {
         library_paths: compiler.library_paths.clone(),
         library_sources: Default::default(),
         source_path: None,
+        specialize_default_inputs: false,
     };
 
     let cached = match compile_cached(state, RUNTIME_WARMUP_CODE, &config).await {
