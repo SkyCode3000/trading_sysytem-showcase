@@ -217,6 +217,7 @@ test_output.txt
 /backend/target_tvjobs*/
 /backend/target_tvcheck/
 /backend/target_perf_compare/
+/backend/target_compare*/
 /backend/target-*-run.*.bak
 /tmp/
 /backend/.tmp/
