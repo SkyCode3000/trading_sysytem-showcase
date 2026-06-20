@@ -46,6 +46,7 @@ use crate::tradingview_runner::{
 };
 
 const DEFAULT_RUN_SYMBOL: &str = "BINANCE:SOLUSDT";
+const DEFAULT_INDICATOR_RUN_SYMBOL: &str = "BINANCE:BTCUSDT";
 const DEFAULT_RUN_TIMEFRAME: &str = "1w";
 const RUN_NAME: &str = "capture";
 
@@ -175,8 +176,13 @@ pub async fn start_tradingview_run_job(
     }
 
     let requested_symbol = optional_trimmed_owned(req.symbol.as_deref());
-    let symbol = optional_trimmed_owned(req.symbol.as_deref())
-        .unwrap_or_else(|| DEFAULT_RUN_SYMBOL.to_string());
+    let default_symbol = if script.script.kind.eq_ignore_ascii_case("indicator") {
+        DEFAULT_INDICATOR_RUN_SYMBOL
+    } else {
+        DEFAULT_RUN_SYMBOL
+    };
+    let symbol =
+        optional_trimmed_owned(req.symbol.as_deref()).unwrap_or_else(|| default_symbol.to_string());
     let timeframe = optional_trimmed_owned(req.timeframe.as_deref())
         .unwrap_or_else(|| DEFAULT_RUN_TIMEFRAME.to_string());
     let allow_login = req.allow_login;
@@ -254,6 +260,7 @@ pub async fn start_tradingview_run_job(
             script.script.id,
             script.version,
             script.script.name.clone(),
+            script.script.kind.clone(),
             script.code,
             symbol,
             timeframe,
