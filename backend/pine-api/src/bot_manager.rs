@@ -718,6 +718,7 @@ mod tests {
             activation_price: 95.0,
             offset: 1.0,
             fractional_offset: false,
+            sub_tick_offset: false,
             activated: false,
             activated_at_placement: false,
             activated_after_open: false,
