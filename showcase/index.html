@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101411" />
+    <meta name="description" content="Offline trading research dashboard showcase using synthetic data." />
+    <title>Strategy Lab — Public Demo</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+    <script type="module" src="./src/app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#main" aria-label="Strategy Lab home">
+          <span class="brand-mark" aria-hidden="true">TS</span>
+          <span class="brand-name">TRADING <b>SYSTEM</b></span>
+        </a>
+        <nav class="primary-nav" aria-label="Main navigation">
+          <button class="nav-item is-active" type="button" data-view="lab">Strategy Lab</button>
+          <button class="nav-item" type="button" data-view="reports">Reports</button>
+          <button class="nav-item" type="button" data-view="workspace">Workspace</button>
+        </nav>
+        <div class="topbar-right">
+          <span class="demo-pill"><span class="status-dot"></span> OFFLINE DEMO</span>
+          <span class="avatar" aria-label="Demo profile">D</span>
+        </div>
+      </header>
+
+      <main id="main" class="main-content">
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">RESEARCH WORKSPACE <span class="eyebrow-separator">/</span> PUBLIC SHOWCASE</p>
+            <h1>Strategy Lab</h1>
+            <p class="muted">Explore a simulated research workspace. Every value below is synthetic.</p>
+          </div>
+          <button class="run-button" id="run-replay" type="button">
+            <span class="play-icon" aria-hidden="true">▶</span>
+            <span id="run-label">Run demo replay</span>
+          </button>
+        </section>
+
+        <section class="metrics-grid" aria-label="Illustrative demo metrics">
+          <article class="metric-card">
+            <span class="metric-label">NET RETURN <span class="info-dot" title="Synthetic demo value">i</span></span>
+            <strong class="metric-value positive" id="net-return">+6.2%</strong>
+            <span class="metric-foot">Illustrative fixture</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">MAX DRAWDOWN <span class="info-dot" title="Synthetic demo value">i</span></span>
+            <strong class="metric-value" id="max-drawdown">−2.8%</strong>
+            <span class="metric-foot">Illustrative fixture</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">WIN RATE <span class="info-dot" title="Synthetic demo value">i</span></span>
+            <strong class="metric-value" id="win-rate">61.5%</strong>
+            <span class="metric-foot">Illustrative fixture</span>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">CLOSED TRADES <span class="info-dot" title="Synthetic demo value">i</span></span>
+            <strong class="metric-value" id="closed-trades">26</strong>
+            <span class="metric-foot">Illustrative fixture</span>
+          </article>
+        </section>
+
+        <section class="panel chart-panel" aria-labelledby="chart-title">
+          <div class="panel-heading chart-heading">
+            <div>
+              <div class="panel-title-row">
+                <h2 id="chart-title">Equity curve</h2>
+                <span class="synthetic-tag">SYNTHETIC DATA</span>
+              </div>
+              <p class="muted small" id="chart-caption">Fixed sample sequence · no live market feed</p>
+            </div>
+            <div class="chart-controls">
+              <label class="sr-only" for="symbol-select">Select sample instrument</label>
+              <select id="symbol-select" class="symbol-select">
+                <option value="BTCUSDT">BTC / USDT</option>
+                <option value="ETHUSDT">ETH / USDT</option>
+                <option value="SOLUSDT">SOL / USDT</option>
+              </select>
+              <div class="timeframe-group" role="group" aria-label="Chart display interval">
+                <button type="button" class="timeframe is-active" data-timeframe="1D">1D</button>
+                <button type="button" class="timeframe" data-timeframe="4H">4H</button>
+                <button type="button" class="timeframe" data-timeframe="1H">1H</button>
+              </div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-y-labels" aria-hidden="true"><span>108</span><span>104</span><span>100</span><span>96</span></div>
+            <svg id="equity-chart" class="equity-chart" viewBox="0 0 1000 300" role="img" aria-label="Synthetic equity curve chart"></svg>
+          </div>
+          <div class="chart-axis" aria-hidden="true"><span>START</span><span>+25 SAMPLES</span><span>END</span></div>
+        </section>
+
+        <section class="bottom-grid">
+          <div class="panel trades-panel">
+            <div class="panel-heading">
+              <div>
+                <h2>Sample trades</h2>
+                <p class="muted small">Static examples for the interface preview</p>
+              </div>
+              <span class="count-badge" id="trade-count">4 rows</span>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>MARKET</th><th>SIDE</th><th>ENTRY</th><th>EXIT</th><th>DEMO P&amp;L</th></tr></thead>
+                <tbody id="trade-rows"></tbody>
+              </table>
+            </div>
+          </div>
+          <aside class="panel replay-panel">
+            <div class="panel-heading">
+              <div>
+                <h2>Replay status</h2>
+                <p class="muted small">UI interaction only</p>
+              </div>
+              <span class="replay-icon" aria-hidden="true">↻</span>
+            </div>
+            <div class="replay-status" id="replay-status" aria-live="polite">Ready · fixture loaded</div>
+            <div class="progress-track" role="progressbar" aria-label="Demo replay progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span id="progress-fill"></span>
+            </div>
+            <p class="privacy-note"><span aria-hidden="true">●</span> No account, API key, exchange, or server connection.</p>
+          </aside>
+        </section>
+
+        <footer class="footer-note">
+          <span>Public showcase · offline and synthetic</span>
+          <span>Production strategy engine and order execution are not included.</span>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>
