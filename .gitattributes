@@ -1,3 +1,8 @@
 .gitattributes text eol=lf
 *.sh text eol=lf
 backend/pine-api/migrations/*.sql text eol=lf
+
+# Include the main project source languages in GitHub's language statistics
+*.rs linguist-detectable
+*.ts linguist-detectable
+*.tsx linguist-detectable
