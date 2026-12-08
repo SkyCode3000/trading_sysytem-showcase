@@ -239,3 +239,16 @@ test_output.txt
 /backend/workspaces/
 /backend/data/
 /.codex/local-extensions/
+
+# Curated public snapshot safeguards
+**/.env
+**/.env.*
+**/.tmp/
+**/workspaces/
+**/target/
+**/node_modules/
+**/dist/
+**/coverage/
+**/*.sqlite
+**/*.sqlite3
+**/*.db
